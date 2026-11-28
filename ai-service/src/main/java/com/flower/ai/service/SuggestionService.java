@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -91,7 +92,8 @@ public class SuggestionService {
                 return fallback(question, productNames, "AI 返回的追问为空");
             }
             return new SuggestionResult(questions, completion.promptTokens(),
-                    completion.completionTokens(), completion.model(), degraded);
+                    completion.completionTokens(), completion.model(), degraded,
+                    completion.estimatedCost());
         } catch (Exception ex) {
             log.warn("Follow-up suggestion generation failed: {}", ex.getMessage());
             return fallback(question, productNames, "AI 服务暂不可用，已使用本地追问");
@@ -204,6 +206,12 @@ public class SuggestionService {
     }
 
     public record SuggestionResult(List<String> questions, int promptTokens,
-                                   int completionTokens, String model, boolean degraded) {
+                                   int completionTokens, String model, boolean degraded,
+                                   BigDecimal estimatedCost) {
+
+        public SuggestionResult(List<String> questions, int promptTokens,
+                                int completionTokens, String model, boolean degraded) {
+            this(questions, promptTokens, completionTokens, model, degraded, BigDecimal.ZERO);
+        }
     }
 }

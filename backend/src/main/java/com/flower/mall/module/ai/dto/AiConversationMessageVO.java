@@ -20,6 +20,7 @@ public class AiConversationMessageVO {
     private List<AiChatProductVO> products;
     private List<AiChatCitationVO> citations;
     private List<String> suggestedQuestions;
+    private AiProductDraftVO productDraft;
     private AiChatUsageVO usage;
     private String model;
     private Boolean degraded;

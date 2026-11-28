@@ -1,43 +1,11 @@
 import { useEffect, useState } from "react";
 import { Mail, RefreshCw, Sparkles } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { GREETING_QUOTES } from "@/lib/greeting-quotes";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-
-const GREETING_QUOTES = [
-  "愿你被这束花温柔以待，日日都有好心情。",
-  "把春天装进花里，也把祝福送给你。",
-  "愿所有美好，都像花期一样如期而至。",
-  "生活明朗，万物可爱，你也是。",
-  "愿花香替我说一句：今天也要开心呀。",
-  "祝你眼里有光，心里有花，脚下有远方。",
-  "愿你收到的每一朵花，都藏着我的想念。",
-  "慢慢来，花会开，好事也会来。",
-  "愿你的日子像花一样，热烈又明亮。",
-  "把温柔和浪漫，一起打包送给你。",
-  "愿你所遇皆温柔，所行皆坦途。",
-  "今天的花很好看，收到花的你更好看。",
-  "愿你岁岁常欢愉，万事皆胜意。",
-  "花开有时，思念无声，愿你一切都好。",
-  "愿这束花，替我拥抱你一下。",
-  "生活有点苦，给你加点花香和甜。",
-  "愿你被爱包围，被好运偏爱。",
-  "花会沿路盛开，你以后的路也是。",
-  "愿每一次奔赴，都有花香相迎。",
-  "祝你今天、明天、每一天都值得纪念。",
-  "愿你在平凡的日子里，也能收到浪漫。",
-  "把最柔软的心意，交给最懂的你。",
-  "愿花常开，人常伴，喜乐常在。",
-  "见到花的时候，记得也见到我的祝福。",
-  "愿你不慌不忙，心之所向，皆有回响。",
-  "这一束是喜欢，下一束是偏爱。",
-  "愿日子清透，世事温柔，花香满袖。",
-  "你值得世间所有的温柔与浪漫。",
-  "愿所有期待，都开花结果。",
-  "花是无声的诗，你是诗里最好的一句。",
-];
 
 function pickQuotes(count = 3): string[] {
   const pool = [...GREETING_QUOTES];

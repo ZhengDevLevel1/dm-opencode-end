@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -81,6 +80,7 @@ public class ChatService {
             boolean flowerAnswer = maybeFlower;
             int promptTokens = 0;
             int completionTokens = 0;
+            BigDecimal estimatedCost = BigDecimal.ZERO;
             String usageModel = "fallback";
 
             if (available) {
@@ -105,6 +105,7 @@ public class ChatService {
                 if (completion != null) {
                     promptTokens = completion.promptTokens();
                     completionTokens = completion.completionTokens();
+                    estimatedCost = completion.estimatedCost();
                     usageModel = completion.model();
                 } else {
                     send(emitter, "meta", Map.of(
@@ -131,8 +132,9 @@ public class ChatService {
             if (suggestions != null) {
                 promptTokens += suggestions.promptTokens();
                 completionTokens += suggestions.completionTokens();
+                estimatedCost = estimatedCost.add(suggestions.estimatedCost());
             }
-            sendUsage(emitter, promptTokens, completionTokens, usageModel);
+            sendUsage(emitter, promptTokens, completionTokens, estimatedCost, usageModel);
             send(emitter, "done", Map.of("requestId", requestId));
             emitter.complete();
         } catch (Exception ex) {
@@ -292,14 +294,14 @@ public class ChatService {
         return answer.toString();
     }
 
-    private void sendUsage(SseEmitter emitter, int promptTokens, int completionTokens, String model) {
+    private void sendUsage(SseEmitter emitter, int promptTokens, int completionTokens,
+                           BigDecimal estimatedCost, String model) {
         int total = promptTokens + completionTokens;
-        double cost = promptTokens / 1000.0 * 0.001 + completionTokens / 1000.0 * 0.002;
         send(emitter, "usage", Map.of(
                 "promptTokens", promptTokens,
                 "completionTokens", completionTokens,
                 "totalTokens", total,
-                "estimatedCost", BigDecimal.valueOf(cost).setScale(6, RoundingMode.HALF_UP),
+                "estimatedCost", estimatedCost,
                 "model", model));
     }
 

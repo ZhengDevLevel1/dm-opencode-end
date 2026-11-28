@@ -6,9 +6,9 @@ import com.flower.ai.qdrant.QdrantService;
 import com.flower.ai.service.AiIndexService;
 import com.flower.ai.service.CareGuideService;
 import com.flower.ai.service.ChatService;
+import com.flower.ai.service.MerchantChatService;
 import com.flower.ai.service.MerchantService;
 import com.flower.ai.service.PromptTagService;
-import com.flower.ai.service.RetrievalService;
 import com.flower.ai.service.TitleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -30,9 +29,9 @@ public class InternalAiController {
 
     private static final Logger log = LoggerFactory.getLogger(InternalAiController.class);
 
-    private final RetrievalService retrievalService;
     private final ChatService chatService;
     private final MerchantService merchantService;
+    private final MerchantChatService merchantChatService;
     private final CareGuideService careGuideService;
     private final PromptTagService promptTagService;
     private final TitleService titleService;
@@ -41,9 +40,9 @@ public class InternalAiController {
     private final DeepSeekClient deepSeekClient;
     private final SiliconFlowClient siliconFlowClient;
 
-    public InternalAiController(RetrievalService retrievalService,
-                                ChatService chatService,
+    public InternalAiController(ChatService chatService,
                                 MerchantService merchantService,
+                                MerchantChatService merchantChatService,
                                 CareGuideService careGuideService,
                                 PromptTagService promptTagService,
                                 TitleService titleService,
@@ -51,9 +50,9 @@ public class InternalAiController {
                                 QdrantService qdrantService,
                                 DeepSeekClient deepSeekClient,
                                 SiliconFlowClient siliconFlowClient) {
-        this.retrievalService = retrievalService;
         this.chatService = chatService;
         this.merchantService = merchantService;
+        this.merchantChatService = merchantChatService;
         this.careGuideService = careGuideService;
         this.promptTagService = promptTagService;
         this.titleService = titleService;
@@ -113,17 +112,9 @@ public class InternalAiController {
         return emitter;
     }
 
-    @PostMapping("/recommend")
-    public Map<String, Object> recommend(@RequestBody RecommendRequest request) {
-        List<Long> productIds = retrievalService.recommend(
-                request.userId(), request.sessionId(), request.scene(),
-                request.seedProductId(), request.limit() == null ? 20 : request.limit());
-        return Map.of("productIds", productIds);
-    }
-
-    @PostMapping("/product-copy")
-    public Map<String, Object> productCopy(@RequestBody MerchantService.ProductCopyRequest request) {
-        return merchantService.productCopy(request);
+    @PostMapping("/merchant-chat")
+    public Map<String, Object> merchantChat(@RequestBody MerchantChatService.MerchantChatRequest request) {
+        return merchantChatService.chat(request);
     }
 
     @PostMapping("/care-guide")
@@ -149,7 +140,4 @@ public class InternalAiController {
     public record ReindexRequest(Boolean products, Boolean knowledge) {
     }
 
-    public record RecommendRequest(Long userId, String sessionId, String scene,
-                                   Long seedProductId, Integer limit) {
-    }
 }

@@ -15,6 +15,7 @@ public class AiChatConversation {
     private Long id;
     private Long userId;
     private String sessionKey;
+    private String scene;
     private String title;
     private Boolean pinned;
     private LocalDateTime pinnedAt;

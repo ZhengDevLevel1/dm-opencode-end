@@ -79,7 +79,7 @@ export function DropdownMenu({
   }, [computePosition, open]);
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative inline-block" ref={rootRef}>
       <button
         type="button"
         aria-label={triggerLabel}

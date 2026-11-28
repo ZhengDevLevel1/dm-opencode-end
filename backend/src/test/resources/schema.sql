@@ -1,7 +1,3 @@
-DROP TABLE IF EXISTS order_item_attribution;
-DROP TABLE IF EXISTS recommendation_event;
-DROP TABLE IF EXISTS user_product_interaction;
-DROP TABLE IF EXISTS ai_experiment;
 DROP TABLE IF EXISTS ai_prompt_tag;
 DROP TABLE IF EXISTS ai_chat_message;
 DROP TABLE IF EXISTS ai_chat_conversation;
@@ -203,14 +199,6 @@ CREATE TABLE cart_item (
     spec_id BIGINT NOT NULL DEFAULT 0,
     wrap_id BIGINT NOT NULL DEFAULT 0,
     quantity INT NOT NULL,
-    source_request_id VARCHAR(64),
-    source_event_id VARCHAR(80),
-    source_scene VARCHAR(30),
-    source_position INT,
-    source_strategy VARCHAR(40),
-    source_experiment_id VARCHAR(64),
-    source_variant VARCHAR(30),
-    attributed_at DATETIME,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_cart_user_product UNIQUE (user_id, product_id, spec_id, wrap_id),
@@ -362,13 +350,8 @@ CREATE TABLE recommendation_weight (
 
 CREATE TABLE recommendation_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    request_id VARCHAR(64),
     user_id BIGINT,
     scene VARCHAR(30),
-    strategy VARCHAR(40),
-    experiment_id VARCHAR(64),
-    variant VARCHAR(30),
-    mode VARCHAR(30),
     festival VARCHAR(20),
     season VARCHAR(20),
     cold_start TINYINT NOT NULL DEFAULT 0,
@@ -503,6 +486,7 @@ CREATE TABLE ai_chat_conversation (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT,
     session_key VARCHAR(64),
+    scene VARCHAR(20) NOT NULL DEFAULT 'FLORIST',
     title VARCHAR(120) NOT NULL DEFAULT '新的对话',
     pinned TINYINT NOT NULL DEFAULT 0,
     pinned_at TIMESTAMP,
@@ -521,6 +505,7 @@ CREATE TABLE ai_chat_message (
     citations_json CLOB,
     usage_json CLOB,
     suggested_questions CLOB,
+    product_draft_json CLOB,
     model VARCHAR(80),
     degraded TINYINT NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'COMPLETE',
@@ -546,68 +531,4 @@ CREATE TABLE ai_knowledge_document (
     enabled TINYINT NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE recommendation_event (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    event_id VARCHAR(80) NOT NULL,
-    request_id VARCHAR(64),
-    event_type VARCHAR(30) NOT NULL,
-    user_id BIGINT,
-    session_id VARCHAR(64),
-    product_id BIGINT,
-    position INT,
-    scene VARCHAR(30),
-    strategy VARCHAR(40),
-    experiment_id VARCHAR(64),
-    variant VARCHAR(30),
-    order_id BIGINT,
-    occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    metadata_json TEXT,
-    CONSTRAINT uk_rec_event_event_id UNIQUE (event_id)
-);
-
-CREATE TABLE order_item_attribution (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    order_id BIGINT NOT NULL,
-    order_item_id BIGINT NOT NULL,
-    product_id BIGINT NOT NULL,
-    request_id VARCHAR(64),
-    event_id VARCHAR(80),
-    scene VARCHAR(30),
-    strategy VARCHAR(40),
-    experiment_id VARCHAR(64),
-    variant VARCHAR(30),
-    attributed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uk_order_item_attr UNIQUE (order_item_id)
-);
-
-CREATE TABLE ai_experiment (
-    id VARCHAR(64) PRIMARY KEY,
-    name VARCHAR(120) NOT NULL,
-    scene VARCHAR(30),
-    mode VARCHAR(20) NOT NULL,
-    traffic_percent INT NOT NULL DEFAULT 10,
-    status VARCHAR(20) NOT NULL DEFAULT 'PAUSED',
-    primary_metric VARCHAR(30) NOT NULL DEFAULT 'CTR',
-    config_json TEXT,
-    start_at DATETIME,
-    end_at DATETIME,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE user_product_interaction (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    subject_key VARCHAR(80) NOT NULL,
-    user_id BIGINT,
-    session_id VARCHAR(64),
-    product_id BIGINT NOT NULL,
-    view_count INT NOT NULL DEFAULT 0,
-    click_count INT NOT NULL DEFAULT 0,
-    total_dwell_ms BIGINT NOT NULL DEFAULT 0,
-    last_viewed_at DATETIME,
-    last_clicked_at DATETIME,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uk_upi_subject_product UNIQUE (subject_key, product_id)
 );

@@ -112,6 +112,72 @@ class AiConversationIntegrationTest {
     }
 
     @Test
+    void merchantConversationsAreSeparatedFromFloristConversations() throws Exception {
+        String token = login("admin", "admin123");
+        long floristId = createConversation(token);
+        long merchantId = createMerchantConversation(token);
+
+        mockMvc.perform(get("/api/ai/conversations")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(floristId))
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        mockMvc.perform(get("/api/admin/ai/merchant/conversations")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(merchantId))
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        mockMvc.perform(get("/api/ai/conversations/" + merchantId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/admin/ai/merchant/conversations/" + floristId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void merchantDraftCanOnlyBeConfirmedOnce() throws Exception {
+        String token = login("admin", "admin123");
+        long conversationId = createMerchantConversation(token);
+        String draftJson = """
+                {"draftStatus":"DRAFT","name":"AI 测试花束","category":"鲜花","price":199.00,
+                 "stock":10,"seasonSuitability":"ALL","productStatus":"ON_SALE"}
+                """;
+        Long messageId = conversationService.saveAssistantMessage(conversationId,
+                "商品信息已整理好，请在下方确认卡中检查并提交。",
+                null, null, null, null, "deepseek-chat", draftJson, false, "COMPLETE");
+        assertThat(messageId).isNotNull();
+
+        String body = """
+                {"name":"AI 测试花束","category":"鲜花","price":199.00,"stock":10,
+                 "seasonSuitability":"ALL","status":"ON_SALE","occasionTags":"生日"}
+                """;
+
+        mockMvc.perform(post("/api/admin/ai/merchant/messages/" + messageId + "/confirm-product")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("AI 测试花束"))
+                .andExpect(jsonPath("$.data.id").isNumber());
+
+        mockMvc.perform(post("/api/admin/ai/merchant/messages/" + messageId + "/confirm-product")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/admin/ai/merchant/conversations/" + conversationId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.messages[0].productDraft.draftStatus").value("CREATED"))
+                .andExpect(jsonPath("$.data.messages[0].productDraft.productId").isNumber());
+    }
+
+    @Test
     void anonymousConversationsAreScopedBySessionKey() throws Exception {
         long id = createAnonymousConversation("it-ai-session-a");
 
@@ -161,6 +227,15 @@ class AiConversationIntegrationTest {
 
     private long createConversation(String token) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/ai/conversations")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("新的对话"))
+                .andReturn();
+        return idFrom(result);
+    }
+
+    private long createMerchantConversation(String token) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/admin/ai/merchant/conversations")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value("新的对话"))

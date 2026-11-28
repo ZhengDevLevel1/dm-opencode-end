@@ -50,6 +50,11 @@ ai:
     base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
     api-key: ${DEEPSEEK_API_KEY:}
     chat-model: ${DEEPSEEK_CHAT_MODEL:deepseek-flash}
+    pricing:
+      input-per-1m: ${DEEPSEEK_PRICE_INPUT_PER_1M:2.0}
+      cache-hit-per-1m: ${DEEPSEEK_PRICE_CACHE_HIT_PER_1M:0.04}
+      output-per-1m: ${DEEPSEEK_PRICE_OUTPUT_PER_1M:8.0}
+      off-peak-multiplier: ${DEEPSEEK_PRICE_OFF_PEAK_MULTIPLIER:0.5}
   nacos:
     enabled: ${NACOS_ENABLED:false}
     server-addr: ${NACOS_ADDR:127.0.0.1:8848}

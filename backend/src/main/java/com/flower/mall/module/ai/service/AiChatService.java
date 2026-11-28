@@ -269,8 +269,8 @@ public class AiChatService {
         callLog.setPromptTokens(usage.path("promptTokens").asInt(0));
         callLog.setCompletionTokens(usage.path("completionTokens").asInt(0));
         callLog.setTotalTokens(usage.path("totalTokens").asInt(0));
-        if (usage.has("estimatedCost")) {
-            callLog.setEstimatedCost(BigDecimal.valueOf(usage.path("estimatedCost").asDouble(0)));
+        if (usage.hasNonNull("estimatedCost")) {
+            callLog.setEstimatedCost(usage.path("estimatedCost").decimalValue());
         }
     }
 

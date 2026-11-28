@@ -7,11 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -68,36 +64,6 @@ public class RetrievalService {
             hits.add(new KnowledgeHit(row.id(), row.title(), row.category(), row.content(), row.source()));
         }
         return hits;
-    }
-
-    public List<Long> recommend(Long userId, String sessionId, String scene, Long seedProductId, int limit) {
-        int safeLimit = Math.max(1, Math.min(limit, 60));
-        List<Double> vector = userVector(userId, sessionId);
-        if (vector.isEmpty() && seedProductId != null) {
-            vector = productVector(seedProductId);
-        }
-        if (vector.isEmpty()) {
-            return popularProductIds(safeLimit);
-        }
-        try {
-            List<QdrantService.Point> points = qdrantService.searchProducts(vector, safeLimit + 10);
-            LinkedHashSet<Long> ids = new LinkedHashSet<>();
-            for (QdrantService.Point point : points) {
-                if (seedProductId != null && point.id() == seedProductId) {
-                    continue;
-                }
-                ids.add(point.id());
-                if (ids.size() >= safeLimit) {
-                    break;
-                }
-            }
-            if (!ids.isEmpty()) {
-                return new ArrayList<>(ids);
-            }
-        } catch (Exception ex) {
-            log.debug("Qdrant recommendation failed, falling back to popular products: {}", ex.getMessage());
-        }
-        return popularProductIds(safeLimit);
     }
 
     private List<CatalogRepository.ProductRow> vectorProducts(String query, int limit) {
@@ -182,67 +148,6 @@ public class RetrievalService {
             log.debug("Rerank failed, keeping vector order: {}", ex.getMessage());
             return rows;
         }
-    }
-
-    private List<Double> userVector(Long userId, String sessionId) {
-        List<CatalogRepository.InteractionRow> interactions = catalogRepository.interactions(userId, sessionId);
-        if (interactions.isEmpty()) {
-            return List.of();
-        }
-        List<Long> ids = interactions.stream().map(CatalogRepository.InteractionRow::productId).toList();
-        Map<Long, List<Double>> vectors;
-        try {
-            vectors = qdrantService.retrieveProductVectors(ids);
-        } catch (Exception ex) {
-            log.debug("Failed to load interaction vectors: {}", ex.getMessage());
-            return List.of();
-        }
-        List<Double> profile = new ArrayList<>();
-        double totalWeight = 0;
-        for (CatalogRepository.InteractionRow interaction : interactions) {
-            List<Double> vector = vectors.get(interaction.productId());
-            if (vector == null || vector.isEmpty()) {
-                continue;
-            }
-            double weight = interaction.viewCount() * 0.3
-                    + interaction.clickCount() * 0.8
-                    + Math.min(interaction.dwellMs() / 30000.0, 1.0) * 0.5;
-            if (weight <= 0) {
-                continue;
-            }
-            if (profile.isEmpty()) {
-                for (int i = 0; i < vector.size(); i++) {
-                    profile.add(0.0);
-                }
-            }
-            for (int i = 0; i < vector.size() && i < profile.size(); i++) {
-                profile.set(i, profile.get(i) + vector.get(i) * weight);
-            }
-            totalWeight += weight;
-        }
-        if (totalWeight <= 0 || profile.isEmpty()) {
-            return List.of();
-        }
-        for (int i = 0; i < profile.size(); i++) {
-            profile.set(i, profile.get(i) / totalWeight);
-        }
-        return profile;
-    }
-
-    private List<Double> productVector(Long productId) {
-        try {
-            Map<Long, List<Double>> vectors = qdrantService.retrieveProductVectors(List.of(productId));
-            return vectors.getOrDefault(productId, List.of());
-        } catch (Exception ex) {
-            return List.of();
-        }
-    }
-
-    private List<Long> popularProductIds(int limit) {
-        return catalogRepository.onSaleProducts().stream()
-                .limit(Math.max(1, limit))
-                .map(CatalogRepository.ProductRow::id)
-                .toList();
     }
 
     private static String reason(CatalogRepository.ProductRow row) {

@@ -62,7 +62,6 @@ public class SecurityConfig {
                                 "/api/reviews/products/**", "/api/dict/**", "/api/appearance/**",
                                 "/api/catalog/**").permitAll()
                         .requestMatchers("/api/ai/**").permitAll()
-                        .requestMatchers("/api/recommendation-events/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
                         .anyRequest().authenticated())

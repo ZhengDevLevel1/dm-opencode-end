@@ -1,8 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   AlertTriangle,
+  ArrowUpRight,
+  Bot,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Copy,
@@ -10,20 +14,28 @@ import {
   Sparkles,
   WandSparkles,
 } from "lucide-react";
-import { adminService, aiService } from "@/lib/services";
+import { adminService, aiService, merchantAiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatPercent } from "@/lib/format";
+import { formatAiCost, formatPercent } from "@/lib/format";
 import { toast } from "@/stores/toast";
 import type {
-  AiProductCopyVO,
   AiWeightAdviceVO,
+  MerchantProductDraft,
+  ProductSaveRequest,
+  ProductStatus,
   ProductVO,
   RecommendationSceneWeightVO,
+  SeasonSuitability,
 } from "@/types/api";
+import {
+  MerchantChatWorkspace,
+  type MerchantChatMessage,
+} from "@/components/domain/merchant-chat-workspace";
+import { MarkdownMessage } from "@/components/domain/markdown-message";
+import { StemLoader } from "@/components/domain/stem-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -32,17 +44,17 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
-const TONE_OPTIONS = [
-  { value: "温暖", label: "温暖治愈" },
-  { value: "简洁", label: "简洁直接" },
-  { value: "文艺", label: "文艺清新" },
-  { value: "活泼", label: "活泼轻快" },
+const SEASON_OPTIONS: Array<{ value: SeasonSuitability; label: string }> = [
+  { value: "SPRING", label: "春季" },
+  { value: "SUMMER", label: "夏季" },
+  { value: "AUTUMN", label: "秋季" },
+  { value: "WINTER", label: "冬季" },
+  { value: "ALL", label: "四季" },
 ];
 
-const LENGTH_OPTIONS = [
-  { value: "short", label: "短文案" },
-  { value: "medium", label: "标准" },
-  { value: "long", label: "长文案" },
+const PRODUCT_STATUS_OPTIONS: Array<{ value: ProductStatus; label: string }> = [
+  { value: "ON_SALE", label: "上架" },
+  { value: "OFF_SHELF", label: "下架" },
 ];
 
 const WEIGHT_LABELS: Array<[string, string]> = [
@@ -52,83 +64,39 @@ const WEIGHT_LABELS: Array<[string, string]> = [
   ["rating", "评分表现"],
 ];
 
-interface CopyForm {
-  name: string;
-  category: string;
-  grade: string;
-  origin: string;
-  flowerMeaning: string;
-  occasionTags: string;
-  festivalTags: string;
-  description: string;
-  price: string;
-}
-
-interface CopyDraft {
-  title: string;
-  description: string;
-  tags: string[];
-  sellingPoints: string[];
-}
-
-interface ApplyFlags {
-  title: boolean;
-  description: boolean;
-  tags: boolean;
-  sellingPoints: boolean;
-}
-
-const EMPTY_COPY_FORM: CopyForm = {
-  name: "",
-  category: "",
-  grade: "",
-  origin: "",
-  flowerMeaning: "",
-  occasionTags: "",
-  festivalTags: "",
-  description: "",
-  price: "",
-};
-
-const EMPTY_APPLY_FLAGS: ApplyFlags = {
-  title: true,
-  description: true,
-  tags: true,
-  sellingPoints: true,
-};
-
 export function AdminMerchantAiPage() {
-  const [tab, setTab] = useState("copy");
+  const [tab, setTab] = useState("chat");
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">商家 AI 助手</h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          生成商品标题、描述、标签与卖点，也可获取推荐权重调参草稿，并人工确认后回写。
-        </p>
-      </div>
-
+    <div className="space-y-3">
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="copy">
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" />
-              商品文案
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="advice">
-            <span className="inline-flex items-center gap-1.5">
-              <WandSparkles className="h-3.5 w-3.5" />
-              推荐调参
-            </span>
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-sm font-semibold tracking-tight">商家 AI 助手</h1>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              用自然语言创建商品、询问经营数据；推荐权重调参在独立页签中完成。
+            </p>
+          </div>
+          <TabsList>
+            <TabsTrigger value="chat">
+              <span className="inline-flex items-center gap-1.5">
+                <Bot className="h-3.5 w-3.5" />
+                商家 AI 助手
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="advice">
+              <span className="inline-flex items-center gap-1.5">
+                <WandSparkles className="h-3.5 w-3.5" />
+                推荐调参
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        <TabsContent value="copy" className="mt-4">
-          <CopySection />
+        <TabsContent value="chat" className="mt-3">
+          <ChatSection />
         </TabsContent>
-        <TabsContent value="advice" className="mt-4">
+        <TabsContent value="advice" className="mt-3">
           <AdviceSection />
         </TabsContent>
       </Tabs>
@@ -136,489 +104,476 @@ export function AdminMerchantAiPage() {
   );
 }
 
-function CopySection() {
-  const queryClient = useQueryClient();
-  const [productId, setProductId] = useState("");
-  const [form, setForm] = useState<CopyForm>({ ...EMPTY_COPY_FORM });
-  const [tone, setTone] = useState("温暖");
-  const [length, setLength] = useState("medium");
-  const [draft, setDraft] = useState<CopyDraft | null>(null);
-  const [degraded, setDegraded] = useState(false);
-  const [fallbackReason, setFallbackReason] = useState<string | undefined>();
-  const [flags, setFlags] = useState<ApplyFlags>({ ...EMPTY_APPLY_FLAGS });
-
-  const products = useQuery({
-    queryKey: queryKeys.adminProducts({ page: 1, size: 200 }),
-    queryFn: () => adminService.products({ page: 1, size: 200 }),
-    staleTime: 60_000,
-  });
-
-  const productRecords = useMemo(() => products.data?.records ?? [], [products.data?.records]);
-  const productOptions = useMemo(
-    () =>
-      productRecords.map((product: ProductVO) => ({
-        value: String(product.id),
-        label: `${product.name} · ${product.category}`,
-      })),
-    [productRecords],
+function ChatSection() {
+  return (
+    <MerchantChatWorkspace
+      renderMessage={(message, actions) => (
+        <ChatBubble
+          message={message}
+          onDraftConfirmed={actions.onDraftConfirmed}
+        />
+      )}
+    />
   );
+}
 
-  const selectProduct = (value: string) => {
-    setProductId(value);
-    if (!value) {
-      setForm({ ...EMPTY_COPY_FORM });
-      return;
-    }
-    const product = productRecords.find((item) => String(item.id) === value);
-    if (!product) {
-      return;
-    }
-    setForm({
-      name: product.name,
-      category: product.category,
-      grade: "",
-      origin: "",
-      flowerMeaning: product.flowerMeaning ?? "",
-      occasionTags: product.occasionTags ?? "",
-      festivalTags: product.festivalTags ?? "",
-      description: product.description ?? "",
-      price: String(product.price),
-    });
-  };
+function ChatBubble({
+  message,
+  onDraftConfirmed,
+}: {
+  message: MerchantChatMessage;
+  onDraftConfirmed: (messageId: number, product: ProductVO) => void;
+}) {
+  if (message.role === "user") {
+    return <UserBubble message={message} />;
+  }
 
-  const generate = useMutation({
-    mutationFn: () =>
-      aiService.productCopy({
-        productId: productId ? Number(productId) : undefined,
-        name: form.name.trim() || undefined,
-        category: form.category.trim() || undefined,
-        grade: form.grade.trim() || undefined,
-        origin: form.origin.trim() || undefined,
-        flowerMeaning: form.flowerMeaning.trim() || undefined,
-        occasionTags: form.occasionTags.trim() || undefined,
-        festivalTags: form.festivalTags.trim() || undefined,
-        description: form.description.trim() || undefined,
-        price: form.price ? Number(form.price) : undefined,
-        tone,
-        length,
-      }),
-    onSuccess: (data: AiProductCopyVO) => {
-      setDraft({
-        title: data.title,
-        description: data.description,
-        tags: data.tags,
-        sellingPoints: data.sellingPoints,
-      });
-      setDegraded(data.degraded);
-      setFallbackReason(data.fallbackReason);
-      setFlags({ ...EMPTY_APPLY_FLAGS });
-      toast.success(
-        data.degraded ? "已生成模板文案" : "AI 文案已生成",
-        "确认内容后勾选要回写的字段。",
-      );
-    },
-    onError: (error) => toast.error("文案生成失败", getErrorMessage(error)),
-  });
+  return (
+    <AssistantBubble message={message} onDraftConfirmed={onDraftConfirmed} />
+  );
+}
 
-  const apply = useMutation({
-    mutationFn: () =>
-      aiService.applyProductCopy({
-        productId: Number(productId),
-        title: draft?.title ?? "",
-        description: draft?.description ?? "",
-        tags: draft?.tags ?? [],
-        sellingPoints: draft?.sellingPoints ?? [],
-        applyTitle: flags.title,
-        applyDescription: flags.description,
-        applyTags: flags.tags,
-        applySellingPoints: flags.sellingPoints,
-      }),
-    onSuccess: (product) => {
-      toast.success("已回写商品", `「${product.name}」的文案与标签已更新。`);
-      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-    },
-    onError: (error) => toast.error("回写失败", getErrorMessage(error)),
-  });
+function UserBubble({ message }: { message: MerchantChatMessage }) {
+  const [copied, setCopied] = useState(false);
 
-  const selectedFields = Object.entries(flags).filter(([, value]) => value);
-  const draftReady =
-    Boolean(draft) &&
-    (!flags.title || Boolean(draft?.title.trim())) &&
-    (!flags.description || Boolean(draft?.description.trim())) &&
-    (!flags.tags || Boolean(draft?.tags.length)) &&
-    (!flags.sellingPoints || Boolean(draft?.sellingPoints.length));
-  const canApply = Boolean(productId) && selectedFields.length > 0 && draftReady;
-  const canGenerate = Boolean(productId) || Boolean(form.name.trim());
-
-  const updateDraft = (patch: Partial<CopyDraft>) => {
-    setDraft((current) => (current ? { ...current, ...patch } : current));
-  };
-
-  const copy = async (text: string) => {
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
       toast.success("已复制");
+      window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      toast.error("复制失败", "浏览器没有授予剪贴板权限。");
+      toast.error("复制失败", "请手动选择文本复制。");
     }
   };
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[420px_1fr]">
-      <section className="ui-card p-4 md:p-5">
-        <h2 className="text-sm font-semibold tracking-tight">商品信息</h2>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          可关联已有商品自动带入，也可以只填名称，为新品生成文案。
-        </p>
-        <div className="mt-4 space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="merchant-copy-product">关联商品（可选）</Label>
-            <CustomSelect
-              id="merchant-copy-product"
-              value={productId}
-              onChange={selectProduct}
-              options={productOptions}
-              placeholder={products.isLoading ? "加载商品中…" : "不关联商品"}
-              searchable
-              searchPlaceholder="搜索商品"
-              disabled={products.isLoading}
+    <div className="group flex justify-end">
+      <div className="flex max-w-[85%] flex-col items-end">
+        <div className="rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground whitespace-pre-wrap">
+          {message.content}
+        </div>
+        <div className="pointer-events-none mt-2 flex h-5 translate-y-0.5 items-center gap-2 pr-0.5 opacity-0 transition-all duration-200 ease-out group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+          <button
+            type="button"
+            onClick={() => void copy()}
+            aria-label="复制这条消息"
+            title="复制"
+            className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AssistantBubble({
+  message,
+  onDraftConfirmed,
+}: {
+  message: MerchantChatMessage;
+  onDraftConfirmed: (messageId: number, product: ProductVO) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const fallbackStartRef = useRef(Date.now());
+  const waiting = Boolean(message.pending) && !message.content;
+  const avatar = (
+    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+      <Sparkles className="h-4 w-4" />
+    </span>
+  );
+
+  const copy = async () => {
+    if (!message.content) return;
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      toast.success("已复制");
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("复制失败", "请手动选择文本复制。");
+    }
+  };
+
+  if (waiting) {
+    return (
+      <div className="flex items-start gap-2.5">
+        {avatar}
+        <div className="min-w-0 flex-1">
+          <StemLoader startedAt={message.startedAt ?? fallbackStartRef.current} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group/assistant flex items-start gap-2.5">
+      {avatar}
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <div className="rounded-2xl rounded-tl-md border border-border/60 bg-muted/35 px-4 py-3 text-sm leading-relaxed">
+          {message.content ? (
+            <MarkdownMessage content={message.content} />
+          ) : (
+            "已停止生成。"
+          )}
+          {message.pending && message.content ? (
+            <span
+              aria-hidden="true"
+              className="mt-1.5 block h-1 w-6 animate-pulse rounded-full bg-primary/70"
             />
+          ) : null}
+        </div>
+
+        {message.error ? (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.05] px-3 py-2 text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {message.error}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="merchant-copy-name">商品名称</Label>
-            <Input
-              id="merchant-copy-name"
-              value={form.name}
-              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-              maxLength={100}
-              placeholder="例如：春日郁金香花束"
-            />
+        ) : null}
+
+        {message.productDraft && message.messageId ? (
+          <ProductDraftCard
+            key={message.messageId}
+            messageId={message.messageId}
+            draft={message.productDraft}
+            onConfirmed={(product) =>
+              onDraftConfirmed(message.messageId as number, product)
+            }
+          />
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {message.content ? (
+            <button
+              type="button"
+              onClick={() => void copy()}
+              aria-label="复制这条回复"
+              title="复制"
+              className="pointer-events-none flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-all duration-200 ease-out group-hover/assistant:pointer-events-auto group-hover/assistant:translate-y-0 group-hover/assistant:opacity-100 group-focus-within/assistant:pointer-events-auto group-focus-within/assistant:translate-y-0 group-focus-within/assistant:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            </button>
+          ) : null}
+          {message.degraded ? (
+            <Badge variant="warning" className="text-[9px]">
+              降级回答
+            </Badge>
+          ) : null}
+          {message.usage && message.usage.totalTokens > 0 ? (
+            <span className="text-[10px] text-muted-foreground">
+              {message.usage.totalTokens} tokens ·{" "}
+              {formatAiCost(message.usage.estimatedCost)}
+            </span>
+          ) : null}
+          {message.model ? (
+            <span className="text-[10px] text-muted-foreground">{message.model}</span>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface DraftForm {
+  name: string;
+  category: string;
+  flowerMeaning: string;
+  occasionTags: string;
+  festivalTags: string;
+  price: string;
+  originalPrice: string;
+  stock: string;
+  imageUrl: string;
+  description: string;
+  giftAccessories: string;
+  careGuide: string;
+  seasonSuitability: SeasonSuitability;
+  productStatus: ProductStatus;
+}
+
+function toDraftForm(draft: MerchantProductDraft): DraftForm {
+  return {
+    name: draft.name ?? "",
+    category: draft.category ?? "",
+    flowerMeaning: draft.flowerMeaning ?? "",
+    occasionTags: draft.occasionTags ?? "",
+    festivalTags: draft.festivalTags ?? "",
+    price: draft.price == null ? "" : String(draft.price),
+    originalPrice: draft.originalPrice == null ? "" : String(draft.originalPrice),
+    stock: draft.stock == null ? "" : String(draft.stock),
+    imageUrl: draft.imageUrl ?? "",
+    description: draft.description ?? "",
+    giftAccessories: draft.giftAccessories ?? "",
+    careGuide: draft.careGuide ?? "",
+    seasonSuitability: draft.seasonSuitability ?? "ALL",
+    productStatus: draft.productStatus ?? "ON_SALE",
+  };
+}
+
+function ProductDraftCard({
+  messageId,
+  draft,
+  onConfirmed,
+}: {
+  messageId: number;
+  draft: MerchantProductDraft;
+  onConfirmed: (product: ProductVO) => void;
+}) {
+  const [form, setForm] = useState<DraftForm>(() => toDraftForm(draft));
+  const [createdProductId, setCreatedProductId] = useState<number | undefined>(draft.productId);
+  const created = draft.draftStatus === "CREATED" || createdProductId != null;
+
+  const confirm = useMutation({
+    mutationFn: () => merchantAiService.confirmProduct(messageId, toRequest(form)),
+    onSuccess: (product) => {
+      setCreatedProductId(product.id);
+      toast.success("商品已创建", `「${product.name}」已写入商品库。`);
+      onConfirmed(product);
+    },
+    onError: (error) => toast.error("创建商品失败", getErrorMessage(error)),
+  });
+
+  const update = (patch: Partial<DraftForm>) => {
+    setForm((current) => ({ ...current, ...patch }));
+  };
+
+  const price = Number(form.price);
+  const stock = Number(form.stock);
+  const canConfirm =
+    form.name.trim().length > 0 &&
+    form.category.trim().length > 0 &&
+    Number.isFinite(price) &&
+    price > 0 &&
+    Number.isFinite(stock) &&
+    stock >= 0;
+
+  return (
+    <div className="max-w-[540px] overflow-hidden rounded-xl border border-primary/25 bg-primary/[0.03]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-primary/15 px-3 py-2.5">
+        <div className="flex items-center gap-2">
+          <ClipboardCheck className="h-4 w-4 text-primary" />
+          <span className="text-xs font-semibold">商品确认卡</span>
+        </div>
+        <Badge variant={created ? "success" : "warning"}>
+          {created ? "已创建" : "待确认"}
+        </Badge>
+      </div>
+
+      {created ? (
+        <div className="space-y-2 px-3 py-4">
+          <div className="flex items-start gap-2 rounded-lg border border-success/25 bg-success/[0.06] px-3 py-2.5 text-[11px] text-success">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              商品已创建，商品 ID 为 {createdProductId}。该确认卡不能重复提交。
+            </span>
           </div>
+          {createdProductId ? (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/products/${createdProductId}/preview`}>
+                查看商品
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="space-y-3 px-3 py-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-category">品类</Label>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor={`draft-name-${messageId}`}>商品名称</Label>
               <Input
-                id="merchant-copy-category"
+                id={`draft-name-${messageId}`}
+                value={form.name}
+                onChange={(event) => update({ name: event.target.value })}
+                maxLength={100}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`draft-category-${messageId}`}>分类</Label>
+              <Input
+                id={`draft-category-${messageId}`}
                 value={form.category}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, category: event.target.value }))
-                }
+                onChange={(event) => update({ category: event.target.value })}
                 maxLength={30}
-                placeholder="例如：花束"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-grade">花材等级</Label>
+              <Label htmlFor={`draft-price-${messageId}`}>售价</Label>
               <Input
-                id="merchant-copy-grade"
-                value={form.grade}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, grade: event.target.value }))
-                }
-                maxLength={30}
-                placeholder="例如：A 级"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-origin">产地</Label>
-              <Input
-                id="merchant-copy-origin"
-                value={form.origin}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, origin: event.target.value }))
-                }
-                maxLength={60}
-                placeholder="例如：云南昆明"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-price">价格</Label>
-              <Input
-                id="merchant-copy-price"
+                id={`draft-price-${messageId}`}
                 type="number"
                 min={0.01}
                 step={0.01}
                 value={form.price}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, price: event.target.value }))
-                }
-                placeholder="例如：199"
+                onChange={(event) => update({ price: event.target.value })}
               />
             </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="merchant-copy-meaning">花语</Label>
-            <Input
-              id="merchant-copy-meaning"
-              value={form.flowerMeaning}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, flowerMeaning: event.target.value }))
-              }
-              maxLength={200}
-              placeholder="例如：热烈的爱与祝福"
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-occasion">场景标签</Label>
+              <Label htmlFor={`draft-stock-${messageId}`}>库存</Label>
               <Input
-                id="merchant-copy-occasion"
+                id={`draft-stock-${messageId}`}
+                type="number"
+                min={0}
+                step={1}
+                value={form.stock}
+                onChange={(event) => update({ stock: event.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`draft-original-price-${messageId}`}>原价（可选）</Label>
+              <Input
+                id={`draft-original-price-${messageId}`}
+                type="number"
+                min={0}
+                step={0.01}
+                value={form.originalPrice}
+                onChange={(event) => update({ originalPrice: event.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`draft-season-${messageId}`}>适用季节</Label>
+              <CustomSelect
+                id={`draft-season-${messageId}`}
+                value={form.seasonSuitability}
+                onChange={(value) => update({ seasonSuitability: value as SeasonSuitability })}
+                options={SEASON_OPTIONS}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`draft-status-${messageId}`}>上架状态</Label>
+              <CustomSelect
+                id={`draft-status-${messageId}`}
+                value={form.productStatus}
+                onChange={(value) => update({ productStatus: value as ProductStatus })}
+                options={PRODUCT_STATUS_OPTIONS}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor={`draft-meaning-${messageId}`}>花语（可选）</Label>
+              <Input
+                id={`draft-meaning-${messageId}`}
+                value={form.flowerMeaning}
+                onChange={(event) => update({ flowerMeaning: event.target.value })}
+                maxLength={200}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`draft-occasion-${messageId}`}>场景标签（可选）</Label>
+              <Input
+                id={`draft-occasion-${messageId}`}
                 value={form.occasionTags}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, occasionTags: event.target.value }))
-                }
+                onChange={(event) => update({ occasionTags: event.target.value })}
                 maxLength={200}
                 placeholder="表白,纪念日"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-festival">节日标签</Label>
+              <Label htmlFor={`draft-festival-${messageId}`}>节日标签（可选）</Label>
               <Input
-                id="merchant-copy-festival"
+                id={`draft-festival-${messageId}`}
                 value={form.festivalTags}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, festivalTags: event.target.value }))
-                }
+                onChange={(event) => update({ festivalTags: event.target.value })}
                 maxLength={200}
                 placeholder="情人节,母亲节"
               />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="merchant-copy-description">现有描述</Label>
-            <Textarea
-              id="merchant-copy-description"
-              value={form.description}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, description: event.target.value }))
-              }
-              rows={3}
-              maxLength={2000}
-              placeholder="可留空，AI 会根据名称与花语生成"
-              className="text-xs"
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-tone">语气</Label>
-              <CustomSelect
-                id="merchant-copy-tone"
-                value={tone}
-                onChange={setTone}
-                options={TONE_OPTIONS}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="merchant-copy-length">篇幅</Label>
-              <CustomSelect
-                id="merchant-copy-length"
-                value={length}
-                onChange={setLength}
-                options={LENGTH_OPTIONS}
-              />
-            </div>
-          </div>
-          <Button
-            className="w-full"
-            onClick={() => generate.mutate()}
-            loading={generate.isPending}
-            disabled={!canGenerate}
-          >
-            <Sparkles className="h-4 w-4" />
-            生成文案
-          </Button>
-          {products.isError ? (
-            <p className="text-[11px] text-destructive">{getErrorMessage(products.error)}</p>
-          ) : null}
-        </div>
-      </section>
 
-      <section className="ui-card min-h-80 p-4 md:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">生成结果</h2>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              标题与描述可直接微调，勾选需要回写的字段后再应用。
-            </p>
-          </div>
-          {draft ? (
-            <Badge variant={degraded ? "warning" : "success"}>
-              {degraded ? "降级模板" : "AI 生成"}
-            </Badge>
-          ) : null}
-        </div>
-        {!draft ? (
-          <EmptyState
-            className="mt-6"
-            icon={Sparkles}
-            title="还没有生成文案"
-            description="选择商品或填写名称，生成结果会显示在这里。"
-          />
-        ) : (
-          <div className="mt-4 space-y-4">
-            <div className="rounded-lg border border-border/60 p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <Label htmlFor="merchant-copy-result-title">标题</Label>
-                  <Input
-                    id="merchant-copy-result-title"
-                    value={draft.title}
-                    onChange={(event) => updateDraft({ title: event.target.value })}
-                    maxLength={100}
-                  />
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="复制标题"
-                  onClick={() => void copy(draft.title)}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </Button>
+          <details className="rounded-lg border border-border/60 bg-card/60 p-3">
+            <summary className="cursor-pointer text-xs font-medium">
+              更多商品信息（可选）
+            </summary>
+            <div className="mt-3 space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor={`draft-image-${messageId}`}>商品图片 URL</Label>
+                <Input
+                  id={`draft-image-${messageId}`}
+                  value={form.imageUrl}
+                  onChange={(event) => update({ imageUrl: event.target.value })}
+                  placeholder="https://…"
+                />
               </div>
-              <div className="mt-3 space-y-1.5">
-                <Label htmlFor="merchant-copy-result-description">描述</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor={`draft-description-${messageId}`}>商品描述</Label>
                 <Textarea
-                  id="merchant-copy-result-description"
-                  value={draft.description}
-                  onChange={(event) => updateDraft({ description: event.target.value })}
-                  rows={4}
+                  id={`draft-description-${messageId}`}
+                  value={form.description}
+                  onChange={(event) => update({ description: event.target.value })}
+                  rows={3}
                   maxLength={2000}
                   className="text-xs"
                 />
               </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-border/60 p-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold">标签</h3>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="复制标签"
-                    onClick={() => void copy(draft.tags.join("、"))}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`draft-gift-${messageId}`}>随赠配件</Label>
+                  <Textarea
+                    id={`draft-gift-${messageId}`}
+                    value={form.giftAccessories}
+                    onChange={(event) => update({ giftAccessories: event.target.value })}
+                    rows={2}
+                    maxLength={500}
+                    className="text-xs"
+                  />
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {draft.tags.length > 0 ? (
-                    draft.tags.map((tag) => (
-                      <Badge key={tag} variant="secondary">
-                        {tag}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground">暂无标签</span>
-                  )}
+                <div className="space-y-1.5">
+                  <Label htmlFor={`draft-care-${messageId}`}>养护指南</Label>
+                  <Textarea
+                    id={`draft-care-${messageId}`}
+                    value={form.careGuide}
+                    onChange={(event) => update({ careGuide: event.target.value })}
+                    rows={2}
+                    maxLength={2000}
+                    className="text-xs"
+                  />
                 </div>
               </div>
-              <div className="rounded-lg border border-border/60 p-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold">卖点</h3>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="复制卖点"
-                    onClick={() => void copy(draft.sellingPoints.join("\n"))}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-                  {draft.sellingPoints.length > 0 ? (
-                    draft.sellingPoints.map((point) => (
-                      <li key={point} className="flex items-start gap-1.5">
-                        <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
-                        {point}
-                      </li>
-                    ))
-                  ) : (
-                    <li>暂无卖点</li>
-                  )}
-                </ul>
-              </div>
             </div>
+          </details>
 
-            <div className="rounded-lg border border-border/60 p-3">
-              <h3 className="text-xs font-semibold">回写字段</h3>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <ApplyField
-                  id="apply-title"
-                  label="标题"
-                  checked={flags.title}
-                  onChange={(checked) => setFlags((current) => ({ ...current, title: checked }))}
-                />
-                <ApplyField
-                  id="apply-description"
-                  label="描述"
-                  checked={flags.description}
-                  onChange={(checked) =>
-                    setFlags((current) => ({ ...current, description: checked }))
-                  }
-                />
-                <ApplyField
-                  id="apply-tags"
-                  label="智能标签"
-                  checked={flags.tags}
-                  onChange={(checked) => setFlags((current) => ({ ...current, tags: checked }))}
-                />
-                <ApplyField
-                  id="apply-selling-points"
-                  label="卖点"
-                  checked={flags.sellingPoints}
-                  onChange={(checked) =>
-                    setFlags((current) => ({ ...current, sellingPoints: checked }))
-                  }
-                />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Button onClick={() => apply.mutate()} loading={apply.isPending} disabled={!canApply}>
-                  <ClipboardCheck className="h-4 w-4" />
-                  应用到商品
-                </Button>
-                {!productId ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    选择一个已有商品后才能回写。
-                  </p>
-                ) : !draftReady ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    选中的字段需要先生成内容。
-                  </p>
-                ) : null}
-              </div>
-            </div>
-
-            {fallbackReason ? (
-              <p className="rounded-md border border-warning/30 bg-warning/[0.06] px-3 py-2 text-[11px] text-warning">
-                {fallbackReason}
-              </p>
-            ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] text-muted-foreground">
+              确认后会按当前字段创建商品，提交成功后不能再次确认。
+            </p>
+            <Button
+              size="sm"
+              onClick={() => confirm.mutate()}
+              loading={confirm.isPending}
+              disabled={!canConfirm}
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              确认创建商品
+            </Button>
           </div>
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 }
 
-function ApplyField({
-  id,
-  label,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label htmlFor={id} className="flex items-center gap-2 text-xs text-muted-foreground">
-      <Checkbox id={id} checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      {label}
-    </label>
-  );
+function toRequest(form: DraftForm): ProductSaveRequest {
+  const originalPrice = Number(form.originalPrice);
+  return {
+    name: form.name.trim(),
+    category: form.category.trim(),
+    flowerMeaning: form.flowerMeaning.trim() || undefined,
+    occasionTags: form.occasionTags.trim() || undefined,
+    festivalTags: form.festivalTags.trim() || undefined,
+    price: Number(form.price),
+    originalPrice:
+      form.originalPrice.trim() && Number.isFinite(originalPrice) && originalPrice > 0
+        ? originalPrice
+        : undefined,
+    stock: Number(form.stock),
+    imageUrl: form.imageUrl.trim() || undefined,
+    description: form.description.trim() || undefined,
+    giftAccessories: form.giftAccessories.trim() || undefined,
+    careGuide: form.careGuide.trim() || undefined,
+    seasonSuitability: form.seasonSuitability,
+    status: form.productStatus,
+  };
 }
 
 function AdviceSection() {

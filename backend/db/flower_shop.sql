@@ -238,14 +238,6 @@ CREATE TABLE cart_item (
     spec_id BIGINT NOT NULL DEFAULT 0,
     wrap_id BIGINT NOT NULL DEFAULT 0,
     quantity INT NOT NULL,
-    source_request_id VARCHAR(64) DEFAULT NULL,
-    source_event_id VARCHAR(80) DEFAULT NULL,
-    source_scene VARCHAR(30) DEFAULT NULL,
-    source_position INT DEFAULT NULL,
-    source_strategy VARCHAR(40) DEFAULT NULL,
-    source_experiment_id VARCHAR(64) DEFAULT NULL,
-    source_variant VARCHAR(30) DEFAULT NULL,
-    attributed_at DATETIME DEFAULT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -417,13 +409,8 @@ CREATE TABLE recommendation_weight (
 
 CREATE TABLE recommendation_log (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    request_id VARCHAR(64) DEFAULT NULL,
     user_id BIGINT DEFAULT NULL,
     scene VARCHAR(30) DEFAULT NULL,
-    strategy VARCHAR(40) DEFAULT NULL,
-    experiment_id VARCHAR(64) DEFAULT NULL,
-    variant VARCHAR(30) DEFAULT NULL,
-    mode VARCHAR(30) DEFAULT NULL,
     festival VARCHAR(20) DEFAULT NULL,
     season VARCHAR(20) DEFAULT NULL,
     cold_start TINYINT NOT NULL DEFAULT 0,
@@ -434,7 +421,6 @@ CREATE TABLE recommendation_log (
     PRIMARY KEY (id),
     KEY idx_rec_log_user (user_id),
     KEY idx_rec_log_created (created_at),
-    KEY idx_rec_log_request (request_id),
     CONSTRAINT fk_rec_log_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推荐日志表';
 
@@ -744,6 +730,7 @@ CREATE TABLE ai_chat_conversation (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT DEFAULT NULL,
     session_key VARCHAR(64) DEFAULT NULL,
+    scene VARCHAR(20) NOT NULL DEFAULT 'FLORIST',
     title VARCHAR(120) NOT NULL DEFAULT '新的对话',
     pinned TINYINT NOT NULL DEFAULT 0,
     pinned_at DATETIME DEFAULT NULL,
@@ -753,7 +740,8 @@ CREATE TABLE ai_chat_conversation (
     last_message_at DATETIME DEFAULT NULL,
     PRIMARY KEY (id),
     KEY idx_ai_conv_user (user_id, status, pinned, last_message_at),
-    KEY idx_ai_conv_session (session_key, status, pinned, last_message_at)
+    KEY idx_ai_conv_session (session_key, status, pinned, last_message_at),
+    KEY idx_ai_conv_scene (scene, user_id, status, pinned, last_message_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 对话会话表';
 
 CREATE TABLE ai_chat_message (
@@ -765,6 +753,7 @@ CREATE TABLE ai_chat_message (
     citations_json TEXT,
     usage_json TEXT,
     suggested_questions TEXT,
+    product_draft_json TEXT,
     model VARCHAR(80) DEFAULT NULL,
     degraded TINYINT NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'COMPLETE',
@@ -798,83 +787,6 @@ CREATE TABLE ai_knowledge_document (
     KEY idx_ai_knowledge_category (category),
     KEY idx_ai_knowledge_enabled (enabled)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 知识库文档表';
-
-CREATE TABLE recommendation_event (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    event_id VARCHAR(80) NOT NULL,
-    request_id VARCHAR(64) DEFAULT NULL,
-    event_type VARCHAR(30) NOT NULL,
-    user_id BIGINT DEFAULT NULL,
-    session_id VARCHAR(64) DEFAULT NULL,
-    product_id BIGINT DEFAULT NULL,
-    position INT DEFAULT NULL,
-    scene VARCHAR(30) DEFAULT NULL,
-    strategy VARCHAR(40) DEFAULT NULL,
-    experiment_id VARCHAR(64) DEFAULT NULL,
-    variant VARCHAR(30) DEFAULT NULL,
-    order_id BIGINT DEFAULT NULL,
-    occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    metadata_json TEXT,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_rec_event_event_id (event_id),
-    KEY idx_rec_event_request (request_id, product_id),
-    KEY idx_rec_event_type_time (event_type, occurred_at),
-    KEY idx_rec_event_experiment (experiment_id, variant, occurred_at),
-    KEY idx_rec_event_user (user_id, occurred_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推荐行为事件表';
-
-CREATE TABLE order_item_attribution (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    order_id BIGINT NOT NULL,
-    order_item_id BIGINT NOT NULL,
-    product_id BIGINT NOT NULL,
-    request_id VARCHAR(64) DEFAULT NULL,
-    event_id VARCHAR(80) DEFAULT NULL,
-    scene VARCHAR(30) DEFAULT NULL,
-    strategy VARCHAR(40) DEFAULT NULL,
-    experiment_id VARCHAR(64) DEFAULT NULL,
-    variant VARCHAR(30) DEFAULT NULL,
-    attributed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_order_item_attr (order_item_id),
-    KEY idx_attr_order (order_id),
-    KEY idx_attr_request (request_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单商品推荐归因表';
-
-CREATE TABLE ai_experiment (
-    id VARCHAR(64) NOT NULL,
-    name VARCHAR(120) NOT NULL,
-    scene VARCHAR(30) DEFAULT NULL,
-    mode VARCHAR(20) NOT NULL,
-    traffic_percent INT NOT NULL DEFAULT 10,
-    status VARCHAR(20) NOT NULL DEFAULT 'PAUSED',
-    primary_metric VARCHAR(30) NOT NULL DEFAULT 'CTR',
-    config_json TEXT,
-    start_at DATETIME DEFAULT NULL,
-    end_at DATETIME DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推荐实验配置表';
-
-CREATE TABLE user_product_interaction (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    subject_key VARCHAR(80) NOT NULL,
-    user_id BIGINT DEFAULT NULL,
-    session_id VARCHAR(64) DEFAULT NULL,
-    product_id BIGINT NOT NULL,
-    view_count INT NOT NULL DEFAULT 0,
-    click_count INT NOT NULL DEFAULT 0,
-    total_dwell_ms BIGINT NOT NULL DEFAULT 0,
-    last_viewed_at DATETIME DEFAULT NULL,
-    last_clicked_at DATETIME DEFAULT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_upi_subject_product (subject_key, product_id),
-    KEY idx_upi_user (user_id),
-    KEY idx_upi_session (session_id),
-    KEY idx_upi_product (product_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户商品点击浏览聚合表';
 
 INSERT INTO ai_prompt_tag (category, word, sort_order) VALUES
 ('SCENE', '日常用花', 1),
@@ -915,8 +827,5 @@ INSERT INTO ai_knowledge_document (id, title, category, content, source, enabled
 (6, '送花礼仪与禁忌', '礼仪', '送花前先确认收花人的喜好、过敏情况和场合。探病避免白色和黄色菊花，婚礼避免白色为主的花束，商务场合选择简洁大方的花礼。附卡片时写清称呼和祝福，避免使用过于私人或暧昧的表达。', '内置知识库', 1),
 (7, '节日送花建议', '节日', '情人节和七夕以红玫瑰、香槟玫瑰为主；母亲节以康乃馨、百合和粉色系花束为主；教师节可选择康乃馨、向日葵或绿植；毕业季适合向日葵、满天星和混搭花束；春节可选择红色系、银柳和冬青等节日花材。', '内置知识库', 1),
 (8, '配送、退款与售后说明', '售后', '鲜花属于易损耗商品，下单后请保持电话畅通。配送前会与收花人确认时间；如遇花材缺货，花艺师会在同价位内替换并提前沟通。签收后如发现明显质量问题，请在 24 小时内联系客服并提供照片，审核通过后可补发或退款。', '内置知识库', 1);
-
-INSERT INTO ai_experiment (id, name, scene, mode, traffic_percent, status, primary_metric, config_json) VALUES
-('rec-vector-ab', 'TF-IDF vs 向量召回 A/B', 'home', 'AB', 10, 'PAUSED', 'CTR', '{"control":"TF_IDF","treatment":"VECTOR"}');
 
 SET FOREIGN_KEY_CHECKS = 1;

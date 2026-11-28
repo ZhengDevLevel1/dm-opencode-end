@@ -15,6 +15,5 @@ public class AiStatusVO {
     private boolean chatEnabled;
     private boolean merchantEnabled;
     private boolean anonymousAllowed;
-    private String mode;
     private String message;
 }

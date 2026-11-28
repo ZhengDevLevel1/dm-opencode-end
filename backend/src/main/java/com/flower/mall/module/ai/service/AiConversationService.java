@@ -15,6 +15,7 @@ import com.flower.mall.module.ai.dto.AiChatUsageVO;
 import com.flower.mall.module.ai.dto.AiConversationDetailVO;
 import com.flower.mall.module.ai.dto.AiConversationMessageVO;
 import com.flower.mall.module.ai.dto.AiConversationVO;
+import com.flower.mall.module.ai.dto.AiProductDraftVO;
 import com.flower.mall.module.ai.entity.AiChatConversation;
 import com.flower.mall.module.ai.entity.AiChatMessageEntity;
 import com.flower.mall.module.ai.mapper.AiChatConversationMapper;
@@ -43,6 +44,8 @@ public class AiConversationService {
     private static final String DELETED = "DELETED";
     private static final String DEFAULT_TITLE = "新的对话";
     private static final String COMPLETE = "COMPLETE";
+    public static final String SCENE_FLORIST = "FLORIST";
+    public static final String SCENE_MERCHANT = "MERCHANT";
 
     private final AiChatConversationMapper conversationMapper;
     private final AiChatMessageMapper messageMapper;
@@ -57,7 +60,12 @@ public class AiConversationService {
     }
 
     public List<AiConversationVO> list(Long userId, String sessionKey) {
+        return list(userId, sessionKey, SCENE_FLORIST);
+    }
+
+    public List<AiConversationVO> list(Long userId, String sessionKey, String scene) {
         LambdaQueryWrapper<AiChatConversation> wrapper = new LambdaQueryWrapper<AiChatConversation>()
+                .eq(AiChatConversation::getScene, normalizeScene(scene))
                 .eq(AiChatConversation::getStatus, ACTIVE)
                 .orderByDesc(AiChatConversation::getPinned)
                 .orderByDesc(AiChatConversation::getUpdatedAt)
@@ -74,9 +82,15 @@ public class AiConversationService {
 
     @Transactional
     public AiConversationVO create(Long userId, String sessionKey) {
+        return create(userId, sessionKey, SCENE_FLORIST);
+    }
+
+    @Transactional
+    public AiConversationVO create(Long userId, String sessionKey, String scene) {
         AiChatConversation conversation = new AiChatConversation();
         conversation.setUserId(userId);
         conversation.setSessionKey(userId == null ? requireSessionKey(sessionKey) : null);
+        conversation.setScene(normalizeScene(scene));
         conversation.setTitle(DEFAULT_TITLE);
         conversation.setPinned(false);
         conversation.setStatus(ACTIVE);
@@ -87,14 +101,23 @@ public class AiConversationService {
     }
 
     public Long resolveForChat(Long conversationId, Long userId, String sessionKey) {
+        return resolveForChat(conversationId, userId, sessionKey, SCENE_FLORIST);
+    }
+
+    public Long resolveForChat(Long conversationId, Long userId, String sessionKey, String scene) {
         if (conversationId != null) {
-            return owned(conversationId, userId, sessionKey).getId();
+            return owned(conversationId, userId, sessionKey, scene).getId();
         }
-        return create(userId, sessionKey).getId();
+        return create(userId, sessionKey, scene).getId();
     }
 
     public AiConversationDetailVO detail(Long conversationId, Long userId, String sessionKey, boolean admin) {
-        AiChatConversation conversation = owned(conversationId, userId, sessionKey);
+        return detail(conversationId, userId, sessionKey, admin, SCENE_FLORIST);
+    }
+
+    public AiConversationDetailVO detail(Long conversationId, Long userId, String sessionKey,
+                                         boolean admin, String scene) {
+        AiChatConversation conversation = owned(conversationId, userId, sessionKey, scene);
         List<AiChatMessageEntity> rows = messageMapper.selectList(
                 new LambdaQueryWrapper<AiChatMessageEntity>()
                         .eq(AiChatMessageEntity::getConversationId, conversationId)
@@ -110,7 +133,13 @@ public class AiConversationService {
 
     @Transactional
     public AiConversationVO rename(Long conversationId, Long userId, String sessionKey, String title) {
-        AiChatConversation conversation = owned(conversationId, userId, sessionKey);
+        return rename(conversationId, userId, sessionKey, title, SCENE_FLORIST);
+    }
+
+    @Transactional
+    public AiConversationVO rename(Long conversationId, Long userId, String sessionKey,
+                                   String title, String scene) {
+        AiChatConversation conversation = owned(conversationId, userId, sessionKey, scene);
         String normalized = title == null ? "" : title.trim();
         if (normalized.isEmpty()) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "对话标题不能为空");
@@ -122,16 +151,26 @@ public class AiConversationService {
 
     @Transactional
     public void delete(Long conversationId, Long userId, String sessionKey) {
-        AiChatConversation conversation = owned(conversationId, userId, sessionKey);
+        delete(conversationId, userId, sessionKey, SCENE_FLORIST);
+    }
+
+    @Transactional
+    public void delete(Long conversationId, Long userId, String sessionKey, String scene) {
+        AiChatConversation conversation = owned(conversationId, userId, sessionKey, scene);
         conversation.setStatus(DELETED);
         conversationMapper.updateById(conversation);
     }
 
     @Transactional
     public int batchDelete(List<Long> ids, Long userId, String sessionKey) {
+        return batchDelete(ids, userId, sessionKey, SCENE_FLORIST);
+    }
+
+    @Transactional
+    public int batchDelete(List<Long> ids, Long userId, String sessionKey, String scene) {
         int removed = 0;
         for (Long id : ids) {
-            AiChatConversation conversation = owned(id, userId, sessionKey);
+            AiChatConversation conversation = owned(id, userId, sessionKey, scene);
             conversation.setStatus(DELETED);
             conversationMapper.updateById(conversation);
             removed++;
@@ -141,10 +180,15 @@ public class AiConversationService {
 
     @Transactional
     public int batchPin(List<Long> ids, Long userId, String sessionKey, boolean pinned) {
+        return batchPin(ids, userId, sessionKey, pinned, SCENE_FLORIST);
+    }
+
+    @Transactional
+    public int batchPin(List<Long> ids, Long userId, String sessionKey, boolean pinned, String scene) {
         int changed = 0;
         LocalDateTime now = LocalDateTime.now();
         for (Long id : ids) {
-            owned(id, userId, sessionKey);
+            owned(id, userId, sessionKey, scene);
             conversationMapper.update(null, new LambdaUpdateWrapper<AiChatConversation>()
                     .eq(AiChatConversation::getId, id)
                     .set(AiChatConversation::getPinned, pinned)
@@ -185,24 +229,34 @@ public class AiConversationService {
 
     @Transactional
     public void saveUserMessage(Long conversationId, String content) {
-        saveMessage(conversationId, "user", content, null, null, null, null, null,
+        saveMessage(conversationId, "user", content, null, null, null, null, null, null,
                 false, COMPLETE);
     }
 
     @Transactional
-    public void saveAssistantMessage(Long conversationId, String content, String productsJson,
+    public Long saveAssistantMessage(Long conversationId, String content, String productsJson,
                                      String citationsJson, String suggestedQuestionsJson,
                                      String usageJson, String model,
                                      boolean degraded, String status) {
-        saveMessage(conversationId, "assistant", content, productsJson, citationsJson,
-                suggestedQuestionsJson, usageJson, model, degraded, status);
+        return saveAssistantMessage(conversationId, content, productsJson, citationsJson,
+                suggestedQuestionsJson, usageJson, model, null, degraded, status);
     }
 
-    private void saveMessage(Long conversationId, String role, String content,
+    @Transactional
+    public Long saveAssistantMessage(Long conversationId, String content, String productsJson,
+                                     String citationsJson, String suggestedQuestionsJson,
+                                     String usageJson, String model, String productDraftJson,
+                                     boolean degraded, String status) {
+        return saveMessage(conversationId, "assistant", content, productsJson, citationsJson,
+                suggestedQuestionsJson, usageJson, model, productDraftJson, degraded, status);
+    }
+
+    private Long saveMessage(Long conversationId, String role, String content,
                              String productsJson, String citationsJson, String suggestedQuestionsJson,
-                             String usageJson, String model, boolean degraded, String status) {
+                             String usageJson, String model, String productDraftJson,
+                             boolean degraded, String status) {
         if (content == null || content.isBlank()) {
-            return;
+            return null;
         }
         AiChatMessageEntity message = new AiChatMessageEntity();
         message.setConversationId(conversationId);
@@ -211,6 +265,7 @@ public class AiConversationService {
         message.setProductsJson(productsJson);
         message.setCitationsJson(citationsJson);
         message.setSuggestedQuestions(suggestedQuestionsJson);
+        message.setProductDraftJson(productDraftJson);
         message.setUsageJson(usageJson);
         message.setModel(model);
         message.setDegraded(degraded);
@@ -225,6 +280,34 @@ public class AiConversationService {
             conversation.setUpdatedAt(now);
             conversationMapper.updateById(conversation);
         }
+        return message.getId();
+    }
+
+    public AiChatMessageEntity latestDraft(Long conversationId) {
+        return messageMapper.selectOne(new LambdaQueryWrapper<AiChatMessageEntity>()
+                .eq(AiChatMessageEntity::getConversationId, conversationId)
+                .eq(AiChatMessageEntity::getRole, "assistant")
+                .isNotNull(AiChatMessageEntity::getProductDraftJson)
+                .orderByDesc(AiChatMessageEntity::getId)
+                .last("LIMIT 1"));
+    }
+
+    public AiChatMessageEntity lockMessage(Long messageId) {
+        return messageMapper.selectOne(new LambdaQueryWrapper<AiChatMessageEntity>()
+                .eq(AiChatMessageEntity::getId, messageId)
+                .last("FOR UPDATE"));
+    }
+
+    public AiChatConversation requireOwned(Long conversationId, Long userId, String sessionKey, String scene) {
+        return owned(conversationId, userId, sessionKey, scene);
+    }
+
+    @Transactional
+    public void updateProductDraft(Long messageId, String productDraftJson) {
+        AiChatMessageEntity message = new AiChatMessageEntity();
+        message.setId(messageId);
+        message.setProductDraftJson(productDraftJson);
+        messageMapper.updateById(message);
     }
 
     public void scheduleTitle(Long conversationId) {
@@ -288,9 +371,12 @@ public class AiConversationService {
         conversationMapper.updateById(latest);
     }
 
-    private AiChatConversation owned(Long conversationId, Long userId, String sessionKey) {
+    private AiChatConversation owned(Long conversationId, Long userId, String sessionKey, String scene) {
         AiChatConversation conversation = conversationMapper.selectById(conversationId);
         if (conversation == null || !ACTIVE.equals(conversation.getStatus())) {
+            throw BusinessException.of(ErrorCode.NOT_FOUND, "对话不存在");
+        }
+        if (!normalizeScene(scene).equals(normalizeScene(conversation.getScene()))) {
             throw BusinessException.of(ErrorCode.NOT_FOUND, "对话不存在");
         }
         boolean owner = userId != null
@@ -316,6 +402,7 @@ public class AiConversationService {
                 .suggestedQuestions(parseList(row.getSuggestedQuestions(),
                         new TypeReference<List<String>>() {
                         }))
+                .productDraft(parseProductDraft(row.getProductDraftJson()))
                 .usage(admin ? parseUsage(row.getUsageJson()) : null)
                 .model(admin ? row.getModel() : null)
                 .degraded(Boolean.TRUE.equals(row.getDegraded()))
@@ -350,6 +437,21 @@ public class AiConversationService {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    public AiProductDraftVO parseProductDraft(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, AiProductDraftVO.class);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static String normalizeScene(String scene) {
+        return SCENE_MERCHANT.equalsIgnoreCase(scene) ? SCENE_MERCHANT : SCENE_FLORIST;
     }
 
     private static boolean isDefaultTitle(String title) {

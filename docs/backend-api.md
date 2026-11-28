@@ -331,7 +331,6 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/reviews/products/{productId}` | 公开 | `ApiResponse<PageResult<ReviewVO>>` |
 | GET | `/api/reviews/my` | 登录 | `ApiResponse<PageResult<ReviewVO>>` |
 | GET | `/api/recommendations` | 公开（可选登录） | `ApiResponse<RecommendationResponse>` |
-| POST | `/api/recommendation-events` | 公开（可选登录） | `ApiResponse<{ accepted: number }>` |
 | POST | `/api/ai/chat` | 公开（可选登录） | `text/event-stream` |
 | GET | `/api/ai/conversations` | 公开（可选登录） | `ApiResponse<AiConversationVO[]>` |
 | POST | `/api/ai/conversations` | 公开（可选登录） | `ApiResponse<AiConversationVO>` |
@@ -396,12 +395,6 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/recommendations/logs` | 管理员 | `ApiResponse<PageResult<RecommendationLogVO>>` |
 | GET | `/api/admin/recommendations/evaluation` | 管理员 | `ApiResponse<RecommendationEvaluationVO>` |
 | GET | `/api/admin/recommendations/stats` | 管理员 | `ApiResponse<RecommendationStatsVO>` |
-| GET | `/api/admin/recommendations/effects` | 管理员 | `ApiResponse<RecommendationEffectVO>` |
-| GET | `/api/admin/recommendations/experiments` | 管理员 | `ApiResponse<RecommendationExperimentVO[]>` |
-| POST | `/api/admin/recommendations/experiments` | 管理员 | `ApiResponse<RecommendationExperimentVO>` |
-| PUT | `/api/admin/recommendations/experiments/{id}/status` | 管理员 | `ApiResponse<RecommendationExperimentVO>` |
-| POST | `/api/admin/ai/product-copy` | 管理员 | `ApiResponse<AiProductCopyVO>` |
-| POST | `/api/admin/ai/product-copy/apply` | 管理员 | `ApiResponse<ProductVO>` |
 | POST | `/api/admin/ai/care-guide` | 管理员 | `ApiResponse<AiCareGuideVO>` |
 | POST | `/api/admin/ai/recommendation-advice` | 管理员 | `ApiResponse<AiWeightAdviceVO>` |
 | POST | `/api/admin/ai/recommendation-advice/apply` | 管理员 | `ApiResponse<RecommendationSceneWeightVO[]>` |
@@ -870,7 +863,7 @@ export interface StoreProfileVO {
 
 `BusinessHourVO.openTime` / `closeTime` 为 `HH:mm`。`StoreProfileVO.businessPhone` 未配置时返回默认值 `400-820-1024`。商品 `giftAccessories` 为 `null` 时前端展示默认配件，空字符串时展示“无”。
 
-结算页按营业时间生成可选送达时刻，至少提前 1 小时、最多预约 6 天内；后端 `BusinessHourService` 使用相同窗口校验。商品 `careGuide` 为空时前端使用默认养护指南；纯文本按空行分章节，每段第一行作为小标题。
+结算页按营业时间生成可选送达时刻，至少提前 1 小时、最多预约 6 天内；后端 `BusinessHourService` 使用相同窗口校验。商品 `careGuide` 为空时前端使用默认养护指南；纯文本按空行分章节，每段第一行作为小标题；标题为「常见小状况」的章节会渲染为右侧提示卡，正文每行一条「问题：处理方法」。
 
 ## 6. 购物车
 
@@ -1126,18 +1119,13 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 只推荐 `ON_SALE` 商品。
 - 推荐结果会写入推荐日志；匿名请求也会记录，但 `userId` 为空。
 - 当前没有单独的“推荐结果为空”错误，商品为空时仍返回 200，`items` 为 `[]`。
-- `requestId` 是本次推荐请求 ID，前端上报曝光/点击/加购事件时必须原样带回。
-- `strategy` 为本次实际召回策略：`CONTENT_TFIDF_MULTI_FACTOR` 或实验命中的 `VECTOR_HYBRID`；`experimentId`、`variant` 仅在命中实验时返回。
-- 每个 `items[]` 同时带 `position`（从 1 开始）、`strategy`、`experimentId`、`variant`，可直接用于推荐事件归因。
+- `strategy` 固定为 `CONTENT_TFIDF_MULTI_FACTOR`，表示基于内容 TF-IDF 与多因子融合的推荐策略。
 
 响应示例：
 
 ```json
 {
-  "requestId": "rec-9f6c1d2e",
   "strategy": "CONTENT_TFIDF_MULTI_FACTOR",
-  "experimentId": "exp_home_vector",
-  "variant": "TREATMENT",
   "coldStart": true,
   "season": "AUTUMN",
   "seasonLabel": "秋季",
@@ -1155,10 +1143,6 @@ AFTER_SALE --店员拒绝--> COMPLETED
   "items": [
     {
       "productId": 1,
-      "position": 1,
-      "strategy": "CONTENT_TFIDF_MULTI_FACTOR",
-      "experimentId": "exp_home_vector",
-      "variant": "TREATMENT",
       "name": "红玫瑰花束·11枝",
       "imageUrl": "/images/products/rose-11.svg",
       "category": "玫瑰",
@@ -1185,8 +1169,6 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 `items` 字段：
 
-- `position`：结果位置，从 1 开始。
-- `strategy`、`experimentId`、`variant`：该商品对应的策略与实验信息。
 - `score`：综合得分。
 - `contentSimilarity`：内容相似度。
 - `popularityScore`：销量热度。
@@ -1195,60 +1177,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - `reason`：面向用户展示的推荐理由。
 - `matchedTags`：命中的标签。
 
-### 11.2 推荐行为事件
-
-`POST /api/recommendation-events` · 公开（可选登录） · `ApiResponse<{ accepted: number }>`
-
-用于上报推荐曝光、商品浏览、点击、加购事件。后端按 `eventId` 幂等去重，效果统计再按“主体（登录用户或匿名会话）+ 商品”去重计算 CTR/CVR。订单事件由下单流程自动写入，不需要前端重复上报。
-
-请求体：
-
-```json
-{
-  "events": [
-    {
-      "eventId": "evt-8f2c1d",
-      "requestId": "rec-9f6c1d2e",
-      "eventType": "IMPRESSION",
-      "productId": 1,
-      "position": 1,
-      "scene": "home",
-      "strategy": "CONTENT_TFIDF_MULTI_FACTOR",
-      "experimentId": "exp_home_vector",
-      "variant": "TREATMENT",
-      "sessionId": "s-3a7b9c",
-      "occurredAt": "2026-11-21T10:00:00",
-      "metadata": {}
-    }
-  ]
-}
-```
-
-字段：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `events` | array | 是 | 至少 1 条事件；建议客户端每批不超过 50 条 |
-| `eventId` | string | 是 | 客户端生成的幂等 ID，重复上报会被忽略 |
-| `requestId` | string | 条件 | 推荐响应中的 `requestId`；除 `VIEW` 外必填 |
-| `eventType` | string | 是 | `IMPRESSION`、`VIEW`、`CLICK`、`ADD_TO_CART`、`ORDER` |
-| `productId` | number | 是 | 商品 ID |
-| `position` | number | 否 | 推荐位置 |
-| `scene` | string | 否 | 推荐场景 |
-| `strategy` | string | 否 | 推荐策略 |
-| `experimentId` | string | 否 | 实验 ID |
-| `variant` | string | 否 | `CONTROL` 或 `TREATMENT` |
-| `sessionId` | string | 否 | 匿名会话 ID；登录用户可省略 |
-| `occurredAt` | datetime | 否 | 事件发生时间，省略时使用服务端当前时间 |
-| `metadata` | object | 否 | 扩展字段，例如 `dwellMs`、`quantity` |
-
-说明：
-
-- 匿名用户必须提供 `sessionId`；登录用户优先使用 JWT 用户 ID。
-- `VIEW` 和 `CLICK` 会同步更新 `user_product_interaction`，用于后续行为画像与向量召回。
-- 事件上报失败不应阻塞购物流程，前端可静默忽略。
-
-### 11.3 AI 挑花顾问
+### 11.2 AI 挑花顾问
 
 `POST /api/ai/chat` · 公开（可选登录） · `text/event-stream`
 
@@ -1292,9 +1221,9 @@ SSE 事件：
 - `meta`、`products`、`delta`、`suggestions`、`done` 对所有用户返回；非管理员的 `meta` 会移除 `model`，也不接收 `citations`/`usage` 事件。
 - 追问在主回答结束后生成，最多等待 4 秒；超时、AI 不可用或问题被判定为无关时使用本地兜底或直接省略。追问 token 会计入同一条 `usage`。
 - 匿名访问受 IP 限流、每日次数和全局预算限制，超限返回 `429` 或 `AI_RATE_LIMITED`。
-- `GET /api/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, mode, message }`，前端可据此显示入口或维护提示。
+- `GET /api/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, message }`，前端可据此显示入口或维护提示。
 
-### 11.4 AI 快捷提问标签
+### 11.3 AI 快捷提问标签
 
 `GET /api/ai/prompt-tags` · 公开 · `ApiResponse<AiPromptTagBundleVO>`
 
@@ -1305,7 +1234,7 @@ SSE 事件：
 - `category` 支持 `SCENE`/`AUDIENCE`/`NEED`，也兼容中文 `场景/节日`/`关系/人群`/`诉求/痛点`。
 - 该接口不需要登录，不返回管理字段；管理端增删改查见「AI 运营」。
 
-### 11.5 AI 对话会话
+### 11.4 AI 对话会话
 
 所有会话接口均为公开（可选登录），归属校验与聊天一致：登录用户按 JWT 用户 ID，匿名用户按 `X-Session-Id`（缺省使用远端地址哈希）。
 
@@ -1321,7 +1250,7 @@ SSE 事件：
 
 `AiConversationVO`：`{ id, title, pinned, createdAt, updatedAt, lastMessageAt }`。
 
-`AiConversationDetailVO`：`{ conversation, messages }`，`messages` 按时间升序，元素字段为 `{ id, role, content, products, citations, suggestedQuestions, usage, model, degraded, status, createdAt }`。`suggestedQuestions` 为助手消息的追问数组，对所有用户返回；非管理员读取详情时 `citations`、`usage`、`model` 返回 `null`。
+`AiConversationDetailVO`：`{ conversation, messages }`，`messages` 按时间升序，元素字段为 `{ id, role, content, products, citations, suggestedQuestions, usage, model, degraded, status, createdAt, productDraft }`。`suggestedQuestions` 为助手消息的追问数组，对所有用户返回；`productDraft` 仅商家助手消息返回；非管理员读取详情时 `citations`、`usage`、`model` 返回 `null`。
 
 说明：
 
@@ -1521,7 +1450,7 @@ SSE 事件：
 | `imageUrl` | string | 否 | 最长 500 |
 | `description` | string | 否 | 最长 2000 |
 | `giftAccessories` | string | 否 | 最长 200；商品详情和订单快照中的随赠配件 |
-| `careGuide` | string | 否 | 最长 2000；纯文本养护指南，空行分章节，每段第一行为小标题；为空时使用默认指南 |
+| `careGuide` | string | 否 | 最长 2000；纯文本养护指南，空行分章节，每段第一行为小标题；标题为「常见小状况」的章节渲染为右侧提示卡，每行一条「问题：处理方法」；为空时使用默认指南 |
 | `seasonSuitability` | string | 是 | `SPRING/SUMMER/AUTUMN/WINTER/ALL` |
 | `status` | string | 否 | `ON_SALE/OFF_SHELF`；创建时默认 `ON_SALE`，编辑时不传则保持原状态；库存为 0 时强制为 `OFF_SHELF` |
 
@@ -1599,10 +1528,6 @@ SSE 事件：
 | GET | `/api/admin/recommendations/logs` | 管理员 | 分页/筛选 | `ApiResponse<PageResult<RecommendationLogVO>>` |
 | GET | `/api/admin/recommendations/evaluation` | 管理员 | 无 | `ApiResponse<RecommendationEvaluationVO>` |
 | GET | `/api/admin/recommendations/stats` | 管理员 | 无 | `ApiResponse<RecommendationStatsVO>` |
-| GET | `/api/admin/recommendations/effects` | 管理员 | `days` 默认 30 | `ApiResponse<RecommendationEffectVO>` |
-| GET | `/api/admin/recommendations/experiments` | 管理员 | 无 | `ApiResponse<RecommendationExperimentVO[]>` |
-| POST | `/api/admin/recommendations/experiments` | 管理员 | `RecommendationExperimentRequest` | `ApiResponse<RecommendationExperimentVO>` |
-| PUT | `/api/admin/recommendations/experiments/{id}/status` | 管理员 | `{ status }` | `ApiResponse<RecommendationExperimentVO>` |
 
 `RecommendationWeightRequest`
 
@@ -1657,26 +1582,6 @@ SSE 事件：
 | `end` | datetime | 创建时间止 |
 
 推荐日志中的 `weightsJson`、`detailJson` 是 JSON 字符串，前端如果需要结构化展示需要先 `JSON.parse`。`productIds` 是逗号分隔的字符串，例如 `"1,6,8,13"`。
-
-推荐效果 `GET /api/admin/recommendations/effects?days=30` 返回窗口内的曝光、点击、加购、下单与 CTR/CVR，并按场景、实验变体、日期分组。统计口径按“主体（登录用户或匿名会话）+ `productId`”去重，同一主体对同一商品的多次同类事件只计一次；`days` 限制在 1-90。
-
-推荐实验：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | string | 是 | 实验 ID，保存时存在则更新，不存在则创建 |
-| `name` | string | 是 | 实验名称 |
-| `scene` | string | 否 | 生效场景，默认 `home` |
-| `mode` | string | 否 | `AB` 或 `SHADOW`，默认 `AB` |
-| `trafficPercent` | number | 否 | 实验流量百分比 0-100，默认 10 |
-| `status` | string | 否 | `PAUSED`、`RUNNING`、`STOPPED`，默认 `PAUSED` |
-| `primaryMetric` | string | 否 | 主指标，默认 `CTR` |
-| `configJson` | string | 否 | 扩展配置 JSON 字符串 |
-
-- `AB` 模式按 `trafficPercent` 将流量分到 `CONTROL`（TF-IDF）或 `TREATMENT`（向量混合召回）。
-- `SHADOW` 模式始终返回 `CONTROL`，只记录实验信息，不影响线上排序。
-- 启动实验会把 `startAt` 设为当前时间；停止实验会写入 `endAt`。
-- 实验命中后，推荐响应会带 `experimentId` 和 `variant`，推荐事件应一并上报，才能按变体统计效果。
 
 推荐评估固定包含 5 类画像：
 
@@ -1785,9 +1690,16 @@ SSE 事件：
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/admin/ai/product-copy` | 管理员 | `AiProductCopyRequest` | `ApiResponse<AiProductCopyVO>` |
-| POST | `/api/admin/ai/product-copy/apply` | 管理员 | `AiProductCopyApplyRequest` | `ApiResponse<ProductVO>` |
 | POST | `/api/admin/ai/care-guide` | 管理员 | `AiCareGuideRequest` | `ApiResponse<AiCareGuideVO>` |
+| POST | `/api/admin/ai/merchant/chat` | 管理员 | `AiMerchantChatRequest` | SSE |
+| GET | `/api/admin/ai/merchant/conversations` | 管理员 | 无 | `ApiResponse<AiConversationVO[]>` |
+| POST | `/api/admin/ai/merchant/conversations` | 管理员 | 无 | `ApiResponse<AiConversationVO>` |
+| GET | `/api/admin/ai/merchant/conversations/{id}` | 管理员 | 无 | `ApiResponse<AiConversationDetailVO>` |
+| PUT | `/api/admin/ai/merchant/conversations/{id}` | 管理员 | `{ "title": "..." }` | `ApiResponse<AiConversationVO>` |
+| DELETE | `/api/admin/ai/merchant/conversations/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
+| POST | `/api/admin/ai/merchant/conversations/batch-delete` | 管理员 | `{ "ids": [1, 2] }` | `ApiResponse<{ "count": 2 }>` |
+| POST | `/api/admin/ai/merchant/conversations/batch-pin` | 管理员 | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
+| POST | `/api/admin/ai/merchant/messages/{messageId}/confirm-product` | 管理员 | `ProductSaveRequest` | `ApiResponse<ProductVO>` |
 | POST | `/api/admin/ai/recommendation-advice` | 管理员 | `AiWeightAdviceRequest` | `ApiResponse<AiWeightAdviceVO>` |
 | POST | `/api/admin/ai/recommendation-advice/apply` | 管理员 | `AiWeightAdviceApplyRequest` | `ApiResponse<RecommendationSceneWeightVO[]>` |
 | GET | `/api/admin/ai/metrics` | 管理员 | `days` 默认 30 | `ApiResponse<AiMetricsVO>` |
@@ -1805,36 +1717,11 @@ SSE 事件：
 | POST | `/api/admin/ai/prompt-tags/bulk` | 管理员 | `AiPromptTagBulkRequest` | `ApiResponse<AiPromptTagVO[]>` |
 | POST | `/api/admin/ai/prompt-tags/generate` | 管理员 | `AiPromptTagGenerateRequest` | `ApiResponse<AiPromptTagGenerateVO>` |
 
-`AiProductCopyRequest`：`{ productId?, name?, category?, grade?, origin?, flowerMeaning?, occasionTags?, festivalTags?, description?, price?, tone?, length? }`。`productId` 与 `name` 至少提供一个：传 `productId` 时读取已有商品字段并允许用请求字段覆盖；不传 `productId` 时仅按请求字段生成新品文案。`tone` 默认 `温暖`，`length` 取 `short`/`medium`/`long`，默认 `medium`。
-
 `AiCareGuideRequest`：`{ productId?, name?, category?, description?, flowerMeaning?, currentCareGuide? }`；`productId` 与 `name` 至少提供一个。`AiCareGuideVO` 返回 `{ careGuide, degraded, fallbackReason }`，只生成草稿，不会自动保存到商品；AI 不可用时返回模板指南并标记 `degraded=true`。
 
-`AiProductCopyApplyRequest`：
+`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`，`draft` 为 `MerchantProductDraft` 草稿，`done` 后消息已持久化。商家会话与花艺师会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST`），商家会话只在管理端接口可见。
 
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `productId` | number | 是 | 要回写的商品 |
-| `title` | string | 否 | 最长 100，应用后覆盖商品名称 |
-| `description` | string | 否 | 最长 2000 |
-| `tags` | string[] | 否 | 写入 `product.ai_tags`，逗号分隔 |
-| `sellingPoints` | string[] | 否 | 写入 `product.ai_selling_points`，逗号分隔 |
-| `applyTitle` | boolean | 否 | 默认 `true` |
-| `applyDescription` | boolean | 否 | 默认 `true` |
-| `applyTags` | boolean | 否 | 默认 `true` |
-| `applySellingPoints` | boolean | 否 | 默认 `true` |
-
-应用接口按开关与内容是否为空选择性回写，未勾选或内容为空时不修改对应字段；全部字段未变更时直接返回现有商品。成功回写会清理商品详情/热销缓存并记录操作日志。
-
-`AiProductCopyVO`：
-
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `title` | string | 商品标题 |
-| `description` | string | 商品描述 |
-| `tags` | string[] | 推荐标签 |
-| `sellingPoints` | string[] | 卖点 |
-| `degraded` | boolean | 是否使用本地模板降级 |
-| `fallbackReason` | string | 降级原因，成功时省略 |
+`MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`。`draftStatus` 为 `DRAFT`/`CREATED`；`CREATED` 表示该草稿已通过确认接口创建商品，重复确认返回 `409`。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。
 
 `AiWeightAdviceRequest`：`{ scene: string, days?: number }`。
 
@@ -1929,9 +1816,8 @@ SSE 事件：
 2. `GET /api/products` 查询商品，或 `GET /api/products/hot` 获取热销。
 3. `GET /api/products/{id}` 查看详情。
 4. `GET /api/recommendations?scene=home` 获取首页推荐，商品详情用 `scene=product&productId={id}` 获取相似商品；不登录时 `coldStart=true`。
-5. 保存推荐响应中的 `requestId` 与每个商品的 `position`/`strategy`/`experimentId`/`variant`，在曝光、点击、加购时调用 `POST /api/recommendation-events` 上报。
-6. 可选：调用 `POST /api/ai/chat` 使用 AI 挑花顾问；前端按 SSE 事件增量渲染 `delta`，并展示 `products`/`citations`。
-7. `GET /api/reviews/products/{productId}` 查看公开评价。
+5. 可选：调用 `POST /api/ai/chat` 使用 AI 挑花顾问；前端按 SSE 事件增量渲染 `delta`，并展示 `products`/`citations`。
+6. `GET /api/reviews/products/{productId}` 查看公开评价。
 
 ### 14.2 登录与个人中心
 
@@ -2476,10 +2362,6 @@ export interface RecommendationSceneWeightVO extends RecommendationWeightRequest
 
 export interface RecommendationItemVO {
   productId: number;
-  position: number;
-  strategy: string;
-  experimentId?: string;
-  variant?: string;
   name: string;
   imageUrl?: string;
   category: string;
@@ -2502,10 +2384,7 @@ export interface RecommendationItemVO {
 }
 
 export interface RecommendationResponse {
-  requestId: string;
   strategy: string;
-  experimentId?: string;
-  variant?: string;
   coldStart: boolean;
   season: SeasonSuitability;
   seasonLabel: string;
@@ -2521,15 +2400,10 @@ export interface RecommendationResponse {
 
 export interface RecommendationLogVO {
   id: number;
-  requestId?: string;
   userId?: number;
   userNickname?: string;
   scene: string;
   sceneLabel: string;
-  strategy?: string;
-  experimentId?: string;
-  variant?: string;
-  mode?: RecommendationMode;
   festival?: string;
   season: SeasonSuitability;
   seasonLabel: string;
@@ -2612,109 +2486,16 @@ export interface TopProductVO {
 }
 ```
 
-### 15.8 AI 与推荐实验
+### 15.8 AI
 
 ```ts
-export type RecommendationEventType = 'IMPRESSION' | 'VIEW' | 'CLICK' | 'ADD_TO_CART' | 'ORDER';
-
-export interface RecommendationEvent {
-  eventId: string;
-  requestId?: string;
-  eventType: RecommendationEventType;
-  productId?: number;
-  position?: number;
-  scene?: RecommendationScene;
-  strategy?: string;
-  experimentId?: string;
-  variant?: 'CONTROL' | 'TREATMENT';
-  sessionId?: string;
-  occurredAt?: string;
-  metadata?: Record<string, unknown>;
-}
-
-export interface RecommendationEventBatchRequest {
-  events: RecommendationEvent[];
-}
-
-export interface RecommendationExperimentRequest {
-  id: string;
-  name: string;
-  scene?: RecommendationScene;
-  mode?: 'AB' | 'SHADOW';
-  trafficPercent?: number;
-  status?: 'PAUSED' | 'RUNNING' | 'STOPPED';
-  primaryMetric?: string;
-  configJson?: string;
-}
-
-export interface RecommendationExperimentVO extends RecommendationExperimentRequest {
-  startAt?: string;
-  endAt?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface RecommendationEffectVO {
-  startDate: string;
-  endDate: string;
-  impressions: number;
-  clicks: number;
-  addToCarts: number;
-  orders: number;
-  ctr: number;
-  cvr: number;
-  addToCartRate: number;
-  orderRate: number;
-  byScene: Record<string, {
-    impressions: number;
-    clicks: number;
-    addToCarts: number;
-    orders: number;
-    ctr: number;
-    cvr: number;
-  }>;
-  byVariant: Array<{
-    experimentId?: string;
-    variant: string;
-    impressions: number;
-    clicks: number;
-    orders: number;
-    ctr: number;
-    cvr: number;
-  }>;
-  daily: Array<{
-    date: string;
-    impressions: number;
-    clicks: number;
-    orders: number;
-    ctr: number;
-    cvr: number;
-  }>;
-}
-
 export interface AiStatusVO {
   enabled: boolean;
   available: boolean;
   chatEnabled: boolean;
   merchantEnabled: boolean;
   anonymousAllowed: boolean;
-  mode: string;
   message?: string;
-}
-
-export interface AiProductCopyRequest {
-  productId: number;
-  tone?: string;
-  length?: 'short' | 'medium' | 'long';
-}
-
-export interface AiProductCopyVO {
-  title: string;
-  description: string;
-  tags: string[];
-  sellingPoints: string[];
-  degraded: boolean;
-  fallbackReason?: string;
 }
 
 export interface AiWeightAdviceRequest {

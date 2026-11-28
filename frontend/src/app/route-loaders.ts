@@ -59,6 +59,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-catalog-page").then((module) => ({
       default: module.AdminCatalogPage,
     })),
+  adminStyleGallery: () =>
+    import("@/pages/admin/admin-style-gallery-page").then((module) => ({
+      default: module.AdminStyleGalleryPage,
+    })),
   adminTags: () =>
     import("@/pages/admin/admin-tags-page").then((module) => ({
       default: module.AdminTagsPage,
@@ -112,6 +116,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin": routeLoaders.adminDashboard,
   "/admin/products": routeLoaders.adminProducts,
   "/admin/catalog": routeLoaders.adminCatalog,
+  "/admin/style-gallery": routeLoaders.adminStyleGallery,
   "/admin/tags": routeLoaders.adminTags,
   "/admin/metrics": routeLoaders.adminMetrics,
   "/admin/users": routeLoaders.adminUsers,

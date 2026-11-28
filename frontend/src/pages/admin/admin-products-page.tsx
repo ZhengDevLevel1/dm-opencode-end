@@ -110,8 +110,10 @@ const DEFAULT_CARE_GUIDE = `01 45° 斜剪根
 04 避开风口
 远离空调直吹、暖气与成熟水果（乙烯会催谢）。夜间可移至阴凉处，玫瑰会缓慢恢复挺立。
 
-05 常见小状况
-花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。`;
+常见小状况
+花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。
+外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。
+水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。`;
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "请输入商品名称").max(100, "商品名称最多 100 个字符"),
@@ -1394,7 +1396,7 @@ function ProductEditorDialog({
             <div>
               <Label htmlFor="product-care-guide">养护指南</Label>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                展示在商品详情「养护指南」标签；空行分隔章节，第一行作为小标题。留空时使用默认养护指南。
+                展示在商品详情「养护指南」标签；空行分隔章节，第一行作为小标题。标题为「常见小状况」的章节会显示为右侧提示卡，每行一条。留空时使用默认养护指南。
               </p>
             </div>
             <Button
@@ -1432,7 +1434,7 @@ function ProductEditorDialog({
               <FieldError message={errors.careGuide?.message} />
             </div>
 
-            <div className="flex min-h-[220px] flex-col rounded-xl border border-dashed border-border/70 bg-card/70 p-3">
+            <div className="flex max-h-[300px] min-h-[220px] flex-col rounded-xl border border-dashed border-border/70 bg-card/70 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -1446,7 +1448,7 @@ function ProductEditorDialog({
               </div>
               {aiCareGuide ? (
                 <>
-                  <div className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg bg-muted/30 px-3 py-2">
+                  <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg bg-muted/30 px-3 py-2 pr-1">
                     <p className="whitespace-pre-wrap text-xs leading-6 text-foreground/85">
                       {aiCareGuide.careGuide}
                     </p>

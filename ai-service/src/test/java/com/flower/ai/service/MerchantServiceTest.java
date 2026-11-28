@@ -50,20 +50,6 @@ class MerchantServiceTest {
                 .isCloseTo(1.0, within(1e-9));
     }
 
-    @Test
-    void productCopyFallsBackToTemplateWhenAiIsUnavailable() {
-        DeepSeekClient client = mock(DeepSeekClient.class);
-        when(client.available()).thenReturn(false);
-        MerchantService service = new MerchantService(client, objectMapper);
-
-        Map<String, Object> result = service.productCopy(new MerchantService.ProductCopyRequest(
-                Map.of("name", "测试花束", "category", "玫瑰"), "温暖", "medium"));
-
-        assertThat(result.get("degraded")).isEqualTo(true);
-        assertThat(result.get("title")).isEqualTo("测试花束");
-        assertThat((Iterable<?>) result.get("tags")).isNotEmpty();
-    }
-
     @SuppressWarnings("unchecked")
     private Map<String, Double> weights(Map<String, Object> result) {
         return (Map<String, Double>) result.get("suggestedWeights");

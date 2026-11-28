@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,54 +24,6 @@ public class MerchantService {
     public MerchantService(DeepSeekClient deepSeekClient, ObjectMapper objectMapper) {
         this.deepSeekClient = deepSeekClient;
         this.objectMapper = objectMapper;
-    }
-
-    public Map<String, Object> productCopy(ProductCopyRequest request) {
-        Map<String, Object> product = request.product() == null ? Map.of() : request.product();
-        String name = text(product.get("name"), "花礼");
-        String category = text(product.get("category"), "鲜花");
-        String meaning = text(product.get("flowerMeaning"), "");
-        String grade = text(product.get("grade"), "未标注");
-        String origin = text(product.get("origin"), "未标注");
-        try {
-            if (!deepSeekClient.available()) {
-                return fallbackCopy(product, name, category, meaning, "DeepSeek API Key 未配置");
-            }
-            String prompt = "你是花店资深文案与商品运营。请根据商品信息生成中文文案，严格输出 JSON："
-                    + "{\"title\":\"\",\"description\":\"\",\"tags\":[\"\"],\"sellingPoints\":[\"\"]}。"
-                    + "语气：" + text(request.tone(), "温暖")
-                    + "；篇幅：" + text(request.length(), "medium")
-                    + "。标题不超过 20 字，描述 60-120 字，标签 3-5 个，卖点 3 条，整体 JSON 不超过 600 字。"
-                    + "花材等级：" + grade + "；产地：" + origin
-                    + "。标签要适合商品搜索与推荐，例如花材、场景、人群、送礼卖点；"
-                    + "卖点要具体、可感知，不要编造不存在的花材、产地或功效。\n商品信息："
-                    + objectMapper.writeValueAsString(product);
-            DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
-                    Map.of("role", "system", "content", "你只输出合法 JSON，不要 markdown。"),
-                    Map.of("role", "user", "content", prompt)), 0.6, 2000);
-            JsonNode node = parseJson(completion.content());
-            if (node == null) {
-                completion = deepSeekClient.complete(List.of(
-                        Map.of("role", "system", "content", "你只输出合法 JSON，不要 markdown。"),
-                        Map.of("role", "user", "content", prompt)), 0.3, 2000);
-                node = parseJson(completion.content());
-            }
-            if (node == null) {
-                return fallbackCopy(product, name, category, meaning, "AI 返回内容无法解析");
-            }
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put("title", node.path("title").asText(name));
-            result.put("description", node.path("description").asText(""));
-            result.put("tags", textList(node.path("tags")));
-            result.put("sellingPoints", textList(node.path("sellingPoints")));
-            result.put("degraded", false);
-            result.put("fallbackReason", null);
-            applyUsage(result, completion);
-            return result;
-        } catch (Exception ex) {
-            log.warn("Product copy generation failed: {}", ex.getMessage());
-            return fallbackCopy(product, name, category, meaning, "AI 服务暂不可用，已使用模板文案");
-        }
     }
 
     public Map<String, Object> recommendationAdvice(AdviceRequest request) {
@@ -111,29 +62,6 @@ public class MerchantService {
         }
     }
 
-    private Map<String, Object> fallbackCopy(Map<String, Object> product, String name,
-                                             String category, String meaning, String reason) {
-        String description = "「" + name + "」精选" + category + "花材，"
-                + (meaning.isBlank() ? "层次柔和，适合日常与节日送花。" : meaning + "。")
-                + "由花艺师手工搭配，适合表达心意与仪式感。";
-        List<String> tags = new ArrayList<>();
-        if (!category.isBlank()) {
-            tags.add(category);
-        }
-        tags.add("花艺师手作");
-        tags.add("当日新鲜");
-        List<String> sellingPoints = List.of("新鲜花材", "手工搭配", "适合送礼");
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("title", name);
-        result.put("description", description);
-        result.put("tags", tags);
-        result.put("sellingPoints", sellingPoints);
-        result.put("degraded", true);
-        result.put("fallbackReason", reason);
-        applyFallbackUsage(result);
-        return result;
-    }
-
     private Map<String, Object> fallbackAdvice(Map<String, Double> current, String reason) {
         Map<String, Double> candidate = new LinkedHashMap<>(current);
         candidate.put("content", current.getOrDefault("content", 0.4) + 0.03);
@@ -154,12 +82,10 @@ public class MerchantService {
     private static void applyUsage(Map<String, Object> result, DeepSeekClient.Completion completion) {
         int promptTokens = completion.promptTokens();
         int completionTokens = completion.completionTokens();
-        int totalTokens = promptTokens + completionTokens;
-        double cost = promptTokens / 1000.0 * 0.001 + completionTokens / 1000.0 * 0.002;
         result.put("promptTokens", promptTokens);
         result.put("completionTokens", completionTokens);
-        result.put("totalTokens", totalTokens);
-        result.put("estimatedCost", BigDecimal.valueOf(cost).setScale(6, RoundingMode.HALF_UP));
+        result.put("totalTokens", promptTokens + completionTokens);
+        result.put("estimatedCost", completion.estimatedCost());
         result.put("model", completion.model());
     }
 
@@ -289,9 +215,6 @@ public class MerchantService {
         weights.put("festival", 0.2);
         weights.put("rating", 0.1);
         return weights;
-    }
-
-    public record ProductCopyRequest(Map<String, Object> product, String tone, String length) {
     }
 
     public record AdviceRequest(String scene, String sceneLabel, Map<String, Double> weights, Integer days) {

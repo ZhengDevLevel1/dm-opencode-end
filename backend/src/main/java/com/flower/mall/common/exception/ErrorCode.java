@@ -65,9 +65,7 @@ public enum ErrorCode {
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),
     AI_BUDGET_EXCEEDED(10003, 429, "AI 今日预算已用完"),
     AI_INVALID_RESPONSE(10004, 502, "AI 服务返回异常"),
-    AI_DISABLED(10005, 503, "AI 服务未启用"),
-    RECOMMENDATION_EVENT_INVALID(10006, 400, "推荐事件参数不合法"),
-    EXPERIMENT_NOT_FOUND(10007, 404, "推荐实验不存在");
+    AI_DISABLED(10005, 503, "AI 服务未启用");
 
     private final int code;
     private final int status;

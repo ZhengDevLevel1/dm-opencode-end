@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -63,10 +62,7 @@ public class PromptTagService {
             result.put("promptTokens", completion.promptTokens());
             result.put("completionTokens", completion.completionTokens());
             result.put("totalTokens", completion.promptTokens() + completion.completionTokens());
-            result.put("estimatedCost", BigDecimal.valueOf(
-                            completion.promptTokens() / 1000.0 * 0.001
-                                    + completion.completionTokens() / 1000.0 * 0.002)
-                    .setScale(6, RoundingMode.HALF_UP));
+            result.put("estimatedCost", completion.estimatedCost());
             result.put("model", completion.model());
             return result;
         } catch (Exception ex) {

@@ -676,10 +676,6 @@
   pointer-events: none;
 }
 
-* {
-  border-color: var(--border);
-}
-
 html {
   font-size: calc(14px * var(--ui-scale) * var(--font-scale, 1));
   -webkit-text-size-adjust: 100%;
@@ -711,6 +707,10 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @layer base {
+  * {
+    border-color: var(--border);
+  }
+
   button, input, textarea, select {
     font: inherit;
     color: inherit;

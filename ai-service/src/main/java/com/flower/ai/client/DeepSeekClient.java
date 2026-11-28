@@ -2,6 +2,7 @@ package com.flower.ai.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.flower.ai.config.AiServiceProperties;
+import com.flower.ai.service.TokenCostCalculator;
 import com.flower.ai.support.AiServiceException;
 import com.flower.ai.support.HttpJsonClient;
 import org.springframework.stereotype.Component;
@@ -9,10 +10,10 @@ import org.springframework.stereotype.Component;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +24,13 @@ public class DeepSeekClient {
 
     private final AiServiceProperties properties;
     private final HttpJsonClient http;
+    private final TokenCostCalculator costCalculator;
 
-    public DeepSeekClient(AiServiceProperties properties, HttpJsonClient http) {
+    public DeepSeekClient(AiServiceProperties properties, HttpJsonClient http,
+                          TokenCostCalculator costCalculator) {
         this.properties = properties;
         this.http = http;
+        this.costCalculator = costCalculator;
     }
 
     public boolean available() {
@@ -48,10 +52,18 @@ public class DeepSeekClient {
         JsonNode response = http.post(base() + "/chat/completions", headers(), body, Duration.ofSeconds(60));
         String content = response.path("choices").path(0).path("message").path("content").asText("");
         JsonNode usage = response.path("usage");
+        int promptTokens = usage.path("prompt_tokens").asInt(0);
+        int completionTokens = usage.path("completion_tokens").asInt(0);
+        int cacheHitTokens = usage.path("prompt_cache_hit_tokens").asInt(0);
+        int cacheMissTokens = usage.path("prompt_cache_miss_tokens")
+                .asInt(Math.max(0, promptTokens - cacheHitTokens));
         return new Completion(content,
-                usage.path("prompt_tokens").asInt(0),
-                usage.path("completion_tokens").asInt(0),
-                response.path("model").asText(properties.getDeepseek().getChatModel()));
+                promptTokens,
+                completionTokens,
+                response.path("model").asText(properties.getDeepseek().getChatModel()),
+                cacheHitTokens,
+                cacheMissTokens,
+                costCalculator.estimate(promptTokens, cacheHitTokens, completionTokens));
     }
 
     public Completion stream(List<Map<String, String>> messages, double temperature, int maxTokens,
@@ -71,6 +83,8 @@ public class DeepSeekClient {
         StringBuilder content = new StringBuilder();
         int promptTokens = 0;
         int completionTokens = 0;
+        int cacheHitTokens = 0;
+        int cacheMissTokens = 0;
         String model = properties.getDeepseek().getChatModel();
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
@@ -91,6 +105,8 @@ public class DeepSeekClient {
                 if (!usage.isMissingNode() && !usage.isNull()) {
                     promptTokens = usage.path("prompt_tokens").asInt(promptTokens);
                     completionTokens = usage.path("completion_tokens").asInt(completionTokens);
+                    cacheHitTokens = usage.path("prompt_cache_hit_tokens").asInt(cacheHitTokens);
+                    cacheMissTokens = usage.path("prompt_cache_miss_tokens").asInt(cacheMissTokens);
                 }
                 JsonNode choices = node.path("choices");
                 if (choices.isArray() && !choices.isEmpty()) {
@@ -104,7 +120,12 @@ public class DeepSeekClient {
         } catch (Exception ex) {
             throw new AiServiceException("DeepSeek 流式响应解析失败: " + ex.getMessage(), ex);
         }
-        return new Completion(content.toString(), promptTokens, completionTokens, model);
+        if (cacheMissTokens == 0 && promptTokens > cacheHitTokens) {
+            cacheMissTokens = promptTokens - cacheHitTokens;
+        }
+        return new Completion(content.toString(), promptTokens, completionTokens, model,
+                cacheHitTokens, cacheMissTokens,
+                costCalculator.estimate(promptTokens, cacheHitTokens, completionTokens));
     }
 
     private Map<String, String> headers() {
@@ -116,6 +137,12 @@ public class DeepSeekClient {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 
-    public record Completion(String content, int promptTokens, int completionTokens, String model) {
+    public record Completion(String content, int promptTokens, int completionTokens, String model,
+                             int cacheHitTokens, int cacheMissTokens, BigDecimal estimatedCost) {
+
+        public Completion(String content, int promptTokens, int completionTokens, String model) {
+            this(content, promptTokens, completionTokens, model, 0, promptTokens,
+                    TokenCostCalculator.defaultEstimate(promptTokens, 0, completionTokens));
+        }
     }
 }

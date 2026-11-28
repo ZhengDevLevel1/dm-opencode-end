@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { aiService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatCurrency } from "@/lib/format";
+import { formatAiCost } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
@@ -550,21 +550,22 @@ export function AiChatPage() {
       pending: true,
       startedAt: Date.now(),
     };
-    let streamKey = activeKey;
+    const initialKey = activeKey;
+    let streamKey = initialKey;
     setMessageStores((previous) => ({
       ...previous,
-      [streamKey]: [
-        ...(previous[streamKey] ?? []),
+      [initialKey]: [
+        ...(previous[initialKey] ?? []),
         userMessage,
         assistantMessage,
       ],
     }));
-    localKeysRef.current.add(streamKey);
+    localKeysRef.current.add(initialKey);
     setInput("");
 
     const controller = new AbortController();
-    streamsRef.current.set(streamKey, controller);
-    markStreaming(streamKey, true);
+    streamsRef.current.set(initialKey, controller);
+    markStreaming(initialKey, true);
     let conversationId = activeId;
     try {
       if (conversationId == null) {
@@ -575,24 +576,24 @@ export function AiChatPage() {
         }
         const createdKey = chatStoreKey(created.id);
         setMessageStores((previous) => {
-          const current = previous[streamKey];
+          const current = previous[initialKey];
           if (!current) return previous;
           const next = { ...previous };
-          delete next[streamKey];
+          delete next[initialKey];
           next[createdKey] = current;
           return next;
         });
-        localKeysRef.current.delete(streamKey);
+        localKeysRef.current.delete(initialKey);
         localKeysRef.current.add(createdKey);
-        const activeController = streamsRef.current.get(streamKey);
+        const activeController = streamsRef.current.get(initialKey);
         if (activeController) {
-          streamsRef.current.delete(streamKey);
+          streamsRef.current.delete(initialKey);
           streamsRef.current.set(createdKey, activeController);
         }
         setStreamingKeys((previous) => {
-          if (!previous.has(streamKey)) return previous;
+          if (!previous.has(initialKey)) return previous;
           const next = new Set(previous);
-          next.delete(streamKey);
+          next.delete(initialKey);
           next.add(createdKey);
           return next;
         });
@@ -1554,7 +1555,7 @@ function AssistantBubble({
           {isAdmin && message.usage && message.usage.totalTokens > 0 ? (
             <span className="text-[10px] text-muted-foreground">
               {message.usage.totalTokens} tokens ·{" "}
-              {formatCurrency(message.usage.estimatedCost)}
+              {formatAiCost(message.usage.estimatedCost)}
             </span>
           ) : null}
           {isAdmin && message.model ? (

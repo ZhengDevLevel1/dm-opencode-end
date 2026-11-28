@@ -131,36 +131,6 @@ public class CatalogRepository {
                 rs.getString("source")));
     }
 
-    public List<InteractionRow> interactions(Long userId, String sessionId) {
-        if (userId != null) {
-            return jdbcTemplate.query("""
-                    SELECT product_id, view_count, click_count, total_dwell_ms, last_viewed_at, last_clicked_at
-                    FROM user_product_interaction
-                    WHERE user_id = ?
-                    ORDER BY updated_at DESC
-                    LIMIT 50
-                    """, (rs, rowNum) -> new InteractionRow(
-                    rs.getLong("product_id"),
-                    rs.getInt("view_count"),
-                    rs.getInt("click_count"),
-                    rs.getLong("total_dwell_ms")), userId);
-        }
-        if (sessionId != null && !sessionId.isBlank()) {
-            return jdbcTemplate.query("""
-                    SELECT product_id, view_count, click_count, total_dwell_ms, last_viewed_at, last_clicked_at
-                    FROM user_product_interaction
-                    WHERE session_id = ?
-                    ORDER BY updated_at DESC
-                    LIMIT 50
-                    """, (rs, rowNum) -> new InteractionRow(
-                    rs.getLong("product_id"),
-                    rs.getInt("view_count"),
-                    rs.getInt("click_count"),
-                    rs.getLong("total_dwell_ms")), sessionId);
-        }
-        return List.of();
-    }
-
     public Map<Long, ProductRow> productMap(Collection<Long> ids) {
         Map<Long, ProductRow> map = new LinkedHashMap<>();
         for (ProductRow row : productsByIds(ids)) {
@@ -197,8 +167,5 @@ public class CatalogRepository {
         public String text() {
             return title + "；" + category + "；" + content;
         }
-    }
-
-    public record InteractionRow(long productId, int viewCount, int clickCount, long dwellMs) {
     }
 }

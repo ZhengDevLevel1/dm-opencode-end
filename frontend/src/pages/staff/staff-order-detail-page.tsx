@@ -10,12 +10,14 @@ import {
   FileQuestion,
   Flower2,
   Gift,
+  Info,
   MapPin,
   MessageSquareText,
   Package,
   Palette,
   Phone,
   Sprout,
+  TriangleAlert,
   Truck,
   UserRound,
   XCircle,
@@ -271,7 +273,7 @@ export function StaffOrderDetailPage() {
       <div className="space-y-4">
         <Skeleton className="h-8 w-52" />
         <Skeleton className="h-28 w-full rounded-xl" />
-        <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px]">
           <div className="ui-card p-4">
             <TableSkeleton rows={3} />
           </div>
@@ -310,6 +312,7 @@ export function StaffOrderDetailPage() {
   const canHandleAfterSale = orderData.status === "AFTER_SALE";
   const meta = dialog ? actionMeta[dialog] : null;
   const nextLabel = nextNode ? fulfillmentNodeLabel[nextNode] : null;
+  const itemCount = orderData.items.reduce((total, item) => total + item.quantity, 0);
 
   return (
     <div className="space-y-4">
@@ -388,224 +391,288 @@ export function StaffOrderDetailPage() {
         </div>
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_390px]">
         <div className="space-y-5">
           <section className="ui-card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5">
-              <div>
-                <h2 className="text-base font-semibold tracking-tight">花礼清单</h2>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  按订单快照展示花材、包装与规格，便于备花核对。
-                </p>
-              </div>
-              <Badge variant="secondary">
-                共 {orderData.items.reduce((total, item) => total + item.quantity, 0)} 件
-              </Badge>
+            <div className="border-b border-border/60 px-5 py-4">
+              <SectionHeader
+                icon={Flower2}
+                title="花礼清单"
+                subtitle="按订单快照展示花材、包装与规格，便于备花核对。"
+                tone="rose"
+                action={<Badge variant="secondary">共 {itemCount} 件</Badge>}
+              />
             </div>
             <ul className="divide-y divide-border/60">
-              {orderData.items.map((item) => (
-                <li key={item.id} className="px-5 py-5">
-                  <div className="flex flex-wrap items-start gap-4">
-                    <ProductImage
-                      src={item.productImage}
-                      alt={item.productName}
-                      seed={item.productName}
-                      className="h-20 w-16 shrink-0 rounded-xl border border-border/60 shadow-sm"
-                      iconClassName="h-6 w-6"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          to={`/products/${item.productId}`}
-                          className="line-clamp-1 text-sm font-semibold hover:text-primary"
-                        >
-                          {item.productName}
-                        </Link>
-                        <Badge variant="outline">{item.category}</Badge>
+              {orderData.items.map((item) => {
+                const flowerTokens = splitFlowerSummary(item.flowerSummary);
+                return (
+                  <li key={item.id} className="px-5 py-5">
+                    <div className="flex flex-wrap items-start gap-4">
+                      <ProductImage
+                        src={item.productImage}
+                        alt={item.productName}
+                        seed={item.productName}
+                        className="h-20 w-20 shrink-0 rounded-xl border border-border/60 shadow-sm"
+                        iconClassName="h-7 w-7"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/products/${item.productId}`}
+                            className="line-clamp-1 text-[15px] font-semibold hover:text-primary"
+                          >
+                            {item.productName}
+                          </Link>
+                          <Badge
+                            variant="secondary"
+                            className="bg-flower-rose/10 text-flower-rose"
+                          >
+                            {item.category}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground tabular">
+                          单价：{formatCurrency(item.unitPrice)} × {item.quantity}
+                        </p>
                       </div>
-                      <p className="mt-1 text-[11px] text-muted-foreground tabular">
-                        {formatCurrency(item.unitPrice)} × {item.quantity}
-                      </p>
+                      <div className="ml-auto text-right">
+                        <p className="text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
+                          小计
+                        </p>
+                        <p className="mt-0.5 text-base font-semibold tabular">
+                          {formatCurrency(item.subtotal)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
-                        小计
+                    <div className="mt-4 rounded-xl border border-flower-amber/25 bg-flower-amber/[0.08] px-3.5 py-3">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-flower-amber">
+                        <Flower2 className="h-3.5 w-3.5" />
+                        包含花材
                       </p>
-                      <p className="mt-0.5 text-base font-semibold tabular">
-                        {formatCurrency(item.subtotal)}
-                      </p>
+                      {flowerTokens.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {flowerTokens.map((token, index) => (
+                            <span
+                              key={`${token}-${index}`}
+                              className="rounded-lg border border-flower-amber/20 bg-card/70 px-2.5 py-1 text-[11px] text-foreground/80"
+                            >
+                              {token}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          未记录花材，请按商品名与规格备花。
+                        </p>
+                      )}
                     </div>
-                  </div>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    <ItemMeta
-                      icon={Flower2}
-                      label="花材"
-                      value={item.flowerSummary || "未记录"}
-                    />
-                    <ItemMeta
-                      icon={Palette}
-                      label="包装色系"
-                      value={item.wrapName || "花艺师搭配"}
-                    />
-                    <ItemMeta
-                      icon={Package}
-                      label="规格"
-                      value={item.specName || "基础款"}
-                    />
-                    <ItemMeta
-                      icon={Gift}
-                      label="随赠配件"
-                      value={item.giftAccessories?.trim() || "无"}
-                    />
-                  </div>
-                </li>
-              ))}
+                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                      <ItemMeta
+                        icon={Palette}
+                        label="包装色系"
+                        value={item.wrapName || "花艺师搭配"}
+                      />
+                      <ItemMeta
+                        icon={Package}
+                        label="规格"
+                        value={item.specName || "基础款"}
+                      />
+                      <ItemMeta
+                        icon={Gift}
+                        label="随赠配件"
+                        value={item.giftAccessories?.trim() || "无"}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
-            <div className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-5 py-3.5">
+            <div className="flex items-center justify-between border-t border-border/60 px-5 py-4">
               <span className="text-sm font-medium">实付金额</span>
-              <span className="text-base font-semibold tabular">
+              <span className="text-lg font-semibold tabular text-flower-rose">
                 {formatCurrency(orderData.payAmount)}
               </span>
             </div>
-          </section>
-
-          <section className="ui-card p-5">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight">履约轨迹</h2>
-              {fulfillments.isFetching ? (
-                <span className="text-[11px] text-muted-foreground">同步中…</span>
-              ) : null}
-            </div>
-            {!showFulfillments ? (
-              <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center">
-                <p className="text-sm font-medium">尚未开始履约</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  待支付或已取消订单没有履约记录。
-                </p>
-              </div>
-            ) : fulfillments.isLoading ? (
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-24 w-full" />
-              </div>
-            ) : fulfillments.isError ? (
-              <ErrorState
-                compact
-                title="履约记录暂时不可用"
-                description={getErrorMessage(fulfillments.error)}
-                onRetry={() => void fulfillments.refetch()}
-              />
-            ) : (
-              <>
-                <FulfillmentTimeline records={fulfillments.data ?? []} />
-                {latestNode ? (
-                  <p className="mt-4 flex items-center gap-1.5 rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
-                    {latestNode === "SIGNED" ? (
-                      <CircleCheck className="h-3.5 w-3.5 text-success" />
-                    ) : latestNode === "DELIVERING" ? (
-                      <Truck className="h-3.5 w-3.5" />
-                    ) : (
-                      <Sprout className="h-3.5 w-3.5" />
-                    )}
-                    当前节点：{fulfillmentNodeLabel[latestNode]}
-                    {nextLabel ? ` · 下一步：${nextLabel}` : " · 已全部完成"}
-                  </p>
+            <div className="border-t border-border/60 px-5 py-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+                  <MapPin className="h-4 w-4 text-primary" />
+                  配送地图
+                </h3>
+                {typeof orderData.receiverLongitude === "number" &&
+                typeof orderData.receiverLatitude === "number" ? (
+                  <span className="font-mono-ui text-[11px] text-muted-foreground">
+                    {orderData.receiverLongitude.toFixed(6)},{" "}
+                    {orderData.receiverLatitude.toFixed(6)}
+                  </span>
                 ) : null}
-              </>
-            )}
+              </div>
+              <DeliveryMap
+                longitude={orderData.receiverLongitude}
+                latitude={orderData.receiverLatitude}
+                address={orderData.receiverAddress}
+                height={230}
+              />
+            </div>
           </section>
 
           <section className="ui-card overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/60 px-5 py-3.5">
-              <div>
-                <h2 className="text-base font-semibold tracking-tight">收花信息</h2>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  配送前请先电话确认收花人是否在址。
-                </p>
-              </div>
-              <Badge variant="secondary">配送信息</Badge>
+            <div className="border-b border-border/60 px-5 py-4">
+              <SectionHeader
+                icon={Sprout}
+                title="履约轨迹"
+                subtitle="按接单、备花、配送、签收的顺序推进。"
+                tone="leaf"
+                action={
+                  fulfillments.isFetching ? (
+                    <span className="text-[11px] text-muted-foreground">同步中…</span>
+                  ) : undefined
+                }
+              />
             </div>
-            <div className="p-5">
-              <div className="grid gap-3 sm:grid-cols-2">
+            <div className="px-5 py-4">
+              {!showFulfillments ? (
+                <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center">
+                  <p className="text-sm font-medium">尚未开始履约</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    待支付或已取消订单没有履约记录。
+                  </p>
+                </div>
+              ) : fulfillments.isLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-24 w-full" />
+                </div>
+              ) : fulfillments.isError ? (
+                <ErrorState
+                  compact
+                  title="履约记录暂时不可用"
+                  description={getErrorMessage(fulfillments.error)}
+                  onRetry={() => void fulfillments.refetch()}
+                />
+              ) : (
+                <>
+                  <FulfillmentTimeline records={fulfillments.data ?? []} />
+                  {latestNode ? (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                      <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        {latestNode === "SIGNED" ? (
+                          <CircleCheck className="h-3.5 w-3.5 text-success" />
+                        ) : latestNode === "DELIVERING" ? (
+                          <Truck className="h-3.5 w-3.5" />
+                        ) : (
+                          <Sprout className="h-3.5 w-3.5" />
+                        )}
+                        当前节点：
+                        <span className="font-medium text-foreground">
+                          {fulfillmentNodeLabel[latestNode]}
+                        </span>
+                      </span>
+                      {nextLabel ? (
+                        <span className="text-[11px] text-muted-foreground">
+                          下一步：
+                          <span className="font-medium text-foreground">{nextLabel}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">已全部完成</span>
+                      )}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </section>
+
+        </div>
+
+        <aside className="space-y-5">
+          <section className="ui-card overflow-hidden">
+            <div className="border-b border-border/60 px-5 py-4">
+              <SectionHeader
+                icon={Package}
+                title="收花信息"
+                subtitle={
+                  <span className="flex items-start gap-1.5 text-warning">
+                    <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
+                    配送前请先电话确认收花人是否在址。
+                  </span>
+                }
+                tone="primary"
+                action={
+                  <Badge variant="secondary" className="bg-primary/10 text-primary">
+                    配送信息
+                  </Badge>
+                }
+              />
+            </div>
+            <div className="space-y-3 p-5">
+              {orderData.deliveryAt ? (
+                <div className="rounded-xl border border-warning/30 bg-warning/[0.08] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    预约送达时间
+                  </p>
+                  <p className="mt-1 text-sm font-semibold tabular">
+                    {formatDateTime(orderData.deliveryAt)}
+                  </p>
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-3">
                 <InfoCard icon={UserRound} label="收花人">
                   {orderData.receiverName}
                 </InfoCard>
                 <InfoCard icon={Phone} label="联系电话">
                   <span className="tabular">{orderData.receiverPhone}</span>
                 </InfoCard>
-                <InfoCard icon={MapPin} label="送达地址" className="sm:col-span-2">
-                  <span className="leading-relaxed">{orderData.receiverAddress}</span>
-                </InfoCard>
-                {orderData.deliveryAt ? (
-                  <InfoCard icon={CalendarClock} label="预约送达">
-                    <span className="tabular">{formatDateTime(orderData.deliveryAt)}</span>
-                  </InfoCard>
-                ) : null}
-                {orderData.greetingCard ? (
-                  <InfoCard
-                    icon={MessageSquareText}
-                    label="贺卡留言"
-                    className="sm:col-span-2"
-                  >
-                    <span className="whitespace-pre-wrap leading-relaxed">
-                      {orderData.greetingCard}
-                    </span>
-                  </InfoCard>
-                ) : null}
               </div>
-              <div className="mt-5 border-t border-border/60 pt-4">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    配送地图
-                  </h3>
-                  {typeof orderData.receiverLongitude === "number" &&
-                  typeof orderData.receiverLatitude === "number" ? (
-                    <span className="font-mono-ui text-[11px] text-muted-foreground">
-                      {orderData.receiverLongitude.toFixed(6)},{" "}
-                      {orderData.receiverLatitude.toFixed(6)}
-                    </span>
-                  ) : null}
+              <InfoCard icon={MapPin} label="送达地址">
+                <span className="leading-relaxed">{orderData.receiverAddress}</span>
+              </InfoCard>
+              {orderData.greetingCard ? (
+                <div className="rounded-xl border border-flower-rose/25 bg-flower-rose/[0.07] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-flower-rose">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    贺卡留言
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
+                    “{orderData.greetingCard}”
+                  </p>
                 </div>
-                <DeliveryMap
-                  longitude={orderData.receiverLongitude}
-                  latitude={orderData.receiverLatitude}
-                  address={orderData.receiverAddress}
-                  height={260}
-                />
-              </div>
-              {orderData.remark || orderData.cancelReason || orderData.afterSaleReason ? (
-                <div className="mt-4 space-y-2.5 border-t border-border/60 pt-4 text-sm">
-                  {orderData.remark ? (
-                    <div>
-                      <p className="text-[11px] text-muted-foreground">用户备注</p>
-                      <p className="mt-0.5 leading-relaxed">{orderData.remark}</p>
-                    </div>
-                  ) : null}
-                  {orderData.cancelReason ? (
-                    <div>
-                      <p className="text-[11px] text-muted-foreground">取消原因</p>
-                      <p className="mt-0.5 leading-relaxed">{orderData.cancelReason}</p>
-                    </div>
-                  ) : null}
-                  {orderData.afterSaleReason ? (
-                    <div className="rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2.5">
-                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
-                        <MessageSquareText className="h-3.5 w-3.5" />
-                        售后说明
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed">{orderData.afterSaleReason}</p>
-                    </div>
-                  ) : null}
+              ) : null}
+              {orderData.remark ? (
+                <div className="rounded-xl border border-border/50 bg-muted/25 px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    用户备注
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
+                    {orderData.remark}
+                  </p>
+                </div>
+              ) : null}
+              {orderData.cancelReason ? (
+                <div className="rounded-xl border border-warning/30 bg-warning/[0.06] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                    <XCircle className="h-3.5 w-3.5" />
+                    取消原因
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">{orderData.cancelReason}</p>
+                </div>
+              ) : null}
+              {orderData.afterSaleReason ? (
+                <div className="rounded-xl border border-warning/30 bg-warning/[0.06] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    售后说明
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">{orderData.afterSaleReason}</p>
                 </div>
               ) : null}
             </div>
           </section>
-        </div>
 
-        <aside className="space-y-5 lg:sticky lg:top-20">
           <section className="ui-card p-5">
-            <h2 className="text-base font-semibold tracking-tight">买家信息</h2>
+            <SmallSectionHeader icon={UserRound} title="买家信息" />
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">买家账号</dt>
@@ -623,7 +690,7 @@ export function StaffOrderDetailPage() {
           </section>
 
           <section className="ui-card p-5">
-            <h2 className="text-base font-semibold tracking-tight">订单信息</h2>
+            <SmallSectionHeader icon={ClipboardList} title="订单信息" />
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex items-start justify-between gap-3">
                 <dt className="shrink-0 text-muted-foreground">订单编号</dt>
@@ -657,7 +724,7 @@ export function StaffOrderDetailPage() {
           </section>
 
           <section className="ui-card p-5">
-            <h2 className="text-base font-semibold tracking-tight">履约提示</h2>
+            <SmallSectionHeader icon={Info} title="履约提示" />
             <ul className="mt-3 space-y-2 text-[11px] leading-relaxed text-muted-foreground">
               <li>· 只有已支付订单可以接单，接单后订单进入履约中。</li>
               <li>· 节点必须按备花、配送、签收顺序推进。</li>
@@ -785,4 +852,69 @@ function InfoCard({
       </div>
     </div>
   );
+}
+
+type SectionTone = "rose" | "leaf" | "primary";
+
+const sectionToneClass: Record<SectionTone, string> = {
+  rose: "bg-flower-rose/10 text-flower-rose",
+  leaf: "bg-flower-leaf/10 text-flower-leaf",
+  primary: "bg-primary/10 text-primary",
+};
+
+function SectionHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  tone,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  subtitle?: ReactNode;
+  tone: SectionTone;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          className={cn(
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+            sectionToneClass[tone],
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          {subtitle ? (
+            <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+              {subtitle}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function SmallSectionHeader({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground">
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      {title}
+    </h2>
+  );
+}
+
+function splitFlowerSummary(value?: string) {
+  if (!value?.trim()) return [];
+  return value
+    .split(/[、,，/]/)
+    .map((part) => part.trim().replace(/\s*×\s*/g, " ×"))
+    .filter(Boolean);
 }

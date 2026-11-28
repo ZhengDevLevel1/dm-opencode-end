@@ -151,6 +151,7 @@ public class AiServiceProperties {
         private String baseUrl = "https://api.deepseek.com";
         private String apiKey = "";
         private String chatModel = "deepseek-chat";
+        private Pricing pricing = new Pricing();
 
         public String getBaseUrl() {
             return baseUrl;
@@ -174,6 +175,53 @@ public class AiServiceProperties {
 
         public void setChatModel(String chatModel) {
             this.chatModel = chatModel;
+        }
+
+        public Pricing getPricing() {
+            return pricing;
+        }
+
+        public void setPricing(Pricing pricing) {
+            this.pricing = pricing;
+        }
+    }
+
+    public static class Pricing {
+        private double inputPer1m = 2.0;
+        private double cacheHitPer1m = 0.04;
+        private double outputPer1m = 8.0;
+        private double offPeakMultiplier = 0.5;
+
+        public double getInputPer1m() {
+            return inputPer1m;
+        }
+
+        public void setInputPer1m(double inputPer1m) {
+            this.inputPer1m = inputPer1m;
+        }
+
+        public double getCacheHitPer1m() {
+            return cacheHitPer1m;
+        }
+
+        public void setCacheHitPer1m(double cacheHitPer1m) {
+            this.cacheHitPer1m = cacheHitPer1m;
+        }
+
+        public double getOutputPer1m() {
+            return outputPer1m;
+        }
+
+        public void setOutputPer1m(double outputPer1m) {
+            this.outputPer1m = outputPer1m;
+        }
+
+        public double getOffPeakMultiplier() {
+            return offPeakMultiplier;
+        }
+
+        public void setOffPeakMultiplier(double offPeakMultiplier) {
+            this.offPeakMultiplier = offPeakMultiplier;
         }
     }
 

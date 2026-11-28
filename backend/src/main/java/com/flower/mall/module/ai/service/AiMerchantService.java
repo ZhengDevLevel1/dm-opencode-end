@@ -7,15 +7,10 @@ import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.config.AppProperties;
 import com.flower.mall.module.ai.dto.AiCareGuideRequest;
 import com.flower.mall.module.ai.dto.AiCareGuideVO;
-import com.flower.mall.module.ai.dto.AiProductCopyApplyRequest;
-import com.flower.mall.module.ai.dto.AiProductCopyRequest;
-import com.flower.mall.module.ai.dto.AiProductCopyVO;
 import com.flower.mall.module.ai.dto.AiWeightAdviceApplyRequest;
 import com.flower.mall.module.ai.dto.AiWeightAdviceRequest;
 import com.flower.mall.module.ai.dto.AiWeightAdviceVO;
 import com.flower.mall.module.ai.entity.AiCallLog;
-import com.flower.mall.module.product.dto.ProductAiCopyUpdate;
-import com.flower.mall.module.product.dto.ProductVO;
 import com.flower.mall.module.product.entity.Product;
 import com.flower.mall.module.product.service.ProductService;
 import com.flower.mall.module.recommendation.dto.RecommendationSceneWeightRequest;
@@ -49,54 +44,6 @@ public class AiMerchantService {
     private final RecommendationService recommendationService;
     private final AppProperties properties;
 
-    public AiProductCopyVO productCopy(AiProductCopyRequest request) {
-        requireMerchantEnabled();
-        ProductInfo info = resolveProductInfo(request);
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("product", info.toMap());
-        body.put("tone", StringUtils.hasText(request.getTone()) ? request.getTone() : "温暖");
-        body.put("length", StringUtils.hasText(request.getLength()) ? request.getLength() : "medium");
-        long startedAt = System.currentTimeMillis();
-        try {
-            JsonNode response = aiClient.post("/internal/ai/product-copy", body,
-                    properties.getAi().getTimeoutMs());
-            AiProductCopyVO vo = AiProductCopyVO.builder()
-                    .title(response.path("title").asText(info.name()))
-                    .description(response.path("description").asText(info.description()))
-                    .tags(textList(response.path("tags")))
-                    .sellingPoints(textList(response.path("sellingPoints")))
-                    .degraded(response.path("degraded").asBoolean(false))
-                    .fallbackReason(response.path("fallbackReason").asText(null))
-                    .build();
-            logMerchant("PRODUCT_COPY", vo.isDegraded() ? "FALLBACK" : "SUCCESS",
-                    vo.isDegraded(), response.path("degradedStage").asText(vo.isDegraded() ? "ai-service" : null),
-                    vo.getFallbackReason(), startedAt, body, response);
-            return vo;
-        } catch (BusinessException ex) {
-            if (ex.getCode() != ErrorCode.AI_UNAVAILABLE.getCode()
-                    && ex.getCode() != ErrorCode.AI_DISABLED.getCode()) {
-                throw ex;
-            }
-            AiProductCopyVO fallback = fallbackCopy(info);
-            logMerchant("PRODUCT_COPY", "FALLBACK", true, "backend-fallback",
-                    fallback.getFallbackReason(), startedAt, body, null);
-            return fallback;
-        }
-    }
-
-    public ProductVO applyProductCopy(AiProductCopyApplyRequest request) {
-        ProductAiCopyUpdate update = new ProductAiCopyUpdate(
-                request.getTitle(),
-                request.getDescription(),
-                request.getTags(),
-                request.getSellingPoints(),
-                enabled(request.getApplyTitle()),
-                enabled(request.getApplyDescription()),
-                enabled(request.getApplyTags()),
-                enabled(request.getApplySellingPoints()));
-        return productService.applyAiCopy(request.getProductId(), update);
-    }
-
     public AiCareGuideVO careGuide(AiCareGuideRequest request) {
         requireMerchantEnabled();
         Product product = request.getProductId() == null
@@ -128,7 +75,7 @@ public class AiMerchantService {
                     properties.getAi().getTimeoutMs());
             String generated = response.path("careGuide").asText("").trim();
             if (!StringUtils.hasText(generated)) {
-                AiCareGuideVO fallback = fallbackCareGuide(name, category, "AI 返回内容为空");
+                AiCareGuideVO fallback = fallbackCareGuide("AI 返回内容为空");
                 logMerchant("PRODUCT_CARE_GUIDE", "FALLBACK", true, "ai-service",
                         fallback.getFallbackReason(), startedAt, body, null);
                 return fallback;
@@ -148,7 +95,7 @@ public class AiMerchantService {
                     && ex.getCode() != ErrorCode.AI_DISABLED.getCode()) {
                 throw ex;
             }
-            AiCareGuideVO fallback = fallbackCareGuide(name, category,
+            AiCareGuideVO fallback = fallbackCareGuide(
                     "AI 服务暂不可用，已使用模板养护指南");
             logMerchant("PRODUCT_CARE_GUIDE", "FALLBACK", true, "backend-fallback",
                     fallback.getFallbackReason(), startedAt, body, null);
@@ -226,59 +173,13 @@ public class AiMerchantService {
         }
     }
 
-    private ProductInfo resolveProductInfo(AiProductCopyRequest request) {
-        Product product = request.getProductId() == null ? null : productService.getRequired(request.getProductId());
-        String name = firstText(request.getName(), product == null ? null : product.getName());
-        if (!StringUtils.hasText(name)) {
-            throw BusinessException.of(ErrorCode.BAD_REQUEST, "请填写商品名称或选择商品");
-        }
-        return new ProductInfo(
-                product == null ? null : product.getId(),
-                name,
-                firstText(request.getCategory(), product == null ? null : product.getCategory()),
-                nullSafe(request.getGrade()),
-                nullSafe(request.getOrigin()),
-                firstText(request.getFlowerMeaning(), product == null ? null : product.getFlowerMeaning()),
-                firstText(request.getOccasionTags(), product == null ? null : product.getOccasionTags()),
-                firstText(request.getFestivalTags(), product == null ? null : product.getFestivalTags()),
-                firstText(request.getDescription(), product == null ? null : product.getDescription()),
-                request.getPrice() != null ? request.getPrice() : product == null ? null : product.getPrice());
-    }
-
-    private AiProductCopyVO fallbackCopy(ProductInfo info) {
-        String meaning = info.flowerMeaning();
-        String description = "「" + info.name() + "」精选" + (info.category().isBlank() ? "鲜花" : info.category()) + "花材，"
-                + (meaning.isBlank() ? "层次柔和、适合日常与节日送花。" : meaning + "，")
-                + "由花艺师手工搭配，适合表达心意与仪式感。";
-        List<String> tags = new ArrayList<>();
-        if (!info.category().isBlank()) {
-            tags.add(info.category());
-        }
-        if (!info.grade().isBlank()) {
-            tags.add(info.grade());
-        }
-        tags.add("花艺师手作");
-        tags.add("当日新鲜");
-        return AiProductCopyVO.builder()
-                .title(info.name())
-                .description(description)
-                .tags(tags)
-                .sellingPoints(List.of("新鲜花材", "手工搭配", "适合送礼"))
-                .degraded(true)
-                .fallbackReason("AI 服务暂不可用，已使用模板文案")
-                .build();
-    }
-
-    private AiCareGuideVO fallbackCareGuide(String name, String category, String reason) {
-        String subject = StringUtils.hasText(name) ? "「" + name + "」" : "这束花";
-        String categoryText = StringUtils.hasText(category) ? category : "鲜花";
+    private AiCareGuideVO fallbackCareGuide(String reason) {
         String careGuide = String.join("\n\n",
                 "01 45° 斜剪根\n收到花束后，在根部以上 2cm 处以 45° 斜剪，扩大吸水面积，避免平剪导致吸水面贴住瓶底。",
                 "02 去叶入水\n摘除所有会浸入水中的叶片，避免叶片在水中腐烂滋生细菌，每两天清洗花瓶并更换清水。",
                 "03 浅水养护\n水位控制在花瓶的 1/3，深水反而会加速茎秆腐烂。加入附赠保鲜剂，可延长 2–3 天花期。",
                 "04 避开风口\n远离空调直吹、暖气与成熟水果（乙烯会催谢）。夜间可移至阴凉处，玫瑰会缓慢恢复挺立。",
-                "05 常见小状况\n花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。",
-                "养护提示\n" + subject + "属于" + categoryText + "花材，收到后请尽快拆包装、剪根入水；若花材出现明显萎蔫，请拍照联系门店处理。");
+                "常见小状况\n花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。\n外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。\n水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。");
         return AiCareGuideVO.builder()
                 .careGuide(careGuide)
                 .degraded(true)
@@ -439,10 +340,6 @@ public class AiMerchantService {
         return values;
     }
 
-    private static boolean enabled(Boolean value) {
-        return value == null || value;
-    }
-
     private static String firstText(String primary, String fallback) {
         return StringUtils.hasText(primary) ? primary.trim() : nullSafe(fallback);
     }
@@ -451,23 +348,4 @@ public class AiMerchantService {
         return value == null ? "" : value;
     }
 
-    private record ProductInfo(Long id, String name, String category, String grade, String origin,
-                               String flowerMeaning, String occasionTags, String festivalTags,
-                               String description, BigDecimal price) {
-
-        private Map<String, Object> toMap() {
-            Map<String, Object> product = new LinkedHashMap<>();
-            product.put("id", id);
-            product.put("name", name);
-            product.put("category", category);
-            product.put("grade", grade);
-            product.put("origin", origin);
-            product.put("flowerMeaning", flowerMeaning);
-            product.put("occasionTags", occasionTags);
-            product.put("festivalTags", festivalTags);
-            product.put("description", description);
-            product.put("price", price);
-            return product;
-        }
-    }
 }

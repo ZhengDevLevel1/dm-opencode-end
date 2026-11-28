@@ -30,7 +30,7 @@ import {
 import { aiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
+import { formatAiCost, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { toast } from "@/stores/toast";
 import type {
   AiCallLogVO,
@@ -72,6 +72,43 @@ const tooltipStyle = {
 
 function formatQps(value?: number) {
   return (value ?? 0).toFixed(2);
+}
+
+const sceneLabels: Record<string, string> = {
+  CHAT: "智能问答",
+  MERCHANT_CHAT: "商家 AI 助手",
+  PRODUCT_COPY: "商品文案",
+  PRODUCT_CARE_GUIDE: "养护指南",
+  RECOMMENDATION_ADVICE: "推荐权重建议",
+  PROMPT_TAG: "快捷提问",
+  TITLE: "对话标题",
+  UNKNOWN: "未知场景",
+};
+
+const degradedStageLabels: Record<string, string> = {
+  "backend-fallback": "后端模板降级",
+  "ai-service": "AI 服务降级",
+  gateway: "网关异常",
+  retrieval: "检索降级",
+  llm: "模型降级",
+  embedding: "向量化降级",
+  rerank: "重排降级",
+};
+
+function formatScene(scene?: string | null) {
+  if (!scene) return "未知场景";
+  return sceneLabels[scene] ?? scene;
+}
+
+function formatDegradedStage(stage: string) {
+  return degradedStageLabels[stage] ?? stage;
+}
+
+function formatCostAxis(value: number) {
+  if (value === 0) return "¥0";
+  if (value >= 1) return `¥${value.toFixed(2)}`;
+  if (value >= 0.01) return `¥${value.toFixed(3)}`;
+  return `¥${value.toFixed(4)}`;
 }
 
 export function AdminAiPage() {
@@ -280,7 +317,8 @@ function StatusSection() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">调用指标（30 天）</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              成功率、降级率、延迟与 token 成本均来自后端调用日志。
+              成功率、降级率、延迟与 token 成本均来自后端调用日志；成本按 DeepSeek
+              官方高峰/空闲单价与缓存命中用量估算。
             </p>
           </div>
           {metricsData ? (
@@ -361,12 +399,12 @@ function StatusSection() {
               <StatTile
                 icon={Database}
                 label="30 天估算成本"
-                value={formatCurrency(metricsData?.estimatedCost)}
+                value={formatAiCost(metricsData?.estimatedCost)}
               />
               <StatTile
                 icon={Database}
                 label="今日 / 本月成本"
-                value={`${formatCurrency(metricsData?.todayCost)} / ${formatCurrency(
+                value={`${formatAiCost(metricsData?.todayCost)} / ${formatAiCost(
                   metricsData?.monthCost,
                 )}`}
               />
@@ -418,12 +456,12 @@ function StatusSection() {
                         tickLine={false}
                         axisLine={false}
                         width={46}
-                        tickFormatter={(value: number) => `¥${value}`}
+                        tickFormatter={formatCostAxis}
                       />
                       <Tooltip
                         contentStyle={tooltipStyle}
                         formatter={(value: number, name: string) => {
-                          if (name === "cost") return [formatCurrency(value), "成本"];
+                          if (name === "cost") return [formatAiCost(value), "成本"];
                           if (name === "fallback") return [formatNumber(value), "降级"];
                           return [formatNumber(value), "调用"];
                         }}
@@ -560,7 +598,7 @@ function StatusSection() {
                       return (
                         <div key={scene} className="flex items-center gap-3 text-[11px]">
                           <span className="w-32 shrink-0 truncate text-muted-foreground">
-                            {scene}
+                            {formatScene(scene)}
                           </span>
                           <Progress value={(count / total) * 100} className="flex-1" />
                           <span className="w-12 text-right tabular">{formatNumber(count)}</span>
@@ -577,7 +615,7 @@ function StatusSection() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {degradedEntries.map(([stage, count]) => (
                         <Badge key={stage} variant="warning">
-                          {stage} · {formatNumber(count)}
+                          {formatDegradedStage(stage)} · {formatNumber(count)}
                         </Badge>
                       ))}
                     </div>
@@ -602,7 +640,7 @@ function StatusSection() {
                         {sceneCosts.map((item) => (
                           <TR key={item.scene}>
                             <TD className="py-2">
-                              <Badge variant="outline">{item.scene}</Badge>
+                              <Badge variant="outline">{formatScene(item.scene)}</Badge>
                             </TD>
                             <TD className="text-right text-[11px] tabular">
                               {formatNumber(item.calls)}
@@ -611,7 +649,7 @@ function StatusSection() {
                               {formatNumber(item.totalTokens)}
                             </TD>
                             <TD className="text-right text-[11px] tabular">
-                              {formatCurrency(item.cost)}
+                              {formatAiCost(item.cost)}
                             </TD>
                           </TR>
                         ))}
@@ -739,7 +777,7 @@ function StatusSection() {
                       {formatDateTime(log.createdAt)}
                     </TD>
                     <TD>
-                      <Badge variant="outline">{log.scene}</Badge>
+                      <Badge variant="outline">{formatScene(log.scene)}</Badge>
                     </TD>
                     <TD>
                       <Badge
@@ -759,7 +797,7 @@ function StatusSection() {
                       {log.latencyMs ? `${log.latencyMs} ms` : "-"}
                     </TD>
                     <TD className="text-[11px] tabular">{formatNumber(log.totalTokens)}</TD>
-                    <TD className="text-[11px] tabular">{formatCurrency(log.estimatedCost)}</TD>
+                    <TD className="text-[11px] tabular">{formatAiCost(log.estimatedCost)}</TD>
                   </TR>
                 ))}
               </TBody>

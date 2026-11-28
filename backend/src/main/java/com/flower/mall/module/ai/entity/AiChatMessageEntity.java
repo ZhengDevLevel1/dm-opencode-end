@@ -19,6 +19,7 @@ public class AiChatMessageEntity {
     private String productsJson;
     private String citationsJson;
     private String suggestedQuestions;
+    private String productDraftJson;
     private String usageJson;
     private String model;
     private Boolean degraded;

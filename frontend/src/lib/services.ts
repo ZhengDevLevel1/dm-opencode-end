@@ -1,17 +1,13 @@
 import { api, ApiError } from "./api-client";
 import { getToken } from "./storage";
-import {
-  getRecommendationSessionId,
-  newRecommendationRequestId,
-  recommendationAttribution,
-  rememberRecommendation,
-  trackRecommendationAddToCart,
-} from "./recommendation-tracking";
+import { getClientSessionId } from "./session-id";
 import type {
   AiCallLogQuery,
   AiCallLogVO,
   AiChatHandlers,
   AiChatRequest,
+  AiMerchantChatHandlers,
+  MerchantProductDraft,
   AiCareGuideRequest,
   AiCareGuideVO,
   AiConversation,
@@ -19,9 +15,6 @@ import type {
   AiHealthVO,
   AiKnowledgeDocument,
   AiMetricsVO,
-  AiProductCopyApplyRequest,
-  AiProductCopyRequest,
-  AiProductCopyVO,
   AiPromptTag,
   AiPromptTagBulkRequest,
   AiPromptTagBundle,
@@ -34,9 +27,6 @@ import type {
   AiWeightAdviceRequest,
   AiWeightAdviceVO,
   KnowledgeDocumentRequest,
-  RecommendationEffectVO,
-  RecommendationExperimentRequest,
-  RecommendationExperimentVO,
 } from "@/types/api";
 import type {
   AddressSaveRequest,
@@ -177,14 +167,7 @@ export const productService = {
 
 export const cartService = {
   list: () => api.get<CartItemVO[]>("/cart"),
-  add: (body: CartAddRequest) => {
-    const attribution = body.attribution ?? recommendationAttribution(body.productId);
-    const payload = attribution ? { ...body, attribution } : body;
-    return api.post<CartItemVO>("/cart/items", payload).then((item) => {
-      trackRecommendationAddToCart(body.productId, body.quantity);
-      return item;
-    });
-  },
+  add: (body: CartAddRequest) => api.post<CartItemVO>("/cart/items", body),
   update: (id: number, body: CartUpdateRequest) =>
     api.put<CartItemVO>(`/cart/items/${id}`, body),
   remove: (id: number) => api.delete<void>(`/cart/items/${id}`),
@@ -234,14 +217,8 @@ export const reviewService = {
 };
 
 export const recommendationService = {
-  get: async (params: RecommendationQueryParams) => {
-    const response = await api.get<RecommendationResponse>("/recommendations", {
-      query: { ...params },
-    });
-    const requestId = response.requestId ?? newRecommendationRequestId();
-    rememberRecommendation(response, requestId);
-    return { ...response, requestId };
-  },
+  get: (params: RecommendationQueryParams) =>
+    api.get<RecommendationResponse>("/recommendations", { query: { ...params } }),
 };
 
 export const staffService = {
@@ -356,7 +333,7 @@ export const adminService = {
 
 
 const aiSessionHeaders = () => ({
-  "X-Session-Id": getRecommendationSessionId(),
+  "X-Session-Id": getClientSessionId(),
 });
 
 export const aiService = {
@@ -401,7 +378,7 @@ export const aiService = {
     signal?: AbortSignal,
   ) => {
     const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
-    const sessionId = body.sessionId || getRecommendationSessionId();
+    const sessionId = body.sessionId || getClientSessionId();
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
@@ -439,6 +416,7 @@ export const aiService = {
       if (finished) return;
       finished = true;
       handlers.onDone?.();
+      void reader.cancel().catch(() => {});
     };
 
     const dispatch = (block: string) => {
@@ -528,10 +506,6 @@ export const aiService = {
   updateKnowledge: (id: number, body: KnowledgeDocumentRequest) =>
     api.put<AiKnowledgeDocument>(`/admin/ai/knowledge/${id}`, body),
   deleteKnowledge: (id: number) => api.delete<void>(`/admin/ai/knowledge/${id}`),
-  productCopy: (body: AiProductCopyRequest) =>
-    api.post<AiProductCopyVO>("/admin/ai/product-copy", body, { timeout: 30_000 }),
-  applyProductCopy: (body: AiProductCopyApplyRequest) =>
-    api.post<ProductVO>("/admin/ai/product-copy/apply", body),
   careGuide: (body: AiCareGuideRequest) =>
     api.post<AiCareGuideVO>("/admin/ai/care-guide", body, { timeout: 30_000 }),
   recommendationAdvice: (body: AiWeightAdviceRequest) =>
@@ -540,15 +514,134 @@ export const aiService = {
     api.post<RecommendationSceneWeightVO[]>("/admin/ai/recommendation-advice/apply", body),
 };
 
-export const recommendationOpsService = {
-  effects: (days = 30) =>
-    api.get<RecommendationEffectVO>("/admin/recommendations/effects", { query: { days } }),
-  experiments: () =>
-    api.get<RecommendationExperimentVO[]>("/admin/recommendations/experiments"),
-  saveExperiment: (body: RecommendationExperimentRequest) =>
-    api.post<RecommendationExperimentVO>("/admin/recommendations/experiments", body),
-  updateExperimentStatus: (id: string, status: string) =>
-    api.put<RecommendationExperimentVO>(`/admin/recommendations/experiments/${id}/status`, {
-      status,
-    }),
+export const merchantAiService = {
+  conversations: () =>
+    api.get<AiConversation[]>("/admin/ai/merchant/conversations"),
+
+  createConversation: () =>
+    api.post<AiConversation>("/admin/ai/merchant/conversations", undefined),
+
+  conversation: (id: number) =>
+    api.get<AiConversationDetail>(`/admin/ai/merchant/conversations/${id}`),
+
+  renameConversation: (id: number, title: string) =>
+    api.put<AiConversation>(`/admin/ai/merchant/conversations/${id}`, { title }),
+
+  deleteConversation: (id: number) =>
+    api.delete<void>(`/admin/ai/merchant/conversations/${id}`),
+
+  batchDeleteConversations: (ids: number[]) =>
+    api.post<{ count: number }>("/admin/ai/merchant/conversations/batch-delete", { ids }),
+
+  batchPinConversations: (ids: number[], pinned = true) =>
+    api.post<{ count: number }>("/admin/ai/merchant/conversations/batch-pin", { ids, pinned }),
+
+  confirmProduct: (messageId: number, body: ProductSaveRequest) =>
+    api.post<ProductVO>(`/admin/ai/merchant/messages/${messageId}/confirm-product`, body),
+
+  chat: async (
+    body: { message: string; conversationId?: number },
+    handlers: AiMerchantChatHandlers = {},
+    signal?: AbortSignal,
+  ) => {
+    const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(`${base}/admin/ai/merchant/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) {
+      let message = `商家 AI 助手请求失败 ${response.status}`;
+      try {
+        const payload = (await response.json()) as { message?: string };
+        if (payload?.message) message = payload.message;
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new ApiError(message, response.status, response.status);
+    }
+    if (!response.body) {
+      throw new ApiError("浏览器不支持流式响应", 0, 0);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      handlers.onDone?.();
+      void reader.cancel().catch(() => {});
+    };
+
+    const dispatch = (block: string) => {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      block.split(/\r?\n/).forEach((line) => {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim());
+        }
+      });
+      if (dataLines.length === 0) return;
+      let payload: Record<string, unknown> = {};
+      try {
+        payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (eventName === "meta") {
+        handlers.onMeta?.(payload as never);
+      } else if (eventName === "delta") {
+        const content = typeof payload.content === "string" ? payload.content : "";
+        if (content) handlers.onDelta?.(content);
+      } else if (eventName === "draft") {
+        const messageId = Number(payload.messageId);
+        const draft = payload.draft as MerchantProductDraft | undefined;
+        if (Number.isFinite(messageId) && draft) {
+          handlers.onDraft?.({ messageId, draft });
+        }
+      } else if (eventName === "suggestions") {
+        const items = Array.isArray(payload.items)
+          ? payload.items.filter((item): item is string => typeof item === "string")
+          : [];
+        handlers.onSuggestions?.(items);
+      } else if (eventName === "usage") {
+        handlers.onUsage?.(payload as never);
+      } else if (eventName === "error") {
+        const message =
+          typeof payload.message === "string" ? payload.message : "商家 AI 助手暂不可用";
+        handlers.onError?.(message);
+      } else if (eventName === "done") {
+        finish();
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        if (block.trim()) dispatch(block);
+        boundary = buffer.indexOf("\n\n");
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) dispatch(buffer);
+    finish();
+  },
 };

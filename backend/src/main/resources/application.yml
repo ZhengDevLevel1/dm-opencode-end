@@ -123,11 +123,9 @@ app:
     chat-context-max-messages: ${APP_AI_CHAT_CONTEXT_MAX_MESSAGES:40}
     daily-budget: ${APP_AI_DAILY_BUDGET:20.0}
     chat-model: ${DEEPSEEK_CHAT_MODEL:deepseek-chat}
-    recommendation-mode: ${APP_AI_RECOMMENDATION_MODE:TF_IDF}
-    vector-traffic-percent: ${APP_AI_VECTOR_TRAFFIC_PERCENT:0}
     pricing:
-      input-per-1k: ${APP_AI_PRICE_INPUT_PER_1K:0.001}
-      output-per-1k: ${APP_AI_PRICE_OUTPUT_PER_1K:0.002}
+      input-per-1k: ${APP_AI_PRICE_INPUT_PER_1K:0.002}
+      output-per-1k: ${APP_AI_PRICE_OUTPUT_PER_1K:0.008}
   # MinIO 图片上传；本地未启动 MinIO 时保持 enabled=false
   minio:
     enabled: ${MINIO_ENABLED:true}

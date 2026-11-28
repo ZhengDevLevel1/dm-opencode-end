@@ -39,7 +39,6 @@ public class AiHealthService {
                 .chatEnabled(ai.isEnabled() && ai.isChatEnabled())
                 .merchantEnabled(ai.isEnabled() && ai.isMerchantEnabled())
                 .anonymousAllowed(ai.isChatAllowAnonymous())
-                .mode(ai.getRecommendationMode())
                 .message(message)
                 .build();
     }

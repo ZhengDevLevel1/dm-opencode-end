@@ -476,7 +476,6 @@ export interface CartAddRequest {
   quantity: number;
   specId?: number;
   wrapId?: number;
-  attribution?: CartAttribution;
 }
 
 export interface CartUpdateRequest {
@@ -744,10 +743,6 @@ export interface RecommendationSceneWeightsRequest {
 
 export interface RecommendationItemVO {
   productId: number;
-  position?: number;
-  strategy?: string;
-  experimentId?: string;
-  variant?: string;
   name: string;
   imageUrl?: string;
   category: string;
@@ -770,10 +765,7 @@ export interface RecommendationItemVO {
 }
 
 export interface RecommendationResponse {
-  requestId?: string;
   strategy: string;
-  experimentId?: string;
-  variant?: string;
   coldStart: boolean;
   season: SeasonSuitability;
   seasonLabel: string;
@@ -789,15 +781,10 @@ export interface RecommendationResponse {
 
 export interface RecommendationLogVO {
   id: number;
-  requestId?: string;
   userId?: number;
   userNickname?: string;
   scene: string;
   sceneLabel: string;
-  strategy?: string;
-  experimentId?: string;
-  variant?: string;
-  mode?: RecommendationMode;
   festival?: string;
   season: SeasonSuitability;
   seasonLabel: string;
@@ -923,112 +910,12 @@ export interface ReviewPageQuery {
 }
 
 
-export interface CartAttribution {
-  requestId?: string;
-  eventId?: string;
-  scene?: string;
-  position?: number;
-  strategy?: string;
-  experimentId?: string;
-  variant?: string;
-}
-
-export interface RecommendationEvent {
-  eventId: string;
-  requestId?: string;
-  eventType: "IMPRESSION" | "VIEW" | "CLICK" | "ADD_TO_CART" | "ORDER";
-  productId: number;
-  position?: number;
-  scene?: string;
-  strategy?: string;
-  experimentId?: string;
-  variant?: string;
-  sessionId?: string;
-  occurredAt?: string;
-  metadata?: Record<string, unknown>;
-}
-
-export interface RecommendationEventBatchRequest {
-  events: RecommendationEvent[];
-}
-
-export interface RecommendationEffectScene {
-  impressions: number;
-  clicks: number;
-  addToCarts: number;
-  orders: number;
-  ctr: number;
-  cvr: number;
-}
-
-export interface RecommendationEffectVariant {
-  experimentId: string;
-  variant: string;
-  impressions: number;
-  clicks: number;
-  orders: number;
-  ctr: number;
-  cvr: number;
-}
-
-export interface RecommendationEffectDaily {
-  date: string;
-  impressions: number;
-  clicks: number;
-  orders: number;
-  ctr: number;
-  cvr: number;
-}
-
-export interface RecommendationEffectVO {
-  startDate: string;
-  endDate: string;
-  impressions: number;
-  clicks: number;
-  addToCarts: number;
-  orders: number;
-  ctr: number;
-  cvr: number;
-  addToCartRate: number;
-  orderRate: number;
-  byScene: Record<string, RecommendationEffectScene>;
-  byVariant: RecommendationEffectVariant[];
-  daily: RecommendationEffectDaily[];
-}
-
-export interface RecommendationExperimentVO {
-  id: string;
-  name: string;
-  scene: string;
-  mode: string;
-  trafficPercent: number;
-  status: string;
-  primaryMetric: string;
-  configJson?: string;
-  startAt?: string;
-  endAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface RecommendationExperimentRequest {
-  id: string;
-  name: string;
-  scene: string;
-  mode: string;
-  trafficPercent: number;
-  status: string;
-  primaryMetric: string;
-  configJson?: string;
-}
-
 export interface AiStatusVO {
   enabled: boolean;
   available: boolean;
   chatEnabled: boolean;
   merchantEnabled: boolean;
   anonymousAllowed: boolean;
-  mode: string;
   message: string;
 }
 
@@ -1173,42 +1060,6 @@ export interface AiReindexVO {
   message: string;
 }
 
-export interface AiProductCopyRequest {
-  productId?: number;
-  name?: string;
-  category?: string;
-  grade?: string;
-  origin?: string;
-  flowerMeaning?: string;
-  occasionTags?: string;
-  festivalTags?: string;
-  description?: string;
-  price?: number;
-  tone?: string;
-  length?: string;
-}
-
-export interface AiProductCopyVO {
-  title: string;
-  description: string;
-  tags: string[];
-  sellingPoints: string[];
-  degraded: boolean;
-  fallbackReason?: string;
-}
-
-export interface AiProductCopyApplyRequest {
-  productId: number;
-  title: string;
-  description: string;
-  tags: string[];
-  sellingPoints: string[];
-  applyTitle?: boolean;
-  applyDescription?: boolean;
-  applyTags?: boolean;
-  applySellingPoints?: boolean;
-}
-
 export interface AiCareGuideRequest {
   productId?: number;
   name?: string;
@@ -1295,6 +1146,47 @@ export interface AiChatHandlers {
   onDone?: () => void;
 }
 
+export interface MerchantProductDraft {
+  draftStatus: "DRAFT" | "CREATED";
+  productId?: number;
+  name: string;
+  category: string;
+  flowerMeaning?: string;
+  occasionTags?: string;
+  festivalTags?: string;
+  price: number;
+  originalPrice?: number;
+  stock: number;
+  imageUrl?: string;
+  description?: string;
+  giftAccessories?: string;
+  careGuide?: string;
+  seasonSuitability: SeasonSuitability;
+  productStatus: ProductStatus;
+}
+
+export interface AiMerchantChatMeta extends AiChatMeta {
+  intent?: string;
+  conversationId?: number;
+  messageId?: number;
+  missingFields?: string[];
+}
+
+export interface AiMerchantDraftEvent {
+  messageId: number;
+  draft: MerchantProductDraft;
+}
+
+export interface AiMerchantChatHandlers {
+  onMeta?: (meta: AiMerchantChatMeta) => void;
+  onDelta?: (content: string) => void;
+  onDraft?: (event: AiMerchantDraftEvent) => void;
+  onSuggestions?: (questions: string[]) => void;
+  onUsage?: (usage: AiChatUsage) => void;
+  onError?: (message: string) => void;
+  onDone?: () => void;
+}
+
 export type AiPromptTagCategory = "SCENE" | "AUDIENCE" | "NEED";
 
 export interface AiPromptTagBundle {
@@ -1350,6 +1242,7 @@ export interface AiConversationMessage {
   products?: AiChatProduct[];
   citations?: AiChatCitation[];
   suggestedQuestions?: string[];
+  productDraft?: MerchantProductDraft;
   usage?: AiChatUsage;
   model?: string;
   degraded?: boolean;

@@ -65,15 +65,13 @@ public class AppProperties {
         private int chatContextMaxMessages = 40;
         private double dailyBudget = 20.0;
         private String chatModel = "deepseek-chat";
-        private String recommendationMode = "TF_IDF";
-        private int vectorTrafficPercent = 0;
         private Pricing pricing = new Pricing();
     }
 
     @Data
     public static class Pricing {
-        private double inputPer1k = 0.001;
-        private double outputPer1k = 0.002;
+        private double inputPer1k = 0.002;
+        private double outputPer1k = 0.008;
     }
 
     @Data

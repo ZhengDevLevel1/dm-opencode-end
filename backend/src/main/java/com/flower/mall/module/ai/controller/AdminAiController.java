@@ -7,9 +7,6 @@ import com.flower.mall.module.ai.dto.AiCareGuideRequest;
 import com.flower.mall.module.ai.dto.AiCareGuideVO;
 import com.flower.mall.module.ai.dto.AiHealthVO;
 import com.flower.mall.module.ai.dto.AiMetricsVO;
-import com.flower.mall.module.ai.dto.AiProductCopyApplyRequest;
-import com.flower.mall.module.ai.dto.AiProductCopyRequest;
-import com.flower.mall.module.ai.dto.AiProductCopyVO;
 import com.flower.mall.module.ai.dto.AiPromptTagBulkRequest;
 import com.flower.mall.module.ai.dto.AiPromptTagGenerateRequest;
 import com.flower.mall.module.ai.dto.AiPromptTagGenerateVO;
@@ -27,7 +24,6 @@ import com.flower.mall.module.ai.service.AiKnowledgeService;
 import com.flower.mall.module.ai.service.AiMerchantService;
 import com.flower.mall.module.ai.service.AiPromptTagService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
-import com.flower.mall.module.product.dto.ProductVO;
 import com.flower.mall.module.recommendation.dto.RecommendationSceneWeightVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,19 +52,6 @@ public class AdminAiController {
     private final AiKnowledgeService knowledgeService;
     private final AiHealthService healthService;
     private final AiPromptTagService promptTagService;
-
-    @Operation(summary = "AI 生成商品文案")
-    @PostMapping("/product-copy")
-    public ApiResponse<AiProductCopyVO> productCopy(@Valid @RequestBody AiProductCopyRequest request) {
-        return ApiResponse.ok(merchantService.productCopy(request));
-    }
-
-    @Operation(summary = "应用 AI 商品文案与智能标签")
-    @OperationLogRecord(module = "AI 运营", operation = "应用商品文案")
-    @PostMapping("/product-copy/apply")
-    public ApiResponse<ProductVO> applyProductCopy(@Valid @RequestBody AiProductCopyApplyRequest request) {
-        return ApiResponse.ok(merchantService.applyProductCopy(request));
-    }
 
     @Operation(summary = "AI 生成商品养护指南（仅草稿）")
     @PostMapping("/care-guide")

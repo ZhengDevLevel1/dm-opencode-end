@@ -9,6 +9,7 @@ import {
   MessageSquareText,
   MessagesSquare,
   PackageSearch,
+  Palette,
   ReceiptText,
   ScrollText,
   Settings2,
@@ -163,7 +164,7 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "经营管理",
+    label: "经营概览",
     workbench: "admin",
     roles: ["ADMIN"],
     items: [
@@ -174,6 +175,13 @@ export const navGroups: NavGroup[] = [
         icon: LayoutDashboard,
         match: (path) => path === "/admin",
       },
+    ],
+  },
+  {
+    label: "商品与内容",
+    workbench: "admin",
+    roles: ["ADMIN"],
+    items: [
       {
         label: "商品管理",
         description: "上架、编辑与库存",
@@ -187,6 +195,12 @@ export const navGroups: NavGroup[] = [
         icon: Flower2,
       },
       {
+        label: "内容样式库",
+        description: "手记样式与贺卡文案",
+        to: "/admin/style-gallery",
+        icon: Palette,
+      },
+      {
         label: "标签管理",
         description: "场景、节日与花语",
         to: "/admin/tags",
@@ -198,6 +212,13 @@ export const navGroups: NavGroup[] = [
         to: "/admin/metrics",
         icon: SlidersHorizontal,
       },
+    ],
+  },
+  {
+    label: "用户与评价",
+    workbench: "admin",
+    roles: ["ADMIN"],
+    items: [
       {
         label: "用户管理",
         description: "账号、角色与状态",
@@ -210,6 +231,13 @@ export const navGroups: NavGroup[] = [
         to: "/admin/reviews",
         icon: MessagesSquare,
       },
+    ],
+  },
+  {
+    label: "智能运营",
+    workbench: "admin",
+    roles: ["ADMIN"],
+    items: [
       {
         label: "推荐运营",
         description: "权重、日志与效果",
@@ -228,6 +256,13 @@ export const navGroups: NavGroup[] = [
         to: "/admin/ai",
         icon: Gauge,
       },
+    ],
+  },
+  {
+    label: "系统",
+    workbench: "admin",
+    roles: ["ADMIN"],
+    items: [
       {
         label: "操作日志",
         description: "关键操作追溯",
@@ -309,6 +344,11 @@ const staticMeta: Record<string, RouteMeta> = {
     description: "维护花材库、包装色系与营业时间",
     icon: Flower2,
   },
+  "/admin/style-gallery": {
+    title: "内容样式库",
+    description: "查看花艺师手记 20 种样式与贺卡 30 条文案",
+    icon: Palette,
+  },
   "/admin/tags": { title: "标签管理", description: "维护品类、场景、节日与花语标签及首页展示", icon: Tags },
   "/admin/metrics": { title: "指标配置", description: "调整价格带与库存分档阈值", icon: SlidersHorizontal },
   "/admin/users": { title: "用户管理", description: "账号、角色与启用状态", icon: UsersRound },
@@ -352,6 +392,9 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (pathname.startsWith("/admin/catalog")) {
     return staticMeta["/admin/catalog"];
+  }
+  if (pathname.startsWith("/admin/style-gallery")) {
+    return staticMeta["/admin/style-gallery"];
   }
   if (pathname.startsWith("/admin/tags")) {
     return staticMeta["/admin/tags"];

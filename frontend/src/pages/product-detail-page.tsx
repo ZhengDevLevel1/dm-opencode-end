@@ -57,7 +57,6 @@ import {
   deliveryWindowError,
   toDeliveryAt,
 } from "@/lib/business-hours";
-import { trackRecommendationView } from "@/lib/recommendation-tracking";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
 import type { CartItemVO } from "@/types/api";
@@ -110,19 +109,85 @@ const CARE_STEPS = [
   },
 ];
 
-function parseCareGuide(value?: string): Array<{ step: string; title: string; text: string }> {
+interface CareStep {
+  step: string;
+  title: string;
+  text: string;
+}
+
+interface CareTroubleshootingItem {
+  label: string;
+  text: string;
+}
+
+const DEFAULT_TROUBLESHOOTING: CareTroubleshootingItem[] = [
+  {
+    label: "花头下垂",
+    text: "剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。",
+  },
+  {
+    label: "外层花瓣发软",
+    text: "玫瑰外层为保护瓣，属正常现象，请勿摘除。",
+  },
+  {
+    label: "水质发浑",
+    text: "立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。",
+  },
+];
+
+const TROUBLESHOOTING_TITLE = /常见(小)?(状况|问题)|troubleshooting/i;
+const CHINESE_NUMBERS = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+
+function parseTroubleshootingItems(text: string): CareTroubleshootingItem[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .flatMap((line) => {
+      const labelRegex = /(?:^|[。；;])\s*([^。：:，、；;]{2,10})[：:]/g;
+      const matches = Array.from(line.matchAll(labelRegex));
+      if (matches.length === 0) {
+        return (line.match(/[^。]+。?/g) ?? [line]).map((sentence) => ({
+          label: "",
+          text: sentence.trim(),
+        }));
+      }
+      return matches.map((match, index) => {
+        const textStart = (match.index ?? 0) + match[0].length;
+        const nextStart =
+          index + 1 < matches.length ? (matches[index + 1].index ?? line.length) : line.length;
+        const end = index + 1 < matches.length ? nextStart + 1 : line.length;
+        return {
+          label: match[1].trim(),
+          text: line.slice(textStart, end).trim(),
+        };
+      });
+    });
+}
+
+function parseCareGuide(value?: string): {
+  steps: CareStep[];
+  troubleshooting: CareTroubleshootingItem[];
+} {
   const text = value?.trim();
-  if (!text) return [];
-  return text.split(/\n\s*\n/).flatMap((block, index) => {
+  if (!text) return { steps: [], troubleshooting: [] };
+  const steps: CareStep[] = [];
+  const troubleshooting: CareTroubleshootingItem[] = [];
+  text.split(/\n\s*\n/).forEach((block) => {
     const [firstLine, ...rest] = block.split("\n");
-    const title = (firstLine ?? "").replace(/^\s*\d{1,2}[.、\s-]*/, "").trim();
-    if (!title) return [];
-    return [{
-      step: String(index + 1).padStart(2, "0"),
+    const title = (firstLine ?? "").replace(/^\s*\d{1,2}[.、\s\-）)]*/, "").trim();
+    if (!title) return;
+    if (TROUBLESHOOTING_TITLE.test(title)) {
+      troubleshooting.push(...parseTroubleshootingItems(rest.join("\n")));
+      return;
+    }
+    steps.push({
+      step: String(steps.length + 1).padStart(2, "0"),
       title,
       text: rest.join("\n").trim(),
-    }];
+    });
   });
+  return { steps, troubleshooting };
 }
 
 const TABS = [
@@ -217,9 +282,15 @@ export function ProductDetailPage() {
   });
 
   const data = product.data;
-  const customCareSections = useMemo(() => parseCareGuide(data?.careGuide), [data?.careGuide]);
-  const hasCustomCare = customCareSections.length > 0;
-  const careSections = hasCustomCare ? customCareSections : CARE_STEPS;
+  const customCare = useMemo(() => parseCareGuide(data?.careGuide), [data?.careGuide]);
+  const hasCustomCare = customCare.steps.length > 0;
+  const careSections = hasCustomCare ? customCare.steps : CARE_STEPS;
+  const troubleshootingItems = hasCustomCare
+    ? customCare.troubleshooting
+    : DEFAULT_TROUBLESHOOTING;
+  const showTroubleshooting = troubleshootingItems.length > 0;
+  const careCountLabel =
+    CHINESE_NUMBERS[careSections.length - 1] ?? String(careSections.length);
   const specs = useMemo(() => data?.specs ?? [], [data?.specs]);
   const wraps = useMemo(() => wrapsQuery.data ?? [], [wrapsQuery.data]);
   const hours = useMemo(() => hoursQuery.data ?? [], [hoursQuery.data]);
@@ -335,28 +406,6 @@ export function ProductDetailPage() {
       /* storage unavailable */
     }
   }, [greeting]);
-
-  useEffect(() => {
-    if (!validId || !product.isSuccess) return;
-    const startedAt = Date.now();
-    let tracked = false;
-    const track = () => {
-      if (tracked) return;
-      tracked = true;
-      const dwellMs = Date.now() - startedAt;
-      if (dwellMs >= 1000) {
-        trackRecommendationView(id, dwellMs);
-      }
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") track();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      track();
-    };
-  }, [id, product.isSuccess, validId]);
 
   useEffect(() => {
     const main = document.getElementById("main-content");
@@ -1293,15 +1342,11 @@ export function ProductDetailPage() {
           ) : null}
 
           {tab === "care" ? (
-            <div className={cn("grid gap-8", !hasCustomCare && "lg:grid-cols-[1fr_320px]")}>
+            <div className={cn("grid gap-8", showTroubleshooting && "lg:grid-cols-[1fr_320px]")}>
               <div>
                 <SectionHeading
                   title="让它们开得更久一点"
-                  description={
-                    hasCustomCare
-                      ? "按下面的步骤打理，花束会用更久的盛放回报你。"
-                      : "遵守下面四件小事，花束会用整整一周的盛放回报你。"
-                  }
+                  description={`遵守下面${careCountLabel}件小事，花束会用整整一周的盛放回报你。`}
                 />
                 <ol className="mt-6 space-y-4">
                   {careSections.map((step) => (
@@ -1321,25 +1366,21 @@ export function ProductDetailPage() {
                   ))}
                 </ol>
               </div>
-              {!hasCustomCare ? (
+              {showTroubleshooting ? (
                 <aside className="h-fit rounded-2xl border border-border/60 bg-card p-5">
                   <p className="text-[10px] tracking-[0.3em] text-primary uppercase">
                     Troubleshooting
                   </p>
                   <p className="mt-2 text-base font-semibold">常见小状况</p>
                   <ul className="mt-3 space-y-3 text-xs leading-6 text-muted-foreground">
-                    <li>
-                      <span className="font-medium text-foreground">花头下垂：</span>
-                      剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。
-                    </li>
-                    <li>
-                      <span className="font-medium text-foreground">外层花瓣发软：</span>
-                      玫瑰外层为保护瓣，属正常现象，请勿摘除。
-                    </li>
-                    <li>
-                      <span className="font-medium text-foreground">水质发浑：</span>
-                      立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。
-                    </li>
+                    {troubleshootingItems.map((item, index) => (
+                      <li key={`${item.label}-${index}`}>
+                        {item.label ? (
+                          <span className="font-medium text-foreground">{item.label}：</span>
+                        ) : null}
+                        {item.text}
+                      </li>
+                    ))}
                   </ul>
                 </aside>
               ) : null}
@@ -1361,11 +1402,18 @@ export function ProductDetailPage() {
                 ) : (
                   <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
                     {hours.map((hour) => (
-                      <li key={hour.dayOfWeek} className="flex justify-between gap-3">
-                        <span>{hour.dayLabel}</span>
-                        <span className="tabular">
-                          {hour.enabled ? `${hour.openTime} - ${hour.closeTime}` : "休息"}
-                        </span>
+                      <li key={hour.dayOfWeek} className="space-y-0.5">
+                        <div className="flex justify-between gap-3">
+                          <span>{hour.dayLabel}</span>
+                          <span className="tabular">
+                            {hour.enabled ? `${hour.openTime} - ${hour.closeTime}` : "休息"}
+                          </span>
+                        </div>
+                        {hour.note ? (
+                          <p className="break-words text-[10px] leading-4 text-muted-foreground/75">
+                            {hour.note}
+                          </p>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

@@ -210,7 +210,7 @@ export function AdminLogsPage() {
                   <TH>结果</TH>
                   <TH>耗时</TH>
                   <TH>IP</TH>
-                  <TH className="text-right">详情</TH>
+                  <TH className="pr-5 text-right">详情</TH>
                 </TR>
               </THead>
               <TBody>

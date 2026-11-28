@@ -45,6 +45,18 @@ export function formatCurrency(value?: number | null): string {
   return currencyFormatter.format(value);
 }
 
+const aiCostFormatter = new Intl.NumberFormat("zh-CN", {
+  style: "currency",
+  currency: "CNY",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 6,
+});
+
+export function formatAiCost(value?: number | null): string {
+  if (value === undefined || value === null || Number.isNaN(value)) return "¥0.00";
+  return aiCostFormatter.format(value);
+}
+
 export function formatMoney(value?: number | null): string {
   if (value === undefined || value === null || Number.isNaN(value)) return "0.00";
   return Number(value).toFixed(2);

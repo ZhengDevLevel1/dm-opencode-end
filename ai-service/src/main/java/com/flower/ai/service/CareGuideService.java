@@ -1,5 +1,7 @@
 package com.flower.ai.service;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.ai.client.DeepSeekClient;
@@ -8,7 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,10 @@ import java.util.Map;
 public class CareGuideService {
 
     private static final Logger log = LoggerFactory.getLogger(CareGuideService.class);
+    private static final ObjectMapper LENIENT_MAPPER = new ObjectMapper(
+            JsonFactory.builder().enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS).build());
+    private static final int MAX_STEPS = 8;
+    private static final int MAX_ISSUES = 6;
 
     private final DeepSeekClient deepSeekClient;
     private final ObjectMapper objectMapper;
@@ -37,24 +43,28 @@ public class CareGuideService {
         String current = text(request.currentCareGuide(), "");
         try {
             if (!deepSeekClient.available()) {
-                return fallback(name, category, "DeepSeek API Key 未配置");
+                return fallback("DeepSeek API Key 未配置");
             }
             String knowledge = knowledge(name, category);
             String prompt = "你是花店资深花艺养护师。请根据商品信息、知识库和现有指南，生成一份可直接展示给顾客的中文养护指南。"
-                    + "严格输出 JSON：{\"careGuide\":\"\"}。careGuide 必须是纯文本，不要 markdown，不要项目符号；"
-                    + "用空行分成 4-6 段，每段第一行是小标题，下一行写 1-2 句说明；"
-                    + "覆盖斜剪、换水、水位、环境、常见小状况；总字数 300-600 字；"
-                    + "结合花材和品类给出具体建议，不要编造不存在的花材、产地或功效。\n"
+                    + "严格输出 JSON，且只输出这个 JSON："
+                    + "{\"steps\":[{\"title\":\"\",\"text\":\"\"}],\"issues\":[{\"label\":\"\",\"text\":\"\"}]}。"
+                    + "要求：steps 为 3-6 个养护步骤，按顺序覆盖斜剪、去叶与换水、水位与保鲜、摆放环境等，可按花材实际情况增减；"
+                    + "title 是 2-8 字简短小标题，不要带编号；text 写 1-2 句具体说明。"
+                    + "issues 为常见小状况，2-5 条；label 是 2-8 字问题名；text 是处理方法。"
+                    + "所有内容必须依据商品信息与知识库，不要编造不存在的花材、产地或功效；"
+                    + "不要写售后政策、联系方式、签收说明等与养护无关的内容；不要输出 markdown、编号或其他字段。\n"
                     + "商品信息：" + objectMapper.writeValueAsString(product) + "\n"
-                    + "现有指南（可在其基础上优化，若为空则从零生成）：" + current + "\n"
+                    + "现有指南（可参考其内容，但必须按上述 JSON 结构重新组织）：" + current + "\n"
                     + "知识库：" + knowledge;
             DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
                     Map.of("role", "system", "content", "你只输出合法 JSON，不要 markdown。"),
-                    Map.of("role", "user", "content", prompt)), 0.5, 1400);
+                    Map.of("role", "user", "content", prompt)), 0.5, 2400);
             JsonNode node = parseJson(completion.content());
-            String generated = node == null ? "" : node.path("careGuide").asText("").trim();
-            if (generated.isBlank()) {
-                return fallback(name, category, "AI 返回内容无法解析");
+            String generated = node == null ? null : composeCareGuide(node.path("steps"), node.path("issues"));
+            if (generated == null || generated.isBlank()) {
+                log.warn("Care guide response could not be parsed: {}", completion.content());
+                return fallback("AI 返回内容无法解析");
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("careGuide", truncate(generated, 2000));
@@ -64,7 +74,7 @@ public class CareGuideService {
             return result;
         } catch (Exception ex) {
             log.warn("Care guide generation failed: {}", ex.getMessage());
-            return fallback(name, category, "AI 服务暂不可用，已使用模板养护指南");
+            return fallback("AI 服务暂不可用，已使用模板养护指南");
         }
     }
 
@@ -84,14 +94,81 @@ public class CareGuideService {
         return truncate(builder.toString(), 1800);
     }
 
-    private Map<String, Object> fallback(String name, String category, String reason) {
+    private String composeCareGuide(JsonNode steps, JsonNode issues) {
+        if (steps == null || !steps.isArray() || issues == null || !issues.isArray()) {
+            return null;
+        }
+        List<String> blocks = new ArrayList<>();
+        int index = 1;
+        for (JsonNode step : steps) {
+            if (blocks.size() >= MAX_STEPS) {
+                break;
+            }
+            String title = cleanTitle(step.path("title").asText(""));
+            String text = cleanText(step.path("text").asText(""));
+            if (title.isEmpty() || text.isEmpty()) {
+                continue;
+            }
+            blocks.add(String.format("%02d %s\n%s", index++, title, text));
+        }
+        List<String> issueLines = new ArrayList<>();
+        for (JsonNode issue : issues) {
+            if (issueLines.size() >= MAX_ISSUES) {
+                break;
+            }
+            String label = cleanTitle(issue.path("label").asText(""));
+            String text = cleanText(issue.path("text").asText(""));
+            if (label.isEmpty() || text.isEmpty()) {
+                continue;
+            }
+            issueLines.add(label + "：" + text);
+        }
+        if (blocks.isEmpty() || issueLines.isEmpty()) {
+            return null;
+        }
+        blocks.add("常见小状况\n" + String.join("\n", issueLines));
+        return String.join("\n\n", blocks);
+    }
+
+    private static String cleanTitle(String value) {
+        if (value == null) {
+            return "";
+        }
+        String title = value.trim()
+                .replaceAll("^[#>*\\-\\s]+", "")
+                .replaceAll("[*#\\s]+$", "")
+                .replaceAll("^\\d{1,2}[.、:：\\s\\-）)]*", "")
+                .replaceAll("[。；;，,：:\\s]+$", "")
+                .trim();
+        return title.length() > 20 ? title.substring(0, 20) : title;
+    }
+
+    private static String cleanText(String value) {
+        if (value == null) {
+            return "";
+        }
+        String text = value.trim()
+                .replaceAll("\\s*\\R\\s*", " ")
+                .replaceAll("^[#>*\\-\\s]+", "")
+                .trim();
+        StringBuilder kept = new StringBuilder();
+        for (String sentence : text.split("(?<=[。！？!?；;])")) {
+            if (sentence.isBlank() || sentence.matches(".*(售后|客服|退款|退换|赔偿|投诉|质量问题).*")) {
+                continue;
+            }
+            kept.append(sentence);
+        }
+        text = kept.toString().trim();
+        return text.length() > 300 ? text.substring(0, 300) : text;
+    }
+
+    private Map<String, Object> fallback(String reason) {
         String careGuide = String.join("\n\n",
                 "01 45° 斜剪根\n收到花束后，在根部以上 2cm 处以 45° 斜剪，扩大吸水面积，避免平剪导致吸水面贴住瓶底。",
                 "02 去叶入水\n摘除所有会浸入水中的叶片，避免叶片在水中腐烂滋生细菌，每两天清洗花瓶并更换清水。",
                 "03 浅水养护\n水位控制在花瓶的 1/3，深水反而会加速茎秆腐烂。加入附赠保鲜剂，可延长 2–3 天花期。",
                 "04 避开风口\n远离空调直吹、暖气与成熟水果（乙烯会催谢）。夜间可移至阴凉处，玫瑰会缓慢恢复挺立。",
-                "05 常见小状况\n花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。",
-                "养护提示\n「" + name + "」属于" + category + "花材，收到后请尽快拆包装、剪根入水；若花材出现明显萎蔫，请拍照联系门店处理。");
+                "常见小状况\n花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。\n外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。\n水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("careGuide", careGuide);
         result.put("degraded", true);
@@ -103,12 +180,10 @@ public class CareGuideService {
     private static void applyUsage(Map<String, Object> result, DeepSeekClient.Completion completion) {
         int promptTokens = completion.promptTokens();
         int completionTokens = completion.completionTokens();
-        int totalTokens = promptTokens + completionTokens;
-        double cost = promptTokens / 1000.0 * 0.001 + completionTokens / 1000.0 * 0.002;
         result.put("promptTokens", promptTokens);
         result.put("completionTokens", completionTokens);
-        result.put("totalTokens", totalTokens);
-        result.put("estimatedCost", BigDecimal.valueOf(cost).setScale(6, RoundingMode.HALF_UP));
+        result.put("totalTokens", promptTokens + completionTokens);
+        result.put("estimatedCost", completion.estimatedCost());
         result.put("model", completion.model());
     }
 
@@ -133,7 +208,11 @@ public class CareGuideService {
         try {
             return objectMapper.readTree(text.substring(start, end + 1));
         } catch (Exception ex) {
-            return null;
+            try {
+                return LENIENT_MAPPER.readTree(text.substring(start, end + 1));
+            } catch (Exception ignored) {
+                return null;
+            }
         }
     }
 

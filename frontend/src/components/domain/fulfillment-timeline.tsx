@@ -1,3 +1,4 @@
+import { UserRound } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import type { FulfillmentNode, FulfillmentVO } from "@/types/api";
@@ -66,14 +67,13 @@ export function FulfillmentTimeline({ records }: { records: FulfillmentVO[] }) {
                 ) : null}
               </div>
               {record ? (
-                <>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    操作人：{record.operatorName}
-                  </p>
+                <div className="mt-1.5 flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                  <UserRound className="h-3 w-3 shrink-0" />
+                  <span>操作人：{record.operatorName}</span>
                   {record.remark ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{record.remark}</p>
+                    <span className="text-muted-foreground/80">（{record.remark}）</span>
                   ) : null}
-                </>
+                </div>
               ) : null}
             </div>
           </li>
