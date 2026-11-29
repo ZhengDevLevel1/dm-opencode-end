@@ -75,6 +75,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-users-page").then((module) => ({
       default: module.AdminUsersPage,
     })),
+  adminStores: () =>
+    import("@/pages/admin/admin-stores-page").then((module) => ({
+      default: module.AdminStoresPage,
+    })),
   adminReviews: () =>
     import("@/pages/admin/admin-reviews-page").then((module) => ({
       default: module.AdminReviewsPage,
@@ -120,6 +124,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin/tags": routeLoaders.adminTags,
   "/admin/metrics": routeLoaders.adminMetrics,
   "/admin/users": routeLoaders.adminUsers,
+  "/admin/stores": routeLoaders.adminStores,
   "/admin/reviews": routeLoaders.adminReviews,
   "/admin/recommendations": routeLoaders.adminRecommendations,
   "/admin/ai": routeLoaders.adminAi,

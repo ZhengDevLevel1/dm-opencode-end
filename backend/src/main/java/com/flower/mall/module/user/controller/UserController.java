@@ -38,7 +38,7 @@ public class UserController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String role,
             @RequestParam(required = false) String status) {
-        return ApiResponse.ok(PageResult.of(userService.page(page, size, keyword, role, status), UserVO::from));
+        return ApiResponse.ok(userService.page(page, size, keyword, role, status));
     }
 
     @Operation(summary = "查询用户详情")

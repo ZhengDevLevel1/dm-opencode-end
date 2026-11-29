@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { adminService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
+import { useAdminStoresQuery } from "@/hooks/queries";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatDate, formatNumber, maskPhone } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
@@ -80,6 +81,7 @@ const createSchema = z.object({
   phone: phoneField,
   email: emailField,
   role: z.enum(["CUSTOMER", "STAFF", "ADMIN"]),
+  storeId: z.string(),
 });
 
 type CreateValues = z.infer<typeof createSchema>;
@@ -90,6 +92,7 @@ const editSchema = z.object({
   email: emailField,
   role: z.enum(["CUSTOMER", "STAFF", "ADMIN"]),
   status: z.enum(["ENABLED", "DISABLED"]),
+  storeId: z.string(),
 });
 
 type EditValues = z.infer<typeof editSchema>;
@@ -320,6 +323,11 @@ export function AdminUsersPage() {
                       <Badge variant={user.role === "ADMIN" ? "default" : "secondary"}>
                         {roleLabelOf(user.role, user.roleLabel)}
                       </Badge>
+                      {user.role === "STAFF" ? (
+                        <p className="mt-1 text-[10px] text-muted-foreground">
+                          {user.storeName || "未绑定店铺"}
+                        </p>
+                      ) : null}
                     </TD>
                     <TD>
                       <UserStatusBadge status={user.status} label={user.statusLabel} />
@@ -397,6 +405,7 @@ function CreateUserDialog({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
@@ -407,12 +416,26 @@ function CreateUserDialog({
       phone: "",
       email: "",
       role: "CUSTOMER",
+      storeId: "",
     },
   });
+  const role = useWatch({ control, name: "role" });
+  const { data: stores = [] } = useAdminStoresQuery(open);
+  const storeOptions = useMemo(
+    () => [
+      { value: "", label: "不绑定店铺" },
+      ...stores.map((store) => ({ value: String(store.id), label: store.name })),
+    ],
+    [stores],
+  );
 
   useEffect(() => {
     if (open) reset();
   }, [open, reset]);
+
+  useEffect(() => {
+    if (role !== "STAFF") setValue("storeId", "");
+  }, [role, setValue]);
 
   const mutation = useMutation({
     mutationFn: (values: CreateValues) => {
@@ -423,6 +446,8 @@ function CreateUserDialog({
         phone: values.phone.trim() || undefined,
         email: values.email.trim() || undefined,
         role: values.role,
+        storeId:
+          values.role === "STAFF" && values.storeId ? Number(values.storeId) : undefined,
       };
       return adminService.createUser(body);
     },
@@ -501,6 +526,27 @@ function CreateUserDialog({
               )}
             />
           </div>
+          {role === "STAFF" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="create-store">所属店铺</Label>
+              <Controller
+                control={control}
+                name="storeId"
+                render={({ field }) => (
+                  <CustomSelect
+                    id="create-store"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={storeOptions}
+                    placeholder="不绑定店铺"
+                  />
+                )}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                绑定后店员只能处理该店铺的订单，留空表示暂不绑定。
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="create-phone">手机号</Label>
             <Input
@@ -544,6 +590,7 @@ function EditUserDialog({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<EditValues>({
     resolver: zodResolver(editSchema),
@@ -553,8 +600,18 @@ function EditUserDialog({
       email: "",
       role: "CUSTOMER",
       status: "ENABLED",
+      storeId: "",
     },
   });
+  const role = useWatch({ control, name: "role" });
+  const { data: stores = [] } = useAdminStoresQuery(Boolean(user));
+  const storeOptions = useMemo(
+    () => [
+      { value: "", label: "不绑定店铺" },
+      ...stores.map((store) => ({ value: String(store.id), label: store.name })),
+    ],
+    [stores],
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -564,8 +621,13 @@ function EditUserDialog({
       email: user.email ?? "",
       role: user.role,
       status: user.status,
+      storeId: user.storeId ? String(user.storeId) : "",
     });
   }, [user, reset]);
+
+  useEffect(() => {
+    if (role !== "STAFF") setValue("storeId", "");
+  }, [role, setValue]);
 
   const isSelf = user?.id === currentUserId;
 
@@ -579,6 +641,9 @@ function EditUserDialog({
         role: values.role,
       };
       if (!isSelf) body.status = values.status;
+      if (values.role === "STAFF") {
+        body.storeId = values.storeId ? Number(values.storeId) : 0;
+      }
       return adminService.updateUser(user.id, body);
     },
     onSuccess: (saved) => {
@@ -662,6 +727,27 @@ function EditUserDialog({
               )}
             />
           </div>
+          {role === "STAFF" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-store">所属店铺</Label>
+              <Controller
+                control={control}
+                name="storeId"
+                render={({ field }) => (
+                  <CustomSelect
+                    id="edit-store"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={storeOptions}
+                    placeholder="不绑定店铺"
+                  />
+                )}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                绑定后店员只能查看和处理该店铺的订单。
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="edit-status">状态</Label>
             <Controller

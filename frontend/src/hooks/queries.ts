@@ -3,12 +3,14 @@ import { getSnapToLandmark, saveSnapToLandmark } from "@/lib/map-preferences";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import {
   addressService,
+  adminService,
   appearanceService,
   cartService,
   catalogService,
   dictService,
   favoriteService,
   preferenceService,
+  storeService,
 } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
@@ -131,10 +133,19 @@ export function useBusinessHoursQuery() {
   });
 }
 
-export function useStoreProfileQuery() {
+export function useStoresQuery() {
   return useQuery({
-    queryKey: queryKeys.storeProfile,
-    queryFn: catalogService.storeProfile,
+    queryKey: queryKeys.stores,
+    queryFn: storeService.list,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useAdminStoresQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminStores,
+    queryFn: adminService.stores,
+    enabled,
     staleTime: 5 * 60 * 1000,
   });
 }

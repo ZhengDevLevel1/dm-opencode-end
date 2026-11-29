@@ -39,6 +39,22 @@ public class Order {
 
     private BigDecimal receiverLatitude;
 
+    private Long storeId;
+
+    private String storeName;
+
+    private String storeAddress;
+
+    private BigDecimal storeLongitude;
+
+    private BigDecimal storeLatitude;
+
+    private String deliveryType;
+
+    private BigDecimal deliveryDistanceKm;
+
+    private String trackingNo;
+
     private String remark;
 
     private String greetingCard;

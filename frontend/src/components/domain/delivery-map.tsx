@@ -19,6 +19,9 @@ interface DeliveryMapProps {
   longitude?: number;
   latitude?: number;
   address?: string;
+  storeLongitude?: number;
+  storeLatitude?: number;
+  storeAddress?: string;
   height?: number;
   className?: string;
 }
@@ -27,6 +30,9 @@ export function DeliveryMap({
   longitude,
   latitude,
   address,
+  storeLongitude,
+  storeLatitude,
+  storeAddress,
   height = 260,
   className,
 }: DeliveryMapProps) {
@@ -36,12 +42,15 @@ export function DeliveryMap({
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
 
   const hasCoordinate = typeof longitude === "number" && typeof latitude === "number";
+  const hasStoreCoordinate =
+    typeof storeLongitude === "number" && typeof storeLatitude === "number";
 
   useEffect(() => {
     if (!hasCoordinate) return;
     let disposed = false;
     let map: AMapMap | null = null;
     let marker: AMapMarker | null = null;
+    let storeMarker: AMapMarker | null = null;
     const container = containerRef.current;
     if (!container) return;
 
@@ -68,6 +77,15 @@ export function DeliveryMap({
           anchor: "bottom-center",
           title: address || "送达位置",
         });
+        if (hasStoreCoordinate) {
+          storeMarker = new amap.Marker({
+            map,
+            position: [storeLongitude, storeLatitude],
+            anchor: "bottom-center",
+            title: storeAddress || "发货店铺",
+          });
+          map.setFitView?.([storeMarker, marker]);
+        }
         mapRef.current = map;
         map.on("zoomend", () => {
           if (disposed) return;
@@ -83,9 +101,19 @@ export function DeliveryMap({
       disposed = true;
       mapRef.current = null;
       marker?.setMap(null);
+      storeMarker?.setMap(null);
       map?.destroy();
     };
-  }, [address, hasCoordinate, latitude, longitude]);
+  }, [
+    address,
+    hasCoordinate,
+    hasStoreCoordinate,
+    latitude,
+    longitude,
+    storeAddress,
+    storeLatitude,
+    storeLongitude,
+  ]);
 
   const changeZoom = (delta: number) => {
     const map = mapRef.current;
@@ -98,6 +126,10 @@ export function DeliveryMap({
   const resetView = () => {
     const map = mapRef.current;
     if (!map || typeof longitude !== "number" || typeof latitude !== "number") return;
+    if (hasStoreCoordinate && map.setFitView) {
+      map.setFitView();
+      return;
+    }
     map.setZoom(DEFAULT_ZOOM);
     map.setCenter([longitude, latitude]);
     setZoom(DEFAULT_ZOOM);
@@ -184,6 +216,18 @@ export function DeliveryMap({
               <LocateFixed className="h-4 w-4" />
             </Button>
           </div>
+          {hasStoreCoordinate ? (
+            <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-primary" />
+                发货店铺
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-foreground/70" />
+                收货地址
+              </span>
+            </div>
+          ) : null}
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-card/92 px-2.5 py-1 text-[11px] text-muted-foreground shadow-sm">
             拖动查看周边，滚轮或按钮缩放
           </div>

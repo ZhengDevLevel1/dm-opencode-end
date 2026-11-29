@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Store as StoreIcon,
+  Truck,
   UserRound,
 } from "lucide-react";
 import { orderService, paymentService } from "@/lib/services";
@@ -25,6 +27,7 @@ import { useDict } from "@/hooks/queries";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
 import { FulfillmentTimeline } from "@/components/domain/fulfillment-timeline";
+import { DeliveryMap } from "@/components/domain/delivery-map";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
@@ -492,6 +495,20 @@ export function OrderDetailPage() {
                   <dd className="mt-0.5 text-sm leading-relaxed">{orderData.receiverAddress}</dd>
                 </div>
               </div>
+              <div className="flex items-start gap-2.5">
+                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <div>
+                  <dt className="text-[11px] text-muted-foreground">配送方式</dt>
+                  <dd className="mt-0.5 text-sm">
+                    {orderData.deliveryTypeLabel}
+                    {typeof orderData.deliveryDistanceKm === "number" ? (
+                      <span className="ml-1.5 text-[11px] text-muted-foreground">
+                        约 {orderData.deliveryDistanceKm.toFixed(1)} km
+                      </span>
+                    ) : null}
+                  </dd>
+                </div>
+              </div>
               {orderData.deliveryAt ? (
                 <div className="flex items-start gap-2.5">
                   <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -500,6 +517,31 @@ export function OrderDetailPage() {
                     <dd className="mt-0.5 text-sm tabular">
                       {formatDateTime(orderData.deliveryAt)}
                     </dd>
+                  </div>
+                </div>
+              ) : null}
+              {orderData.storeName ? (
+                <div className="flex items-start gap-2.5 sm:col-span-2">
+                  <StoreIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div>
+                    <dt className="text-[11px] text-muted-foreground">发货店铺</dt>
+                    <dd className="mt-0.5 text-sm leading-relaxed">
+                      {orderData.storeName}
+                      {orderData.storeAddress ? (
+                        <span className="ml-1.5 text-[11px] text-muted-foreground">
+                          {orderData.storeAddress}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </div>
+                </div>
+              ) : null}
+              {orderData.trackingNo ? (
+                <div className="flex items-start gap-2.5 sm:col-span-2">
+                  <ReceiptText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div>
+                    <dt className="text-[11px] text-muted-foreground">快递单号</dt>
+                    <dd className="mt-0.5 font-mono-ui text-sm">{orderData.trackingNo}</dd>
                   </div>
                 </div>
               ) : null}
@@ -515,6 +557,19 @@ export function OrderDetailPage() {
                 </div>
               ) : null}
             </dl>
+            {typeof orderData.receiverLongitude === "number" &&
+            typeof orderData.receiverLatitude === "number" ? (
+              <DeliveryMap
+                className="mt-4"
+                height={220}
+                longitude={orderData.receiverLongitude}
+                latitude={orderData.receiverLatitude}
+                address={orderData.receiverAddress}
+                storeLongitude={orderData.storeLongitude}
+                storeLatitude={orderData.storeLatitude}
+                storeAddress={orderData.storeAddress}
+              />
+            ) : null}
             {orderData.remark || orderData.cancelReason || orderData.afterSaleReason ? (
               <div className="mt-4 space-y-2.5 border-t border-border/60 pt-4 text-sm">
                 {orderData.remark ? (

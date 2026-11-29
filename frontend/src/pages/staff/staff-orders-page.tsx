@@ -292,6 +292,9 @@ export function StaffOrdersPage() {
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
                         {formatDateTime(order.createdAt)}
                       </p>
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">
+                        {order.storeName || "未分配店铺"} · {order.deliveryTypeLabel}
+                      </p>
                     </TD>
                     <TD>
                       <p className="text-xs font-medium">

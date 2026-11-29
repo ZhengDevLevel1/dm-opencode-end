@@ -168,6 +168,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `5003` | `409` | 订单已支付，请勿重复支付 | 已支付订单再次发起支付 |
 | `5501` | `409` | 履约状态不允许该操作 | 接单、推进节点状态不匹配 |
 | `5502` | `409` | 履约节点顺序不正确 | 节点跳跃或未先接单 |
+| `5503` | `400` | 快递订单需填写快递单号 | 快递订单推进到 `DELIVERING` 未传 `trackingNo` |
 | `6001` | `409` | 该订单商品已评价 | 同一订单明细重复评价 |
 | `6002` | `403` | 当前订单状态不允许评价 | 仅已完成订单可评价 |
 | `6003` | `404` | 评价不存在 | 管理端操作不存在的评价 |
@@ -179,6 +180,8 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `8003` | `400` | 图片大小不能超过5MB | 文件超过单图限制 |
 | `8004` | `500` | 图片上传失败，请检查 MinIO 配置 | MinIO 连接、存储桶或写入失败 |
 | `8005` | `400` | 图片分类不合法 | `category` 不是 `avatar/product/background` |
+| `9101` | `404` | 店铺不存在 | 店铺 ID 不存在或已删除 |
+| `9102` | `409` | 店铺已停用 | 下单时选择了停用店铺 |
 
 参数校验失败时，`message` 可能是多个字段错误用 `; ` 拼接的文本，例如：
 
@@ -303,7 +306,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/catalog/flower-materials` | 公开 | `ApiResponse<FlowerMaterialVO[]>` |
 | GET | `/api/catalog/wrap-colors` | 公开 | `ApiResponse<WrapColorVO[]>` |
 | GET | `/api/catalog/business-hours` | 公开 | `ApiResponse<BusinessHourVO[]>` |
-| GET | `/api/catalog/store-profile` | 公开 | `ApiResponse<StoreProfileVO>` |
+| GET | `/api/stores` | 公开 | `ApiResponse<StoreVO[]>` |
 | GET | `/api/cart` | 登录 | `ApiResponse<CartItemVO[]>` |
 | POST | `/api/cart/items` | 登录 | `ApiResponse<CartItemVO>` |
 | PUT | `/api/cart/items/{id}` | 登录 | `ApiResponse<CartItemVO>` |
@@ -373,8 +376,11 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | DELETE | `/api/admin/catalog/wrap-colors/{id}` | 管理员 | `ApiResponse<Void>` |
 | GET | `/api/admin/catalog/business-hours` | 管理员 | `ApiResponse<BusinessHourVO[]>` |
 | PUT | `/api/admin/catalog/business-hours` | 管理员 | `ApiResponse<BusinessHourVO[]>` |
-| GET | `/api/admin/catalog/store-profile` | 管理员 | `ApiResponse<StoreProfileVO>` |
-| PUT | `/api/admin/catalog/store-profile` | 管理员 | `ApiResponse<StoreProfileVO>` |
+| GET | `/api/admin/stores` | 管理员 | `ApiResponse<StoreVO[]>` |
+| GET | `/api/admin/stores/{id}` | 管理员 | `ApiResponse<StoreVO>` |
+| POST | `/api/admin/stores` | 管理员 | `StoreSaveRequest` | `ApiResponse<StoreVO>` |
+| PUT | `/api/admin/stores/{id}` | 管理员 | `StoreSaveRequest` | `ApiResponse<StoreVO>` |
+| DELETE | `/api/admin/stores/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
 | GET | `/api/admin/tags` | 管理员 | `ApiResponse<TagOverviewVO>` |
 | POST | `/api/admin/tags` | 管理员 | `ApiResponse<TagOptionVO>` |
 | PUT | `/api/admin/tags/{id}` | 管理员 | `ApiResponse<TagOptionVO>` |
@@ -817,7 +823,6 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | GET | `/api/catalog/flower-materials` | 公开 | 启用的花材列表，按 `sortOrder` 升序 |
 | GET | `/api/catalog/wrap-colors` | 公开 | 启用的包装色系列表，按 `sortOrder` 升序 |
 | GET | `/api/catalog/business-hours` | 公开 | 周一至周日营业时间 |
-| GET | `/api/catalog/store-profile` | 公开 | 门店营业电话 |
 
 公开接口只返回 `enabled=true` 的花材/色系；管理端 `/api/admin/catalog/*` 返回全部记录。花材和包装色系保存后立即生效，商品详情与结算页会重新读取。
 
@@ -855,13 +860,9 @@ export interface BusinessHourVO {
   enabled: boolean;
   note?: string;
 }
-
-export interface StoreProfileVO {
-  businessPhone: string;
-}
 ```
 
-`BusinessHourVO.openTime` / `closeTime` 为 `HH:mm`。`StoreProfileVO.businessPhone` 未配置时返回默认值 `400-820-1024`。商品 `giftAccessories` 为 `null` 时前端展示默认配件，空字符串时展示“无”。
+`BusinessHourVO.openTime` / `closeTime` 为 `HH:mm`。商品 `giftAccessories` 为 `null` 时前端展示默认配件，空字符串时展示“无”。
 
 结算页按营业时间生成可选送达时刻，至少提前 1 小时、最多预约 6 天内；后端 `BusinessHourService` 使用相同窗口校验。商品 `careGuide` 为空时前端使用默认养护指南；纯文本按空行分章节，每段第一行作为小标题；标题为「常见小状况」的章节会渲染为右侧提示卡，正文每行一条「问题：处理方法」。
 
@@ -939,11 +940,14 @@ export interface StoreProfileVO {
 | --- | --- | --- | --- |
 | `cartItemIds` | number[] | 否 | 要结算的购物车记录 ID；不传或空数组表示结算整个购物车 |
 | `addressId` | number | 否 | 地址簿 ID；提供时后端校验归属并覆盖收货快照字段 |
+| `storeId` | number | 否 | 发货店铺 ID；不传时使用排序最前的启用店铺；不存在/停用分别返回 `404/9101`、`409/9102` |
 | `receiverName` | string | 是 | 最长 50；兼容旧客户端，提供 `addressId` 时以地址簿为准 |
 | `receiverPhone` | string | 是 | 中国大陆手机号；提供 `addressId` 时以地址簿为准 |
 | `receiverAddress` | string | 是 | 最长 255；提供 `addressId` 时以地址簿为准 |
 | `receiverLongitude` / `receiverLatitude` | number | 否 | 未传 `addressId` 时的地图坐标，必须同时提供 |
 | `remark` | string | 否 | 最长 255 |
+| `greetingCard` | string | 否 | 贺卡内容，最长 100 |
+| `deliveryAt` | datetime | 否 | 同城配送预约时间；快递订单忽略并清空 |
 
 `CancelOrderRequest`
 
@@ -963,6 +967,7 @@ export interface StoreProfileVO {
 {
   "cartItemIds": [1, 2],
   "addressId": 1,
+  "storeId": 1,
   "receiverName": "李同学",
   "receiverPhone": "13800138000",
   "receiverAddress": "上海市杨浦区示例路 1 号",
@@ -978,6 +983,8 @@ export interface StoreProfileVO {
 - 下单会原子扣减库存并写入库存变动记录，订单初始状态为 `PENDING_PAYMENT`。
 - 成功后返回订单快照，包含 `items`；成功后对应购物车记录被删除。
 - 传 `addressId` 时，收货人、电话、地址和坐标来自地址簿快照，避免客户端伪造；地址不存在或不属于当前用户返回 `404/9001`。
+- 后端用店铺坐标与收货坐标计算直线距离：店铺和收货坐标都存在且距离超过店铺 `deliveryRadiusKm` 时，订单为 `EXPRESS`（快递配送），否则为 `DELIVERY`（同城配送）；坐标缺失时按 `DELIVERY` 处理。
+- 订单快照 `storeId/storeName/storeAddress/storeLongitude/storeLatitude`、`deliveryType`、`deliveryTypeLabel`、`deliveryDistanceKm`；`EXPRESS` 订单会清空 `deliveryAt`，不再校验同城配送时段。
 - 如果指定 `cartItemIds`，所有记录都必须属于当前用户，否则返回 `404/3001`。
 - 购物车为空返回 `400/3002`。
 - 商品下架、库存不足分别返回 `409/2002`、`409/2003`。
@@ -1004,6 +1011,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 订单列表支持 `keyword` 模糊搜索订单号、收货人、收货电话或订单商品名称，搜索范围仅限当前用户自己的订单。
 - `OrderVO.buyerUsername`、`buyerNickname` 主要出现在店员端和创建订单响应中，普通用户列表/详情中通常省略。
 - 订单项会快照 `specId`/`specName`、`wrapId`/`wrapName`、`flowerSummary` 与 `giftAccessories`；之后修改花材库、包装色系或商品配件不会改变历史订单。旧订单缺少快照字段时前端应显示“未记录”或“无”。
+- `OrderVO` 同时返回发货店铺快照、配送方式与距离；`EXPRESS` 订单在店员发货后通过 `trackingNo` 返回快递单号，旧订单这些字段可能缺失。
 
 ## 9. 支付（模拟支付）
 
@@ -1329,6 +1337,7 @@ SSE 事件：
 | --- | --- | --- | --- |
 | `node` | string | 是 | `ACCEPTED/PREPARING/DELIVERING/SIGNED`；实际推进时只能传下一节点 |
 | `remark` | string | 否 | 最长 200 |
+| `trackingNo` | string | 否 | 快递单号，最长 50；快递订单推进到 `DELIVERING` 时必填，否则返回 `400/5503` |
 
 `AfterSaleHandleRequest`
 
@@ -1339,8 +1348,10 @@ SSE 事件：
 
 履约规则：
 
+- 店员只能查看、接单、推进、取消或处理自己绑定店铺的订单；未绑定店铺的店员不做店铺过滤。跨店操作返回 `403/4003`，订单列表也只返回本店订单。
 - 只有 `PAID` 订单可以接单，接单后状态变为 `FULFILLING`，并生成 `ACCEPTED` 记录。
 - 推进顺序必须严格为 `PREPARING -> DELIVERING -> SIGNED`。
+- `deliveryType=EXPRESS` 的订单推进到 `DELIVERING` 时必须传 `trackingNo`，保存后通过 `OrderVO.trackingNo` 返回给用户。
 - `SIGNED` 是最后一个节点，推进后订单状态变为 `COMPLETED`。
 - 不能跳过节点，也不能重复推进已完成节点；推进顺序错误返回 `409/5502`，订单状态不匹配或已签收后继续推进返回 `409/5501`。
 - 店员取消仅支持 `PENDING_PAYMENT` 或 `PAID`：
@@ -1398,6 +1409,7 @@ SSE 事件：
 | `phone` | string | 否 | 空字符串或手机号 |
 | `email` | string | 否 | 邮箱 |
 | `role` | string | 是 | `CUSTOMER/STAFF/ADMIN` |
+| `storeId` | number | 否 | 店员所属店铺；仅 `STAFF` 生效，大于 0 时必须存在 |
 
 `AdminUserUpdateRequest`
 
@@ -1408,6 +1420,7 @@ SSE 事件：
 | `email` | string | 否 | 空字符串可清空 |
 | `role` | string | 否 | `CUSTOMER/STAFF/ADMIN` |
 | `status` | string | 否 | `ENABLED/DISABLED` |
+| `storeId` | number | 否 | 大于 0 绑定店铺，`0` 解绑，不传则不变；非 `STAFF` 自动清空 |
 
 `ResetPasswordRequest`
 
@@ -1418,6 +1431,7 @@ SSE 事件：
 说明：
 
 - 管理员可以创建消费者、店员或管理员账号。
+- 只有 `STAFF` 可以绑定店铺；绑定不存在的店铺返回 `404/9101`。`UserVO` 返回 `storeId` 与 `storeName`。
 - 不允许把当前登录账号设置为 `DISABLED`，否则返回 `400`。
 - 没有删除用户接口。
 - 重置密码不会自动吊销该用户已有令牌。
@@ -1771,8 +1785,6 @@ SSE 事件：
 | DELETE | `/api/admin/catalog/wrap-colors/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
 | GET | `/api/admin/catalog/business-hours` | 管理员 | 无 | `ApiResponse<BusinessHourVO[]>` |
 | PUT | `/api/admin/catalog/business-hours` | 管理员 | `BusinessHourBatchRequest` | `ApiResponse<BusinessHourVO[]>` |
-| GET | `/api/admin/catalog/store-profile` | 管理员 | 无 | `ApiResponse<StoreProfileVO>` |
-| PUT | `/api/admin/catalog/store-profile` | 管理员 | `StoreProfileRequest` | `ApiResponse<StoreProfileVO>` |
 
 `FlowerMaterialSaveRequest`
 
@@ -1799,14 +1811,44 @@ SSE 事件：
 
 `BusinessHourBatchRequest`：`{ hours: BusinessHourSaveRequest[] }`，最多 7 天，`hours` 不能为空。`BusinessHourSaveRequest` 字段：`dayOfWeek`（1-7）、`openTime`/`closeTime`（`HH:mm` 或 `HH:mm:ss`）、`enabled`（`0/1`）、`note`（最长 100）。
 
-`StoreProfileRequest`：`{ businessPhone: string }`，5-30 个字符，仅允许数字、空格、`+`、`-`、括号。
-
 说明：
 
 - 花材/包装色系的名称在全局唯一，重复返回 `409`。
 - 删除已被商品、规格、购物车或订单引用的花材/色系会返回 `400`，应改为停用。
-- 保存花材或色系会清理商品详情缓存；营业时间与营业电话保存后由前端重新请求公开接口生效。所有写操作都会记录操作日志。
+- 保存花材或色系会清理商品详情缓存；营业时间保存后由前端重新请求公开接口生效。所有写操作都会记录操作日志。
 - 管理员列表包含停用项；公开 `/api/catalog/*` 只返回启用项。
+
+### 13.11 店铺管理
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/stores` | 公开 | 无 | `ApiResponse<StoreVO[]>` |
+| GET | `/api/admin/stores` | 管理员 | 无 | `ApiResponse<StoreVO[]>` |
+| GET | `/api/admin/stores/{id}` | 管理员 | 无 | `ApiResponse<StoreVO>` |
+| POST | `/api/admin/stores` | 管理员 | `StoreSaveRequest` | `ApiResponse<StoreVO>` |
+| PUT | `/api/admin/stores/{id}` | 管理员 | `StoreSaveRequest` | `ApiResponse<StoreVO>` |
+| DELETE | `/api/admin/stores/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
+
+`StoreSaveRequest`
+
+| 字段 | 类型 | 必填 | 约束 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 最长 60 |
+| `phone` | string | 是 | 最长 30 |
+| `province` / `city` / `district` | string | 否 | 各最长 30 |
+| `detailAddress` | string | 是 | 最长 150 |
+| `formattedAddress` | string | 否 | 最长 200；优先作为 `fullAddress` 返回 |
+| `longitude` / `latitude` | number | 是 | 经度 -180~180、纬度 -90~90 |
+| `deliveryRadiusKm` | number | 否 | 0.5~200，默认 20 |
+| `enabled` | number | 否 | `0/1`，默认 `1` |
+| `sortOrder` | number | 否 | 大于等于 0，创建时省略默认 `0` |
+
+说明：
+
+- 公开接口只返回启用店铺，按 `sortOrder`、`id` 升序；管理员接口返回全部店铺。
+- 删除为逻辑删除；删除后历史订单仍保留店铺快照。
+- `StoreVO` 返回 `id/name/phone/province/city/district/detailAddress/fullAddress/longitude/latitude/deliveryRadiusKm/enabled/sortOrder/createdAt/updatedAt`。
+- 店铺停用后不能再用于新订单；已下单订单不受影响。所有写操作都会记录操作日志。
 
 ## 14. 前端对接流程
 
@@ -1832,15 +1874,16 @@ SSE 事件：
 1. `POST /api/cart/items` 加购。
 2. `GET /api/cart` 查看购物车，检查 `available`。
 3. `PUT /api/cart/items/{id}` 修改数量，`DELETE` 删除。
-4. `POST /api/orders` 创建订单；不传 `cartItemIds` 表示全部结算。
-5. `POST /api/payments/orders/{orderId}` 获取 `paymentNo`。
-6. `POST /api/payments/{paymentNo}/mock-callback` 模拟支付成功。
-7. 支付成功后刷新订单详情。
+4. `GET /api/stores` 获取启用店铺；前端默认选默认地址并按直线距离自动选最近门店，切换地址时重新选最近门店；结算时传 `storeId` 与收货地址，由后端计算同城配送/快递。
+5. `POST /api/orders` 创建订单；不传 `cartItemIds` 表示全部结算。
+6. `POST /api/payments/orders/{orderId}` 获取 `paymentNo`。
+7. `POST /api/payments/{paymentNo}/mock-callback` 模拟支付成功。
+8. 支付成功后刷新订单详情。
 
 ### 14.4 收货、评价与售后
 
 1. 店员 `POST /api/staff/orders/{id}/accept` 接单。
-2. 店员依次推送 `PREPARING`、`DELIVERING`、`SIGNED`；`SIGNED` 后订单完成。
+2. 店员依次推送 `PREPARING`、`DELIVERING`、`SIGNED`；`SIGNED` 后订单完成。快递订单推进到 `DELIVERING` 时需同时提交 `trackingNo`。
 3. 用户 `GET /api/orders/{id}/fulfillments` 查看履约轨迹。
 4. 订单 `COMPLETED` 后，用户 `POST /api/reviews` 提交评价。
 5. 订单 `COMPLETED` 后，用户可 `POST /api/orders/{id}/after-sale` 申请售后；此时订单变为 `AFTER_SALE`。
@@ -1852,8 +1895,8 @@ SSE 事件：
 | --- | --- |
 | 访客 | 首页、商品列表、商品详情、推荐、评价浏览、登录、注册 |
 | `CUSTOMER` | 首页、商品、推荐、收藏、购物车、我的订单、支付、我的评价、售后 |
-| `STAFF` | 订单履约、订单详情、库存调整、库存记录、售后处理 |
-| `ADMIN` | 用户管理、商品管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计 |
+| `STAFF` | 订单履约（仅本店）、订单详情、库存调整、库存记录、售后处理 |
+| `ADMIN` | 用户管理、商品管理、店铺管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计 |
 
 ## 15. 数据结构（TypeScript 参考）
 
@@ -1891,6 +1934,7 @@ export type OrderStatus =
   | 'REFUNDED';
 export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
 export type FulfillmentNode = 'ACCEPTED' | 'PREPARING' | 'DELIVERING' | 'SIGNED';
+export type DeliveryType = 'DELIVERY' | 'EXPRESS';
 export type ReviewStatus = 'VISIBLE' | 'HIDDEN';
 export type InventoryChangeType =
   | 'STOCK_IN'
@@ -1914,6 +1958,8 @@ export interface UserVO {
   roleLabel: string;
   status: UserStatus;
   statusLabel: string;
+  storeId?: number;
+  storeName?: string;
   createdAt: string;
 }
 
@@ -1968,6 +2014,7 @@ export interface AdminUserCreateRequest {
   phone?: string;
   email?: string;
   role: UserRole;
+  storeId?: number;
 }
 
 export interface AdminUserUpdateRequest {
@@ -1976,6 +2023,7 @@ export interface AdminUserUpdateRequest {
   email?: string;
   role?: UserRole;
   status?: UserStatus;
+  storeId?: number;
 }
 
 export interface ResetPasswordRequest {
@@ -2144,6 +2192,16 @@ export interface OrderVO {
   receiverAddress: string;
   receiverLongitude?: number;
   receiverLatitude?: number;
+  storeId?: number;
+  storeName?: string;
+  storeAddress?: string;
+  storeLongitude?: number;
+  storeLatitude?: number;
+  deliveryType?: DeliveryType;
+  deliveryTypeLabel?: string;
+  deliveryDistanceKm?: number;
+  deliveryAt?: string;
+  trackingNo?: string;
   remark?: string;
   cancelReason?: string;
   afterSaleReason?: string;
@@ -2188,12 +2246,15 @@ export interface AddressSaveRequest {
 export interface CreateOrderRequest {
   cartItemIds?: number[];
   addressId?: number;
+  storeId?: number;
   receiverName: string;
   receiverPhone: string;
   receiverAddress: string;
   receiverLongitude?: number;
   receiverLatitude?: number;
   remark?: string;
+  greetingCard?: string;
+  deliveryAt?: string;
 }
 
 export interface CancelOrderRequest {
@@ -2236,6 +2297,40 @@ export interface FulfillmentVO {
 export interface FulfillmentRequest {
   node: FulfillmentNode;
   remark?: string;
+  trackingNo?: string;
+}
+
+export interface StoreVO {
+  id: number;
+  name: string;
+  phone?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  detailAddress: string;
+  fullAddress?: string;
+  longitude: number;
+  latitude: number;
+  deliveryRadiusKm: number;
+  enabled: number;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoreSaveRequest {
+  name: string;
+  phone: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  detailAddress: string;
+  formattedAddress?: string;
+  longitude: number;
+  latitude: number;
+  deliveryRadiusKm?: number;
+  enabled?: number;
+  sortOrder?: number;
 }
 ```
 

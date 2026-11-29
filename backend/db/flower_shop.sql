@@ -18,7 +18,8 @@ USE flower_shop;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS user_theme_preference;
-DROP TABLE IF EXISTS store_profile;
+DROP TABLE IF EXISTS ai_knowledge_document;
+DROP TABLE IF EXISTS ai_call_log;
 DROP TABLE IF EXISTS appearance_setting;
 DROP TABLE IF EXISTS metric_config;
 DROP TABLE IF EXISTS tag_type_setting;
@@ -49,7 +50,29 @@ DROP TABLE IF EXISTS wrap_color;
 DROP TABLE IF EXISTS flower_material;
 DROP TABLE IF EXISTS user_address;
 DROP TABLE IF EXISTS sys_user;
+DROP TABLE IF EXISTS store;
 SET FOREIGN_KEY_CHECKS = 1;
+
+CREATE TABLE store (
+    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '店铺ID',
+    name VARCHAR(60) NOT NULL COMMENT '店铺名称',
+    phone VARCHAR(30) DEFAULT NULL COMMENT '店铺电话',
+    province VARCHAR(30) DEFAULT NULL,
+    city VARCHAR(30) DEFAULT NULL,
+    district VARCHAR(30) DEFAULT NULL,
+    detail_address VARCHAR(150) NOT NULL COMMENT '详细地址',
+    formatted_address VARCHAR(200) DEFAULT NULL COMMENT '完整地址',
+    longitude DECIMAL(10,7) NOT NULL COMMENT '经度（GCJ-02）',
+    latitude DECIMAL(10,7) NOT NULL COMMENT '纬度（GCJ-02）',
+    delivery_radius_km DECIMAL(6,2) NOT NULL DEFAULT 20.00 COMMENT '同城配送半径（公里）',
+    enabled TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_store_enabled_sort (enabled, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店铺表';
 
 CREATE TABLE sys_user (
     id BIGINT NOT NULL AUTO_INCREMENT COMMENT '用户ID',
@@ -61,13 +84,15 @@ CREATE TABLE sys_user (
     avatar_url VARCHAR(500) DEFAULT NULL COMMENT '头像地址',
     role VARCHAR(20) NOT NULL COMMENT 'CUSTOMER/STAFF/ADMIN',
     status VARCHAR(20) NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+    store_id BIGINT DEFAULT NULL COMMENT '店员所属店铺',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted TINYINT NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_username (username),
     UNIQUE KEY uk_user_email (email),
-    KEY idx_user_role_status (role, status)
+    KEY idx_user_role_status (role, status),
+    KEY idx_user_store (store_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 
 CREATE TABLE user_address (
@@ -269,6 +294,14 @@ CREATE TABLE shop_order (
     receiver_address VARCHAR(255) NOT NULL,
     receiver_longitude DECIMAL(10,7) DEFAULT NULL,
     receiver_latitude DECIMAL(10,7) DEFAULT NULL,
+    store_id BIGINT DEFAULT NULL COMMENT '履约店铺ID',
+    store_name VARCHAR(60) DEFAULT NULL COMMENT '店铺名称快照',
+    store_address VARCHAR(200) DEFAULT NULL COMMENT '店铺地址快照',
+    store_longitude DECIMAL(10,7) DEFAULT NULL COMMENT '店铺经度快照',
+    store_latitude DECIMAL(10,7) DEFAULT NULL COMMENT '店铺纬度快照',
+    delivery_type VARCHAR(20) NOT NULL DEFAULT 'DELIVERY' COMMENT 'DELIVERY同城配送/EXPRESS快递',
+    delivery_distance_km DECIMAL(6,2) DEFAULT NULL COMMENT '收货地址距店铺距离（公里）',
+    tracking_no VARCHAR(50) DEFAULT NULL COMMENT '快递单号',
     remark VARCHAR(255) DEFAULT NULL,
     greeting_card VARCHAR(100) DEFAULT NULL COMMENT '手写贺卡内容',
     delivery_at DATETIME DEFAULT NULL COMMENT '预约送达时间',
@@ -284,6 +317,7 @@ CREATE TABLE shop_order (
     UNIQUE KEY uk_order_no (order_no),
     KEY idx_order_user_status (user_id, status),
     KEY idx_order_status_created (status, created_at),
+    KEY idx_order_store_status (store_id, status),
     CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表';
 
@@ -461,14 +495,6 @@ CREATE TABLE appearance_setting (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='外观设置表';
-
-CREATE TABLE store_profile (
-    id BIGINT NOT NULL,
-    business_phone VARCHAR(30) NOT NULL DEFAULT '400-820-1024' COMMENT '门店营业电话',
-    updated_by BIGINT DEFAULT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='门店联系信息';
 
 CREATE TABLE tag_option (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -691,8 +717,13 @@ INSERT INTO operation_log (id, user_id, username, module, operation, method, req
 (2, 2, 'staff', '履约管理', '订单接单', 'StaffOrderController.accept', '/api/staff/orders/1/accept', 'POST', NULL, 1, NULL, '127.0.0.1', 31, DATE_SUB(NOW(), INTERVAL 5 DAY));
 
 INSERT INTO appearance_setting (id) VALUES (1);
-INSERT INTO store_profile (id, business_phone) VALUES (1, '400-820-1024');
 INSERT INTO metric_config (id) VALUES (1);
+
+INSERT INTO store (id, name, phone, province, city, district, detail_address, formatted_address, longitude, latitude, delivery_radius_km, enabled, sort_order) VALUES
+(1, '花间集·徐汇旗舰店', '021-64381234', '上海市', '上海市', '徐汇区', '衡山路88号', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 15.00, 1, 10);
+
+UPDATE sys_user SET store_id = 1 WHERE id = 2;
+UPDATE shop_order SET store_id = 1, store_name = '花间集·徐汇旗舰店', store_address = '上海市徐汇区衡山路88号', store_longitude = 121.4468000, store_latitude = 31.2043000, delivery_type = 'DELIVERY' WHERE id <= 5;
 
 CREATE TABLE ai_call_log (
     id BIGINT NOT NULL AUTO_INCREMENT,

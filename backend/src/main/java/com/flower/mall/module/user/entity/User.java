@@ -33,6 +33,8 @@ public class User {
 
     private String status;
 
+    private Long storeId;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

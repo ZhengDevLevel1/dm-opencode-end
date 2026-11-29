@@ -22,4 +22,6 @@ public class AdminUserUpdateRequest {
 
     @Pattern(regexp = "ENABLED|DISABLED", message = "用户状态不合法")
     private String status;
+
+    private Long storeId;
 }

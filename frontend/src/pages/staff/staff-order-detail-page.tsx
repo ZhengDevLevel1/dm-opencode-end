@@ -40,6 +40,7 @@ import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
@@ -98,6 +99,7 @@ export function StaffOrderDetailPage() {
   const validId = Number.isInteger(orderId) && orderId > 0;
   const [dialog, setDialog] = useState<ActionDialog>(null);
   const [remark, setRemark] = useState("");
+  const [trackingNo, setTrackingNo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const order = useQuery({
@@ -158,7 +160,11 @@ export function StaffOrderDetailPage() {
 
   const advance = useMutation({
     mutationFn: (node: FulfillmentNode) =>
-      staffService.advance(orderId, { node, remark: remark.trim() || undefined }),
+      staffService.advance(orderId, {
+        node,
+        remark: remark.trim() || undefined,
+        trackingNo: node === "DELIVERING" ? trackingNo.trim() || undefined : undefined,
+      }),
     onSuccess: (_, node) => {
       toast.success(
         node === "SIGNED" ? "已签收，订单完成" : `已推进至${fulfillmentNodeLabel[node]}`,
@@ -221,12 +227,14 @@ export function StaffOrderDetailPage() {
   const openDialog = (type: Exclude<ActionDialog, null>) => {
     setDialog(type);
     setRemark("");
+    setTrackingNo("");
   };
 
   const closeDialog = () => {
     if (submitting) return;
     setDialog(null);
     setRemark("");
+    setTrackingNo("");
   };
 
   const submitDialog = async () => {
@@ -237,6 +245,15 @@ export function StaffOrderDetailPage() {
     }
     if (dialog === "advance" && !nextNode) {
       toast.error("没有可推进的下一节点");
+      return;
+    }
+    if (
+      dialog === "advance" &&
+      nextNode === "DELIVERING" &&
+      orderData.deliveryType === "EXPRESS" &&
+      !trackingNo.trim()
+    ) {
+      toast.error("请填写快递单号", "该订单超出同城配送范围，需登记快递单号。");
       return;
     }
     if ((dialog === "approve" || dialog === "reject") && orderData.status !== "AFTER_SALE") {
@@ -511,6 +528,9 @@ export function StaffOrderDetailPage() {
                 longitude={orderData.receiverLongitude}
                 latitude={orderData.receiverLatitude}
                 address={orderData.receiverAddress}
+                storeLongitude={orderData.storeLongitude}
+                storeLatitude={orderData.storeLatitude}
+                storeAddress={orderData.storeAddress}
                 height={230}
               />
             </div>
@@ -606,6 +626,35 @@ export function StaffOrderDetailPage() {
               />
             </div>
             <div className="space-y-3 p-5">
+              <div className="grid grid-cols-2 gap-3">
+                <InfoCard icon={Truck} label="配送方式">
+                  {orderData.deliveryTypeLabel}
+                  {typeof orderData.deliveryDistanceKm === "number" ? (
+                    <span className="ml-1 text-[11px] text-muted-foreground">
+                      约 {orderData.deliveryDistanceKm.toFixed(1)} km
+                    </span>
+                  ) : null}
+                </InfoCard>
+                <InfoCard icon={Package} label="快递单号">
+                  {orderData.trackingNo ? (
+                    <span className="font-mono-ui break-all">{orderData.trackingNo}</span>
+                  ) : (
+                    "—"
+                  )}
+                </InfoCard>
+              </div>
+              {orderData.storeName ? (
+                <InfoCard icon={MapPin} label="发货店铺">
+                  <span className="leading-relaxed">
+                    {orderData.storeName}
+                    {orderData.storeAddress ? (
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        {orderData.storeAddress}
+                      </span>
+                    ) : null}
+                  </span>
+                </InfoCard>
+              ) : null}
               {orderData.deliveryAt ? (
                 <div className="rounded-xl border border-warning/30 bg-warning/[0.08] px-3.5 py-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
@@ -770,6 +819,23 @@ export function StaffOrderDetailPage() {
               </Badge>
               <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
               <Badge>{nextLabel ?? "完成"}</Badge>
+            </div>
+          ) : null}
+          {dialog === "advance" &&
+          nextNode === "DELIVERING" &&
+          orderData.deliveryType === "EXPRESS" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="staff-tracking-no">快递单号 *</Label>
+              <Input
+                id="staff-tracking-no"
+                value={trackingNo}
+                onChange={(event) => setTrackingNo(event.target.value)}
+                maxLength={50}
+                placeholder="例如：SF1234567890"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                该订单超出同城配送范围，登记单号后顾客可在订单详情查看。
+              </p>
             </div>
           ) : null}
           {dialog === "approve" || dialog === "reject" ? (

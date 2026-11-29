@@ -27,9 +27,15 @@ public class UserVO {
     private String roleLabel;
     private String status;
     private String statusLabel;
+    private Long storeId;
+    private String storeName;
     private LocalDateTime createdAt;
 
     public static UserVO from(User user) {
+        return from(user, null);
+    }
+
+    public static UserVO from(User user, String storeName) {
         UserRole role = UserRole.valueOf(user.getRole());
         UserStatus status = UserStatus.valueOf(user.getStatus());
         return UserVO.builder()
@@ -43,6 +49,8 @@ public class UserVO {
                 .roleLabel(role.getLabel())
                 .status(status.name())
                 .statusLabel(status.getLabel())
+                .storeId(user.getStoreId())
+                .storeName(storeName)
                 .createdAt(user.getCreatedAt())
                 .build();
     }

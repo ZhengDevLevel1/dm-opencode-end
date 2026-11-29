@@ -4,12 +4,15 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.flower.mall.common.api.PageResult;
+import com.flower.mall.common.enums.DeliveryType;
 import com.flower.mall.common.enums.InventoryChangeType;
 import com.flower.mall.common.enums.OrderStatus;
 import com.flower.mall.common.enums.PaymentStatus;
 import com.flower.mall.common.enums.ProductStatus;
+import com.flower.mall.common.enums.UserRole;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
+import com.flower.mall.common.util.GeoUtils;
 import com.flower.mall.common.util.OrderNoGenerator;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.address.dto.AddressVO;
@@ -41,8 +44,11 @@ import com.flower.mall.module.product.mapper.ProductSpecFlowerMapper;
 import com.flower.mall.module.product.mapper.ProductSpecMapper;
 import com.flower.mall.module.recommendation.service.RecommendationCatalogCache;
 import com.flower.mall.module.recommendation.service.UserBehaviorService;
+import com.flower.mall.module.store.entity.Store;
+import com.flower.mall.module.store.service.StoreService;
 import com.flower.mall.module.user.entity.User;
 import com.flower.mall.module.user.mapper.UserMapper;
+import com.flower.mall.security.AuthUser;
 import com.flower.mall.support.CacheKeys;
 import com.flower.mall.support.CacheService;
 import lombok.RequiredArgsConstructor;
@@ -82,6 +88,7 @@ public class OrderService {
     private final FlowerMaterialMapper flowerMaterialMapper;
     private final WrapColorMapper wrapColorMapper;
     private final BusinessHourService businessHourService;
+    private final StoreService storeService;
 
     @Transactional
     public OrderVO create(CreateOrderRequest request) {
@@ -124,7 +131,24 @@ public class OrderService {
             total = total.add(unitPrice.multiply(BigDecimal.valueOf(cartItem.getQuantity())));
         }
         total = total.setScale(2, RoundingMode.HALF_UP);
-        businessHourService.validateDelivery(request.getDeliveryAt());
+        AddressVO address = request.getAddressId() == null
+                ? null
+                : addressService.resolveForOrder(userId, request.getAddressId());
+        BigDecimal receiverLongitude = address == null
+                ? request.getReceiverLongitude() : address.getLongitude();
+        BigDecimal receiverLatitude = address == null
+                ? request.getReceiverLatitude() : address.getLatitude();
+        Store store = storeService.resolveForOrder(request.getStoreId());
+        BigDecimal deliveryDistanceKm = store == null ? null : GeoUtils.distanceKm(
+                store.getLongitude(), store.getLatitude(), receiverLongitude, receiverLatitude);
+        DeliveryType deliveryType = DeliveryType.DELIVERY;
+        if (store != null && deliveryDistanceKm != null && store.getDeliveryRadiusKm() != null
+                && deliveryDistanceKm.compareTo(store.getDeliveryRadiusKm()) > 0) {
+            deliveryType = DeliveryType.EXPRESS;
+        }
+        LocalDateTime deliveryAt = deliveryType == DeliveryType.EXPRESS
+                ? null : request.getDeliveryAt();
+        businessHourService.validateDelivery(deliveryAt);
 
         Order order = new Order();
         order.setOrderNo(OrderNoGenerator.nextOrderNo());
@@ -132,18 +156,24 @@ public class OrderService {
         order.setTotalAmount(total);
         order.setPayAmount(total);
         order.setStatus(OrderStatus.PENDING_PAYMENT.name());
-        AddressVO address = request.getAddressId() == null
-                ? null
-                : addressService.resolveForOrder(userId, request.getAddressId());
         order.setReceiverName(address == null ? request.getReceiverName() : address.getReceiverName());
         order.setReceiverPhone(address == null ? request.getReceiverPhone() : address.getReceiverPhone());
         order.setReceiverAddress(address == null ? request.getReceiverAddress() : address.getFullAddress());
-        order.setReceiverLongitude(address == null ? request.getReceiverLongitude() : address.getLongitude());
-        order.setReceiverLatitude(address == null ? request.getReceiverLatitude() : address.getLatitude());
+        order.setReceiverLongitude(receiverLongitude);
+        order.setReceiverLatitude(receiverLatitude);
+        if (store != null) {
+            order.setStoreId(store.getId());
+            order.setStoreName(store.getName());
+            order.setStoreAddress(storeService.fullAddress(store));
+            order.setStoreLongitude(store.getLongitude());
+            order.setStoreLatitude(store.getLatitude());
+        }
+        order.setDeliveryType(deliveryType.name());
+        order.setDeliveryDistanceKm(deliveryDistanceKm);
         order.setRemark(request.getRemark());
         order.setGreetingCard(StringUtils.hasText(request.getGreetingCard())
                 ? request.getGreetingCard().trim() : null);
-        order.setDeliveryAt(request.getDeliveryAt());
+        order.setDeliveryAt(deliveryAt);
         order.setVersion(0);
         orderMapper.insert(order);
 
@@ -221,9 +251,11 @@ public class OrderService {
                                             LocalDateTime start, LocalDateTime end) {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
+        Long staffStoreId = currentStaffStoreId();
         IPage<Order> orderPage = orderMapper.selectPage(new Page<>(Math.max(page, 1), clampSize(size)),
                 Wrappers.<Order>lambdaQuery()
                         .eq(StringUtils.hasText(status), Order::getStatus, status)
+                        .eq(staffStoreId != null, Order::getStoreId, staffStoreId)
                         .and(pattern != null, wrapper -> wrapper
                                 .like(Order::getOrderNo, search)
                                 .or().like(Order::getReceiverName, search)
@@ -249,6 +281,7 @@ public class OrderService {
 
     public OrderVO detailForStaff(Long orderId) {
         Order order = getRequired(orderId);
+        assertStaffStoreAccess(order);
         OrderVO vo = OrderVO.from(order, items(orderId));
         fillBuyerInfo(List.of(order), List.of(vo));
         return vo;
@@ -306,6 +339,7 @@ public class OrderService {
     @Transactional
     public OrderVO cancelByStaff(Long orderId, String reason) {
         Order order = getRequired(orderId);
+        assertStaffStoreAccess(order);
         boolean paid = OrderStatus.PAID.name().equals(order.getStatus());
         if (!paid && !OrderStatus.PENDING_PAYMENT.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅待支付或已支付订单可以取消");
@@ -355,6 +389,7 @@ public class OrderService {
     @Transactional
     public OrderVO handleAfterSale(Long orderId, AfterSaleHandleRequest request) {
         Order order = getRequired(orderId);
+        assertStaffStoreAccess(order);
         if (!OrderStatus.AFTER_SALE.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单不在售后处理中");
         }
@@ -625,6 +660,25 @@ public class OrderService {
                 vo.setBuyerUsername(user.getUsername());
                 vo.setBuyerNickname(user.getNickname());
             }
+        }
+    }
+
+    private Long currentStaffStoreId() {
+        AuthUser authUser = SecurityUtils.currentUserOrNull();
+        if (authUser == null || authUser.getRole() != UserRole.STAFF) {
+            return null;
+        }
+        User user = userMapper.selectById(authUser.getId());
+        return user == null ? null : user.getStoreId();
+    }
+
+    private void assertStaffStoreAccess(Order order) {
+        Long staffStoreId = currentStaffStoreId();
+        if (staffStoreId == null || order.getStoreId() == null) {
+            return;
+        }
+        if (!staffStoreId.equals(order.getStoreId())) {
+            throw BusinessException.of(ErrorCode.ORDER_ACCESS_DENIED);
         }
     }
 

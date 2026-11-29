@@ -12,6 +12,7 @@ export interface AMapMap {
   setZoom: (zoom: number) => void;
   getZoom: () => number;
   resize: () => void;
+  setFitView?: (overlays?: unknown[]) => void;
   destroy: () => void;
   on: (event: string, handler: (event: { lnglat: AMapLngLat }) => void) => void;
 }
@@ -198,6 +199,53 @@ export function reverseGeocode(
         const city = firstText(component?.city) || province;
         const district = firstText(component?.district);
         const formattedAddress = regeocode.formattedAddress?.trim() || undefined;
+        finish({
+          longitude,
+          latitude,
+          formattedAddress,
+          province,
+          city,
+          district,
+          township: firstText(component?.township),
+          detailAddress: deriveDetailAddress(formattedAddress, province, city, district),
+          geocoded: Boolean(formattedAddress),
+        });
+      });
+    } catch {
+      window.clearTimeout(timer);
+      finish(null);
+    }
+  });
+}
+
+export function geocodeAddress(
+  amap: AMapNamespace,
+  address: string,
+): Promise<PickedLocation | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: PickedLocation | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), PLUGIN_TIMEOUT);
+
+    try {
+      const geocoder = new amap.Geocoder({});
+      geocoder.getLocation(address, (status, result) => {
+        window.clearTimeout(timer);
+        const geocode = result.geocodes?.[0];
+        if (status !== "complete" || !geocode?.location) {
+          finish(null);
+          return;
+        }
+        const [longitude, latitude] = coordinateOf(geocode.location);
+        const component = geocode.addressComponent;
+        const province = firstText(component?.province) || firstText(geocode.province);
+        const city = firstText(component?.city) || firstText(geocode.city) || province;
+        const district = firstText(component?.district) || firstText(geocode.district);
+        const formattedAddress = geocode.formattedAddress?.trim() || undefined;
         finish({
           longitude,
           latitude,

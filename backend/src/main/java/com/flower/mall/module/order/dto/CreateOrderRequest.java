@@ -18,6 +18,8 @@ public class CreateOrderRequest {
 
     private Long addressId;
 
+    private Long storeId;
+
     @NotBlank(message = "收货人不能为空")
     @Size(max = 50, message = "收货人姓名不能超过50个字符")
     private String receiverName;

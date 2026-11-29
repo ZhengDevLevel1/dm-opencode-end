@@ -10,18 +10,27 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Store as StoreIcon,
+  Truck,
   X,
 } from "lucide-react";
-import { useAddressesQuery, useBusinessHoursQuery, useCartQuery } from "@/hooks/queries";
+import {
+  useAddressesQuery,
+  useBusinessHoursQuery,
+  useCartQuery,
+  useStoresQuery,
+} from "@/hooks/queries";
 import { orderService, paymentService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { defaultDeliverySelection, deliveryWindowError, toDeliveryAt } from "@/lib/business-hours";
+import { distanceKm, isExpressDelivery, nearestStoreId } from "@/lib/geo";
 import { formatCurrency, formatMoney } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { toast } from "@/stores/toast";
 import type { AddressVO, CartItemVO, OrderVO, PaymentVO } from "@/types/api";
 import { AddressDialog } from "@/components/domain/address-dialog";
+import { DeliveryMap } from "@/components/domain/delivery-map";
 import { DeliveryTimePicker } from "@/components/domain/delivery-time-picker";
 import { GreetingCardEditor } from "@/components/domain/greeting-card-editor";
 import { ProductImage } from "@/components/domain/product-image";
@@ -34,6 +43,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 export function CheckoutPage() {
   const navigate = useNavigate();
@@ -42,7 +52,10 @@ export function CheckoutPage() {
   const cart = useCartQuery();
   const addresses = useAddressesQuery();
   const hoursQuery = useBusinessHoursQuery();
+  const storesQuery = useStoresQuery();
   const hours = useMemo(() => hoursQuery.data ?? [], [hoursQuery.data]);
+  const stores = useMemo(() => storesQuery.data ?? [], [storesQuery.data]);
+  const [storeId, setStoreId] = useState<number | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [addressQuery, setAddressQuery] = useState("");
   const [addressDialogOpen, setAddressDialogOpen] = useState(false);
@@ -95,6 +108,8 @@ export function CheckoutPage() {
       ),
     );
   }, [addressList, addressQuery]);
+  const selectedAddress =
+    addressList.find((address) => address.id === selectedAddressId) ?? null;
 
   useEffect(() => {
     if (pendingAddressId.current != null) {
@@ -115,11 +130,68 @@ export function CheckoutPage() {
     setSelectedAddressId(fallback.id);
   }, [addressList, selectedAddressId]);
 
+  useEffect(() => {
+    if (stores.length === 0) {
+      setStoreId(null);
+      return;
+    }
+    const nearestId = nearestStoreId(
+      stores,
+      selectedAddress?.longitude,
+      selectedAddress?.latitude,
+    );
+    if (nearestId != null) {
+      setStoreId(nearestId);
+      return;
+    }
+    setStoreId((current) => {
+      if (current && stores.some((store) => store.id === current)) return current;
+      let stored: number | null = null;
+      try {
+        const raw = sessionStorage.getItem("flower.storeId");
+        stored = raw ? Number(raw) : null;
+      } catch {
+        stored = null;
+      }
+      if (stored && stores.some((store) => store.id === stored)) return stored;
+      return stores[0].id;
+    });
+  }, [stores, selectedAddress]);
+
+  useEffect(() => {
+    if (!storeId) return;
+    try {
+      sessionStorage.setItem("flower.storeId", String(storeId));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [storeId]);
+
   const items = snapshot ?? initialItems;
-  const selectedAddress =
-    addressList.find((address) => address.id === selectedAddressId) ?? null;
+  const selectedStore = stores.find((store) => store.id === storeId) ?? null;
+  const deliveryDistance =
+    selectedStore &&
+    selectedAddress &&
+    typeof selectedAddress.longitude === "number" &&
+    typeof selectedAddress.latitude === "number"
+      ? distanceKm(
+          selectedStore.longitude,
+          selectedStore.latitude,
+          selectedAddress.longitude,
+          selectedAddress.latitude,
+        )
+      : null;
+  const isExpress = isExpressDelivery(
+    selectedStore?.longitude,
+    selectedStore?.latitude,
+    selectedStore?.deliveryRadiusKm,
+    selectedAddress?.longitude,
+    selectedAddress?.latitude,
+  );
   const deliveryError =
-    deliveryDate && deliveryTime ? deliveryWindowError(deliveryDate, deliveryTime, hours) : null;
+    !isExpress && deliveryDate && deliveryTime
+      ? deliveryWindowError(deliveryDate, deliveryTime, hours)
+      : null;
 
   useEffect(() => {
     if (hours.length === 0) return;
@@ -181,11 +253,11 @@ export function CheckoutPage() {
       toast.error("请选择收货地址", "可以新增地址或到地址簿管理常用地址。");
       return;
     }
-    if (!deliveryDate || !deliveryTime) {
+    if (!isExpress && (!deliveryDate || !deliveryTime)) {
       toast.error("请选择送达时间", "花艺师需要提前 1 小时备花。");
       return;
     }
-    if (deliveryError) {
+    if (!isExpress && deliveryError) {
       toast.error("送达时间不可用", deliveryError);
       return;
     }
@@ -196,13 +268,14 @@ export function CheckoutPage() {
       order = await orderService.create({
         cartItemIds: items.map((item) => item.id),
         addressId: selectedAddress.id,
+        storeId: selectedStore?.id,
         receiverName: selectedAddress.receiverName,
         receiverPhone: selectedAddress.receiverPhone,
         receiverAddress: selectedAddress.fullAddress,
         receiverLongitude: selectedAddress.longitude,
         receiverLatitude: selectedAddress.latitude,
         greetingCard: greeting.trim() || undefined,
-        deliveryAt: toDeliveryAt(deliveryDate, deliveryTime),
+        deliveryAt: isExpress ? undefined : toDeliveryAt(deliveryDate, deliveryTime),
         remark: remark.trim() || undefined,
       });
       setCreatedOrder(order);
@@ -389,6 +462,42 @@ export function CheckoutPage() {
                 </div>
               </div>
 
+              <div className="mt-4 rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StoreIcon className="h-4 w-4 text-primary" />
+                  <span className="text-xs font-medium">配送门店</span>
+                  {stores.length > 0 ? (
+                    <CustomSelect
+                      id="checkout-store"
+                      value={storeId ? String(storeId) : ""}
+                      onChange={(next) => setStoreId(next ? Number(next) : null)}
+                      options={stores.map((store) => ({
+                        value: String(store.id),
+                        label: `${store.name} · ${store.district || store.city || store.fullAddress || ""}`,
+                      }))}
+                      placeholder="选择配送门店"
+                      className="h-8 w-full text-xs sm:w-64"
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      暂无可用门店，将由花艺师确认发货门店。
+                    </span>
+                  )}
+                  {deliveryDistance != null ? (
+                    <Badge variant={isExpress ? "secondary" : "default"} className="sm:ml-auto">
+                      {isExpress ? "快递发货" : "同城配送"} · 约 {deliveryDistance.toFixed(1)} km
+                    </Badge>
+                  ) : null}
+                </div>
+                {selectedStore ? (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    {selectedStore.fullAddress || selectedStore.detailAddress}
+                    {selectedStore.phone ? ` · ${selectedStore.phone}` : ""}
+                  </p>
+                ) : null}
+              </div>
+
               {addresses.isLoading ? (
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <Skeleton className="h-32 rounded-xl" />
@@ -506,22 +615,50 @@ export function CheckoutPage() {
                 </div>
               ) : null}
 
-              <div className="mt-5 space-y-4 border-t border-border/60 pt-4">
-                <DeliveryTimePicker
-                  value={{ date: deliveryDate, time: deliveryTime }}
-                  hours={hours}
-                  onChange={(next) => {
-                    setDeliveryDate(next.date);
-                    setDeliveryTime(next.time);
-                  }}
+              {selectedAddress &&
+              selectedStore &&
+              typeof selectedAddress.longitude === "number" &&
+              typeof selectedAddress.latitude === "number" ? (
+                <DeliveryMap
+                  className="mt-3"
+                  height={200}
+                  longitude={selectedAddress.longitude}
+                  latitude={selectedAddress.latitude}
+                  address={selectedAddress.fullAddress}
+                  storeLongitude={selectedStore.longitude}
+                  storeLatitude={selectedStore.latitude}
+                  storeAddress={selectedStore.fullAddress || selectedStore.detailAddress}
                 />
-                {deliveryError ? (
-                  <p className="text-[11px] text-destructive">{deliveryError}</p>
-                ) : deliveryDate && deliveryTime ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    已选 {deliveryDate} {deliveryTime}，花艺师会提前完成打包。
-                  </p>
-                ) : null}
+              ) : null}
+
+              <div className="mt-5 space-y-4 border-t border-border/60 pt-4">
+                {isExpress ? (
+                  <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-xs text-muted-foreground">
+                    <Truck className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                    <p>
+                      收货地址距门店约 {deliveryDistance?.toFixed(1)} km，超出
+                      {selectedStore?.deliveryRadiusKm} km 同城配送范围，将改为快递发货，无需选择送达时间。
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <DeliveryTimePicker
+                      value={{ date: deliveryDate, time: deliveryTime }}
+                      hours={hours}
+                      onChange={(next) => {
+                        setDeliveryDate(next.date);
+                        setDeliveryTime(next.time);
+                      }}
+                    />
+                    {deliveryError ? (
+                      <p className="text-[11px] text-destructive">{deliveryError}</p>
+                    ) : deliveryDate && deliveryTime ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        已选 {deliveryDate} {deliveryTime}，花艺师会提前完成打包。
+                      </p>
+                    ) : null}
+                  </>
+                )}
                 <div className="rounded-2xl border border-border/60 bg-card p-3.5">
                   <GreetingCardEditor value={greeting} onChange={setGreeting} compact />
                 </div>

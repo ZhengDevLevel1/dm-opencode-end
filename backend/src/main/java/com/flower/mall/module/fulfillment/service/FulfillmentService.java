@@ -1,8 +1,10 @@
 package com.flower.mall.module.fulfillment.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.flower.mall.common.enums.DeliveryType;
 import com.flower.mall.common.enums.FulfillmentNode;
 import com.flower.mall.common.enums.OrderStatus;
+import com.flower.mall.common.enums.UserRole;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
@@ -11,6 +13,8 @@ import com.flower.mall.module.fulfillment.entity.FulfillmentRecord;
 import com.flower.mall.module.fulfillment.mapper.FulfillmentRecordMapper;
 import com.flower.mall.module.order.entity.Order;
 import com.flower.mall.module.order.mapper.OrderMapper;
+import com.flower.mall.module.user.entity.User;
+import com.flower.mall.module.user.mapper.UserMapper;
 import com.flower.mall.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,10 +30,12 @@ public class FulfillmentService {
 
     private final FulfillmentRecordMapper fulfillmentRecordMapper;
     private final OrderMapper orderMapper;
+    private final UserMapper userMapper;
 
     @Transactional
     public List<FulfillmentVO> accept(Long orderId) {
         Order order = getRequired(orderId);
+        assertStoreAccess(order);
         if (!OrderStatus.PAID.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.FULFILLMENT_STATE_INVALID, "仅已支付订单可以接单");
         }
@@ -46,8 +52,10 @@ public class FulfillmentService {
     }
 
     @Transactional
-    public List<FulfillmentVO> advance(Long orderId, FulfillmentNode node, String remark) {
+    public List<FulfillmentVO> advance(Long orderId, FulfillmentNode node, String remark,
+                                       String trackingNo) {
         Order order = getRequired(orderId);
+        assertStoreAccess(order);
         if (!OrderStatus.FULFILLING.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.FULFILLMENT_STATE_INVALID, "订单不在履约中");
         }
@@ -66,6 +74,17 @@ public class FulfillmentService {
         if (node != expected) {
             throw BusinessException.of(ErrorCode.FULFILLMENT_NODE_INVALID,
                     "下一履约节点应为「" + expected.getLabel() + "」");
+        }
+        if (node == FulfillmentNode.DELIVERING) {
+            if (DeliveryType.EXPRESS.name().equals(order.getDeliveryType())
+                    && !StringUtils.hasText(trackingNo)) {
+                throw BusinessException.of(ErrorCode.TRACKING_NO_REQUIRED);
+            }
+            if (StringUtils.hasText(trackingNo)) {
+                orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+                        .eq(Order::getId, orderId)
+                        .set(Order::getTrackingNo, trackingNo.trim()));
+            }
         }
         insertRecord(order, node, remark);
         if (node == FulfillmentNode.SIGNED) {
@@ -100,12 +119,32 @@ public class FulfillmentService {
         return list(orderId);
     }
 
+    public List<FulfillmentVO> listForStaff(Long orderId) {
+        Order order = getRequired(orderId);
+        assertStoreAccess(order);
+        return list(orderId);
+    }
+
     public Order getRequired(Long orderId) {
         Order order = orderMapper.selectById(orderId);
         if (order == null) {
             throw BusinessException.of(ErrorCode.ORDER_NOT_FOUND);
         }
         return order;
+    }
+
+    private void assertStoreAccess(Order order) {
+        AuthUser authUser = SecurityUtils.currentUserOrNull();
+        if (authUser == null || authUser.getRole() != UserRole.STAFF) {
+            return;
+        }
+        User staff = userMapper.selectById(authUser.getId());
+        if (staff == null || staff.getStoreId() == null || order.getStoreId() == null) {
+            return;
+        }
+        if (!staff.getStoreId().equals(order.getStoreId())) {
+            throw BusinessException.of(ErrorCode.ORDER_ACCESS_DENIED);
+        }
     }
 
     private void insertRecord(Order order, FulfillmentNode node, String remark) {

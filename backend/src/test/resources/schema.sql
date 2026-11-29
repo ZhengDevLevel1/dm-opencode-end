@@ -7,7 +7,6 @@ DROP TABLE IF EXISTS metric_config;
 DROP TABLE IF EXISTS tag_option;
 DROP TABLE IF EXISTS tag_type_setting;
 DROP TABLE IF EXISTS user_theme_preference;
-DROP TABLE IF EXISTS store_profile;
 DROP TABLE IF EXISTS appearance_setting;
 DROP TABLE IF EXISTS operation_log;
 DROP TABLE IF EXISTS recommendation_log;
@@ -32,6 +31,26 @@ DROP TABLE IF EXISTS wrap_color;
 DROP TABLE IF EXISTS flower_material;
 DROP TABLE IF EXISTS user_address;
 DROP TABLE IF EXISTS sys_user;
+DROP TABLE IF EXISTS store;
+
+CREATE TABLE store (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(60) NOT NULL,
+    phone VARCHAR(30),
+    province VARCHAR(30),
+    city VARCHAR(30),
+    district VARCHAR(30),
+    detail_address VARCHAR(150) NOT NULL,
+    formatted_address VARCHAR(200),
+    longitude DECIMAL(10,7) NOT NULL,
+    latitude DECIMAL(10,7) NOT NULL,
+    delivery_radius_km DECIMAL(6,2) NOT NULL DEFAULT 20.00,
+    enabled TINYINT NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted TINYINT NOT NULL DEFAULT 0
+);
 
 CREATE TABLE sys_user (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -43,6 +62,7 @@ CREATE TABLE sys_user (
     avatar_url VARCHAR(500),
     role VARCHAR(20) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ENABLED',
+    store_id BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted TINYINT NOT NULL DEFAULT 0,
@@ -228,6 +248,14 @@ CREATE TABLE shop_order (
     receiver_address VARCHAR(255) NOT NULL,
     receiver_longitude DECIMAL(10,7),
     receiver_latitude DECIMAL(10,7),
+    store_id BIGINT,
+    store_name VARCHAR(60),
+    store_address VARCHAR(200),
+    store_longitude DECIMAL(10,7),
+    store_latitude DECIMAL(10,7),
+    delivery_type VARCHAR(20) NOT NULL DEFAULT 'DELIVERY',
+    delivery_distance_km DECIMAL(6,2),
+    tracking_no VARCHAR(50),
     remark VARCHAR(255),
     greeting_card VARCHAR(100),
     delivery_at DATETIME,
@@ -391,13 +419,6 @@ CREATE TABLE appearance_setting (
     auth_custom_accent VARCHAR(16) DEFAULT '#38bdf8',
     auth_font_family VARCHAR(20) DEFAULT 'default',
     auth_font_size DOUBLE DEFAULT 14,
-    updated_by BIGINT,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE store_profile (
-    id BIGINT PRIMARY KEY,
-    business_phone VARCHAR(30) NOT NULL DEFAULT '400-820-1024',
     updated_by BIGINT,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

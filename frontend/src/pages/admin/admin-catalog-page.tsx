@@ -6,7 +6,6 @@ import {
   Flower2,
   Palette,
   Pencil,
-  Phone,
   Plus,
   Save,
   Trash2,
@@ -23,7 +22,6 @@ import type {
   BusinessHourVO,
   FlowerMaterialSaveRequest,
   FlowerMaterialVO,
-  StoreProfileVO,
   WrapColorSaveRequest,
   WrapColorVO,
 } from "@/types/api";
@@ -108,10 +106,6 @@ export function AdminCatalogPage() {
   const hours = useQuery({
     queryKey: queryKeys.adminBusinessHours,
     queryFn: adminService.businessHours,
-  });
-  const storeProfile = useQuery({
-    queryKey: queryKeys.adminStoreProfile,
-    queryFn: adminService.storeProfile,
   });
 
   const invalidateCatalog = () => {
@@ -230,7 +224,7 @@ export function AdminCatalogPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">商品配置</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            维护全局花材库、包装色系、门店营业时间与营业电话，商品详情与结算页会实时读取。
+            维护全局花材库、包装色系与门店营业时间，商品详情与结算页会实时读取。
           </p>
         </div>
       </div>
@@ -467,20 +461,12 @@ export function AdminCatalogPage() {
         </TabsContent>
 
         <TabsContent value="hour" className="mt-4">
-          <div className="space-y-4">
-            <StorePhoneEditor
-              profile={storeProfile.data}
-              loading={storeProfile.isLoading}
-              error={storeProfile.isError}
-              onRetry={() => void storeProfile.refetch()}
-            />
-            <BusinessHoursEditor
-              hours={hours.data}
-              loading={hours.isLoading}
-              error={hours.isError}
-              onRetry={() => void hours.refetch()}
-            />
-          </div>
+          <BusinessHoursEditor
+            hours={hours.data}
+            loading={hours.isLoading}
+            error={hours.isError}
+            onRetry={() => void hours.refetch()}
+          />
         </TabsContent>
       </Tabs>
 
@@ -843,106 +829,6 @@ function WrapColorDialog({
         </div>
       </div>
     </Dialog>
-  );
-}
-
-function StorePhoneEditor({
-  profile,
-  loading,
-  error,
-  onRetry,
-}: {
-  profile?: StoreProfileVO;
-  loading: boolean;
-  error: boolean;
-  onRetry: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [phone, setPhone] = useState("");
-
-  useEffect(() => {
-    if (profile) setPhone(profile.businessPhone);
-  }, [profile]);
-
-  const trimmed = phone.trim();
-  const valid = /^[0-9+()\-\s]{5,30}$/.test(trimmed);
-  const dirty = Boolean(profile) && trimmed !== profile?.businessPhone;
-
-  const mutation = useMutation({
-    mutationFn: () => adminService.saveStoreProfile({ businessPhone: trimmed }),
-    onSuccess: (saved) => {
-      setPhone(saved.businessPhone);
-      toast.success("营业电话已保存");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.adminStoreProfile });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.storeProfile });
-    },
-    onError: (error) => toast.error("保存营业电话失败", getErrorMessage(error)),
-  });
-
-  if (loading) {
-    return (
-      <div className="ui-card space-y-3 p-5">
-        <Skeleton className="h-5 w-28" />
-        <Skeleton className="h-9 w-full max-w-sm" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <ErrorState
-        className="ui-card p-4"
-        description="营业电话加载失败。"
-        onRetry={onRetry}
-      />
-    );
-  }
-
-  return (
-    <section className="ui-card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-3.5">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-            <Phone className="h-4 w-4 text-primary" />
-            门店营业电话
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            营业电话会展示在商品详情页脚，方便顾客咨询花礼与配送。
-          </p>
-        </div>
-        <Button
-          size="sm"
-          loading={mutation.isPending}
-          disabled={!dirty || !valid}
-          onClick={() => mutation.mutate()}
-        >
-          <Save className="h-3.5 w-3.5" />
-          保存营业电话
-        </Button>
-      </div>
-      <div className="max-w-md px-5 py-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="business-phone">营业电话</Label>
-          <Input
-            id="business-phone"
-            value={phone}
-            maxLength={30}
-            inputMode="tel"
-            placeholder="400-820-1024"
-            aria-invalid={!valid && phone.length > 0}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-          <p
-            className={cn(
-              "text-[11px]",
-              valid ? "text-muted-foreground" : "text-destructive",
-            )}
-          >
-            支持数字、空格、+、-、括号，5–30 个字符。
-          </p>
-        </div>
-      </div>
-    </section>
   );
 }
 

@@ -43,6 +43,7 @@ public enum ErrorCode {
 
     FULFILLMENT_STATE_INVALID(5501, 409, "履约状态不允许该操作"),
     FULFILLMENT_NODE_INVALID(5502, 409, "履约节点顺序不正确"),
+    TRACKING_NO_REQUIRED(5503, 400, "快递订单需填写快递单号"),
 
     REVIEW_DUPLICATE(6001, 409, "该订单商品已评价"),
     REVIEW_NOT_ALLOWED(6002, 403, "当前订单状态不允许评价"),
@@ -60,6 +61,9 @@ public enum ErrorCode {
 
     ADDRESS_NOT_FOUND(9001, 404, "地址不存在"),
     ADDRESS_LIMIT_EXCEEDED(9002, 409, "地址簿最多保存10个地址"),
+
+    STORE_NOT_FOUND(9101, 404, "店铺不存在"),
+    STORE_DISABLED(9102, 409, "店铺已停用"),
 
     AI_UNAVAILABLE(10001, 503, "AI 服务暂不可用"),
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),

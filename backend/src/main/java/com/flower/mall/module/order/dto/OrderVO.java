@@ -1,5 +1,6 @@
 package com.flower.mall.module.order.dto;
 
+import com.flower.mall.common.enums.DeliveryType;
 import com.flower.mall.common.enums.OrderStatus;
 import com.flower.mall.module.order.entity.Order;
 import com.flower.mall.module.order.entity.OrderItem;
@@ -32,6 +33,15 @@ public class OrderVO {
     private String receiverAddress;
     private BigDecimal receiverLongitude;
     private BigDecimal receiverLatitude;
+    private Long storeId;
+    private String storeName;
+    private String storeAddress;
+    private BigDecimal storeLongitude;
+    private BigDecimal storeLatitude;
+    private String deliveryType;
+    private String deliveryTypeLabel;
+    private BigDecimal deliveryDistanceKm;
+    private String trackingNo;
     private String remark;
     private String greetingCard;
     private LocalDateTime deliveryAt;
@@ -44,6 +54,9 @@ public class OrderVO {
 
     public static OrderVO from(Order order, List<OrderItem> items) {
         OrderStatus status = OrderStatus.valueOf(order.getStatus());
+        DeliveryType deliveryType = order.getDeliveryType() == null
+                ? DeliveryType.DELIVERY
+                : DeliveryType.valueOf(order.getDeliveryType());
         return OrderVO.builder()
                 .id(order.getId())
                 .orderNo(order.getOrderNo())
@@ -57,6 +70,15 @@ public class OrderVO {
                 .receiverAddress(order.getReceiverAddress())
                 .receiverLongitude(order.getReceiverLongitude())
                 .receiverLatitude(order.getReceiverLatitude())
+                .storeId(order.getStoreId())
+                .storeName(order.getStoreName())
+                .storeAddress(order.getStoreAddress())
+                .storeLongitude(order.getStoreLongitude())
+                .storeLatitude(order.getStoreLatitude())
+                .deliveryType(deliveryType.name())
+                .deliveryTypeLabel(deliveryType.getLabel())
+                .deliveryDistanceKm(order.getDeliveryDistanceKm())
+                .trackingNo(order.getTrackingNo())
                 .remark(order.getRemark())
                 .greetingCard(order.getGreetingCard())
                 .deliveryAt(order.getDeliveryAt())

@@ -14,4 +14,7 @@ public class FulfillmentRequest {
 
     @Size(max = 200, message = "备注不能超过200个字符")
     private String remark;
+
+    @Size(max = 50, message = "快递单号不能超过50个字符")
+    private String trackingNo;
 }

@@ -46,7 +46,10 @@ INSERT INTO wrap_color (id, name, hex, ring_hex, description, enabled, sort_orde
 (4, '夜墨黑', '#2E3034', '#17181A', '利落高级，适合红玫瑰', 1, 40),
 (5, '香槟金', '#C9A86A', '#A88A4E', '温润典雅，适合婚礼与庆典', 1, 50);
 
-INSERT INTO store_profile (id, business_phone) VALUES (1, '400-820-1024');
+INSERT INTO store (id, name, phone, province, city, district, detail_address, formatted_address, longitude, latitude, delivery_radius_km, enabled, sort_order) VALUES
+(1, '花间集·徐汇旗舰店', '021-64381234', '上海市', '上海市', '徐汇区', '衡山路88号', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 15.00, 1, 10);
+
+UPDATE sys_user SET store_id = 1 WHERE id = 2;
 
 INSERT INTO business_hour (day_of_week, open_time, close_time, enabled, note) VALUES
 (1, '09:00:00', '20:00:00', 1, '周一鲜切花正常供应'),
@@ -95,6 +98,8 @@ INSERT INTO shop_order (id, order_no, user_id, total_amount, pay_amount, status,
 (3, 'FL202605030003', 4, 238.00, 238.00, 'PENDING_PAYMENT', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, NULL, NULL, DATEADD('DAY', 2, CURRENT_TIMESTAMP), NULL, NULL, NULL, 0, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
 (4, 'FL202605040004', 3, 599.00, 599.00, 'CANCELLED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, NULL, NULL, NULL, '临时取消，改日再订', NULL, NULL, 0, DATEADD('DAY', -15, CURRENT_TIMESTAMP)),
 (5, 'FL202605050005', 4, 189.00, 189.00, 'PAID', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '希望18点前送达', '谢谢你一直陪在我身边。', DATEADD('DAY', 1, CURRENT_TIMESTAMP), NULL, DATEADD('HOUR', -2, CURRENT_TIMESTAMP), NULL, 0, DATEADD('HOUR', -2, CURRENT_TIMESTAMP));
+
+UPDATE shop_order SET store_id = 1, store_name = '花间集·徐汇旗舰店', store_address = '上海市徐汇区衡山路88号', store_longitude = 121.4468000, store_latitude = 31.2043000, delivery_type = 'DELIVERY' WHERE id <= 5;
 
 INSERT INTO order_item (id, order_id, product_id, product_name, product_image, category, unit_price, quantity, subtotal, reviewed) VALUES
 (1, 1, 1, '经典红玫瑰礼盒·11朵', '/images/products/rose-11.svg', '玫瑰', 199.00, 1, 199.00, 1),
@@ -170,6 +175,7 @@ INSERT INTO ai_call_log (id, request_id, user_id, user_role, scene, model, statu
 (1, 'test-ai-1', 3, 'CUSTOMER', 'CHAT', 'deepseek-chat', 'SUCCESS', 1200, 300, 100, 200, 300, 2, 0.000600, 20, 120, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
 (2, 'test-ai-2', 1, 'ADMIN', 'PRODUCT_COPY', 'deepseek-chat', 'FALLBACK', 500, NULL, 0, 0, 0, 0, 0, 10, 0, CURRENT_TIMESTAMP);
 
+ALTER TABLE store ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE sys_user ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE product ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE inventory_record ALTER COLUMN id RESTART WITH 100;

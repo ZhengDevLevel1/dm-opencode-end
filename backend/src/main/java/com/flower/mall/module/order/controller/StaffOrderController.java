@@ -67,7 +67,8 @@ public class StaffOrderController {
     public ApiResponse<List<FulfillmentVO>> advance(@PathVariable Long id,
                                                     @Valid @RequestBody FulfillmentRequest request) {
         return ApiResponse.ok(fulfillmentService.advance(id,
-                FulfillmentNode.valueOf(request.getNode()), request.getRemark()));
+                FulfillmentNode.valueOf(request.getNode()), request.getRemark(),
+                request.getTrackingNo()));
     }
 
     @Operation(summary = "店员取消订单")
@@ -89,6 +90,6 @@ public class StaffOrderController {
     @Operation(summary = "履约记录查询")
     @GetMapping("/{id}/fulfillments")
     public ApiResponse<List<FulfillmentVO>> fulfillments(@PathVariable Long id) {
-        return ApiResponse.ok(fulfillmentService.list(id));
+        return ApiResponse.ok(fulfillmentService.listForStaff(id));
     }
 }

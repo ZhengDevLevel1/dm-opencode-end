@@ -30,4 +30,6 @@ public class AdminUserCreateRequest {
     @NotBlank(message = "角色不能为空")
     @Pattern(regexp = "CUSTOMER|STAFF|ADMIN", message = "角色不合法")
     private String role;
+
+    private Long storeId;
 }

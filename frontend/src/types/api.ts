@@ -81,6 +81,8 @@ export interface UserVO {
   roleLabel: string;
   status: UserStatus;
   statusLabel: string;
+  storeId?: number;
+  storeName?: string;
   createdAt: string;
 }
 
@@ -185,6 +187,7 @@ export interface AdminUserCreateRequest {
   phone?: string;
   email?: string;
   role: UserRole;
+  storeId?: number;
 }
 
 export interface AdminUserUpdateRequest {
@@ -193,6 +196,8 @@ export interface AdminUserUpdateRequest {
   email?: string;
   role?: UserRole;
   status?: UserStatus;
+  /** 0 表示解除店铺绑定，缺省表示不修改 */
+  storeId?: number;
 }
 
 export interface ResetPasswordRequest {
@@ -342,12 +347,37 @@ export interface BusinessHourBatchRequest {
   hours: BusinessHourSaveRequest[];
 }
 
-export interface StoreProfileVO {
-  businessPhone: string;
+export interface StoreVO {
+  id: number;
+  name: string;
+  phone?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  detailAddress: string;
+  fullAddress?: string;
+  longitude: number;
+  latitude: number;
+  deliveryRadiusKm: number;
+  enabled: number;
+  sortOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-export interface StoreProfileRequest {
-  businessPhone: string;
+export interface StoreSaveRequest {
+  name: string;
+  phone: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  detailAddress: string;
+  formattedAddress?: string;
+  longitude: number;
+  latitude: number;
+  deliveryRadiusKm?: number;
+  enabled?: number;
+  sortOrder?: number;
 }
 
 export interface ProductSpecFlowerVO {
@@ -500,6 +530,8 @@ export interface OrderItemVO {
   reviewed: boolean;
 }
 
+export type DeliveryType = "DELIVERY" | "EXPRESS";
+
 export interface OrderVO {
   id: number;
   orderNo: string;
@@ -515,6 +547,15 @@ export interface OrderVO {
   receiverAddress: string;
   receiverLongitude?: number;
   receiverLatitude?: number;
+  storeId?: number;
+  storeName?: string;
+  storeAddress?: string;
+  storeLongitude?: number;
+  storeLatitude?: number;
+  deliveryType: DeliveryType;
+  deliveryTypeLabel: string;
+  deliveryDistanceKm?: number;
+  trackingNo?: string;
   remark?: string;
   greetingCard?: string;
   deliveryAt?: string;
@@ -529,6 +570,7 @@ export interface OrderVO {
 export interface CreateOrderRequest {
   cartItemIds?: number[];
   addressId?: number;
+  storeId?: number;
   receiverName: string;
   receiverPhone: string;
   receiverAddress: string;
@@ -611,6 +653,7 @@ export interface FulfillmentVO {
 export interface FulfillmentRequest {
   node: FulfillmentNode;
   remark?: string;
+  trackingNo?: string;
 }
 
 export interface ReviewCreateRequest {

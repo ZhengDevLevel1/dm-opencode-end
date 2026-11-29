@@ -16,6 +16,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
+  Store,
   Tags,
   UserRound,
   UsersRound,
@@ -212,6 +213,12 @@ export const navGroups: NavGroup[] = [
         to: "/admin/metrics",
         icon: SlidersHorizontal,
       },
+      {
+        label: "店铺管理",
+        description: "门店位置与配送半径",
+        to: "/admin/stores",
+        icon: Store,
+      },
     ],
   },
   {
@@ -352,6 +359,7 @@ const staticMeta: Record<string, RouteMeta> = {
   "/admin/tags": { title: "标签管理", description: "维护品类、场景、节日与花语标签及首页展示", icon: Tags },
   "/admin/metrics": { title: "指标配置", description: "调整价格带与库存分档阈值", icon: SlidersHorizontal },
   "/admin/users": { title: "用户管理", description: "账号、角色与启用状态", icon: UsersRound },
+  "/admin/stores": { title: "店铺管理", description: "门店位置、营业状态与配送半径", icon: Store },
   "/admin/reviews": { title: "评价管理", description: "可见性、回复与评分影响", icon: MessagesSquare },
   "/admin/recommendations": { title: "推荐运营", description: "权重配置、日志与效果评估", icon: WandSparkles },
   "/admin/merchant-ai": {
@@ -404,6 +412,9 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (pathname.startsWith("/admin/users")) {
     return staticMeta["/admin/users"];
+  }
+  if (pathname.startsWith("/admin/stores")) {
+    return staticMeta["/admin/stores"];
   }
   if (pathname.startsWith("/admin/reviews")) {
     return staticMeta["/admin/reviews"];

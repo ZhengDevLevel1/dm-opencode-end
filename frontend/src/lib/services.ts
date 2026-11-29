@@ -41,8 +41,8 @@ import type {
   AuthBackgroundVO,
   BusinessHourBatchRequest,
   BusinessHourVO,
-  StoreProfileRequest,
-  StoreProfileVO,
+  StoreSaveRequest,
+  StoreVO,
   CancelOrderRequest,
   CartAddRequest,
   CartItemVO,
@@ -143,7 +143,10 @@ export const catalogService = {
   flowerMaterials: () => api.get<FlowerMaterialVO[]>("/catalog/flower-materials"),
   wrapColors: () => api.get<WrapColorVO[]>("/catalog/wrap-colors"),
   businessHours: () => api.get<BusinessHourVO[]>("/catalog/business-hours"),
-  storeProfile: () => api.get<StoreProfileVO>("/catalog/store-profile"),
+};
+
+export const storeService = {
+  list: () => api.get<StoreVO[]>("/stores"),
 };
 
 export const dictService = {
@@ -277,9 +280,13 @@ export const adminService = {
   businessHours: () => api.get<BusinessHourVO[]>("/admin/catalog/business-hours"),
   saveBusinessHours: (body: BusinessHourBatchRequest) =>
     api.put<BusinessHourVO[]>("/admin/catalog/business-hours", body),
-  storeProfile: () => api.get<StoreProfileVO>("/admin/catalog/store-profile"),
-  saveStoreProfile: (body: StoreProfileRequest) =>
-    api.put<StoreProfileVO>("/admin/catalog/store-profile", body),
+
+  stores: () => api.get<StoreVO[]>("/admin/stores"),
+  store: (id: number) => api.get<StoreVO>(`/admin/stores/${id}`),
+  createStore: (body: StoreSaveRequest) => api.post<StoreVO>("/admin/stores", body),
+  updateStore: (id: number, body: StoreSaveRequest) =>
+    api.put<StoreVO>(`/admin/stores/${id}`, body),
+  deleteStore: (id: number) => api.delete<void>(`/admin/stores/${id}`),
   deleteProduct: (id: number) => api.delete<void>(`/admin/products/${id}`),
 
   reviews: (query: AdminReviewQuery) =>

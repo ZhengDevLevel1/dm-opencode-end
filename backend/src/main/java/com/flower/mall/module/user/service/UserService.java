@@ -3,6 +3,7 @@ package com.flower.mall.module.user.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.flower.mall.common.api.PageResult;
 import com.flower.mall.common.enums.EmailCodeScene;
 import com.flower.mall.common.enums.UserRole;
 import com.flower.mall.common.enums.UserStatus;
@@ -10,6 +11,8 @@ import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.auth.service.EmailCodeService;
+import com.flower.mall.module.store.entity.Store;
+import com.flower.mall.module.store.service.StoreService;
 import com.flower.mall.module.user.dto.AdminUserCreateRequest;
 import com.flower.mall.module.user.dto.AdminUserUpdateRequest;
 import com.flower.mall.module.user.dto.ChangePasswordRequest;
@@ -25,7 +28,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -35,9 +40,10 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final EmailCodeService emailCodeService;
     private final UserDetailsServiceImpl userDetailsService;
+    private final StoreService storeService;
 
-    public IPage<User> page(long page, long size, String keyword, String role, String status) {
-        return userMapper.selectPage(new Page<>(page, size), Wrappers.<User>lambdaQuery()
+    public PageResult<UserVO> page(long page, long size, String keyword, String role, String status) {
+        IPage<User> userPage = userMapper.selectPage(new Page<>(page, size), Wrappers.<User>lambdaQuery()
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
                         .like(User::getUsername, keyword)
                         .or().like(User::getNickname, keyword)
@@ -45,6 +51,12 @@ public class UserService {
                 .eq(StringUtils.hasText(role), User::getRole, role)
                 .eq(StringUtils.hasText(status), User::getStatus, status)
                 .orderByDesc(User::getId));
+        Map<Long, String> storeNames = storeService.namesByIds(
+                userPage.getRecords().stream().map(User::getStoreId).toList());
+        List<UserVO> records = userPage.getRecords().stream()
+                .map(user -> UserVO.from(user, storeNames.get(user.getStoreId())))
+                .toList();
+        return PageResult.of(records, userPage.getTotal(), userPage.getCurrent(), userPage.getSize());
     }
 
     public User getRequired(Long userId) {
@@ -56,7 +68,7 @@ public class UserService {
     }
 
     public UserVO currentProfile() {
-        return UserVO.from(getRequired(SecurityUtils.currentUserId()));
+        return toVO(getRequired(SecurityUtils.currentUserId()));
     }
 
     @Transactional
@@ -77,8 +89,14 @@ public class UserService {
             throw BusinessException.of(ErrorCode.EMAIL_ALREADY_REGISTERED);
         }
         user.setEmail(email);
-        user.setRole(UserRole.valueOf(request.getRole()).name());
+        String role = UserRole.valueOf(request.getRole()).name();
+        user.setRole(role);
         user.setStatus(UserStatus.ENABLED.name());
+        if (UserRole.STAFF.name().equals(role) && request.getStoreId() != null
+                && request.getStoreId() > 0) {
+            storeService.getRequired(request.getStoreId());
+            user.setStoreId(request.getStoreId());
+        }
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException exception) {
@@ -87,7 +105,7 @@ public class UserService {
             }
             throw BusinessException.of(ErrorCode.USERNAME_EXISTS);
         }
-        return UserVO.from(userMapper.selectById(user.getId()));
+        return toVO(userMapper.selectById(user.getId()));
     }
 
     @Transactional
@@ -108,8 +126,10 @@ public class UserService {
             }
             user.setEmail(email);
         }
+        String nextRole = user.getRole();
         if (StringUtils.hasText(request.getRole())) {
-            user.setRole(UserRole.valueOf(request.getRole()).name());
+            nextRole = UserRole.valueOf(request.getRole()).name();
+            user.setRole(nextRole);
         }
         if (StringUtils.hasText(request.getStatus())) {
             if (UserStatus.DISABLED.name().equals(request.getStatus())
@@ -117,6 +137,16 @@ public class UserService {
                 throw BusinessException.of(ErrorCode.BAD_REQUEST, "不能禁用当前登录账号");
             }
             user.setStatus(UserStatus.valueOf(request.getStatus()).name());
+        }
+        if (!UserRole.STAFF.name().equals(nextRole)) {
+            user.setStoreId(null);
+        } else if (request.getStoreId() != null) {
+            if (request.getStoreId() > 0) {
+                storeService.getRequired(request.getStoreId());
+                user.setStoreId(request.getStoreId());
+            } else {
+                user.setStoreId(null);
+            }
         }
         try {
             userMapper.updateById(user);
@@ -127,7 +157,7 @@ public class UserService {
             throw exception;
         }
         userDetailsService.evict(userId);
-        return UserVO.from(userMapper.selectById(userId));
+        return toVO(userMapper.selectById(userId));
     }
 
     @Transactional
@@ -183,7 +213,7 @@ public class UserService {
             throw exception;
         }
         userDetailsService.evict(userId);
-        return UserVO.from(userMapper.selectById(userId));
+        return toVO(userMapper.selectById(userId));
     }
 
     @Transactional
@@ -207,6 +237,11 @@ public class UserService {
         update.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userMapper.updateById(update);
         userDetailsService.evict(user.getId());
+    }
+
+    private UserVO toVO(User user) {
+        Store store = storeService.find(user.getStoreId());
+        return UserVO.from(user, store == null ? null : store.getName());
     }
 
     private String blankToNull(String value) {
