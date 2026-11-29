@@ -43,41 +43,34 @@ public class SuggestionService {
     public CompletableFuture<SuggestionResult> suggest(String question,
                                                        List<String> historyLines,
                                                        List<String> productNames) {
+        return suggest(question, historyLines, productNames, "MALL");
+    }
+
+    public CompletableFuture<SuggestionResult> suggest(String question,
+                                                       List<String> historyLines,
+                                                       List<String> productNames,
+                                                       String assistantScope) {
         if (!deepSeekClient.available()) {
             return CompletableFuture.completedFuture(
-                    fallback(question, productNames, "DeepSeek API Key 未配置"));
+                    fallback(question, productNames, assistantScope, "DeepSeek API Key 未配置"));
         }
         if (shuttingDown.get()) {
             return CompletableFuture.completedFuture(
-                    fallback(question, productNames, "AI 服务正在关闭"));
+                    fallback(question, productNames, assistantScope, "AI 服务正在关闭"));
         }
         return CompletableFuture.supplyAsync(
-                () -> generate(question, historyLines, productNames), executor);
+                () -> generate(question, historyLines, productNames, assistantScope), executor);
     }
 
     private SuggestionResult generate(String question,
                                       List<String> historyLines,
-                                      List<String> productNames) {
+                                      List<String> productNames,
+                                      String assistantScope) {
+        boolean fulfillment = "FULFILLMENT".equals(assistantScope);
         try {
-            String prompt = "请为下面这轮花店 AI 挑花咨询生成 3-4 个用户接下来最可能追问的中文问题。\n"
-                    + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话和可推荐商品；"
-                    + "覆盖不同方向，例如预算、适合人群、花语寓意、养护、配送、卡片、售后；"
-                    + "不要回答，不要编号，不要使用引号，不要重复用户已经问过的内容。\n"
-                    + "只输出 JSON：{\"questions\":[\"问题1\",\"问题2\",\"问题3\"]}。\n"
-                    + "用户当前问题：" + trim(question, 300) + "\n"
-                    + (historyLines == null || historyLines.isEmpty()
-                    ? "最近对话：无\n"
-                    : "最近对话：\n- " + String.join("\n- ", historyLines.stream()
-                    .filter(this::hasText)
-                    .map(line -> trim(line, 180))
-                    .toList()) + "\n")
-                    + (productNames == null || productNames.isEmpty()
-                    ? "可推荐商品：无\n"
-                    : "可推荐商品：" + String.join("、", productNames.stream()
-                    .filter(this::hasText)
-                    .map(name -> trim(name, 40))
-                    .limit(4)
-                    .toList()) + "\n");
+            String prompt = fulfillment
+                    ? fulfillmentPrompt(question, historyLines)
+                    : floristPrompt(question, historyLines, productNames);
             DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
                     Map.of("role", "system", "content", "你只输出合法 JSON，不要输出 markdown。"),
                     Map.of("role", "user", "content", prompt)), 0.7, 320);
@@ -85,22 +78,69 @@ public class SuggestionService {
             List<String> questions = sanitize(node == null ? List.of() : textList(node.path("questions")));
             boolean degraded = node == null;
             if (questions.size() < 3) {
-                questions = mergeFallback(questions, question, productNames);
+                questions = mergeFallback(questions, question, productNames, assistantScope);
                 degraded = true;
             }
             if (questions.isEmpty()) {
-                return fallback(question, productNames, "AI 返回的追问为空");
+                return fallback(question, productNames, assistantScope, "AI 返回的追问为空");
             }
             return new SuggestionResult(questions, completion.promptTokens(),
                     completion.completionTokens(), completion.model(), degraded,
                     completion.estimatedCost());
         } catch (Exception ex) {
             log.warn("Follow-up suggestion generation failed: {}", ex.getMessage());
-            return fallback(question, productNames, "AI 服务暂不可用，已使用本地追问");
+            return fallback(question, productNames, assistantScope,
+                    "AI 服务暂不可用，已使用本地追问");
         }
     }
 
+    private String floristPrompt(String question, List<String> historyLines, List<String> productNames) {
+        return "请为下面这轮花店 AI 挑花咨询生成 3-4 个用户接下来最可能追问的中文问题。\n"
+                + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话和可推荐商品；"
+                + "覆盖不同方向，例如预算、适合人群、花语寓意、养护、配送、卡片、售后；"
+                + "不要回答，不要编号，不要使用引号，不要重复用户已经问过的内容。\n"
+                + "只输出 JSON：{\"questions\":[\"问题1\",\"问题2\",\"问题3\"]}。\n"
+                + "用户当前问题：" + trim(question, 300) + "\n"
+                + historyBlock(historyLines)
+                + (productNames == null || productNames.isEmpty()
+                ? "可推荐商品：无\n"
+                : "可推荐商品：" + String.join("、", productNames.stream()
+                .filter(this::hasText)
+                .map(name -> trim(name, 40))
+                .limit(4)
+                .toList()) + "\n");
+    }
+
+    private String fulfillmentPrompt(String question, List<String> historyLines) {
+        return "请为下面这轮花店履约 AI 咨询生成 3-4 个店员接下来最可能追问的中文问题。\n"
+                + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话和履约场景；"
+                + "覆盖不同方向，例如花材验收、养护处理、制作打包、配送签收、异常处理、售后补发；"
+                + "不要回答，不要编号，不要使用引号，不要重复用户已经问过的内容。\n"
+                + "只输出 JSON：{\"questions\":[\"问题1\",\"问题2\",\"问题3\"]}。\n"
+                + "店员当前问题：" + trim(question, 300) + "\n"
+                + historyBlock(historyLines);
+    }
+
+    private String historyBlock(List<String> historyLines) {
+        if (historyLines == null || historyLines.isEmpty()) {
+            return "最近对话：无\n";
+        }
+        return "最近对话：\n- " + String.join("\n- ", historyLines.stream()
+                .filter(this::hasText)
+                .map(line -> trim(line, 180))
+                .toList()) + "\n";
+    }
+
     public SuggestionResult fallback(String question, List<String> productNames, String reason) {
+        return fallback(question, productNames, "MALL", reason);
+    }
+
+    public SuggestionResult fallback(String question, List<String> productNames,
+                                     String assistantScope, String reason) {
+        if ("FULFILLMENT".equals(assistantScope)) {
+            return new SuggestionResult(sanitize(fulfillmentFallback(question)), 0, 0,
+                    "fallback", true);
+        }
         List<String> candidates = new ArrayList<>();
         String firstProduct = productNames == null ? null : productNames.stream()
                 .filter(this::hasText)
@@ -120,9 +160,25 @@ public class SuggestionService {
         return new SuggestionResult(sanitize(candidates), 0, 0, "fallback", true);
     }
 
-    private List<String> mergeFallback(List<String> current, String question, List<String> productNames) {
+    private List<String> fulfillmentFallback(String question) {
+        List<String> candidates = new ArrayList<>();
+        if (containsAny(question, "配送", "送达", "骑手")) {
+            candidates.add("配送超时怎么和客户沟通？");
+        }
+        if (containsAny(question, "售后", "退款", "补发", "投诉")) {
+            candidates.add("售后补发需要保留哪些凭证？");
+        }
+        candidates.add("这类花材到店后怎么养护？");
+        candidates.add("制作打包时怎么避免压伤？");
+        candidates.add("客户说花材不新鲜怎么处理？");
+        candidates.add("签收后发现破损怎么定责？");
+        return candidates;
+    }
+
+    private List<String> mergeFallback(List<String> current, String question,
+                                       List<String> productNames, String assistantScope) {
         LinkedHashSet<String> merged = new LinkedHashSet<>(current);
-        merged.addAll(fallback(question, productNames, "").questions());
+        merged.addAll(fallback(question, productNames, assistantScope, "").questions());
         return sanitize(new ArrayList<>(merged));
     }
 

@@ -343,6 +343,115 @@ const aiSessionHeaders = () => ({
   "X-Session-Id": getClientSessionId(),
 });
 
+async function streamAiChat(
+  path: string,
+  body: AiChatRequest,
+  handlers: AiChatHandlers = {},
+  signal?: AbortSignal,
+) {
+  const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+  const sessionId = body.sessionId || getClientSessionId();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+    "X-Session-Id": sessionId,
+  };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ...body, sessionId }),
+    signal,
+  });
+  if (!response.ok) {
+    let message = `AI 服务返回 ${response.status}`;
+    try {
+      const payload = (await response.json()) as { message?: string };
+      if (payload?.message) message = payload.message;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(message, response.status, response.status);
+  }
+  if (!response.body) {
+    throw new ApiError("当前浏览器不支持流式响应", 0, 0);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finished = false;
+
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    handlers.onDone?.();
+    void reader.cancel().catch(() => {});
+  };
+
+  const dispatch = (block: string) => {
+    let eventName = "message";
+    const dataLines: string[] = [];
+    block.split(/\r?\n/).forEach((line) => {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    });
+    if (dataLines.length === 0) return;
+    let payload: Record<string, unknown> = {};
+    try {
+      payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (eventName === "meta") {
+      handlers.onMeta?.(payload as never);
+    } else if (eventName === "delta") {
+      const content = typeof payload.content === "string" ? payload.content : "";
+      if (content) handlers.onDelta?.(content);
+    } else if (eventName === "products") {
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      handlers.onProducts?.(items as never);
+    } else if (eventName === "citations") {
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      handlers.onCitations?.(items as never);
+    } else if (eventName === "suggestions") {
+      const items = Array.isArray(payload.items)
+        ? payload.items.filter((item): item is string => typeof item === "string")
+        : [];
+      handlers.onSuggestions?.(items);
+    } else if (eventName === "usage") {
+      handlers.onUsage?.(payload as never);
+    } else if (eventName === "error") {
+      const message =
+        typeof payload.message === "string" ? payload.message : "AI 服务暂时不可用";
+      handlers.onError?.(message);
+    } else if (eventName === "done") {
+      finish();
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      if (block.trim()) dispatch(block);
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) dispatch(buffer);
+  finish();
+}
+
 export const aiService = {
   status: () => api.get<AiStatusVO>("/ai/status"),
 
@@ -379,113 +488,8 @@ export const aiService = {
       headers: aiSessionHeaders(),
     }),
 
-  chat: async (
-    body: AiChatRequest,
-    handlers: AiChatHandlers = {},
-    signal?: AbortSignal,
-  ) => {
-    const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
-    const sessionId = body.sessionId || getClientSessionId();
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-      "X-Session-Id": sessionId,
-    };
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    const response = await fetch(`${base}/ai/chat`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ...body, sessionId }),
-      signal,
-    });
-    if (!response.ok) {
-      let message = `AI ���񷵻� ${response.status}`;
-      try {
-        const payload = (await response.json()) as { message?: string };
-        if (payload?.message) message = payload.message;
-      } catch {
-        // ignore non-JSON error body
-      }
-      throw new ApiError(message, response.status, response.status);
-    }
-    if (!response.body) {
-      throw new ApiError("��ǰ�������֧����ʽ��Ӧ", 0, 0);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let finished = false;
-
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      handlers.onDone?.();
-      void reader.cancel().catch(() => {});
-    };
-
-    const dispatch = (block: string) => {
-      let eventName = "message";
-      const dataLines: string[] = [];
-      block.split(/\r?\n/).forEach((line) => {
-        if (line.startsWith("event:")) {
-          eventName = line.slice(6).trim();
-        } else if (line.startsWith("data:")) {
-          dataLines.push(line.slice(5).trim());
-        }
-      });
-      if (dataLines.length === 0) return;
-      let payload: Record<string, unknown> = {};
-      try {
-        payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
-      } catch {
-        return;
-      }
-      if (eventName === "meta") {
-        handlers.onMeta?.(payload as never);
-      } else if (eventName === "delta") {
-        const content = typeof payload.content === "string" ? payload.content : "";
-        if (content) handlers.onDelta?.(content);
-      } else if (eventName === "products") {
-        const items = Array.isArray(payload.items) ? payload.items : [];
-        handlers.onProducts?.(items as never);
-      } else if (eventName === "citations") {
-        const items = Array.isArray(payload.items) ? payload.items : [];
-        handlers.onCitations?.(items as never);
-      } else if (eventName === "suggestions") {
-        const items = Array.isArray(payload.items)
-          ? payload.items.filter((item): item is string => typeof item === "string")
-          : [];
-        handlers.onSuggestions?.(items);
-      } else if (eventName === "usage") {
-        handlers.onUsage?.(payload as never);
-      } else if (eventName === "error") {
-        const message =
-          typeof payload.message === "string" ? payload.message : "AI ������ʱ������";
-        handlers.onError?.(message);
-      } else if (eventName === "done") {
-        finish();
-      }
-    };
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      let boundary = buffer.indexOf("\n\n");
-      while (boundary >= 0) {
-        const block = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
-        if (block.trim()) dispatch(block);
-        boundary = buffer.indexOf("\n\n");
-      }
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) dispatch(buffer);
-    finish();
-  },
+  chat: (body: AiChatRequest, handlers: AiChatHandlers = {}, signal?: AbortSignal) =>
+    streamAiChat("/ai/chat", body, handlers, signal),
 
   adminHealth: () => api.get<AiHealthVO>("/admin/ai/health"),
   adminMetrics: (days = 30) =>
@@ -519,6 +523,31 @@ export const aiService = {
     api.post<AiWeightAdviceVO>("/admin/ai/recommendation-advice", body, { timeout: 30_000 }),
   applyRecommendationAdvice: (body: AiWeightAdviceApplyRequest) =>
     api.post<RecommendationSceneWeightVO[]>("/admin/ai/recommendation-advice/apply", body),
+};
+
+export const staffAiService = {
+  conversations: () => api.get<AiConversation[]>("/staff/ai/conversations"),
+
+  createConversation: () =>
+    api.post<AiConversation>("/staff/ai/conversations", undefined),
+
+  conversation: (id: number) =>
+    api.get<AiConversationDetail>(`/staff/ai/conversations/${id}`),
+
+  renameConversation: (id: number, title: string) =>
+    api.put<AiConversation>(`/staff/ai/conversations/${id}`, { title }),
+
+  deleteConversation: (id: number) =>
+    api.delete<void>(`/staff/ai/conversations/${id}`),
+
+  batchDeleteConversations: (ids: number[]) =>
+    api.post<{ count: number }>("/staff/ai/conversations/batch-delete", { ids }),
+
+  batchPinConversations: (ids: number[], pinned = true) =>
+    api.post<{ count: number }>("/staff/ai/conversations/batch-pin", { ids, pinned }),
+
+  chat: (body: AiChatRequest, handlers: AiChatHandlers = {}, signal?: AbortSignal) =>
+    streamAiChat("/staff/ai/chat", body, handlers, signal),
 };
 
 export const merchantAiService = {

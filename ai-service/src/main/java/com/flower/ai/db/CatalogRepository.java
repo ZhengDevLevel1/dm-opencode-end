@@ -98,37 +98,78 @@ public class CatalogRepository {
     }
 
     public List<KnowledgeRow> searchKnowledge(String keyword, int limit) {
+        return searchKnowledge(keyword, limit, "MALL");
+    }
+
+    public List<KnowledgeRow> searchKnowledge(String keyword, int limit, String assistantScope) {
         if (keyword == null || keyword.isBlank()) {
-            return knowledgeDocuments().stream().limit(Math.max(1, limit)).toList();
+            return knowledgeDocuments(assistantScope).stream().limit(Math.max(1, limit)).toList();
         }
         String like = "%" + keyword.trim() + "%";
+        String scope = scopePattern(assistantScope);
         return jdbcTemplate.query("""
-                SELECT id, title, category, content, source
+                SELECT id, title, category, content, source, assistant_scopes
                 FROM ai_knowledge_document
-                WHERE enabled = 1 AND (title LIKE ? OR category LIKE ? OR content LIKE ?)
+                WHERE enabled = 1
+                  AND CONCAT(',', assistant_scopes, ',') LIKE ?
+                  AND (title LIKE ? OR category LIKE ? OR content LIKE ?)
                 ORDER BY id ASC
                 LIMIT ?
-                """, (rs, rowNum) -> new KnowledgeRow(
-                rs.getLong("id"),
-                rs.getString("title"),
-                rs.getString("category"),
-                rs.getString("content"),
-                rs.getString("source")),
-                like, like, like, Math.max(1, limit));
+                """, (rs, rowNum) -> knowledgeRow(rs),
+                scope, like, like, like, Math.max(1, limit));
     }
 
     public List<KnowledgeRow> knowledgeDocuments() {
         return jdbcTemplate.query("""
-                SELECT id, title, category, content, source
+                SELECT id, title, category, content, source, assistant_scopes
                 FROM ai_knowledge_document
                 WHERE enabled = 1
                 ORDER BY id ASC
-                """, (rs, rowNum) -> new KnowledgeRow(
+                """, (rs, rowNum) -> knowledgeRow(rs));
+    }
+
+    public List<KnowledgeRow> knowledgeDocuments(String assistantScope) {
+        return jdbcTemplate.query("""
+                SELECT id, title, category, content, source, assistant_scopes
+                FROM ai_knowledge_document
+                WHERE enabled = 1
+                  AND CONCAT(',', assistant_scopes, ',') LIKE ?
+                ORDER BY id ASC
+                """, (rs, rowNum) -> knowledgeRow(rs), scopePattern(assistantScope));
+    }
+
+    public List<KnowledgeRow> knowledgeByIds(Collection<Long> ids, String assistantScope) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+        List<Object> args = new ArrayList<>();
+        args.add(scopePattern(assistantScope));
+        args.addAll(ids);
+        return jdbcTemplate.query("""
+                SELECT id, title, category, content, source, assistant_scopes
+                FROM ai_knowledge_document
+                WHERE enabled = 1
+                  AND CONCAT(',', assistant_scopes, ',') LIKE ?
+                  AND id IN (%s)
+                ORDER BY id ASC
+                """.formatted(placeholders), (rs, rowNum) -> knowledgeRow(rs), args.toArray());
+    }
+
+    private static KnowledgeRow knowledgeRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new KnowledgeRow(
                 rs.getLong("id"),
                 rs.getString("title"),
                 rs.getString("category"),
                 rs.getString("content"),
-                rs.getString("source")));
+                rs.getString("source"),
+                rs.getString("assistant_scopes"));
+    }
+
+    private static String scopePattern(String assistantScope) {
+        String scope = assistantScope == null || assistantScope.isBlank()
+                ? "MALL" : assistantScope.trim().toUpperCase();
+        return "%," + scope + ",%";
     }
 
     public Map<Long, ProductRow> productMap(Collection<Long> ids) {
@@ -163,7 +204,8 @@ public class CatalogRepository {
         }
     }
 
-    public record KnowledgeRow(long id, String title, String category, String content, String source) {
+    public record KnowledgeRow(long id, String title, String category, String content,
+                               String source, String assistantScopes) {
         public String text() {
             return title + "；" + category + "；" + content;
         }

@@ -113,6 +113,7 @@ public class AiIndexService {
             payload.put("category", chunk.document().category());
             payload.put("content", chunk.text());
             payload.put("source", chunk.document().source());
+            payload.put("assistantScopes", chunk.document().assistantScopes());
             points.add(new QdrantService.KnowledgePoint(chunk.document().id() * 1000L + i, vector, payload));
         }
         qdrantService.upsertKnowledge(points);

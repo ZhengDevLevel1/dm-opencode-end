@@ -162,6 +162,12 @@ export const navGroups: NavGroup[] = [
         to: "/staff/inventory",
         icon: Boxes,
       },
+      {
+        label: "AI 履约助手",
+        description: "养护、打包与配送处理",
+        to: "/staff/ai",
+        icon: Bot,
+      },
     ],
   },
   {
@@ -344,6 +350,11 @@ const staticMeta: Record<string, RouteMeta> = {
   "/settings": { title: "外观与偏好", description: "主题、色板与界面密度", icon: Settings2 },
   "/staff/orders": { title: "履约工作台", description: "接单、备花、配送与售后处理", icon: ClipboardList },
   "/staff/inventory": { title: "库存管理", description: "查看流水并调整在售花礼库存", icon: Boxes },
+  "/staff/ai": {
+    title: "AI 履约助手",
+    description: "花材养护、制作配送与异常处理",
+    icon: Bot,
+  },
   "/admin": { title: "经营总览", description: "销售额、订单与花礼经营状况", icon: LayoutDashboard },
   "/admin/products": { title: "商品管理", description: "维护花礼信息、状态与库存", icon: PackageSearch },
   "/admin/catalog": {

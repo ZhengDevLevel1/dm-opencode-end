@@ -54,6 +54,21 @@ class SuggestionServiceTest {
     }
 
     @Test
+    void fulfillmentFallbackUsesFulfillmentQuestions() throws Exception {
+        DeepSeekClient client = mock(DeepSeekClient.class);
+        when(client.available()).thenReturn(false);
+        SuggestionService service = new SuggestionService(client, objectMapper);
+
+        SuggestionService.SuggestionResult result = service.suggest(
+                "配送超时怎么办", List.of(), List.of(), "FULFILLMENT").get();
+
+        assertThat(result.degraded()).isTrue();
+        assertThat(result.questions()).contains("配送超时怎么和客户沟通？");
+        assertThat(result.questions()).anyMatch(question -> question.contains("养护")
+                || question.contains("打包") || question.contains("破损"));
+    }
+
+    @Test
     void malformedModelJsonFallsBack() throws Exception {
         DeepSeekClient client = mock(DeepSeekClient.class);
         when(client.available()).thenReturn(true);

@@ -3,6 +3,7 @@ package com.flower.mall.module.ai.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.flower.mall.common.enums.AiKnowledgeScope;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.config.AppProperties;
@@ -55,6 +56,12 @@ public class AiChatService {
     }
 
     public void stream(AiChatRequest request, Long userId, String userRole, String clientKey, SseEmitter emitter) {
+        stream(request, userId, userRole, clientKey, emitter,
+                AiConversationService.SCENE_FLORIST, AiKnowledgeScope.MALL.name());
+    }
+
+    public void stream(AiChatRequest request, Long userId, String userRole, String clientKey,
+                       SseEmitter emitter, String conversationScene, String assistantScope) {
         AppProperties.Ai ai = properties.getAi();
         if (!ai.isEnabled() || !ai.isChatEnabled()) {
             throw BusinessException.of(ErrorCode.AI_DISABLED);
@@ -79,7 +86,7 @@ public class AiChatService {
         }
 
         Long conversationId = conversationService.resolveForChat(
-                request.getConversationId(), userId, sessionId);
+                request.getConversationId(), userId, sessionId, conversationScene);
 
         AtomicBoolean closed = new AtomicBoolean(false);
         emitter.onCompletion(() -> closed.set(true));
@@ -89,11 +96,13 @@ public class AiChatService {
         });
         emitter.onError(error -> closed.set(true));
 
-        executor.submit(() -> streamWorker(request, userId, userRole, sessionId, conversationId, emitter, closed));
+        executor.submit(() -> streamWorker(request, userId, userRole, sessionId, conversationId,
+                emitter, closed, assistantScope));
     }
 
     private void streamWorker(AiChatRequest request, Long userId, String userRole, String sessionId,
-                              Long conversationId, SseEmitter emitter, AtomicBoolean closed) {
+                              Long conversationId, SseEmitter emitter, AtomicBoolean closed,
+                              String assistantScope) {
         long startedAt = System.currentTimeMillis();
         AiCallLog callLog = new AiCallLog();
         callLog.setRequestId(java.util.UUID.randomUUID().toString());
@@ -112,6 +121,7 @@ public class AiChatService {
         StringBuilder answer = new StringBuilder();
         boolean firstDelta = true;
         boolean admin = "ADMIN".equalsIgnoreCase(userRole);
+        boolean internal = admin || AiKnowledgeScope.FULFILLMENT.name().equals(assistantScope);
         String productsJson = null;
         String citationsJson = null;
         String suggestionsJson = null;
@@ -125,6 +135,7 @@ public class AiChatService {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("message", request.getMessage());
             body.put("scene", request.getScene());
+            body.put("assistantScope", assistantScope);
             body.put("sessionId", sessionId);
             body.put("history", history);
             body.put("userId", userId);
@@ -161,7 +172,7 @@ public class AiChatService {
                                 productsJson = payload;
                             } else if ("citations".equals(eventName)) {
                                 citationsJson = payload;
-                                forward = admin;
+                                forward = internal;
                             } else if ("suggestions".equals(eventName)) {
                                 suggestionsJson = payload;
                             } else if ("usage".equals(eventName)) {

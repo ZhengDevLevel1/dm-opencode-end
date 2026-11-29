@@ -1081,6 +1081,7 @@ export interface AiKnowledgeDocument {
   id: number;
   title: string;
   category: string;
+  assistantScopes: string[];
   content: string;
   source?: string;
   enabled: boolean;
@@ -1091,6 +1092,7 @@ export interface AiKnowledgeDocument {
 export interface KnowledgeDocumentRequest {
   title: string;
   category: string;
+  assistantScopes: string[];
   content: string;
   source?: string;
   enabled?: boolean;

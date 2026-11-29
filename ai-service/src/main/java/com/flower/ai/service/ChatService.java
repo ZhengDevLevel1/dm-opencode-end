@@ -55,10 +55,13 @@ public class ChatService {
     private void streamWorker(ChatRequest request, SseEmitter emitter) {
         String requestId = "ai-" + UUID.randomUUID();
         try {
-            List<RetrievalService.ProductHit> products = retrievalService.retrieveProducts(
-                    request.message(), 5);
+            String assistantScope = normalizeScope(request.assistantScope());
+            boolean fulfillment = "FULFILLMENT".equals(assistantScope);
+            List<RetrievalService.ProductHit> products = fulfillment
+                    ? List.of()
+                    : retrievalService.retrieveProducts(request.message(), 5);
             List<RetrievalService.KnowledgeHit> knowledge = retrievalService.retrieveKnowledge(
-                    request.message(), 3);
+                    request.message(), fulfillment ? 5 : 3, assistantScope);
 
             boolean available = deepSeekClient.available();
             send(emitter, "meta", Map.of(
@@ -66,7 +69,7 @@ public class ChatService {
                     "model", available ? properties.getDeepseek().getChatModel() : "fallback",
                     "degraded", !available));
 
-            List<Map<String, String>> messages = buildMessages(request, products, knowledge);
+            List<Map<String, String>> messages = buildMessages(request, products, knowledge, fulfillment);
             List<String> productNames = products.stream()
                     .map(RetrievalService.ProductHit::name)
                     .filter(name -> name != null && !name.isBlank())
@@ -75,7 +78,8 @@ public class ChatService {
             boolean maybeFlower = QuestionAdmission.fallbackCategory(request.message())
                     == QuestionAdmission.Category.FLOWER;
             CompletableFuture<SuggestionService.SuggestionResult> suggestionFuture = maybeFlower
-                    ? suggestionService.suggest(request.message(), dialogLines(request.history()), productNames)
+                    ? suggestionService.suggest(request.message(), dialogLines(request.history()),
+                    productNames, assistantScope)
                     : null;
             boolean flowerAnswer = maybeFlower;
             int promptTokens = 0;
@@ -86,7 +90,7 @@ public class ChatService {
             if (available) {
                 boolean[] delivered = {false};
                 AdmissionStream admissionStream = new AdmissionStream(
-                        emitter, products, knowledge, request.message());
+                        emitter, products, knowledge, request.message(), !fulfillment);
                 DeepSeekClient.Completion completion = null;
                 try {
                     completion = deepSeekClient.stream(
@@ -115,17 +119,17 @@ public class ChatService {
                     if (delivered[0]) {
                         send(emitter, "delta", Map.of("content", "\n\n（AI 服务暂时不可用，以上内容可能不完整。）"));
                     } else {
-                        sendCards(emitter, products, knowledge);
-                        streamFallback(emitter, products, knowledge);
+                        sendCards(emitter, products, knowledge, !fulfillment);
+                        streamFallback(emitter, products, knowledge, fulfillment);
                     }
                 }
             } else {
-                sendCards(emitter, products, knowledge);
-                streamFallback(emitter, products, knowledge);
+                sendCards(emitter, products, knowledge, !fulfillment);
+                streamFallback(emitter, products, knowledge, fulfillment);
             }
 
             SuggestionService.SuggestionResult suggestions = resolveSuggestions(
-                    suggestionFuture, request.message(), productNames);
+                    suggestionFuture, request.message(), productNames, assistantScope);
             if (flowerAnswer && suggestions != null && !suggestions.questions().isEmpty()) {
                 send(emitter, "suggestions", Map.of("items", suggestions.questions()));
             }
@@ -152,7 +156,8 @@ public class ChatService {
     private SuggestionService.SuggestionResult resolveSuggestions(
             CompletableFuture<SuggestionService.SuggestionResult> future,
             String question,
-            List<String> productNames) {
+            List<String> productNames,
+            String assistantScope) {
         if (future == null) {
             return null;
         }
@@ -160,7 +165,7 @@ public class ChatService {
             return future.get(4, TimeUnit.SECONDS);
         } catch (Exception ex) {
             log.debug("Follow-up suggestion timed out: {}", ex.getMessage());
-            return suggestionService.fallback(question, productNames, "追问生成超时");
+            return suggestionService.fallback(question, productNames, assistantScope, "追问生成超时");
         }
     }
 
@@ -187,18 +192,21 @@ public class ChatService {
 
     private void sendCards(SseEmitter emitter,
                            List<RetrievalService.ProductHit> products,
-                           List<RetrievalService.KnowledgeHit> knowledge) {
-        send(emitter, "products", Map.of("items", products.stream().map(hit -> {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("productId", hit.productId());
-            item.put("name", hit.name());
-            item.put("category", hit.category());
-            item.put("price", hit.price());
-            item.put("ratingAvg", hit.ratingAvg());
-            item.put("salesCount", hit.salesCount());
-            item.put("reason", hit.reason());
-            return item;
-        }).toList()));
+                           List<RetrievalService.KnowledgeHit> knowledge,
+                           boolean includeProducts) {
+        if (includeProducts) {
+            send(emitter, "products", Map.of("items", products.stream().map(hit -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("productId", hit.productId());
+                item.put("name", hit.name());
+                item.put("category", hit.category());
+                item.put("price", hit.price());
+                item.put("ratingAvg", hit.ratingAvg());
+                item.put("salesCount", hit.salesCount());
+                item.put("reason", hit.reason());
+                return item;
+            }).toList()));
+        }
         send(emitter, "citations", Map.of("items", knowledge.stream().map(hit -> {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("documentId", hit.documentId());
@@ -212,26 +220,39 @@ public class ChatService {
 
     private List<Map<String, String>> buildMessages(ChatRequest request,
                                                     List<RetrievalService.ProductHit> products,
-                                                    List<RetrievalService.KnowledgeHit> knowledge) {
+                                                    List<RetrievalService.KnowledgeHit> knowledge,
+                                                    boolean fulfillment) {
         List<Map<String, String>> messages = new ArrayList<>();
         StringBuilder system = new StringBuilder();
-        system.append("你是花屿花店的 AI 挑花顾问，回答要温暖、具体、可执行。")
-                .append("服务范围包括选花、花束搭配、花语、花材养护、绿植、送花场景、配送、订单和售后。")
-                .append("回答前先做问题准入判断，第一行只输出一个标签，标签不会展示给用户，正文从第二行开始：")
-                .append("\n[[FLOWER]]：与花店相关，正常回答。")
-                .append("\n[[OFF_TOPIC_SMALL]]：与花店无关，但一两句话就能回答；只简短回答，不展开，不推荐商品。")
-                .append("\n[[OFF_TOPIC_LARGE]]：与花店无关且需要较多检索、推理或生成；不要处理原问题，也不要给出答案、步骤、代码、资料或长篇解释。只写一句自然、礼貌、口语化的边界说明，再用一句顺势引导回选花、花材养护、花束搭配、花语、订单等花店话题。")
-                .append("\n拒答要求：不要使用“无法回答”“不能回答”等生硬说法；结合用户原话、语气和场景生成，不要千篇一律；可以带一点亲和语气；参考最近对话，避免连续使用相同句式；不要解释判断规则，不要提及标签。")
-                .append("\n[[FLOWER]] 回答要求：优先推荐店内真实在售商品，不要编造花材或价格；养护、配送、售后先参考知识库；控制在 200 字以内，可以分点，但不要输出 JSON。")
-                .append("\n判断示例：用户说“帮我写一个快速排序算法” -> [[OFF_TOPIC_LARGE]]；用户说“1+1 等于几” -> [[OFF_TOPIC_SMALL]]；用户说“送女朋友生日花” -> [[FLOWER]]。")
-                .append("\n标签必须是输出的第一个字符，前面不要加“好的”“当然”等任何内容；如果问题需要写代码、写论文、做复杂分析、长文翻译、专业咨询、复杂计算或多步骤推理，即使你能回答，也必须标为 [[OFF_TOPIC_LARGE]]。")
-                .append("\n下面的商品和知识库只用于 [[FLOWER]] 问题；无关问题不要引用。");
-        if (!products.isEmpty()) {
-            system.append("\n可推荐商品：");
-            for (RetrievalService.ProductHit product : products) {
-                system.append("\n- ").append(product.name())
-                        .append("（").append(product.category()).append("，¥").append(product.price())
-                        .append("，销量 ").append(product.salesCount()).append("）");
+        if (fulfillment) {
+            system.append("你是花屿花店的 AI 履约助手，服务对象是花店员工。")
+                    .append("回答范围包括花材验收与养护、制作打包、配送签收、异常处理和售后履约。")
+                    .append("回答前先做问题准入判断，第一行只输出一个标签，标签不会展示给用户，正文从第二行开始：")
+                    .append("\n[[FLOWER]]：与花店履约相关，正常回答。")
+                    .append("\n[[OFF_TOPIC_SMALL]]：与花店无关，但一两句话就能回答；只简短回答，不展开。")
+                    .append("\n[[OFF_TOPIC_LARGE]]：与花店无关且需要较多检索、推理或生成；不要处理原问题，也不要给出答案、步骤、代码、资料或长篇解释。只写一句自然、礼貌、口语化的边界说明，再用一句顺势引导回花材养护、制作、配送、签收或售后履约话题。")
+                    .append("\n[[FLOWER]] 回答要求：优先依据知识库，不要推荐商品，不要编造库存、价格、订单或客户信息；知识库没有时明确说明，并给出安全可执行的通用处理建议；控制在 250 字以内，可以分点，但不要输出 JSON。")
+                    .append("\n标签必须是输出的第一个字符，前面不要加“好的”“当然”等任何内容。")
+                    .append("\n下面的知识库只用于 [[FLOWER]] 问题；无关问题不要引用。");
+        } else {
+            system.append("你是花屿花店的 AI 挑花顾问，回答要温暖、具体、可执行。")
+                    .append("服务范围包括选花、花束搭配、花语、花材养护、绿植、送花场景、配送、订单和售后。")
+                    .append("回答前先做问题准入判断，第一行只输出一个标签，标签不会展示给用户，正文从第二行开始：")
+                    .append("\n[[FLOWER]]：与花店相关，正常回答。")
+                    .append("\n[[OFF_TOPIC_SMALL]]：与花店无关，但一两句话就能回答；只简短回答，不展开，不推荐商品。")
+                    .append("\n[[OFF_TOPIC_LARGE]]：与花店无关且需要较多检索、推理或生成；不要处理原问题，也不要给出答案、步骤、代码、资料或长篇解释。只写一句自然、礼貌、口语化的边界说明，再用一句顺势引导回选花、花材养护、花束搭配、花语、订单等花店话题。")
+                    .append("\n拒答要求：不要使用“无法回答”“不能回答”等生硬说法；结合用户原话、语气和场景生成，不要千篇一律；可以带一点亲和语气；参考最近对话，避免连续使用相同句式；不要解释判断规则，不要提及标签。")
+                    .append("\n[[FLOWER]] 回答要求：优先推荐店内真实在售商品，不要编造花材或价格；养护、配送、售后先参考知识库；控制在 200 字以内，可以分点，但不要输出 JSON。")
+                    .append("\n判断示例：用户说“帮我写一个快速排序算法” -> [[OFF_TOPIC_LARGE]]；用户说“1+1 等于几” -> [[OFF_TOPIC_SMALL]]；用户说“送女朋友生日花” -> [[FLOWER]]。")
+                    .append("\n标签必须是输出的第一个字符，前面不要加“好的”“当然”等任何内容；如果问题需要写代码、写论文、做复杂分析、长文翻译、专业咨询、复杂计算或多步骤推理，即使你能回答，也必须标为 [[OFF_TOPIC_LARGE]]。")
+                    .append("\n下面的商品和知识库只用于 [[FLOWER]] 问题；无关问题不要引用。");
+            if (!products.isEmpty()) {
+                system.append("\n可推荐商品：");
+                for (RetrievalService.ProductHit product : products) {
+                    system.append("\n- ").append(product.name())
+                            .append("（").append(product.category()).append("，¥").append(product.price())
+                            .append("，销量 ").append(product.salesCount()).append("）");
+                }
             }
         }
         if (!knowledge.isEmpty()) {
@@ -267,16 +288,33 @@ public class ChatService {
 
     private void streamFallback(SseEmitter emitter,
                                 List<RetrievalService.ProductHit> products,
-                                List<RetrievalService.KnowledgeHit> knowledge) {
-        String answer = fallbackAnswer(products, knowledge);
+                                List<RetrievalService.KnowledgeHit> knowledge,
+                                boolean fulfillment) {
+        String answer = fallbackAnswer(products, knowledge, fulfillment);
         for (int i = 0; i < answer.length(); i += 24) {
             send(emitter, "delta", Map.of("content", answer.substring(i, Math.min(i + 24, answer.length()))));
         }
     }
 
     private String fallbackAnswer(List<RetrievalService.ProductHit> products,
-                                  List<RetrievalService.KnowledgeHit> knowledge) {
+                                  List<RetrievalService.KnowledgeHit> knowledge,
+                                  boolean fulfillment) {
         StringBuilder answer = new StringBuilder();
+        if (fulfillment) {
+            if (!knowledge.isEmpty()) {
+                answer.append("我查到这些履约信息：");
+                for (int i = 0; i < Math.min(2, knowledge.size()); i++) {
+                    RetrievalService.KnowledgeHit hit = knowledge.get(i);
+                    answer.append(i == 0 ? "\n- " : "\n- ")
+                            .append(hit.title()).append("：").append(snippet(hit.content()));
+                }
+                answer.append("\n如需更准确的处理方式，请补充花材状态、配送方式或订单节点。");
+            } else {
+                answer.append("知识库暂未收录这个问题。建议先确认花材状态、订单节点和客户诉求，")
+                        .append("再按门店履约流程处理；涉及退款或补发时保留照片和沟通记录。");
+            }
+            return answer.toString();
+        }
         if (!products.isEmpty()) {
             answer.append("我先按店内当季热销为你挑了这几款：");
             for (int i = 0; i < Math.min(3, products.size()); i++) {
@@ -327,17 +365,20 @@ public class ChatService {
         private final List<RetrievalService.ProductHit> products;
         private final List<RetrievalService.KnowledgeHit> knowledge;
         private final String question;
+        private final boolean includeProducts;
         private final StringBuilder pending = new StringBuilder();
         private QuestionAdmission.Category category;
 
         private AdmissionStream(SseEmitter emitter,
                                 List<RetrievalService.ProductHit> products,
                                 List<RetrievalService.KnowledgeHit> knowledge,
-                                String question) {
+                                String question,
+                                boolean includeProducts) {
             this.emitter = emitter;
             this.products = products;
             this.knowledge = knowledge;
             this.question = question;
+            this.includeProducts = includeProducts;
         }
 
         private void onDelta(String delta) {
@@ -358,7 +399,7 @@ public class ChatService {
                     && fallback != QuestionAdmission.Category.FLOWER
                     ? fallback : parsed.category();
             if (category == QuestionAdmission.Category.FLOWER) {
-                sendCards(emitter, products, knowledge);
+                sendCards(emitter, products, knowledge, includeProducts);
             }
             if (!parsed.content().isEmpty()) {
                 sendDelta(parsed.content());
@@ -386,7 +427,7 @@ public class ChatService {
             }
             category = QuestionAdmission.fallbackCategory(question);
             if (category == QuestionAdmission.Category.FLOWER) {
-                sendCards(emitter, products, knowledge);
+                sendCards(emitter, products, knowledge, includeProducts);
             }
             sendDelta(text);
         }
@@ -402,8 +443,20 @@ public class ChatService {
         }
     }
 
+    private static String normalizeScope(String assistantScope) {
+        if (assistantScope == null || assistantScope.isBlank()) {
+            return "MALL";
+        }
+        String scope = assistantScope.trim().toUpperCase();
+        return switch (scope) {
+            case "MALL", "FULFILLMENT", "MANAGEMENT" -> scope;
+            default -> "MALL";
+        };
+    }
+
     public record ChatRequest(String message, String scene, String sessionId,
-                              List<HistoryMessage> history, Long userId, String userRole) {
+                              List<HistoryMessage> history, Long userId, String userRole,
+                              String assistantScope) {
     }
 
     public record HistoryMessage(String role, String content) {

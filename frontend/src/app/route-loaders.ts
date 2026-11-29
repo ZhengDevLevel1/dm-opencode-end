@@ -47,6 +47,10 @@ export const routeLoaders = {
     import("@/pages/staff/staff-inventory-page").then((module) => ({
       default: module.StaffInventoryPage,
     })),
+  staffAi: () =>
+    import("@/pages/ai-chat-page").then((module) => ({
+      default: module.StaffAiChatPage,
+    })),
   adminDashboard: () =>
     import("@/pages/admin/admin-dashboard-page").then((module) => ({
       default: module.AdminDashboardPage,
@@ -117,6 +121,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/settings": routeLoaders.settings,
   "/staff/orders": routeLoaders.staffOrders,
   "/staff/inventory": routeLoaders.staffInventory,
+  "/staff/ai": routeLoaders.staffAi,
   "/admin": routeLoaders.adminDashboard,
   "/admin/products": routeLoaders.adminProducts,
   "/admin/catalog": routeLoaders.adminCatalog,

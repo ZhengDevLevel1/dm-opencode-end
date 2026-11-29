@@ -547,6 +547,7 @@ CREATE TABLE ai_knowledge_document (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(120) NOT NULL,
     category VARCHAR(30) NOT NULL,
+    assistant_scopes VARCHAR(80) NOT NULL DEFAULT 'MALL,FULFILLMENT,MANAGEMENT',
     content TEXT NOT NULL,
     source VARCHAR(200),
     enabled TINYINT NOT NULL DEFAULT 1,

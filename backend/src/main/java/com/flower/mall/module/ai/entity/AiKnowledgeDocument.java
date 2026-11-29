@@ -15,6 +15,7 @@ public class AiKnowledgeDocument {
     private Long id;
     private String title;
     private String category;
+    private String assistantScopes;
     private String content;
     private String source;
     private Boolean enabled;

@@ -22,7 +22,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { aiService } from "@/lib/services";
+import { aiService, staffAiService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatAiCost } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
@@ -62,7 +62,12 @@ const DEFAULT_PROMPTS = [
   "玫瑰收到后怎么养护才能开得更久？",
 ];
 
-const EMPTY_STATE_INTROS = [
+interface EmptyStateIntro {
+  title: string;
+  description: string;
+}
+
+const EMPTY_STATE_INTROS: EmptyStateIntro[] = [
   {
     title: "今天想挑什么花？",
     description:
@@ -115,12 +120,12 @@ const EMPTY_STATE_INTROS = [
   },
 ];
 
-function pickEmptyStateIntro(previous?: number) {
-  if (EMPTY_STATE_INTROS.length <= 1) return 0;
+function pickEmptyStateIntro(intros: EmptyStateIntro[], previous?: number) {
+  if (intros.length <= 1) return 0;
   if (previous == null) {
-    return Math.floor(Math.random() * EMPTY_STATE_INTROS.length);
+    return Math.floor(Math.random() * intros.length);
   }
-  const next = Math.floor(Math.random() * (EMPTY_STATE_INTROS.length - 1));
+  const next = Math.floor(Math.random() * (intros.length - 1));
   return next >= previous ? next + 1 : next;
 }
 
@@ -247,6 +252,101 @@ function buildNewPrompts(bundle?: AiPromptTagBundle): string[] {
   return prompts.length >= 4 ? prompts.slice(0, 4) : DEFAULT_PROMPTS;
 }
 
+const FULFILLMENT_PROMPTS = [
+  "玫瑰到店后怎么养护才能开得更久？",
+  "花束打包时怎么避免压花和变形？",
+  "配送途中花材脱水了怎么补救？",
+  "订单临近配送时间还没做好，怎么安排？",
+];
+
+const FULFILLMENT_INTROS: EmptyStateIntro[] = [
+  {
+    title: "今天履约顺利吗？",
+    description:
+      "花材养护、制作打包、配送异常，我会结合履约知识库帮你处理。",
+  },
+  {
+    title: "有需要处理的履约问题？",
+    description:
+      "告诉我花材状态、订单节点或配送情况，我会给出具体可执行的处理建议。",
+  },
+  {
+    title: "从花材到送达，都可以问我。",
+    description:
+      "养护、修剪、包装、配送、售后异常，我会按门店履约流程帮你梳理。",
+  },
+  {
+    title: "需要一份履约处理方案？",
+    description:
+      "描述当前订单和遇到的问题，我会结合知识库给出处理步骤和注意事项。",
+  },
+];
+
+type ChatService = Pick<
+  typeof aiService,
+  | "conversations"
+  | "createConversation"
+  | "conversation"
+  | "renameConversation"
+  | "deleteConversation"
+  | "batchDeleteConversations"
+  | "batchPinConversations"
+  | "chat"
+>;
+
+interface AiChatVariant {
+  service: ChatService;
+  conversationsKey: readonly unknown[];
+  conversationKey: (id: number) => readonly unknown[];
+  promptTagsKey: readonly unknown[];
+  promptTags?: () => Promise<AiPromptTagBundle>;
+  buildPrompts: (bundle?: AiPromptTagBundle) => string[];
+  emptyStateIntros: EmptyStateIntro[];
+  title: string;
+  subtitle: string;
+  emptyHint: string;
+  placeholder: string;
+  disclaimer: string;
+  scene: string;
+  showProductCards: boolean;
+  showCitations: boolean;
+}
+
+const SHOP_CHAT_VARIANT: AiChatVariant = {
+  service: aiService,
+  conversationsKey: queryKeys.aiConversations,
+  conversationKey: queryKeys.aiConversation,
+  promptTagsKey: queryKeys.aiPromptTags,
+  promptTags: aiService.promptTags,
+  buildPrompts: buildNewPrompts,
+  emptyStateIntros: EMPTY_STATE_INTROS,
+  title: "AI 花艺师",
+  subtitle: "选花、搭配、养护，一站式花艺解答",
+  emptyHint: "从下方快捷提问开始，或直接输入你的需求。",
+  placeholder: "例如：送妈妈生日花束，预算 150 元，喜欢淡雅一点",
+  disclaimer: "AI 推荐仅供挑选参考，库存与价格以商品详情页为准。",
+  scene: "chat",
+  showProductCards: true,
+  showCitations: false,
+};
+
+const STAFF_CHAT_VARIANT: AiChatVariant = {
+  service: staffAiService,
+  conversationsKey: queryKeys.staffAiConversations,
+  conversationKey: queryKeys.staffAiConversation,
+  promptTagsKey: queryKeys.staffAiPromptTags,
+  buildPrompts: () => shuffle(FULFILLMENT_PROMPTS).slice(0, 4),
+  emptyStateIntros: FULFILLMENT_INTROS,
+  title: "AI 履约助手",
+  subtitle: "花材养护、制作配送、异常处理，一站式履约解答",
+  emptyHint: "从下方快捷提问开始，或直接输入履约问题。",
+  placeholder: "例如：玫瑰到货后怎么养护？配送时怎么避免压花？",
+  disclaimer: "AI 回答仅供履约参考，具体处理以门店流程和订单实际情况为准。",
+  scene: "fulfillment",
+  showProductCards: false,
+  showCitations: true,
+};
+
 interface ConversationGroup {
   label: string;
   items: AiConversation[];
@@ -326,6 +426,15 @@ function toChatMessage(message: AiConversationMessage): ChatMessage {
 }
 
 export function AiChatPage() {
+  return <AiChatWorkspace variant={SHOP_CHAT_VARIANT} />;
+}
+
+export function StaffAiChatPage() {
+  return <AiChatWorkspace variant={STAFF_CHAT_VARIANT} />;
+}
+
+function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
+  const service = variant.service;
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === "ADMIN";
   const userKey = user?.id ?? "guest";
@@ -346,10 +455,11 @@ export function AiChatPage() {
   const [activeOutlineId, setActiveOutlineId] = useState<string | null>(null);
   const [promptNonce, setPromptNonce] = useState(0);
   const [emptyStateIntroIndex, setEmptyStateIntroIndex] = useState(() =>
-    pickEmptyStateIntro(),
+    pickEmptyStateIntro(variant.emptyStateIntros),
   );
   const emptyStateIntro =
-    EMPTY_STATE_INTROS[emptyStateIntroIndex] ?? EMPTY_STATE_INTROS[0];
+    variant.emptyStateIntros[emptyStateIntroIndex] ??
+    variant.emptyStateIntros[0];
   const activeKey = activeId == null ? NEW_CHAT_KEY : chatStoreKey(activeId);
   const messages = messageStores[activeKey] ?? EMPTY_CHAT_MESSAGES;
   const sending = streamingKeys.has(activeKey);
@@ -362,24 +472,25 @@ export function AiChatPage() {
   const messageRefs = useRef(new Map<string, HTMLDivElement>());
 
   const conversationDetailKey = (id: number) =>
-    [...queryKeys.aiConversation(id), userKey] as const;
+    [...variant.conversationKey(id), userKey] as const;
 
   const conversationsQuery = useQuery({
-    queryKey: [...queryKeys.aiConversations, userKey],
-    queryFn: aiService.conversations,
+    queryKey: [...variant.conversationsKey, userKey],
+    queryFn: service.conversations,
     staleTime: 15_000,
   });
 
   const promptTagsQuery = useQuery({
-    queryKey: queryKeys.aiPromptTags,
-    queryFn: aiService.promptTags,
+    queryKey: variant.promptTagsKey,
+    queryFn: () => variant.promptTags?.() ?? Promise.resolve(undefined),
+    enabled: Boolean(variant.promptTags),
     staleTime: 5 * 60_000,
     retry: 1,
   });
 
   const detailQuery = useQuery({
     queryKey: conversationDetailKey(activeId ?? 0),
-    queryFn: () => aiService.conversation(activeId as number),
+    queryFn: () => service.conversation(activeId as number),
     enabled:
       activeId != null && !streamingKeys.has(chatStoreKey(activeId)),
   });
@@ -403,8 +514,8 @@ export function AiChatPage() {
   const outlineRef = useRef<ChatOutlineItem[]>(outlineItems);
   const newPrompts = useMemo(() => {
     void promptNonce;
-    return buildNewPrompts(promptTagsQuery.data);
-  }, [promptTagsQuery.data, promptNonce]);
+    return variant.buildPrompts(promptTagsQuery.data);
+  }, [variant, promptTagsQuery.data, promptNonce]);
   const lastAssistantMessage = useMemo(
     () => [...messages].reverse().find((message) => message.role === "assistant"),
     [messages],
@@ -526,10 +637,10 @@ export function AiChatPage() {
   };
 
   const invalidateConversations = (conversationId?: number) => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.aiConversations });
+    void queryClient.invalidateQueries({ queryKey: variant.conversationsKey });
     if (conversationId != null) {
       void queryClient.invalidateQueries({
-        queryKey: queryKeys.aiConversation(conversationId),
+        queryKey: variant.conversationKey(conversationId),
       });
     }
   };
@@ -569,7 +680,7 @@ export function AiChatPage() {
     let conversationId = activeId;
     try {
       if (conversationId == null) {
-        const created = await aiService.createConversation();
+        const created = await service.createConversation();
         conversationId = created.id;
         if (controller.signal.aborted) {
           throw new DOMException("已停止生成", "AbortError");
@@ -601,10 +712,10 @@ export function AiChatPage() {
         if (activeIdRef.current === null) {
           setActiveConversation(created.id);
         }
-        void queryClient.invalidateQueries({ queryKey: queryKeys.aiConversations });
+        void queryClient.invalidateQueries({ queryKey: variant.conversationsKey });
       }
-      await aiService.chat(
-        { message: text, scene: "chat", conversationId },
+      await service.chat(
+        { message: text, scene: variant.scene, conversationId },
         {
           onMeta: (meta) => {
             updateMessage(streamKey, assistantId, (message) => ({
@@ -702,7 +813,9 @@ export function AiChatPage() {
     setActiveConversation(null);
     setInput("");
     setPromptNonce((value) => value + 1);
-    setEmptyStateIntroIndex((previous) => pickEmptyStateIntro(previous));
+    setEmptyStateIntroIndex((previous) =>
+      pickEmptyStateIntro(variant.emptyStateIntros, previous),
+    );
     setSelectionMode(false);
     setSelectedIds(new Set());
     setMessageStores((previous) => {
@@ -780,8 +893,8 @@ export function AiChatPage() {
     mutationFn: async (ids: number[]) => {
       ids.forEach((id) => cancelStream(chatStoreKey(id)));
       return ids.length === 1
-        ? aiService.deleteConversation(ids[0])
-        : aiService.batchDeleteConversations(ids);
+        ? service.deleteConversation(ids[0])
+        : service.batchDeleteConversations(ids);
     },
     onSuccess: (_data, ids) => {
       const keys = new Set(ids.map(chatStoreKey));
@@ -805,7 +918,7 @@ export function AiChatPage() {
 
   const pinMutation = useMutation({
     mutationFn: ({ ids, pinned }: { ids: number[]; pinned: boolean }) =>
-      aiService.batchPinConversations(ids, pinned),
+      service.batchPinConversations(ids, pinned),
     onSuccess: (_data, { ids, pinned }) => {
       setSelectionMode(false);
       setSelectedIds(new Set());
@@ -817,7 +930,7 @@ export function AiChatPage() {
 
   const renameMutation = useMutation({
     mutationFn: ({ id, title }: { id: number; title: string }) =>
-      aiService.renameConversation(id, title),
+      service.renameConversation(id, title),
     onSuccess: (_data, { id }) => {
       setRenameTarget(null);
       invalidateConversations(id);
@@ -1083,10 +1196,10 @@ export function AiChatPage() {
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 truncate text-sm font-semibold">
               <Bot className="h-4 w-4 text-primary" />
-              {activeConversation?.title || "AI 花艺师"}
+              {activeConversation?.title || variant.title}
             </h1>
             <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              选花、搭配、养护，一站式花艺解答
+              {variant.subtitle}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -1156,7 +1269,7 @@ export function AiChatPage() {
                     {emptyStateIntro.description}
                   </p>
                   <p className="mt-4 text-[11px] text-muted-foreground/80">
-                    从下方快捷提问开始，或直接输入你的需求。
+                    {variant.emptyHint}
                   </p>
                 </div>
               )
@@ -1173,7 +1286,12 @@ export function AiChatPage() {
                       }
                     }}
                   >
-                    <ChatBubble message={message} isAdmin={isAdmin} />
+                    <ChatBubble
+                      message={message}
+                      showProductCards={variant.showProductCards}
+                      showCitations={variant.showCitations || isAdmin}
+                      showUsage={isAdmin}
+                    />
                   </div>
                 ))}
               </div>
@@ -1251,9 +1369,9 @@ export function AiChatPage() {
               }}
               rows={2}
               maxLength={500}
-              placeholder="例如：送妈妈生日花束，预算 150 元，喜欢淡雅一点"
+              placeholder={variant.placeholder}
               className="min-h-[52px] resize-none text-sm"
-              aria-label="向 AI 花艺师提问"
+              aria-label={`向 ${variant.title} 提问`}
             />
             {sending ? (
               <Button type="button" variant="outline" onClick={stop} className="h-[52px]">
@@ -1268,7 +1386,7 @@ export function AiChatPage() {
             )}
           </form>
           <p className="mt-2 text-[10px] text-muted-foreground">
-            AI 推荐仅供挑选参考，库存与价格以商品详情页为准。
+            {variant.disclaimer}
           </p>
         </div>
       </section>
@@ -1338,16 +1456,27 @@ export function AiChatPage() {
 
 function ChatBubble({
   message,
-  isAdmin,
+  showProductCards,
+  showCitations,
+  showUsage,
 }: {
   message: ChatMessage;
-  isAdmin: boolean;
+  showProductCards: boolean;
+  showCitations: boolean;
+  showUsage: boolean;
 }) {
   if (message.role === "user") {
     return <UserBubble message={message} />;
   }
 
-  return <AssistantBubble message={message} isAdmin={isAdmin} />;
+  return (
+    <AssistantBubble
+      message={message}
+      showProductCards={showProductCards}
+      showCitations={showCitations}
+      showUsage={showUsage}
+    />
+  );
 }
 
 function UserBubble({ message }: { message: ChatMessage }) {
@@ -1388,10 +1517,14 @@ function UserBubble({ message }: { message: ChatMessage }) {
 
 function AssistantBubble({
   message,
-  isAdmin,
+  showProductCards,
+  showCitations,
+  showUsage,
 }: {
   message: ChatMessage;
-  isAdmin: boolean;
+  showProductCards: boolean;
+  showCitations: boolean;
+  showUsage: boolean;
 }) {
   const [showProducts, setShowProducts] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -1451,7 +1584,7 @@ function AssistantBubble({
           </div>
         ) : null}
 
-        {message.products && message.products.length > 0 ? (
+        {showProductCards && message.products && message.products.length > 0 ? (
           <div className="rounded-xl border border-border/60 bg-card">
             <button
               type="button"
@@ -1503,7 +1636,7 @@ function AssistantBubble({
           </div>
         ) : null}
 
-        {isAdmin && message.citations && message.citations.length > 0 ? (
+        {showCitations && message.citations && message.citations.length > 0 ? (
           <details className="rounded-lg border border-border/60 bg-card px-3 py-2">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
               <BookOpen className="h-3.5 w-3.5" />
@@ -1552,13 +1685,13 @@ function AssistantBubble({
               已停止
             </Badge>
           ) : null}
-          {isAdmin && message.usage && message.usage.totalTokens > 0 ? (
+          {showUsage && message.usage && message.usage.totalTokens > 0 ? (
             <span className="text-[10px] text-muted-foreground">
               {message.usage.totalTokens} tokens ·{" "}
               {formatAiCost(message.usage.estimatedCost)}
             </span>
           ) : null}
-          {isAdmin && message.model ? (
+          {showUsage && message.model ? (
             <span className="text-[10px] text-muted-foreground">{message.model}</span>
           ) : null}
         </div>

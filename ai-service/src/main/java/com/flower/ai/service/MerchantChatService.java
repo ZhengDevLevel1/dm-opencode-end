@@ -29,10 +29,13 @@ public class MerchantChatService {
 
     private final DeepSeekClient deepSeekClient;
     private final ObjectMapper objectMapper;
+    private final RetrievalService retrievalService;
 
-    public MerchantChatService(DeepSeekClient deepSeekClient, ObjectMapper objectMapper) {
+    public MerchantChatService(DeepSeekClient deepSeekClient, ObjectMapper objectMapper,
+                               RetrievalService retrievalService) {
         this.deepSeekClient = deepSeekClient;
         this.objectMapper = objectMapper;
+        this.retrievalService = retrievalService;
     }
 
     public Map<String, Object> chat(MerchantChatRequest request) {
@@ -42,8 +45,11 @@ public class MerchantChatService {
             }
             String businessJson = json(request.businessData());
             String draftJson = json(request.draftState());
+            List<RetrievalService.KnowledgeHit> knowledge = retrievalService.retrieveKnowledge(
+                    request.message(), 4, "MANAGEMENT");
             String prompt = "经营数据（JSON）：" + businessJson
                     + "\n当前商品草稿（JSON）：" + (draftJson == null ? "无" : draftJson)
+                    + "\n管理知识库参考：" + knowledgeBlock(knowledge)
                     + "\n管理员本轮消息：" + safeText(request.message());
             List<Map<String, String>> messages = new ArrayList<>();
             messages.add(Map.of("role", "system", "content", systemPrompt()));
@@ -233,7 +239,28 @@ public class MerchantChatService {
                 + "并可补充花语、场景标签、节日标签、描述、随赠配件、养护指南。"
                 + "seasonSuitability 只能是 SPRING/SUMMER/AUTUMN/WINTER/ALL，默认 ALL；productStatus 只能是 ON_SALE/OFF_SHELF，默认 ON_SALE。"
                 + "经营问答必须引用经营数据中的具体数字，不要编造；数据不足时明确说明。"
+                + "管理知识库参考只用于经营、商品、花材和履约规范问答；与问题无关时不要强行引用，"
+                + "知识库没有覆盖时明确说明。"
                 + "reply 使用简洁中文，可分短段落；suggestedQuestions 固定 3 条，围绕下一步可执行操作。";
+    }
+
+    private static String knowledgeBlock(List<RetrievalService.KnowledgeHit> knowledge) {
+        if (knowledge == null || knowledge.isEmpty()) {
+            return "无";
+        }
+        StringBuilder block = new StringBuilder();
+        for (RetrievalService.KnowledgeHit hit : knowledge) {
+            block.append("\n- ").append(hit.title()).append("：").append(snippet(hit.content()));
+        }
+        return block.toString();
+    }
+
+    private static String snippet(String content) {
+        if (content == null) {
+            return "";
+        }
+        String normalized = content.replace('\n', ' ').trim();
+        return normalized.length() <= 160 ? normalized : normalized.substring(0, 160) + "…";
     }
 
     private static List<String> defaultSuggestions(String intent) {

@@ -27,6 +27,7 @@ const RegisterPage = lazy(routeLoaders.register);
 const StaffOrdersPage = lazy(routeLoaders.staffOrders);
 const StaffOrderDetailPage = lazy(routeLoaders.staffOrderDetail);
 const StaffInventoryPage = lazy(routeLoaders.staffInventory);
+const StaffAiChatPage = lazy(routeLoaders.staffAi);
 const AdminDashboardPage = lazy(routeLoaders.adminDashboard);
 const AdminProductsPage = lazy(routeLoaders.adminProducts);
 const AdminCatalogPage = lazy(routeLoaders.adminCatalog);
@@ -159,6 +160,14 @@ export function AppRoutes() {
             element={
               <RequireRole roles={["STAFF", "ADMIN"]}>
                 <StaffInventoryPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="staff/ai"
+            element={
+              <RequireRole roles={["STAFF", "ADMIN"]}>
+                <StaffAiChatPage />
               </RequireRole>
             }
           />

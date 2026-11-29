@@ -1219,14 +1219,14 @@ SSE 事件：
 | --- | --- | --- |
 | `meta` | `{ requestId, model, degraded }` | 开始事件；`degraded=true` 表示降级为本地模板，`model` 仅管理员可见 |
 | `products` | `{ items: [{ productId, name, category, price, ratingAvg, salesCount, reason }] }` | 花店相关问题时检索到的在售商品 |
-| `citations` | `{ items: [{ documentId, title, category, source, snippet }] }` | 花店相关问题的知识库引用；仅管理员可见 |
+| `citations` | `{ items: [{ documentId, title, category, source, snippet }] }` | 花店相关问题的知识库引用；管理员和店员可见 |
 | `delta` | `{ content }` | 增量文本 |
 | `suggestions` | `{ items: string[] }` | 3–4 条上下文追问；仅花店相关回答返回，随助手消息持久化 |
 | `usage` | `{ promptTokens, completionTokens, totalTokens, estimatedCost, model }` | 用量与估算成本；仅管理员可见 |
 | `done` | `{ requestId, degraded? }` | 流结束 |
 | `error` | `{ message }` | 错误提示，前端应展示可重试状态 |
 
-- `meta`、`products`、`delta`、`suggestions`、`done` 对所有用户返回；非管理员的 `meta` 会移除 `model`，也不接收 `citations`/`usage` 事件。
+- `meta`、`products`、`delta`、`suggestions`、`done` 对所有用户返回；非管理员的 `meta` 会移除 `model`。`citations` 对管理员和店员返回，`usage` 仅管理员返回；普通用户两者都不接收。店员履约助手使用独立接口，见「12.3 AI 履约助手接口」。
 - 追问在主回答结束后生成，最多等待 4 秒；超时、AI 不可用或问题被判定为无关时使用本地兜底或直接省略。追问 token 会计入同一条 `usage`。
 - 匿名访问受 IP 限流、每日次数和全局预算限制，超限返回 `429` 或 `AI_RATE_LIMITED`。
 - `GET /api/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, message }`，前端可据此显示入口或维护提示。
@@ -1258,7 +1258,7 @@ SSE 事件：
 
 `AiConversationVO`：`{ id, title, pinned, createdAt, updatedAt, lastMessageAt }`。
 
-`AiConversationDetailVO`：`{ conversation, messages }`，`messages` 按时间升序，元素字段为 `{ id, role, content, products, citations, suggestedQuestions, usage, model, degraded, status, createdAt, productDraft }`。`suggestedQuestions` 为助手消息的追问数组，对所有用户返回；`productDraft` 仅商家助手消息返回；非管理员读取详情时 `citations`、`usage`、`model` 返回 `null`。
+`AiConversationDetailVO`：`{ conversation, messages }`，`messages` 按时间升序，元素字段为 `{ id, role, content, products, citations, suggestedQuestions, usage, model, degraded, status, createdAt, productDraft }`。`suggestedQuestions` 为助手消息的追问数组，对所有用户返回；`productDraft` 仅商家助手消息返回；普通用户读取详情时 `citations`、`usage`、`model` 返回 `null`；店员读取自己的履约会话时保留 `citations`，但 `usage`、`model` 仍为 `null`；管理员读取自己的履约会话时 `citations`、`usage`、`model` 均正常返回。
 
 说明：
 
@@ -1376,6 +1376,24 @@ SSE 事件：
   "createdAt": "2026-10-25T16:00:00"
 }
 ```
+
+### 12.3 AI 履约助手接口
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/staff/ai/chat` | 店员/管理员 | `AiChatRequest` | `text/event-stream` |
+| GET | `/api/staff/ai/conversations` | 店员/管理员 | 无 | `ApiResponse<AiConversationVO[]>` |
+| POST | `/api/staff/ai/conversations` | 店员/管理员 | 无 | `ApiResponse<AiConversationVO>` |
+| GET | `/api/staff/ai/conversations/{id}` | 店员/管理员 | 无 | `ApiResponse<AiConversationDetailVO>` |
+| PUT | `/api/staff/ai/conversations/{id}` | 店员/管理员 | `{ "title": "..." }` | `ApiResponse<AiConversationVO>` |
+| DELETE | `/api/staff/ai/conversations/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
+| POST | `/api/staff/ai/conversations/batch-delete` | 店员/管理员 | `{ "ids": [1, 2] }` | `ApiResponse<{ "count": 2 }>` |
+| POST | `/api/staff/ai/conversations/batch-pin` | 店员/管理员 | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
+
+- 聊天请求体与 `POST /api/ai/chat` 相同，但服务端强制 `scene=fulfillment`，会话按 `FULFILLMENT` 场景隔离；商城会话、商家会话和履约会话互不可见，跨场景读取返回 `404`。
+- 履约助手只检索 `assistant_scopes` 包含 `FULFILLMENT` 的知识库文档，不检索或返回商品卡片；SSE 事件为 `meta`、`citations`、`delta`、`suggestions`、`usage`、`done`、`error`。
+- 店员可看到知识库引用 `citations`；`usage` 和 `model` 仅管理员可见，管理员读取自己的履约会话时正常返回。对话按登录用户 ID 隔离，访问他人会话返回 `403`。
+- 会话列表、重命名、删除、批量置顶语义与「11.4 AI 对话会话」一致。
 
 ## 13. 管理员端
 
@@ -1733,7 +1751,7 @@ SSE 事件：
 
 `AiCareGuideRequest`：`{ productId?, name?, category?, description?, flowerMeaning?, currentCareGuide? }`；`productId` 与 `name` 至少提供一个。`AiCareGuideVO` 返回 `{ careGuide, degraded, fallbackReason }`，只生成草稿，不会自动保存到商品；AI 不可用时返回模板指南并标记 `degraded=true`。
 
-`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`，`draft` 为 `MerchantProductDraft` 草稿，`done` 后消息已持久化。商家会话与花艺师会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST`），商家会话只在管理端接口可见。
+`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`，`draft` 为 `MerchantProductDraft` 草稿，`done` 后消息已持久化。商家会话与花艺师、履约会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST` / `FULFILLMENT`），商家会话只在管理端接口可见，履约会话只在店员接口可见。
 
 `MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`。`draftStatus` 为 `DRAFT`/`CREATED`；`CREATED` 表示该草稿已通过确认接口创建商品，重复确认返回 `409`。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。
 
@@ -1756,12 +1774,15 @@ SSE 事件：
 | 字段 | 类型 | 必填 | 约束 |
 | --- | --- | --- | --- |
 | `title` | string | 是 | 最长 120 |
-| `category` | string | 是 | 最长 30 |
+| `category` | string | 是 | 固定为 `花语`、`养护`、`礼仪`、`节日`、`售后` 之一 |
 | `content` | string | 是 | 知识库正文 |
 | `source` | string | 否 | 最长 200 |
+| `assistantScopes` | string[] | 是 | 适用助手，至少一个；可选 `MALL`（商城）、`FULFILLMENT`（履约）、`MANAGEMENT`（管理），自动去重 |
 | `enabled` | boolean | 否 | 默认 `true` |
 
-知识库是公开内容库：启用的文档会进入所有用户的 AI 问答上下文，并可能被用户复述。只允许存放可公开的花语、养护、配送、售后等内容，不要写入成本、供应商、毛利、内部 SOP、客户信息或密钥。知识库新增、更新、删除后会尽力触发向量索引重建；AI 服务不可用时 CRUD 仍成功，但向量索引可能滞后。`POST /api/admin/ai/reindex` 可手动重建商品与知识库索引。
+`AiKnowledgeDocument` 在请求字段外额外返回 `id`、`createdAt`、`updatedAt`。未知分类或范围返回 `400`；`assistantScopes` 为空也返回 `400`。
+
+知识库是公开内容库：启用的文档只会进入其 `assistantScopes` 对应助手的问答上下文，并可能被用户复述。只允许存放可公开的花语、养护、配送、售后等内容，不要写入成本、供应商、毛利、内部 SOP、客户信息或密钥。知识库新增、更新、删除后会尽力触发向量索引重建；AI 服务不可用时 CRUD 仍成功，但向量索引可能滞后。`POST /api/admin/ai/reindex` 可手动重建商品与知识库索引。
 
 `AiPromptTagRequest`：`{ category: 'SCENE' | 'AUDIENCE' | 'NEED', word, sortOrder? }`。`word` 最长 20 字；同一分类内重复返回 `409`；`sortOrder` 省略时自动追加到该分类末尾。
 

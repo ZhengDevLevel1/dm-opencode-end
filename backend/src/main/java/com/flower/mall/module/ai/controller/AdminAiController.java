@@ -6,6 +6,7 @@ import com.flower.mall.module.ai.dto.AiCallLogVO;
 import com.flower.mall.module.ai.dto.AiCareGuideRequest;
 import com.flower.mall.module.ai.dto.AiCareGuideVO;
 import com.flower.mall.module.ai.dto.AiHealthVO;
+import com.flower.mall.module.ai.dto.AiKnowledgeDocumentVO;
 import com.flower.mall.module.ai.dto.AiMetricsVO;
 import com.flower.mall.module.ai.dto.AiPromptTagBulkRequest;
 import com.flower.mall.module.ai.dto.AiPromptTagGenerateRequest;
@@ -17,7 +18,6 @@ import com.flower.mall.module.ai.dto.AiWeightAdviceApplyRequest;
 import com.flower.mall.module.ai.dto.AiWeightAdviceRequest;
 import com.flower.mall.module.ai.dto.AiWeightAdviceVO;
 import com.flower.mall.module.ai.dto.KnowledgeDocumentRequest;
-import com.flower.mall.module.ai.entity.AiKnowledgeDocument;
 import com.flower.mall.module.ai.service.AiCallLogService;
 import com.flower.mall.module.ai.service.AiHealthService;
 import com.flower.mall.module.ai.service.AiKnowledgeService;
@@ -103,7 +103,7 @@ public class AdminAiController {
 
     @Operation(summary = "知识库文档列表")
     @GetMapping("/knowledge")
-    public ApiResponse<List<AiKnowledgeDocument>> knowledge(
+    public ApiResponse<List<AiKnowledgeDocumentVO>> knowledge(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) Boolean enabled) {
@@ -112,14 +112,14 @@ public class AdminAiController {
 
     @Operation(summary = "新增知识库文档")
     @PostMapping("/knowledge")
-    public ApiResponse<AiKnowledgeDocument> createKnowledge(
+    public ApiResponse<AiKnowledgeDocumentVO> createKnowledge(
             @Valid @RequestBody KnowledgeDocumentRequest request) {
         return ApiResponse.ok(knowledgeService.create(request));
     }
 
     @Operation(summary = "更新知识库文档")
     @PutMapping("/knowledge/{id}")
-    public ApiResponse<AiKnowledgeDocument> updateKnowledge(
+    public ApiResponse<AiKnowledgeDocumentVO> updateKnowledge(
             @PathVariable Long id,
             @Valid @RequestBody KnowledgeDocumentRequest request) {
         return ApiResponse.ok(knowledgeService.update(id, request));

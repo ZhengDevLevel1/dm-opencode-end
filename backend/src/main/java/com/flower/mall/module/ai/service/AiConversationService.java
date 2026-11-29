@@ -46,6 +46,7 @@ public class AiConversationService {
     private static final String COMPLETE = "COMPLETE";
     public static final String SCENE_FLORIST = "FLORIST";
     public static final String SCENE_MERCHANT = "MERCHANT";
+    public static final String SCENE_FULFILLMENT = "FULFILLMENT";
 
     private final AiChatConversationMapper conversationMapper;
     private final AiChatMessageMapper messageMapper;
@@ -112,18 +113,23 @@ public class AiConversationService {
     }
 
     public AiConversationDetailVO detail(Long conversationId, Long userId, String sessionKey, boolean admin) {
-        return detail(conversationId, userId, sessionKey, admin, SCENE_FLORIST);
+        return detail(conversationId, userId, sessionKey, admin, admin, SCENE_FLORIST);
     }
 
     public AiConversationDetailVO detail(Long conversationId, Long userId, String sessionKey,
                                          boolean admin, String scene) {
+        return detail(conversationId, userId, sessionKey, admin, admin, scene);
+    }
+
+    public AiConversationDetailVO detail(Long conversationId, Long userId, String sessionKey,
+                                         boolean admin, boolean includeCitations, String scene) {
         AiChatConversation conversation = owned(conversationId, userId, sessionKey, scene);
         List<AiChatMessageEntity> rows = messageMapper.selectList(
                 new LambdaQueryWrapper<AiChatMessageEntity>()
                         .eq(AiChatMessageEntity::getConversationId, conversationId)
                         .orderByAsc(AiChatMessageEntity::getId));
         List<AiConversationMessageVO> messages = rows.stream()
-                .map(row -> toMessageVO(row, admin))
+                .map(row -> toMessageVO(row, admin, includeCitations))
                 .toList();
         return AiConversationDetailVO.builder()
                 .conversation(AiConversationVO.from(conversation))
@@ -389,14 +395,15 @@ public class AiConversationService {
         return conversation;
     }
 
-    private AiConversationMessageVO toMessageVO(AiChatMessageEntity row, boolean admin) {
+    private AiConversationMessageVO toMessageVO(AiChatMessageEntity row, boolean admin,
+                                                 boolean includeCitations) {
         return AiConversationMessageVO.builder()
                 .id(row.getId())
                 .role(row.getRole())
                 .content(row.getContent())
                 .products(parseList(row.getProductsJson(), new TypeReference<List<AiChatProductVO>>() {
                 }))
-                .citations(admin ? parseList(row.getCitationsJson(),
+                .citations(includeCitations ? parseList(row.getCitationsJson(),
                         new TypeReference<List<AiChatCitationVO>>() {
                         }) : null)
                 .suggestedQuestions(parseList(row.getSuggestedQuestions(),
@@ -451,7 +458,13 @@ public class AiConversationService {
     }
 
     private static String normalizeScene(String scene) {
-        return SCENE_MERCHANT.equalsIgnoreCase(scene) ? SCENE_MERCHANT : SCENE_FLORIST;
+        if (SCENE_MERCHANT.equalsIgnoreCase(scene)) {
+            return SCENE_MERCHANT;
+        }
+        if (SCENE_FULFILLMENT.equalsIgnoreCase(scene)) {
+            return SCENE_FULFILLMENT;
+        }
+        return SCENE_FLORIST;
     }
 
     private static boolean isDefaultTitle(String title) {

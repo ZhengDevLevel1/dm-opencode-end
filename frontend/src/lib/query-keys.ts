@@ -55,10 +55,13 @@ export const queryKeys = {
   adminAiCalls: (params: object) => ["admin", "ai", "calls", params] as const,
   aiConversations: ["ai", "conversations"] as const,
   aiConversation: (id: number) => ["ai", "conversations", id] as const,
+  staffAiConversations: ["staff", "ai", "conversations"] as const,
+  staffAiConversation: (id: number) => ["staff", "ai", "conversations", id] as const,
   merchantAiConversations: ["admin", "ai", "merchant", "conversations"] as const,
   merchantAiConversation: (id: number) =>
     ["admin", "ai", "merchant", "conversations", id] as const,
   aiPromptTags: ["ai", "prompt-tags"] as const,
+  staffAiPromptTags: ["staff", "ai", "prompt-tags"] as const,
   adminAiPromptTags: ["admin", "ai", "prompt-tags"] as const,
   adminAiKnowledge: (params: object) => ["admin", "ai", "knowledge", params] as const,
 };

@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -50,13 +51,18 @@ public class RetrievalService {
     }
 
     public List<KnowledgeHit> retrieveKnowledge(String query, int limit) {
+        return retrieveKnowledge(query, limit, "MALL");
+    }
+
+    public List<KnowledgeHit> retrieveKnowledge(String query, int limit, String assistantScope) {
         int safeLimit = Math.max(1, Math.min(limit, 10));
-        List<CatalogRepository.KnowledgeRow> rows = vectorKnowledge(query, safeLimit);
+        String scope = normalizeScope(assistantScope);
+        List<CatalogRepository.KnowledgeRow> rows = vectorKnowledge(query, safeLimit, scope);
         if (rows.isEmpty()) {
-            rows = catalogRepository.searchKnowledge(query, safeLimit);
+            rows = catalogRepository.searchKnowledge(query, safeLimit, scope);
         }
         if (rows.isEmpty()) {
-            rows = catalogRepository.knowledgeDocuments().stream().limit(safeLimit).toList();
+            rows = catalogRepository.knowledgeDocuments(scope).stream().limit(safeLimit).toList();
         }
         List<KnowledgeHit> hits = new ArrayList<>();
         for (int i = 0; i < rows.size() && hits.size() < safeLimit; i++) {
@@ -92,7 +98,8 @@ public class RetrievalService {
         }
     }
 
-    private List<CatalogRepository.KnowledgeRow> vectorKnowledge(String query, int limit) {
+    private List<CatalogRepository.KnowledgeRow> vectorKnowledge(String query, int limit,
+                                                                  String assistantScope) {
         if (query == null || query.isBlank() || !siliconFlowClient.available()) {
             return List.of();
         }
@@ -101,25 +108,43 @@ public class RetrievalService {
             if (vector.isEmpty()) {
                 return List.of();
             }
-            List<QdrantService.Point> points = qdrantService.searchKnowledge(vector, limit * 2);
-            List<CatalogRepository.KnowledgeRow> rows = new ArrayList<>();
+            List<QdrantService.Point> points = qdrantService.searchKnowledge(vector, limit * 4);
+            List<Long> ids = new ArrayList<>();
             LinkedHashSet<Long> seen = new LinkedHashSet<>();
             for (QdrantService.Point point : points) {
                 long documentId = point.payload().path("documentId").asLong();
-                if (documentId <= 0 || !seen.add(documentId)) {
-                    continue;
+                if (documentId > 0 && seen.add(documentId)) {
+                    ids.add(documentId);
                 }
-                rows.add(new CatalogRepository.KnowledgeRow(documentId,
-                        point.payload().path("title").asText(""),
-                        point.payload().path("category").asText(""),
-                        point.payload().path("content").asText(""),
-                        point.payload().path("source").asText("")));
+            }
+            Map<Long, CatalogRepository.KnowledgeRow> byId = new LinkedHashMap<>();
+            for (CatalogRepository.KnowledgeRow row
+                    : catalogRepository.knowledgeByIds(ids, assistantScope)) {
+                byId.put(row.id(), row);
+            }
+            List<CatalogRepository.KnowledgeRow> rows = new ArrayList<>();
+            for (Long id : ids) {
+                CatalogRepository.KnowledgeRow row = byId.get(id);
+                if (row != null) {
+                    rows.add(row);
+                }
             }
             return rows;
         } catch (Exception ex) {
             log.debug("Vector knowledge retrieval failed: {}", ex.getMessage());
             return List.of();
         }
+    }
+
+    private static String normalizeScope(String assistantScope) {
+        if (assistantScope == null || assistantScope.isBlank()) {
+            return "MALL";
+        }
+        String scope = assistantScope.trim().toUpperCase();
+        return switch (scope) {
+            case "MALL", "FULFILLMENT", "MANAGEMENT" -> scope;
+            default -> "MALL";
+        };
     }
 
     private List<CatalogRepository.ProductRow> rerank(String query, List<CatalogRepository.ProductRow> rows) {

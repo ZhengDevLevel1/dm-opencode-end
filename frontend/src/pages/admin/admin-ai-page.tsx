@@ -39,7 +39,9 @@ import type {
 } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -53,9 +55,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminPromptTagsSection } from "./admin-prompt-tags-section";
 
+const KNOWLEDGE_CATEGORIES = ["花语", "养护", "礼仪", "节日", "售后"];
+
+const ASSISTANT_SCOPE_OPTIONS = [
+  { value: "MALL", label: "商城 AI 花艺师" },
+  { value: "FULFILLMENT", label: "履约 AI 助手" },
+  { value: "MANAGEMENT", label: "管理 AI 助手" },
+];
+
+const DEFAULT_ASSISTANT_SCOPES = ASSISTANT_SCOPE_OPTIONS.map((option) => option.value);
+
+const assistantScopeLabels = Object.fromEntries(
+  ASSISTANT_SCOPE_OPTIONS.map((option) => [option.value, option.label]),
+) as Record<string, string>;
+
 const EMPTY_FORM: KnowledgeDocumentRequest = {
   title: "",
-  category: "",
+  category: KNOWLEDGE_CATEGORIES[0],
+  assistantScopes: [...DEFAULT_ASSISTANT_SCOPES],
   content: "",
   source: "",
   enabled: true,
@@ -864,11 +881,21 @@ function KnowledgeSection() {
     setForm({
       title: document.title,
       category: document.category,
+      assistantScopes: document.assistantScopes ?? [...DEFAULT_ASSISTANT_SCOPES],
       content: document.content,
       source: document.source ?? "",
       enabled: document.enabled,
     });
     setOpen(true);
+  };
+
+  const toggleAssistantScope = (scope: string) => {
+    setForm((previous) => ({
+      ...previous,
+      assistantScopes: previous.assistantScopes.includes(scope)
+        ? previous.assistantScopes.filter((item) => item !== scope)
+        : [...previous.assistantScopes, scope],
+    }));
   };
 
   const records = query.data ?? [];
@@ -878,8 +905,8 @@ function KnowledgeSection() {
       <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2 text-[11px] leading-relaxed text-warning">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
-          知识库是公开内容库：启用的文档会进入所有用户的 AI 问答上下文，并可能被用户复述。请勿填写成本、进价、供应商、毛利、
-          内部 SOP、客户信息或密钥等内部资料。
+          知识库按“适用助手”进入对应 AI 的上下文：商城内容可能被用户复述，履约和管理内容仅供对应角色使用。请勿填写成本、
+          进价、供应商、毛利、内部 SOP、客户信息或密钥等内部资料。
         </span>
       </p>
       <section className="ui-card p-4">
@@ -966,6 +993,7 @@ function KnowledgeSection() {
                 <TR>
                   <TH>标题</TH>
                   <TH>分类</TH>
+                  <TH>适用助手</TH>
                   <TH>来源</TH>
                   <TH>状态</TH>
                   <TH>更新时间</TH>
@@ -983,6 +1011,15 @@ function KnowledgeSection() {
                     </TD>
                     <TD>
                       <Badge variant="outline">{document.category}</Badge>
+                    </TD>
+                    <TD>
+                      <div className="flex flex-wrap gap-1">
+                        {(document.assistantScopes ?? []).map((scope) => (
+                          <Badge key={scope} variant="secondary" className="text-[9px]">
+                            {assistantScopeLabels[scope] ?? scope}
+                          </Badge>
+                        ))}
+                      </div>
                     </TD>
                     <TD className="max-w-40 truncate text-[11px] text-muted-foreground">
                       {document.source || "-"}
@@ -1033,7 +1070,7 @@ function KnowledgeSection() {
           }
         }}
         title={editing ? "编辑知识库文档" : "新增知识库文档"}
-        description="知识库内容会进入公开 AI 问答上下文，请只填写可对匿名用户公开的内容。保存后会自动触发增量索引；AI 服务不可用时文档仍会保存在数据库中。"
+        description="知识库内容会按“适用助手”进入对应 AI 的上下文。保存后会自动触发增量索引；AI 服务不可用时文档仍会保存在数据库中。"
         size="lg"
         footer={
           <>
@@ -1043,7 +1080,12 @@ function KnowledgeSection() {
             <Button
               onClick={() => save.mutate()}
               loading={save.isPending}
-              disabled={!form.title.trim() || !form.category.trim() || !form.content.trim()}
+              disabled={
+                !form.title.trim() ||
+                !form.category.trim() ||
+                form.assistantScopes.length === 0 ||
+                !form.content.trim()
+              }
             >
               保存
             </Button>
@@ -1064,16 +1106,39 @@ function KnowledgeSection() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="knowledge-category">分类</Label>
-              <Input
+              <CustomSelect
                 id="knowledge-category"
                 value={form.category}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, category: event.target.value }))
-                }
-                maxLength={30}
-                placeholder="例如：养护 / 配送 / 售后"
+                onChange={(value) => setForm((prev) => ({ ...prev, category: value }))}
+                options={[
+                  { value: "", label: "选择分类", disabled: true },
+                  ...KNOWLEDGE_CATEGORIES.map((category) => ({
+                    value: category,
+                    label: category,
+                  })),
+                ]}
               />
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>适用助手</Label>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-border/60 px-3 py-2.5">
+              {ASSISTANT_SCOPE_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-center gap-2 text-xs"
+                >
+                  <Checkbox
+                    checked={form.assistantScopes.includes(option.value)}
+                    onChange={() => toggleAssistantScope(option.value)}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              勾选后对应 AI 助手才能检索到该文档，至少选择一个。
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="knowledge-source">来源</Label>
