@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileQuestion,
   MapPin,
+  MessageCircle,
   MessageSquareText,
   Phone,
   ReceiptText,
@@ -26,6 +27,7 @@ import type { OrderVO, PaymentVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
+import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { FulfillmentTimeline } from "@/components/domain/fulfillment-timeline";
 import { DeliveryMap } from "@/components/domain/delivery-map";
 import { Button } from "@/components/ui/button";
@@ -62,6 +64,7 @@ export function OrderDetailPage() {
   const [actionDialog, setActionDialog] = useState<"cancel" | "after-sale" | null>(null);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [consultOpen, setConsultOpen] = useState(false);
   const autoPayRef = useRef(false);
 
   const order = useQuery({
@@ -77,6 +80,9 @@ export function OrderDetailPage() {
   });
 
   const orderData = order.data;
+  const consultContext = orderData
+    ? { type: "ORDER" as const, orderId: orderData.id }
+    : null;
 
   const paymentQuery = useQuery({
     queryKey: queryKeys.payment(orderId),
@@ -334,6 +340,10 @@ export function OrderDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => setConsultOpen(true)}>
+              <MessageCircle className="h-4 w-4" />
+              咨询客服
+            </Button>
             {pending ? (
               <>
                 <Button onClick={() => void startPayment()} loading={payLoading || paying}>
@@ -787,6 +797,11 @@ export function OrderDetailPage() {
           </p>
         </div>
       </Dialog>
+      <CustomerServiceChat
+        open={consultOpen}
+        onOpenChange={setConsultOpen}
+        context={consultContext}
+      />
     </div>
   );
 }

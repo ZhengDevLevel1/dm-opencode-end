@@ -1299,3 +1299,89 @@ export interface AiConversationDetail {
   conversation: AiConversation;
   messages: AiConversationMessage[];
 }
+
+export type ServiceContextType = "PRODUCT" | "ORDER";
+
+export interface ServiceProductContext {
+  type: "PRODUCT";
+  productId: number;
+  name: string;
+  category?: string;
+  imageUrl?: string;
+  price?: number;
+  originalPrice?: number;
+  specName?: string;
+  wrapName?: string;
+  quantity?: number;
+}
+
+export interface ServiceOrderContextItem {
+  productId: number;
+  productName: string;
+  productImage?: string;
+  specName?: string;
+  wrapName?: string;
+  quantity: number;
+  subtotal?: number;
+}
+
+export interface ServiceOrderContext {
+  type: "ORDER";
+  orderId: number;
+  orderNo: string;
+  status?: string;
+  statusLabel?: string;
+  payAmount?: number;
+  receiverName?: string;
+  receiverPhone?: string;
+  receiverAddress?: string;
+  deliveryAt?: string;
+  deliveryType?: DeliveryType;
+  items: ServiceOrderContextItem[];
+}
+
+export type ServiceContext = ServiceProductContext | ServiceOrderContext;
+
+export interface ServiceConversation {
+  id: number;
+  userId: number;
+  userNickname: string;
+  userUsername?: string;
+  userPhone?: string;
+  userAvatarUrl?: string;
+  lastMessagePreview?: string;
+  lastMessageAt?: string;
+  lastSenderRole?: "CUSTOMER" | "STAFF";
+  customerUnread: number;
+  staffUnread: number;
+  locked: boolean;
+  lockedByMe: boolean;
+  lockedByName?: string;
+  lockedAt?: string;
+  createdAt: string;
+}
+
+export interface ServiceMessage {
+  id: number;
+  conversationId: number;
+  senderRole: "CUSTOMER" | "STAFF";
+  senderName: string;
+  messageType: "TEXT" | ServiceContextType;
+  content: string;
+  context?: ServiceContext;
+  createdAt: string;
+}
+
+export interface ServiceConversationDetail {
+  conversation: ServiceConversation;
+  messages: ServiceMessage[];
+}
+
+export interface ServiceContextRequest {
+  type: ServiceContextType;
+  productId?: number;
+  orderId?: number;
+  specName?: string;
+  wrapName?: string;
+  quantity?: number;
+}

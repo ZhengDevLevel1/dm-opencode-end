@@ -128,7 +128,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 说明：
 
 - `ADMIN` 可以访问所有 `/api/staff/**` 接口。
-- `/api/orders/**`、`/api/cart/**`、`/api/favorites/**`、`/api/payments/**`、`/api/reviews/my`、`POST /api/reviews` 只要求登录，业务上主要供消费者使用；数据按当前登录用户隔离。
+- `/api/orders/**`、`/api/cart/**`、`/api/favorites/**`、`/api/payments/**`、`/api/service/**`、`/api/reviews/my`、`POST /api/reviews` 只要求登录，业务上主要供消费者使用；数据按当前登录用户隔离。
 - 商品浏览、商品评价列表、推荐、字典、登录、注册是公开接口。
 
 ### 1.7 错误码
@@ -182,6 +182,9 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `8005` | `400` | 图片分类不合法 | `category` 不是 `avatar/product/background` |
 | `9101` | `404` | 店铺不存在 | 店铺 ID 不存在或已删除 |
 | `9102` | `409` | 店铺已停用 | 下单时选择了停用店铺 |
+| `9201` | `404` | 客服会话不存在 | 会话 ID 不存在 |
+| `9202` | `409` | 该客户正在由其他客服接待 | 其他店员持有有效接待锁 |
+| `9203` | `409` | 客服接待已失效，请重新进入会话 | 接待锁已过期或已被释放 |
 
 参数校验失败时，`message` 可能是多个字段错误用 `; ` 拼接的文本，例如：
 
@@ -1013,6 +1016,41 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 订单项会快照 `specId`/`specName`、`wrapId`/`wrapName`、`flowerSummary` 与 `giftAccessories`；之后修改花材库、包装色系或商品配件不会改变历史订单。旧订单缺少快照字段时前端应显示“未记录”或“无”。
 - `OrderVO` 同时返回发货店铺快照、配送方式与距离；`EXPRESS` 订单在店员发货后通过 `trackingNo` 返回快递单号，旧订单这些字段可能缺失。
 
+### 8.6 客服咨询
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>` |
+| DELETE | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（删除全部消息并释放客服锁） |
+| POST | `/api/service/context` | 登录 | `ServiceContextRequest` | `ApiResponse<ServiceConversationDetailVO>` |
+| POST | `/api/service/messages` | 登录 | `ServiceMessageRequest` | `ApiResponse<ServiceConversationDetailVO>` |
+
+`ServiceContextRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `type` | string | 是 | `PRODUCT` 或 `ORDER` |
+| `productId` | number | 商品咨询必填 | 商品 ID；后端重新加载商品快照 |
+| `orderId` | number | 订单咨询必填 | 订单 ID；必须是当前用户自己的订单 |
+| `specName` | string | 否 | 商品规格名，最长 60 |
+| `wrapName` | string | 否 | 包装名，最长 60 |
+| `quantity` | number | 否 | 商品咨询数量，后端归一化到 1–99，默认 1 |
+
+`ServiceMessageRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `content` | string | 是 | 消息正文，去除首尾空白后 1–1000 字 |
+
+说明：
+
+- 每个用户只有一个客服会话；商品/订单咨询作为 `PRODUCT`/`ORDER` 消息追加到同一会话，用户之后发送的文本为 `TEXT` 消息。
+- 商品上下文由后端按 `productId` 重新加载，包含 `productId/name/category/imageUrl/price/originalPrice/specName/wrapName/quantity`；订单上下文包含订单号、状态、金额、收货信息、配送信息和商品项快照。
+- 订单咨询使用订单归属校验，访问他人订单返回 `404/4001`。
+- `ServiceConversationDetailVO` 为 `{ conversation, messages }`；`conversation` 包含 `id/userId/userNickname/userUsername/userPhone/userAvatarUrl/lastMessagePreview/lastMessageAt/lastSenderRole/customerUnread/staffUnread/locked/lockedByMe/lockedByName/lockedAt/createdAt`。
+- 消息包含 `id/conversationId/senderRole/senderName/messageType/content/context/createdAt`；`context` 仅商品/订单咨询消息返回。
+- 用户读取会话会把 `customerUnread` 清零；店员回复会增加 `customerUnread`，客户发送消息会增加 `staffUnread`。
+
 ## 9. 支付（模拟支付）
 
 ### 9.1 接口清单
@@ -1394,6 +1432,29 @@ SSE 事件：
 - 履约助手只检索 `assistant_scopes` 包含 `FULFILLMENT` 的知识库文档，不检索或返回商品卡片；SSE 事件为 `meta`、`citations`、`delta`、`suggestions`、`usage`、`done`、`error`。
 - 店员可看到知识库引用 `citations`；`usage` 和 `model` 仅管理员可见，管理员读取自己的履约会话时正常返回。对话按登录用户 ID 隔离，访问他人会话返回 `403`。
 - 会话列表、重命名、删除、批量置顶语义与「11.4 AI 对话会话」一致。
+
+### 12.4 客服接待接口
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/staff/service/conversations` | 店员/管理员 | `keyword` 可选 | `ApiResponse<ServiceConversationVO[]>` |
+| POST | `/api/staff/service/conversations/{id}/lock` | 店员/管理员 | 无 | `ApiResponse<ServiceConversationDetailVO>` |
+| POST | `/api/staff/service/conversations/{id}/heartbeat` | 店员/管理员 | 无 | `ApiResponse<ServiceConversationDetailVO>` |
+| DELETE | `/api/staff/service/conversations/{id}/lock` | 店员/管理员 | 无 | `ApiResponse<Void>` |
+| GET | `/api/staff/service/conversations/{id}` | 店员/管理员 | 无，需持有锁 | `ApiResponse<ServiceConversationDetailVO>` |
+| GET | `/api/staff/service/conversations/{id}/view` | 店员/管理员 | 无，无需持有锁 | `ApiResponse<ServiceConversationDetailVO>` |
+| POST | `/api/staff/service/conversations/{id}/takeover` | 管理员 | 无 | `ApiResponse<ServiceConversationDetailVO>` |
+| POST | `/api/staff/service/conversations/{id}/messages` | 店员/管理员 | `ServiceMessageRequest` | `ApiResponse<ServiceConversationDetailVO>` |
+
+说明：
+
+- 会话列表按最后消息时间倒序，最多返回 200 条；`keyword` 模糊匹配客户昵称、用户名、手机号、最后消息预览和接待人。
+- 同一客户同一时间只允许一名店员回复。进入会话调用 `lock` 抢占，锁有效期 300 秒；页面打开期间每 60 秒调用 `heartbeat` 续期，离开页面调用 `DELETE .../lock` 释放。
+- 已被其他店员锁定时 `lock` 返回 `409/9202`；其他店员或管理员仍可调用 `view` 只读查看会话和消息，但不能回复。管理员可调用 `takeover` 强制接管锁。
+- 锁过期或已被释放后继续读取/回复返回 `409/9203`。锁过期后其他店员可重新抢占。
+- 店员读取会话或只读查看都会把 `staffUnread` 清零；客户新消息会增加 `staffUnread`，店员回复会增加 `customerUnread`。
+- 店员回复会同时刷新最后消息和锁续期时间；消息内容规则与用户端一致（1–1000 字）。
+- 店员端使用与用户端相同的 `ServiceConversationDetailVO` 和 `ServiceMessageVO`，因此商品/订单上下文卡片可直接复用。
 
 ## 13. 管理员端
 
@@ -1910,14 +1971,24 @@ SSE 事件：
 5. 订单 `COMPLETED` 后，用户可 `POST /api/orders/{id}/after-sale` 申请售后；此时订单变为 `AFTER_SALE`。
 6. 店员 `POST /api/staff/orders/{id}/after-sale` 处理售后。
 
-### 14.5 建议的角色菜单
+### 14.5 客服咨询
+
+1. 商品详情或订单页打开客服弹窗时，先调用 `POST /api/service/context` 发送 `PRODUCT`/`ORDER` 上下文。
+2. 随后轮询 `GET /api/service/conversation` 获取会话和消息。
+3. 用户输入调用 `POST /api/service/messages`，发送成功后用响应刷新本地消息。
+4. 店员在 `/staff/service` 轮询 `GET /api/staff/service/conversations`，点击会话先 `POST .../lock`，打开期间每 60 秒 `POST .../heartbeat`，离开时 `DELETE .../lock`。
+5. `lock` 返回 `409/9202` 时，前端改用 `GET .../view` 只读查看；管理员可调用 `POST .../takeover` 强制接管。
+6. 店员回复调用 `POST /api/staff/service/conversations/{id}/messages`；收到 `409/9202` 表示其他店员正在接待，收到 `409/9203` 表示锁已失效，应结束当前会话。
+7. 用户在 `/messages` 清除记录时调用 `DELETE /api/service/conversation`；接口删除该会话全部消息、清零未读并释放客服锁，会话行保留供后续复用。
+
+### 14.6 建议的角色菜单
 
 | 角色 | 菜单 |
 | --- | --- |
 | 访客 | 首页、商品列表、商品详情、推荐、评价浏览、登录、注册 |
-| `CUSTOMER` | 首页、商品、推荐、收藏、购物车、我的订单、支付、我的评价、售后 |
-| `STAFF` | 订单履约（仅本店）、订单详情、库存调整、库存记录、售后处理 |
-| `ADMIN` | 用户管理、商品管理、店铺管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计 |
+| `CUSTOMER` | 首页、商品、推荐、收藏、购物车、我的订单、支付、我的评价、售后、客服咨询 |
+| `STAFF` | 订单履约（仅本店）、订单详情、库存调整、库存记录、售后处理、客服接待 |
+| `ADMIN` | 用户管理、商品管理、店铺管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计、客服接待 |
 
 ## 15. 数据结构（TypeScript 参考）
 
@@ -2709,6 +2780,98 @@ export interface AiReindexVO {
   productCount: number;
   knowledgeCount: number;
   message?: string;
+}
+```
+
+### 15.9 客服
+
+```ts
+export type ServiceContextType = 'PRODUCT' | 'ORDER';
+export type ServiceMessageType = 'TEXT' | 'PRODUCT' | 'ORDER';
+export type ServiceSenderRole = 'CUSTOMER' | 'STAFF';
+
+export interface ServiceProductContext {
+  type: 'PRODUCT';
+  productId: number;
+  name: string;
+  category?: string;
+  imageUrl?: string;
+  price?: number;
+  originalPrice?: number;
+  specName?: string;
+  wrapName?: string;
+  quantity: number;
+}
+
+export interface ServiceOrderContextItem {
+  productId: number;
+  productName: string;
+  productImage?: string;
+  specName?: string;
+  wrapName?: string;
+  quantity: number;
+  subtotal: number;
+}
+
+export interface ServiceOrderContext {
+  type: 'ORDER';
+  orderId: number;
+  orderNo: string;
+  status: OrderStatus;
+  statusLabel: string;
+  payAmount: number;
+  receiverName: string;
+  receiverPhone: string;
+  receiverAddress: string;
+  deliveryAt?: string;
+  deliveryType?: 'DELIVERY' | 'EXPRESS';
+  items: ServiceOrderContextItem[];
+}
+
+export type ServiceContext = ServiceProductContext | ServiceOrderContext;
+
+export interface ServiceConversation {
+  id: number;
+  userId: number;
+  userNickname: string;
+  userUsername?: string;
+  userPhone?: string;
+  userAvatarUrl?: string;
+  lastMessagePreview?: string;
+  lastMessageAt?: string;
+  lastSenderRole?: ServiceSenderRole;
+  customerUnread: number;
+  staffUnread: number;
+  locked: boolean;
+  lockedByMe: boolean;
+  lockedByName?: string;
+  lockedAt?: string;
+  createdAt: string;
+}
+
+export interface ServiceMessage {
+  id: number;
+  conversationId: number;
+  senderRole: ServiceSenderRole;
+  senderName: string;
+  messageType: ServiceMessageType;
+  content: string;
+  context?: ServiceContext;
+  createdAt: string;
+}
+
+export interface ServiceConversationDetail {
+  conversation: ServiceConversation;
+  messages: ServiceMessage[];
+}
+
+export interface ServiceContextRequest {
+  type: ServiceContextType;
+  productId?: number;
+  orderId?: number;
+  specName?: string;
+  wrapName?: string;
+  quantity?: number;
 }
 ```
 

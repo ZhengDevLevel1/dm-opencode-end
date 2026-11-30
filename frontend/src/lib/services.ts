@@ -100,6 +100,9 @@ import type {
   TagType,
   ReviewVO,
   SalesTrendVO,
+  ServiceContextRequest,
+  ServiceConversation,
+  ServiceConversationDetail,
   StaffOrderQuery,
   StockAdjustRequest,
   TopProductVO,
@@ -243,6 +246,42 @@ export const staffService = {
     api.post<InventoryRecord>(`/staff/products/${productId}/stock`, body),
   inventory: (query: InventoryQuery) =>
     api.get<PageResult<InventoryRecord>>("/staff/inventory", { query }),
+};
+
+export const customerService = {
+  conversation: () => api.get<ServiceConversationDetail>("/service/conversation"),
+  sendContext: (body: ServiceContextRequest) =>
+    api.post<ServiceConversationDetail>("/service/context", body),
+  sendMessage: (content: string) =>
+    api.post<ServiceConversationDetail>("/service/messages", { content }),
+  clearConversation: () =>
+    api.delete<ServiceConversationDetail>("/service/conversation"),
+};
+
+export const staffCustomerService = {
+  conversations: (keyword?: string) =>
+    api.get<ServiceConversation[]>("/staff/service/conversations", {
+      query: keyword ? { keyword } : undefined,
+    }),
+  conversation: (id: number) =>
+    api.get<ServiceConversationDetail>(`/staff/service/conversations/${id}`),
+  view: (id: number) =>
+    api.get<ServiceConversationDetail>(`/staff/service/conversations/${id}/view`),
+  lock: (id: number) =>
+    api.post<ServiceConversationDetail>(`/staff/service/conversations/${id}/lock`, undefined),
+  takeover: (id: number) =>
+    api.post<ServiceConversationDetail>(
+      `/staff/service/conversations/${id}/takeover`,
+      undefined,
+    ),
+  heartbeat: (id: number) =>
+    api.post<ServiceConversationDetail>(`/staff/service/conversations/${id}/heartbeat`, undefined),
+  unlock: (id: number) =>
+    api.delete<void>(`/staff/service/conversations/${id}/lock`),
+  sendMessage: (id: number, content: string) =>
+    api.post<ServiceConversationDetail>(`/staff/service/conversations/${id}/messages`, {
+      content,
+    }),
 };
 
 export const adminService = {

@@ -21,6 +21,8 @@ export const routeLoaders = {
     import("@/pages/order-detail-page").then((module) => ({
       default: module.OrderDetailPage,
     })),
+  messages: () =>
+    import("@/pages/messages-page").then((module) => ({ default: module.MessagesPage })),
   addresses: () =>
     import("@/pages/addresses-page").then((module) => ({ default: module.AddressesPage })),
   myReviews: () =>
@@ -50,6 +52,10 @@ export const routeLoaders = {
   staffAi: () =>
     import("@/pages/ai-chat-page").then((module) => ({
       default: module.StaffAiChatPage,
+    })),
+  staffService: () =>
+    import("@/pages/staff/staff-service-page").then((module) => ({
+      default: module.StaffServicePage,
     })),
   adminDashboard: () =>
     import("@/pages/admin/admin-dashboard-page").then((module) => ({
@@ -114,6 +120,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/cart": routeLoaders.cart,
   "/checkout": routeLoaders.checkout,
   "/orders": routeLoaders.orders,
+  "/messages": routeLoaders.messages,
   "/addresses": routeLoaders.addresses,
   "/reviews": routeLoaders.myReviews,
   "/favorites": routeLoaders.favorites,
@@ -122,6 +129,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/staff/orders": routeLoaders.staffOrders,
   "/staff/inventory": routeLoaders.staffInventory,
   "/staff/ai": routeLoaders.staffAi,
+  "/staff/service": routeLoaders.staffService,
   "/admin": routeLoaders.adminDashboard,
   "/admin/products": routeLoaders.adminProducts,
   "/admin/catalog": routeLoaders.adminCatalog,

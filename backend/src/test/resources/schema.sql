@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS customer_service_message;
+DROP TABLE IF EXISTS customer_service_conversation;
 DROP TABLE IF EXISTS ai_prompt_tag;
 DROP TABLE IF EXISTS ai_chat_message;
 DROP TABLE IF EXISTS ai_chat_conversation;
@@ -553,4 +555,32 @@ CREATE TABLE ai_knowledge_document (
     enabled TINYINT NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE customer_service_conversation (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    last_message_preview VARCHAR(140),
+    last_message_at TIMESTAMP,
+    last_sender_role VARCHAR(16),
+    customer_unread INT NOT NULL DEFAULT 0,
+    staff_unread INT NOT NULL DEFAULT 0,
+    locked_by BIGINT,
+    locked_by_name VARCHAR(60),
+    locked_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_cs_conv_user UNIQUE (user_id)
+);
+
+CREATE TABLE customer_service_message (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    conversation_id BIGINT NOT NULL,
+    sender_id BIGINT NOT NULL,
+    sender_role VARCHAR(16) NOT NULL,
+    sender_name VARCHAR(60) NOT NULL,
+    message_type VARCHAR(20) NOT NULL DEFAULT 'TEXT',
+    content CLOB NOT NULL,
+    context_json CLOB,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

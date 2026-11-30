@@ -104,6 +104,9 @@ app:
     catalog-scan-limit: 500
     product-cache-seconds: 30
     behavior-cache-seconds: 30
+  service-chat:
+    lock-timeout-seconds: 300
+    staff-list-limit: 200
   ai:
     enabled: ${APP_AI_ENABLED:true}
     chat-enabled: ${APP_AI_CHAT_ENABLED:true}

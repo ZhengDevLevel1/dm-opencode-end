@@ -50,6 +50,7 @@ import {
   useWrapColorsQuery,
 } from "@/hooks/queries";
 import { useLoginGuard } from "@/hooks/use-login-guard";
+import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, splitTags } from "@/lib/format";
@@ -273,6 +274,7 @@ export function ProductDetailPage() {
   const [addressId, setAddressId] = useState<number | null>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
+  const [consultOpen, setConsultOpen] = useState(false);
   const [mainFrame, setMainFrame] = useState<{ left: number; width: number } | null>(null);
 
   const product = useQuery({
@@ -318,6 +320,19 @@ export function ProductDetailPage() {
   const selectedWrap = useMemo(
     () => wraps.find((wrap) => wrap.id === wrapId) ?? null,
     [wraps, wrapId],
+  );
+  const consultContext = useMemo(
+    () =>
+      data
+        ? {
+            type: "PRODUCT" as const,
+            productId: data.id,
+            specName: selectedSpec?.name,
+            wrapName: selectedWrap?.name,
+            quantity,
+          }
+        : null,
+    [data, selectedSpec, selectedWrap, quantity],
   );
   const materialNotes = new Map(
     (data?.flowerMaterials ?? []).map((material) => [material.id, material.note]),
@@ -592,6 +607,11 @@ export function ProductDetailPage() {
   const handleFavorite = async () => {
     if (previewMode || !requireLogin()) return;
     await favoriteMutation.mutateAsync(!isFavorite).catch(() => undefined);
+  };
+
+  const handleConsult = () => {
+    if (previewMode || !requireLogin() || !data) return;
+    setConsultOpen(true);
   };
 
   if (!validId) {
@@ -1333,6 +1353,15 @@ export function ProductDetailPage() {
                 立即购买
               </Button>
             </div>
+            <Button
+              variant="outline"
+              className="h-11 w-full rounded-xl text-sm text-muted-foreground hover:text-foreground"
+              disabled={previewMode}
+              onClick={handleConsult}
+            >
+              <MessageCircle className="h-4 w-4" />
+              咨询客服
+            </Button>
             {soldOut ? (
               <p className="text-xs text-destructive">这件花礼暂时售罄，补货后即可购买。</p>
             ) : !deliveryTime ? (
@@ -1947,6 +1976,16 @@ export function ProductDetailPage() {
                 <Button
                   variant="outline"
                   size="icon"
+                  className="hidden h-11 w-11 shrink-0 rounded-full sm:inline-flex"
+                  aria-label="咨询客服"
+                  disabled={previewMode}
+                  onClick={handleConsult}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
                   className={cn(
                     "h-11 w-11 shrink-0 rounded-full",
                     isFavorite && "border-flower-rose/45 bg-flower-rose/10 text-flower-rose",
@@ -1993,6 +2032,11 @@ export function ProductDetailPage() {
             document.body,
           )
         : null}
+      <CustomerServiceChat
+        open={consultOpen}
+        onOpenChange={setConsultOpen}
+        context={consultContext}
+      />
     </div>
   );
 }

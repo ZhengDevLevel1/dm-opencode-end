@@ -7,9 +7,11 @@ import {
   appearanceService,
   cartService,
   catalogService,
+  customerService,
   dictService,
   favoriteService,
   preferenceService,
+  staffCustomerService,
   storeService,
 } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
@@ -177,5 +179,25 @@ export function useFavoritesQuery(enabled = true) {
     queryFn: favoriteService.list,
     enabled: enabled && authenticated,
     staleTime: 30 * 1000,
+  });
+}
+
+export function useServiceConversationQuery(enabled = true) {
+  const userId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: queryKeys.serviceConversation(userId),
+    queryFn: customerService.conversation,
+    enabled: enabled && Boolean(userId),
+    staleTime: 0,
+    refetchInterval: enabled ? 3000 : false,
+  });
+}
+
+export function useStaffServiceConversationsQuery(keyword?: string) {
+  return useQuery({
+    queryKey: queryKeys.staffServiceConversations(keyword),
+    queryFn: () => staffCustomerService.conversations(keyword),
+    staleTime: 0,
+    refetchInterval: 5000,
   });
 }

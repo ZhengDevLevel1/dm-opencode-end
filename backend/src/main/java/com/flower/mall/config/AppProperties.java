@@ -14,6 +14,7 @@ public class AppProperties {
     private Redis redis = new Redis();
     private Cache cache = new Cache();
     private Recommendation recommendation = new Recommendation();
+    private ServiceChat serviceChat = new ServiceChat();
     private Ai ai = new Ai();
     private Minio minio = new Minio();
     private Cors cors = new Cors();
@@ -43,6 +44,12 @@ public class AppProperties {
         private int catalogScanLimit = 500;
         private int productCacheSeconds = 30;
         private int behaviorCacheSeconds = 30;
+    }
+
+    @Data
+    public static class ServiceChat {
+        private int lockTimeoutSeconds = 300;
+        private int staffListLimit = 200;
     }
 
     @Data

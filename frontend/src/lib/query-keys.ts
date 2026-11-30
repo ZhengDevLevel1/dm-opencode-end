@@ -27,6 +27,14 @@ export const queryKeys = {
   staffProducts: (params: object) => ["staff", "products", params] as const,
   staffProduct: (id: number) => ["staff", "product", id] as const,
   staffInventory: (params: object) => ["staff", "inventory", params] as const,
+  serviceConversation: (userId?: number) => ["service", "conversation", userId] as const,
+  staffServiceConversationRoot: ["staff", "service", "conversations"] as const,
+  staffServiceConversations: (keyword?: string) =>
+    ["staff", "service", "conversations", keyword ?? ""] as const,
+  staffServiceConversation: (id: number) =>
+    ["staff", "service", "conversation", id] as const,
+  staffServiceConversationView: (id: number) =>
+    ["staff", "service", "conversation", id, "view"] as const,
   adminOverview: ["admin", "overview"] as const,
   adminSalesTrend: (days: number) => ["admin", "sales-trend", days] as const,
   adminCategorySales: ["admin", "category-sales"] as const,

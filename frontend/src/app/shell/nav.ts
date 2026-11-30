@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Flower2,
   Gauge,
+  Headset,
   LayoutDashboard,
   MapPinned,
   MessageSquareText,
@@ -124,6 +125,12 @@ export const navGroups: NavGroup[] = [
         match: (path) => path === "/orders" || /^\/orders\/\d+/.test(path) || path === "/checkout",
       },
       {
+        label: "我的消息",
+        description: "客服回复与咨询记录",
+        to: "/messages",
+        icon: Headset,
+      },
+      {
         label: "收货地址",
         description: "常用地址与地图选点",
         to: "/addresses",
@@ -161,6 +168,13 @@ export const navGroups: NavGroup[] = [
         description: "库存流水与调整",
         to: "/staff/inventory",
         icon: Boxes,
+      },
+      {
+        label: "客服接待",
+        description: "客户商品与订单咨询",
+        to: "/staff/service",
+        icon: Headset,
+        match: (path) => path.startsWith("/staff/service"),
       },
       {
         label: "AI 履约助手",
@@ -344,12 +358,22 @@ const staticMeta: Record<string, RouteMeta> = {
   "/cart": { title: "购物车", description: "核对花礼与数量后去结算", icon: ShoppingBag },
   "/checkout": { title: "结算", description: "填写收货信息并完成模拟支付", icon: ReceiptText },
   "/orders": { title: "我的订单", description: "查看支付、履约与售后进度", icon: ReceiptText },
+  "/messages": {
+    title: "我的消息",
+    description: "查看客服回复与商品、订单咨询记录",
+    icon: Headset,
+  },
   "/addresses": { title: "收货地址", description: "管理常用地址与地图配送点", icon: MapPinned },
   "/reviews": { title: "我的评价", description: "你留下的每一束花的故事", icon: MessageSquareText },
   "/profile": { title: "个人中心", description: "管理资料与登录密码", icon: UserRound },
   "/settings": { title: "外观与偏好", description: "主题、色板与界面密度", icon: Settings2 },
   "/staff/orders": { title: "履约工作台", description: "接单、备花、配送与售后处理", icon: ClipboardList },
   "/staff/inventory": { title: "库存管理", description: "查看流水并调整在售花礼库存", icon: Boxes },
+  "/staff/service": {
+    title: "客服接待",
+    description: "共享接待客户商品与订单咨询",
+    icon: Headset,
+  },
   "/staff/ai": {
     title: "AI 履约助手",
     description: "花材养护、制作配送与异常处理",

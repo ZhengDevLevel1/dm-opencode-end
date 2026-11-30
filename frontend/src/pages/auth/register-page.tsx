@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { EmailCodeField } from "@/components/domain/email-code-field";
 import { authService } from "@/lib/services";
 import { ApiError } from "@/lib/api-client";
+import { handleFormFieldNavigation } from "@/lib/form-navigation";
 import { toast } from "@/stores/toast";
 
 const optionalPhone = z
@@ -124,7 +125,12 @@ export function RegisterPage() {
           <span>{formError}</span>
         </div>
       ) : null}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        onKeyDown={handleFormFieldNavigation}
+        className="space-y-4"
+        noValidate
+      >
         <div className="space-y-1.5">
           <Label htmlFor="username">用户名 *</Label>
           <Input

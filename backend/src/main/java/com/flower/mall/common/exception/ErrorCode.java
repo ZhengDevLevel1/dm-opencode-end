@@ -65,6 +65,10 @@ public enum ErrorCode {
     STORE_NOT_FOUND(9101, 404, "店铺不存在"),
     STORE_DISABLED(9102, 409, "店铺已停用"),
 
+    SERVICE_CONVERSATION_NOT_FOUND(9201, 404, "客服会话不存在"),
+    SERVICE_CONVERSATION_LOCKED(9202, 409, "该客户正在由其他客服接待"),
+    SERVICE_CONVERSATION_LOCK_LOST(9203, 409, "客服接待已失效，请重新进入会话"),
+
     AI_UNAVAILABLE(10001, 503, "AI 服务暂不可用"),
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),
     AI_BUDGET_EXCEEDED(10003, 429, "AI 今日预算已用完"),

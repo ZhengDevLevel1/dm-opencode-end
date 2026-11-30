@@ -9,6 +9,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { ApiError } from "@/lib/api-client";
 import { defaultLandingFor } from "@/lib/permissions";
+import { handleFormFieldNavigation } from "@/lib/form-navigation";
 import { getRememberedUsername, setRememberedUsername } from "@/lib/storage";
 import { toast } from "@/stores/toast";
 import { cn } from "@/lib/cn";
@@ -238,6 +239,7 @@ export function LoginPage() {
           {mode === "password" ? (
             <form
               onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+              onKeyDown={handleFormFieldNavigation}
               className="space-y-4"
               noValidate
             >
@@ -296,6 +298,7 @@ export function LoginPage() {
           ) : (
             <form
               onSubmit={emailForm.handleSubmit(onEmailSubmit)}
+              onKeyDown={handleFormFieldNavigation}
               className="space-y-4"
               noValidate
             >

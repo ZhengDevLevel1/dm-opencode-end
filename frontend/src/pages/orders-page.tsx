@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ClipboardList,
   CreditCard,
+  MessageCircle,
   MessageSquareText,
   PackageOpen,
   Search,
@@ -19,6 +20,7 @@ import type { OrderStatus, OrderVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
 import { OrderStatusBadge } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
+import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { TableSkeleton } from "@/components/ui/skeleton";
@@ -49,6 +51,11 @@ export function OrdersPage() {
   const dict = useDict();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [consultOrder, setConsultOrder] = useState<OrderVO | null>(null);
+  const consultContext = useMemo(
+    () => (consultOrder ? { type: "ORDER" as const, orderId: consultOrder.id } : null),
+    [consultOrder],
+  );
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -303,6 +310,7 @@ export function OrdersPage() {
               order={order}
               onCancel={() => openDialog("cancel", order)}
               onAfterSale={() => openDialog("after-sale", order)}
+              onConsult={() => setConsultOrder(order)}
             />
           ))}
         </div>
@@ -371,6 +379,13 @@ export function OrdersPage() {
           </p>
         </div>
       </Dialog>
+      <CustomerServiceChat
+        open={Boolean(consultOrder)}
+        onOpenChange={(open) => {
+          if (!open) setConsultOrder(null);
+        }}
+        context={consultContext}
+      />
     </div>
   );
 }
@@ -379,10 +394,12 @@ function OrderRow({
   order,
   onCancel,
   onAfterSale,
+  onConsult,
 }: {
   order: OrderVO;
   onCancel: () => void;
   onAfterSale: () => void;
+  onConsult: () => void;
 }) {
   const previewItems = order.items.slice(0, 3);
   const restCount = order.items.length - previewItems.length;
@@ -439,6 +456,10 @@ function OrderRow({
             <p className="text-base font-semibold tabular">{formatCurrency(order.payAmount)}</p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={onConsult}>
+              <MessageCircle className="h-3.5 w-3.5" />
+              咨询客服
+            </Button>
             {order.status === "PENDING_PAYMENT" ? (
               <>
                 <Button size="sm" asChild>

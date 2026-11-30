@@ -1362,7 +1362,11 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
                   event.preventDefault();
                   void send(input);
                 }
@@ -1386,6 +1390,9 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
             )}
           </form>
           <p className="mt-2 text-[10px] text-muted-foreground">
+            Enter 发送，Shift + Enter 换行
+          </p>
+          <p className="mt-1 text-[10px] text-muted-foreground">
             {variant.disclaimer}
           </p>
         </div>
