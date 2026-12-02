@@ -4,7 +4,8 @@ INSERT INTO sys_user (id, username, password, nickname, phone, email, role, stat
 (3, 'customer', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '小玫', '13900000003', 'customer@flower.local', 'CUSTOMER', 'ENABLED', DATEADD('DAY', -120, CURRENT_TIMESTAMP)),
 (4, 'alice', '$2a$10$0tqIg0C4j23jTHWxyU5JQObjXiseEH6hQf8kq9eAYs9C04f/AfH0O', '爱丽丝', '13900000004', 'alice@flower.local', 'CUSTOMER', 'ENABLED', DATEADD('DAY', -90, CURRENT_TIMESTAMP)),
 (5, 'bob', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '新用户鲍勃', '13900000005', 'bob@flower.local', 'CUSTOMER', 'ENABLED', DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
-(6, 'disabled', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '已停用用户', '13900000006', 'disabled@flower.local', 'CUSTOMER', 'DISABLED', DATEADD('DAY', -30, CURRENT_TIMESTAMP));
+(6, 'disabled', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '已停用用户', '13900000006', 'disabled@flower.local', 'CUSTOMER', 'DISABLED', DATEADD('DAY', -30, CURRENT_TIMESTAMP)),
+(7, 'staff2', '$2a$10$uTa4iQ7rC4shnrvDBGtjTeg40A3TRTfAWzSq8sSVTEryfxRCXF9ka', '花艺店员二号', '13800000007', 'staff2@flower.local', 'STAFF', 'ENABLED', DATEADD('DAY', -140, CURRENT_TIMESTAMP));
 
 INSERT INTO user_address (id, user_id, receiver_name, receiver_phone, label, province, city, district, detail_address, formatted_address, longitude, latitude, is_default, created_at) VALUES
 (1, 3, '小玫', '13900000003', '家', '上海市', '上海市', '徐汇区', '衡山路88号1号楼502', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 1, DATEADD('DAY', -100, CURRENT_TIMESTAMP)),
@@ -125,7 +126,7 @@ INSERT INTO fulfillment_record (id, order_id, order_no, node, operator_id, opera
 (5, 2, 'FL202605020002', 'ACCEPTED', 2, '花艺店员', '预约单已接单', DATEADD('DAY', -10, CURRENT_TIMESTAMP)),
 (6, 2, 'FL202605020002', 'PREPARING', 2, '花艺店员', '贺卡已写好', DATEADD('DAY', -9, CURRENT_TIMESTAMP)),
 (7, 2, 'FL202605020002', 'DELIVERING', 2, '花艺店员', '已出发配送', DATEADD('DAY', -9, CURRENT_TIMESTAMP)),
-(8, 2, 'FL202605020002', 'SIGNED', 2, '花艺店员', '本人签收', DATEADD('DAY', -8, CURRENT_TIMESTAMP));
+(8, 2, 'FL202605020002', 'SIGNED', 1, 'admin', '管理员代签收', DATEADD('DAY', -8, CURRENT_TIMESTAMP));
 
 INSERT INTO review (id, order_id, order_item_id, user_id, product_id, rating, content, reply, status, created_at) VALUES
 (1, 1, 1, 3, 1, 5, '花很新鲜，包装精致，配送也很准时。', '感谢您的认可，期待再次为您送花。', 'VISIBLE', DATEADD('DAY', -3, CURRENT_TIMESTAMP)),

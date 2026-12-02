@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -22,26 +23,18 @@ import {
 import { adminService } from "@/lib/services";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
+import { readDateRange, writeDateRange } from "@/lib/date-range";
 import { formatNumber } from "@/lib/format";
 import type { OrderStatus } from "@/types/api";
-import { orderStatusVariant } from "@/components/domain/status-badge";
+import { OrderStatusPie } from "@/components/domain/order-status-pie";
+import { OrderFulfillmentPanel } from "@/components/domain/order-fulfillment-panel";
 import { StatCard } from "@/components/domain/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-
-const statusColors: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "bg-amber-400",
-  PAID: "bg-sky-400",
-  FULFILLING: "bg-indigo-400",
-  COMPLETED: "bg-emerald-400",
-  CANCELLED: "bg-slate-300",
-  AFTER_SALE: "bg-orange-400",
-  REFUNDED: "bg-rose-400",
-};
 
 const tooltipStyle = {
   background: "var(--popover)",
@@ -53,19 +46,43 @@ const tooltipStyle = {
 };
 
 export function AdminOrdersPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { start, end } = readDateRange(searchParams);
+  const queryStart = start || undefined;
+  const queryEnd = end || undefined;
+
+  const updateRange = (nextStart: string, nextEnd: string) => {
+    const next = writeDateRange(searchParams, nextStart, nextEnd);
+    next.delete("page");
+    setSearchParams(next, { replace: true });
+  };
+
+  const showStatusOrders = (status: OrderStatus) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("status", status);
+    next.delete("page");
+    navigate(`/admin/orders?${next.toString()}#admin-order-fulfillment`);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("admin-order-fulfillment")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   const overview = useQuery({
-    queryKey: queryKeys.adminOverview,
-    queryFn: adminService.overview,
+    queryKey: queryKeys.adminOverview(start, end),
+    queryFn: () => adminService.overview(queryStart, queryEnd),
     ...queryPolicy.stats,
   });
   const statuses = useQuery({
-    queryKey: queryKeys.adminOrderStatus,
-    queryFn: adminService.orderStatus,
+    queryKey: queryKeys.adminOrderStatus(start, end),
+    queryFn: () => adminService.orderStatus(queryStart, queryEnd),
     ...queryPolicy.stats,
   });
   const staffCompletions = useQuery({
-    queryKey: queryKeys.adminStaffCompletions,
-    queryFn: adminService.staffCompletions,
+    queryKey: queryKeys.adminStaffCompletions(start, end),
+    queryFn: () => adminService.staffCompletions(queryStart, queryEnd),
     ...queryPolicy.stats,
   });
 
@@ -119,16 +136,11 @@ export function AdminOrdersPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">订单总览</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            查看订单结构、待处理量与员工完成订单统计，数据实时刷新。
+            查看订单结构、待处理量、员工完成统计与全部门店履约列表，可按日期筛选并实时刷新。
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/staff/orders">
-              <ClipboardList className="h-3.5 w-3.5" />
-              履约工作台
-            </Link>
-          </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <DateRangeFilter start={start} end={end} onChange={updateRange} />
           <Button
             variant="outline"
             size="sm"
@@ -186,7 +198,7 @@ export function AdminOrdersPage() {
             <div>
               <h2 className="text-sm font-semibold tracking-tight">员工完成订单</h2>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                按签收节点操作人统计，共 {formatNumber(staffTotal)} 笔。
+                按接单员工归属，区分本人签收与管理员代签，共 {formatNumber(staffTotal)} 笔。
               </p>
             </div>
             <Badge variant="secondary">
@@ -240,12 +252,29 @@ export function AdminOrdersPage() {
                   <Tooltip
                     contentStyle={tooltipStyle}
                     cursor={{ fill: "var(--muted)", opacity: 0.35 }}
-                    formatter={(value: number) => [formatNumber(value), "完成订单"]}
+                    formatter={(value: number, name: string) => [
+                      `${formatNumber(value)} 笔`,
+                      name,
+                    ]}
                     labelFormatter={(label: string) => `员工 ${label}`}
                   />
+                  <Legend
+                    wrapperStyle={{ fontSize: 11, paddingTop: 4 }}
+                    iconType="circle"
+                    iconSize={8}
+                  />
                   <Bar
-                    dataKey="completedOrders"
+                    dataKey="selfSignedOrders"
+                    name="员工本人签收"
+                    stackId="staff-completion"
                     fill="var(--primary)"
+                    maxBarSize={64}
+                  />
+                  <Bar
+                    dataKey="adminSignedOrders"
+                    name="管理员代签"
+                    stackId="staff-completion"
+                    fill="var(--warning)"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={64}
                   />
@@ -260,18 +289,14 @@ export function AdminOrdersPage() {
             <div>
               <h2 className="text-sm font-semibold tracking-tight">订单状态分布</h2>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                全部 7 种状态，包含数量为 0 的项。
+                所选范围内 7 种状态，包含数量为 0 的项。
               </p>
             </div>
             <Badge variant="secondary">共 {formatNumber(statusTotal)} 笔</Badge>
           </div>
 
           {statuses.isLoading ? (
-            <div className="mt-4 space-y-3">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Skeleton key={index} className="h-8 w-full" />
-              ))}
-            </div>
+            <Skeleton className="mt-4 h-64 w-full rounded-lg" />
           ) : statuses.isError ? (
             <ErrorState
               className="mt-4"
@@ -280,44 +305,31 @@ export function AdminOrdersPage() {
               description={getErrorMessage(statuses.error)}
               onRetry={() => void statuses.refetch()}
             />
+          ) : statusTotal === 0 ? (
+            <EmptyState
+              className="mt-4"
+              icon={ClipboardList}
+              title="所选日期暂无订单"
+              description="换一个日期范围，或清除筛选查看全部订单。"
+              bare
+            />
           ) : (
-            <div className="mt-4 space-y-3">
-              {(statuses.data ?? []).map((item) => {
-                const percent = statusTotal > 0 ? (item.count / statusTotal) * 100 : 0;
-                return (
-                  <div key={item.status}>
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={orderStatusVariant[item.status]}>
-                          {item.statusLabel}
-                        </Badge>
-                        <Link
-                          to={`/staff/orders?status=${item.status}`}
-                          className="text-[10px] text-muted-foreground hover:text-primary"
-                        >
-                          查看
-                        </Link>
-                      </div>
-                      <span className="text-xs text-muted-foreground tabular">
-                        {formatNumber(item.count)} 笔 · {percent.toFixed(1)}%
-                      </span>
-                    </div>
-                    <Progress
-                      value={percent}
-                      label={`${item.statusLabel}占比`}
-                      indicatorClassName={statusColors[item.status]}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            <OrderStatusPie
+              className="mt-4"
+              data={statuses.data ?? []}
+              total={statusTotal}
+              onView={showStatusOrders}
+            />
           )}
         </div>
       </div>
 
-      <p className="text-center text-[11px] text-muted-foreground">
-        统计口径以已签收履约记录为准，完成量按员工去重订单数计算。
-      </p>
+      <section
+        id="admin-order-fulfillment"
+        className="scroll-mt-24 border-t border-border/60 pt-5"
+      >
+        <OrderFulfillmentPanel detailBasePath="/admin/orders" />
+      </section>
     </div>
   );
 }

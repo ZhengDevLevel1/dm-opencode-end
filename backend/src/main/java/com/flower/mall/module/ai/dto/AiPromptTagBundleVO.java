@@ -16,4 +16,5 @@ public class AiPromptTagBundleVO {
     private List<String> scenes;
     private List<String> audiences;
     private List<String> needs;
+    private List<String> prompts;
 }

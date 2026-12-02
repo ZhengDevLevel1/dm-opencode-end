@@ -23,6 +23,7 @@ import com.flower.mall.module.ai.service.AiHealthService;
 import com.flower.mall.module.ai.service.AiKnowledgeService;
 import com.flower.mall.module.ai.service.AiMerchantService;
 import com.flower.mall.module.ai.service.AiPromptTagService;
+import com.flower.mall.module.ai.support.AiPromptTagScope;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.recommendation.dto.RecommendationSceneWeightVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -134,8 +135,10 @@ public class AdminAiController {
 
     @Operation(summary = "快捷提问标签列表")
     @GetMapping("/prompt-tags")
-    public ApiResponse<List<AiPromptTagVO>> promptTags() {
-        return ApiResponse.ok(promptTagService.listAll());
+    public ApiResponse<List<AiPromptTagVO>> promptTags(
+            @RequestParam(value = "assistantScope", defaultValue = "MALL") String assistantScope) {
+        return ApiResponse.ok(promptTagService.listAll(
+                AiPromptTagScope.fromValue(assistantScope)));
     }
 
     @Operation(summary = "新增快捷提问标签")

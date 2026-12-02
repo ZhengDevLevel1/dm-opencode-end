@@ -37,12 +37,18 @@ export const queryKeys = {
     ["staff", "service", "conversation", id] as const,
   staffServiceConversationView: (id: number) =>
     ["staff", "service", "conversation", id, "view"] as const,
-  adminOverview: ["admin", "overview"] as const,
-  adminSalesTrend: (days: number) => ["admin", "sales-trend", days] as const,
-  adminCategorySales: ["admin", "category-sales"] as const,
-  adminOrderStatus: ["admin", "order-status"] as const,
-  adminTopProducts: ["admin", "top-products"] as const,
-  adminStaffCompletions: ["admin", "staff-completions"] as const,
+  adminOverview: (start = "", end = "") =>
+    ["admin", "overview", start, end] as const,
+  adminSalesTrend: (days: number, start = "", end = "") =>
+    ["admin", "sales-trend", days, start, end] as const,
+  adminCategorySales: (start = "", end = "") =>
+    ["admin", "category-sales", start, end] as const,
+  adminOrderStatus: (start = "", end = "") =>
+    ["admin", "order-status", start, end] as const,
+  adminTopProducts: (start = "", end = "") =>
+    ["admin", "top-products", start, end] as const,
+  adminStaffCompletions: (start = "", end = "") =>
+    ["admin", "staff-completions", start, end] as const,
   adminProducts: (params: object) => ["admin", "products", params] as const,
   adminProduct: (id: number) => ["admin", "product", id] as const,
   adminFlowerMaterials: ["admin", "catalog", "flower-materials"] as const,
@@ -54,6 +60,7 @@ export const queryKeys = {
   adminReviews: (params: object) => ["admin", "reviews", params] as const,
   adminTags: ["admin", "tags"] as const,
   adminMetrics: ["admin", "metrics"] as const,
+  adminMetricDistribution: ["admin", "metrics", "distribution"] as const,
   adminLogs: (params: object) => ["admin", "logs", params] as const,
   adminRecommendationWeights: ["admin", "recommendation-weights"] as const,
   adminRecommendationSceneWeights: ["admin", "recommendation-scene-weights"] as const,
@@ -73,7 +80,9 @@ export const queryKeys = {
     ["admin", "ai", "merchant", "conversations", id] as const,
   aiPromptTags: ["ai", "prompt-tags"] as const,
   staffAiPromptTags: ["staff", "ai", "prompt-tags"] as const,
-  adminAiPromptTags: ["admin", "ai", "prompt-tags"] as const,
+  merchantAiPromptTags: ["admin", "ai", "prompt-tags", "MERCHANT"] as const,
+  adminAiPromptTags: (assistantScope: string) =>
+    ["admin", "ai", "prompt-tags", assistantScope] as const,
   adminAiKnowledge: (params: object) => ["admin", "ai", "knowledge", params] as const,
 };
 

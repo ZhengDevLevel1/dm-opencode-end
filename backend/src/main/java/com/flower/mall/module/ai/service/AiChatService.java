@@ -108,7 +108,8 @@ public class AiChatService {
         callLog.setRequestId(java.util.UUID.randomUUID().toString());
         callLog.setUserId(userId);
         callLog.setUserRole(userRole);
-        callLog.setScene("CHAT");
+        callLog.setScene(AiKnowledgeScope.FULFILLMENT.name().equals(assistantScope)
+                ? "FULFILLMENT_CHAT" : "CHAT");
         callLog.setModel(properties.getAi().getChatModel());
         callLog.setStatus("SUCCESS");
         callLog.setDegraded(false);

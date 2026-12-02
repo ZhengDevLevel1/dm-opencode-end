@@ -392,6 +392,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | PUT | `/api/admin/tags/home-display` | 管理员 | `ApiResponse<Void>` |
 | GET | `/api/admin/metrics` | 管理员 | `ApiResponse<MetricConfigVO>` |
 | PUT | `/api/admin/metrics` | 管理员 | `ApiResponse<MetricConfigVO>` |
+| GET | `/api/admin/metrics/distribution` | 管理员 | `ApiResponse<MetricDistributionVO>` |
 | GET | `/api/admin/reviews` | 管理员 | `ApiResponse<PageResult<ReviewVO>>` |
 | PUT | `/api/admin/reviews/{id}/status` | 管理员 | `ApiResponse<ReviewVO>` |
 | PUT | `/api/admin/reviews/{id}/reply` | 管理员 | `ApiResponse<ReviewVO>` |
@@ -1278,12 +1279,12 @@ SSE 事件：
 
 `GET /api/ai/prompt-tags` · 公开 · `ApiResponse<AiPromptTagBundleVO>`
 
-返回 `{ scenes, audiences, needs }` 三个字符串数组，按 `sortOrder` 升序，用于新对话随机组合快捷提问。前端通常取 1 个场景、1 个关系人群、1 个诉求，再补 1 条静态问题。
+返回 `{ scenes, audiences, needs, prompts }` 四个字符串数组，按 `sortOrder` 升序。商城花艺师使用 `scenes`/`audiences`/`needs` 随机组合快捷提问，履约与商家助手使用 `prompts`；公开接口只返回 `MALL` 范围，`prompts` 为空数组。
 
 - 词库由管理员维护；新增、更新、删除或批量保存后，公开接口立即返回最新词库。
-- 同一分类下标签词按不区分大小写去重，重复创建返回 `409`。
-- `category` 支持 `SCENE`/`AUDIENCE`/`NEED`，也兼容中文 `场景/节日`/`关系/人群`/`诉求/痛点`。
-- 该接口不需要登录，不返回管理字段；管理端增删改查见「AI 运营」。
+- `MALL` 范围的 `category` 支持 `SCENE`/`AUDIENCE`/`NEED`，也兼容中文 `场景/节日`/`关系/人群`/`诉求/痛点`；`FULFILLMENT`/`MERCHANT` 范围仅支持 `PROMPT`。
+- 同一 `assistantScope` + 分类下标签词按不区分大小写去重，重复创建返回 `409`；单词最长 40 字符。
+- 该接口不需要登录，不返回管理字段；店员快捷提问见 `GET /api/staff/ai/prompt-tags`，商家助手由管理端按 `assistantScope=MERCHANT` 读取。
 
 ### 11.4 AI 对话会话
 
@@ -1393,6 +1394,7 @@ SSE 事件：
 
 - 店员只能查看、接单、推进、取消或处理自己绑定店铺的订单；未绑定店铺的店员不做店铺过滤。跨店操作返回 `403/4003`，订单列表也只返回本店订单。
 - 只有 `PAID` 订单可以接单，接单后状态变为 `FULFILLING`，并生成 `ACCEPTED` 记录。
+- 接单后，后续履约节点仅接单店员可推进；管理员可代其他店员推进。其他店员尝试推进返回 `403/4003`。
 - 推进顺序必须严格为 `PREPARING -> DELIVERING -> SIGNED`。
 - `deliveryType=EXPRESS` 的订单推进到 `DELIVERING` 时必须传 `trackingNo`，保存后通过 `OrderVO.trackingNo` 返回给用户。
 - `SIGNED` 是最后一个节点，推进后订单状态变为 `COMPLETED`。
@@ -1432,7 +1434,9 @@ SSE 事件：
 | DELETE | `/api/staff/ai/conversations/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
 | POST | `/api/staff/ai/conversations/batch-delete` | 店员/管理员 | `{ "ids": [1, 2] }` | `ApiResponse<{ "count": 2 }>` |
 | POST | `/api/staff/ai/conversations/batch-pin` | 店员/管理员 | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
+| GET | `/api/staff/ai/prompt-tags` | 店员/管理员 | 无 | `ApiResponse<AiPromptTagBundleVO>` |
 
+- `GET /api/staff/ai/prompt-tags` 返回 `FULFILLMENT` 范围的快捷提问词，`prompts` 即店员工作台展示的可配置问句；`scenes`/`audiences`/`needs` 为空数组。
 - 聊天请求体与 `POST /api/ai/chat` 相同，但服务端强制 `scene=fulfillment`，会话按 `FULFILLMENT` 场景隔离；商城会话、商家会话和履约会话互不可见，跨场景读取返回 `404`。
 - 履约助手只检索 `assistant_scopes` 包含 `FULFILLMENT` 的知识库文档，不检索或返回商品卡片；SSE 事件为 `meta`、`citations`、`delta`、`suggestions`、`usage`、`done`、`error`。
 - 店员可看到知识库引用 `citations`；`usage` 和 `model` 仅管理员可见，管理员读取自己的履约会话时正常返回。对话按登录用户 ID 隔离，访问他人会话返回 `403`。
@@ -1723,7 +1727,7 @@ SSE 事件：
 - `overview.pendingFulfillment` 统计 `PAID` 订单；`lowStockProducts` 统计在售且库存低于指标配置中低库存阈值的商品（默认 `<10`）；`overstockProducts` 统计在售且库存达到过量库存阈值的商品（默认 `≥50`）；`averageRating` 基于可见评价。
 - `order-status` 返回全部 7 种订单状态，即使数量为 0。
 - `top-products` 按销量降序，最多 10 条。
-- `staff-completions` 按 `SIGNED` 履约记录的操作人统计完成订单数，仅包含未删除的 `STAFF` 账号；返回 `{ staffId, staffName, completedOrders }`，按完成量降序、姓名升序。
+- `staff-completions` 按最早 `ACCEPTED` 履约记录的接单店员归属统计 `SIGNED` 订单，仅包含未删除的 `STAFF` 账号；`selfSignedOrders` 为接单店员本人签收，`adminSignedOrders` 为管理员代签，`completedOrders` 为两者合计去重订单数。返回 `{ staffId, staffName, completedOrders, selfSignedOrders, adminSignedOrders }`，按完成量降序、姓名升序。
 
 ### 13.7 指标配置
 
@@ -1731,6 +1735,7 @@ SSE 事件：
 | --- | --- | --- | --- | --- |
 | GET | `/api/admin/metrics` | 管理员 | 无 | `ApiResponse<MetricConfigVO>` |
 | PUT | `/api/admin/metrics` | 管理员 | `MetricConfigRequest` | `ApiResponse<MetricConfigVO>` |
+| GET | `/api/admin/metrics/distribution` | 管理员 | 无 | `ApiResponse<MetricDistributionVO>` |
 
 `MetricConfigVO`
 
@@ -1743,6 +1748,14 @@ SSE 事件：
 | `updatedAt` | string | 最近更新时间 |
 
 `MetricConfigRequest` 字段与 `MetricConfigVO` 前四项一致，均为必填。
+
+`MetricDistributionVO`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `totalProducts` | number | 参与统计的商品总数（`deleted=0`，含下架商品） |
+| `priceLow` / `priceMid` / `priceHigh` | number | 平价、中端、高端价格带商品数 |
+| `stockLow` / `stockSufficient` / `stockOverstock` | number | 低库存、库存充足、库存过量商品数 |
 
 说明：
 
@@ -1810,12 +1823,16 @@ SSE 事件：
 | POST | `/api/admin/ai/knowledge` | 管理员 | `KnowledgeDocumentRequest` | `ApiResponse<AiKnowledgeDocument>` |
 | PUT | `/api/admin/ai/knowledge/{id}` | 管理员 | `KnowledgeDocumentRequest` | `ApiResponse<AiKnowledgeDocument>` |
 | DELETE | `/api/admin/ai/knowledge/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
-| GET | `/api/admin/ai/prompt-tags` | 管理员 | 无 | `ApiResponse<AiPromptTagVO[]>` |
+| GET | `/api/admin/ai/prompt-tags` | 管理员 | `assistantScope` 默认 `MALL` | `ApiResponse<AiPromptTagVO[]>` |
 | POST | `/api/admin/ai/prompt-tags` | 管理员 | `AiPromptTagRequest` | `ApiResponse<AiPromptTagVO>` |
 | PUT | `/api/admin/ai/prompt-tags/{id}` | 管理员 | `AiPromptTagRequest` | `ApiResponse<AiPromptTagVO>` |
 | DELETE | `/api/admin/ai/prompt-tags/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
 | POST | `/api/admin/ai/prompt-tags/bulk` | 管理员 | `AiPromptTagBulkRequest` | `ApiResponse<AiPromptTagVO[]>` |
 | POST | `/api/admin/ai/prompt-tags/generate` | 管理员 | `AiPromptTagGenerateRequest` | `ApiResponse<AiPromptTagGenerateVO>` |
+
+`AiPromptTagRequest`：`{ assistantScope?, category, word }`；`assistantScope` 默认 `MALL`，可选 `MALL`/`FULFILLMENT`/`MERCHANT`。`MALL` 支持 `SCENE`/`AUDIENCE`/`NEED`，`FULFILLMENT`/`MERCHANT` 仅支持 `PROMPT`；`word` 最长 40 字符，同一范围同一分类下重复返回 `409`。`AiPromptTagBulkRequest` 额外包含 `assistantScope`，`AiPromptTagVO` 返回 `assistantScope`。
+
+`AiPromptTagBundleVO`：`{ scenes, audiences, needs, prompts }`。`GET /api/ai/prompt-tags` 返回 `MALL` 范围，其中 `prompts` 为空；`GET /api/staff/ai/prompt-tags` 返回 `FULFILLMENT` 范围的 `prompts`；商家助手通过 `GET /api/admin/ai/prompt-tags?assistantScope=MERCHANT` 读取并使用 `PROMPT` 词库。
 
 `AiCareGuideRequest`：`{ productId?, name?, category?, description?, flowerMeaning?, currentCareGuide? }`；`productId` 与 `name` 至少提供一个。`AiCareGuideVO` 返回 `{ careGuide, degraded, fallbackReason }`，只生成草稿，不会自动保存到商品；AI 不可用时返回模板指南并标记 `degraded=true`。
 
@@ -1972,7 +1989,7 @@ SSE 事件：
 ### 14.4 收货、评价与售后
 
 1. 店员 `POST /api/staff/orders/{id}/accept` 接单。
-2. 店员依次推送 `PREPARING`、`DELIVERING`、`SIGNED`；`SIGNED` 后订单完成。快递订单推进到 `DELIVERING` 时需同时提交 `trackingNo`。
+2. 接单店员依次推送 `PREPARING`、`DELIVERING`、`SIGNED`；`SIGNED` 后订单完成，管理员可代其他店员推进。快递订单推进到 `DELIVERING` 时需同时提交 `trackingNo`。
 3. 用户 `GET /api/orders/{id}/fulfillments` 查看履约轨迹。
 4. 订单 `COMPLETED` 后，用户 `POST /api/reviews` 提交评价。
 5. 订单 `COMPLETED` 后，用户可 `POST /api/orders/{id}/after-sale` 申请售后；此时订单变为 `AFTER_SALE`。
@@ -2684,6 +2701,8 @@ export interface StaffCompletionVO {
   staffId: number;
   staffName: string;
   completedOrders: number;
+  selfSignedOrders: number;
+  adminSignedOrders: number;
 }
 ```
 

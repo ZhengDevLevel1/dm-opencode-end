@@ -8,6 +8,7 @@ import { PageLoading } from "@/components/ui/page-loading";
 import { resolveWorkbenchMemoryPath } from "./nav";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { PageTabs } from "./page-tabs";
 import { PageTransition } from "./page-transition";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { Toaster } from "@/components/ui/toast";
@@ -49,6 +50,7 @@ export function AppShell() {
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background md:rounded-tl-2xl md:shadow-[0_0_18px_-6px_rgb(0_0_0/0.14)]">
         <div className="app-background pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
         <Topbar />
+        <PageTabs />
         <main
           id="main-content"
           className="app-canvas relative z-[1] min-h-0 flex-1 overflow-y-auto bg-transparent"

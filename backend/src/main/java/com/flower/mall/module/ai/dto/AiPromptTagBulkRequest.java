@@ -10,6 +10,8 @@ import java.util.List;
 @Data
 public class AiPromptTagBulkRequest {
 
+    private String assistantScope;
+
     @NotBlank(message = "标签分类不能为空")
     private String category;
 

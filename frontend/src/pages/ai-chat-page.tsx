@@ -29,6 +29,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
+import { useChatRuntime } from "@/stores/chat-runtime";
 import type {
   AiChatCitation,
   AiChatProduct,
@@ -295,6 +296,7 @@ type ChatService = Pick<
 >;
 
 interface AiChatVariant {
+  id: string;
   service: ChatService;
   conversationsKey: readonly unknown[];
   conversationKey: (id: number) => readonly unknown[];
@@ -313,6 +315,7 @@ interface AiChatVariant {
 }
 
 const SHOP_CHAT_VARIANT: AiChatVariant = {
+  id: "shop",
   service: aiService,
   conversationsKey: queryKeys.aiConversations,
   conversationKey: queryKeys.aiConversation,
@@ -331,11 +334,16 @@ const SHOP_CHAT_VARIANT: AiChatVariant = {
 };
 
 const STAFF_CHAT_VARIANT: AiChatVariant = {
+  id: "staff",
   service: staffAiService,
   conversationsKey: queryKeys.staffAiConversations,
   conversationKey: queryKeys.staffAiConversation,
   promptTagsKey: queryKeys.staffAiPromptTags,
-  buildPrompts: () => shuffle(FULFILLMENT_PROMPTS).slice(0, 4),
+  promptTags: staffAiService.promptTags,
+  buildPrompts: (bundle) => {
+    const configured = (bundle?.prompts ?? []).filter(Boolean);
+    return shuffle(configured.length > 0 ? configured : FULFILLMENT_PROMPTS).slice(0, 4);
+  },
   emptyStateIntros: FULFILLMENT_INTROS,
   title: "AI 履约助手",
   subtitle: "花材养护、制作配送、异常处理，一站式履约解答",
@@ -439,13 +447,15 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   const isAdmin = user?.role === "ADMIN";
   const userKey = user?.id ?? "guest";
   const queryClient = useQueryClient();
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const [messageStores, setMessageStores] = useState<
-    Record<string, ChatMessage[]>
-  >({});
-  const [streamingKeys, setStreamingKeys] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const {
+    runtime,
+    activeId,
+    messageStores,
+    streamingKeys,
+    setActiveId,
+    setMessageStores,
+    setStreamingKeys,
+  } = useChatRuntime<ChatMessage>(`${variant.id}:${userKey}`);
   const [input, setInput] = useState("");
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -463,9 +473,6 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   const activeKey = activeId == null ? NEW_CHAT_KEY : chatStoreKey(activeId);
   const messages = messageStores[activeKey] ?? EMPTY_CHAT_MESSAGES;
   const sending = streamingKeys.has(activeKey);
-  const activeIdRef = useRef<number | null>(null);
-  const streamsRef = useRef(new Map<string, AbortController>());
-  const localKeysRef = useRef(new Set<string>());
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -571,29 +578,21 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   useLayoutEffect(() => {
     if (activeId == null) return;
     const key = chatStoreKey(activeId);
-    if (streamingKeys.has(key) || localKeysRef.current.has(key)) return;
+    if (streamingKeys.has(key) || runtime.localKeys.has(key)) return;
     const detail = detailQuery.data;
     if (!detail || detail.conversation.id !== activeId) return;
     setMessageStores((previous) => ({
       ...previous,
       [key]: detail.messages.map(toChatMessage),
     }));
-  }, [activeId, detailQuery.data, streamingKeys]);
+  }, [activeId, detailQuery.data, runtime.localKeys, setMessageStores, streamingKeys]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  useEffect(() => {
-    const streams = streamsRef.current;
-    return () => {
-      streams.forEach((controller) => controller.abort());
-      streams.clear();
-    };
-  }, []);
-
   const setActiveConversation = (id: number | null) => {
-    activeIdRef.current = id;
+    runtime.activeIdRef.current = id;
     setActiveId(id);
   };
 
@@ -629,9 +628,9 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   };
 
   const cancelStream = (key: string) => {
-    const controller = streamsRef.current.get(key);
+    const controller = runtime.streams.get(key);
     if (!controller) return;
-    streamsRef.current.delete(key);
+    runtime.streams.delete(key);
     controller.abort();
     markStreaming(key, false);
   };
@@ -671,11 +670,11 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         assistantMessage,
       ],
     }));
-    localKeysRef.current.add(initialKey);
+    runtime.localKeys.add(initialKey);
     setInput("");
 
     const controller = new AbortController();
-    streamsRef.current.set(initialKey, controller);
+    runtime.streams.set(initialKey, controller);
     markStreaming(initialKey, true);
     let conversationId = activeId;
     try {
@@ -694,12 +693,12 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
           next[createdKey] = current;
           return next;
         });
-        localKeysRef.current.delete(initialKey);
-        localKeysRef.current.add(createdKey);
-        const activeController = streamsRef.current.get(initialKey);
+        runtime.localKeys.delete(initialKey);
+        runtime.localKeys.add(createdKey);
+        const activeController = runtime.streams.get(initialKey);
         if (activeController) {
-          streamsRef.current.delete(initialKey);
-          streamsRef.current.set(createdKey, activeController);
+          runtime.streams.delete(initialKey);
+          runtime.streams.set(createdKey, activeController);
         }
         setStreamingKeys((previous) => {
           if (!previous.has(initialKey)) return previous;
@@ -709,7 +708,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
           return next;
         });
         streamKey = createdKey;
-        if (activeIdRef.current === null) {
+        if (runtime.activeIdRef.current === null) {
           setActiveConversation(created.id);
         }
         void queryClient.invalidateQueries({ queryKey: variant.conversationsKey });
@@ -795,10 +794,10 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         }));
       }
     } finally {
-      if (streamsRef.current.get(streamKey) === controller) {
-        streamsRef.current.delete(streamKey);
+      if (runtime.streams.get(streamKey) === controller) {
+        runtime.streams.delete(streamKey);
       }
-      if (!streamsRef.current.has(streamKey)) {
+      if (!runtime.streams.has(streamKey)) {
         markStreaming(streamKey, false);
       }
     }
@@ -824,7 +823,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
       delete next[NEW_CHAT_KEY];
       return next;
     });
-    localKeysRef.current.delete(NEW_CHAT_KEY);
+    runtime.localKeys.delete(NEW_CHAT_KEY);
   };
 
   const applyPrompt = (prompt: string) => {
@@ -857,7 +856,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
     }
     if (id === activeId) {
       if (
-        !localKeysRef.current.has(chatStoreKey(id)) &&
+        !runtime.localKeys.has(chatStoreKey(id)) &&
         detailQuery.data?.conversation.id !== id &&
         !detailQuery.isFetching
       ) {
@@ -903,7 +902,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         keys.forEach((key) => delete next[key]);
         return next;
       });
-      keys.forEach((key) => localKeysRef.current.delete(key));
+      keys.forEach((key) => runtime.localKeys.delete(key));
       if (activeId != null && ids.includes(activeId)) {
         setActiveConversation(null);
       }

@@ -408,6 +408,35 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.code").value(6001));
     }
 
+    @Test
+    void onlyAcceptedStaffOrAdminCanAdvanceFulfillment() throws Exception {
+        String customerToken = login("customer", "customer123");
+        String staffToken = login("staff", "staff123");
+        String secondStaffToken = login("staff2", "staff123");
+        String adminToken = login("admin", "admin123");
+
+        long cartItemId = addToCart(customerToken, 5L, 1);
+        long orderId = createOrder(customerToken, cartItemId);
+        payOrder(customerToken, orderId);
+
+        mockMvc.perform(post("/api/staff/orders/" + orderId + "/accept")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/staff/orders/" + orderId + "/fulfillment")
+                        .header("Authorization", bearer(secondStaffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"node":"PREPARING","remark":"其他店员尝试推进"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(4003));
+
+        advanceFulfillment(adminToken, orderId, "PREPARING");
+        advanceFulfillment(staffToken, orderId, "DELIVERING");
+        advanceFulfillment(staffToken, orderId, "SIGNED");
+    }
+
     private String login(String username, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

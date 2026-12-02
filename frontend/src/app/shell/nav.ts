@@ -212,7 +212,7 @@ export const navGroups: NavGroup[] = [
         description: "订单结构与员工完成量",
         to: "/admin/orders",
         icon: BarChart3,
-        match: (path) => path === "/admin/orders",
+        match: (path) => path.startsWith("/admin/orders"),
       },
     ],
   },
@@ -351,6 +351,9 @@ export function resolveWorkbenchMemoryPath(
   if (/^\/staff\/orders\/\d+$/.test(pathname)) {
     return { workbench: "staff", path: "/staff/orders" };
   }
+  if (/^\/admin\/orders\/\d+$/.test(pathname)) {
+    return { workbench: "admin", path: "/admin/orders" };
+  }
   return null;
 }
 
@@ -433,6 +436,37 @@ const staticMeta: Record<string, RouteMeta> = {
   "/admin/logs": { title: "操作日志", description: "关键操作与异常追溯", icon: ScrollText },
 };
 
+export function normalizePageTabPath(pathname: string): string {
+  if (!pathname || !pathname.startsWith("/")) return "/";
+  const normalized = pathname.replace(/\/+$/, "");
+  return normalized || "/";
+}
+
+export function isPageTabPath(pathname: string): boolean {
+  const path = normalizePageTabPath(pathname);
+  if (path === "/forbidden" || path === "/login" || path === "/register") return false;
+  if (staticMeta[path]) return true;
+  return (
+    /^\/products\/\d+$/.test(path) ||
+    /^\/orders\/\d+$/.test(path) ||
+    /^\/staff\/orders\/\d+$/.test(path) ||
+    /^\/admin\/orders\/\d+$/.test(path)
+  );
+}
+
+export function getPageTabTitle(pathname: string): string {
+  const path = normalizePageTabPath(pathname);
+  const product = /^\/products\/(\d+)$/.exec(path);
+  if (product) return `花礼 #${product[1]}`;
+  const order = /^\/orders\/(\d+)$/.exec(path);
+  if (order) return `订单 #${order[1]}`;
+  const staffOrder = /^\/staff\/orders\/(\d+)$/.exec(path);
+  if (staffOrder) return `履约单 #${staffOrder[1]}`;
+  const adminOrder = /^\/admin\/orders\/(\d+)$/.exec(path);
+  if (adminOrder) return `订单 #${adminOrder[1]}`;
+  return getRouteMeta(path).title;
+}
+
 export function getRouteMeta(pathname: string): RouteMeta {
   if (staticMeta[pathname]) return staticMeta[pathname];
   if (/^\/products\/\d+$/.test(pathname)) {
@@ -443,6 +477,9 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (/^\/staff\/orders\/\d+$/.test(pathname)) {
     return { title: "履约订单详情", description: "推进节点、取消与售后处理", icon: ClipboardList };
+  }
+  if (/^\/admin\/orders\/\d+$/.test(pathname)) {
+    return { title: "订单详情", description: "订单信息、履约轨迹与售后处理", icon: ClipboardList };
   }
   if (pathname.startsWith("/products")) {
     return staticMeta["/products"];

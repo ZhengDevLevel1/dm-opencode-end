@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -338,7 +339,9 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].staffId").value(2))
-                .andExpect(jsonPath("$.data[0].completedOrders").value(2));
+                .andExpect(jsonPath("$.data[0].completedOrders").value(2))
+                .andExpect(jsonPath("$.data[0].selfSignedOrders").value(1))
+                .andExpect(jsonPath("$.data[0].adminSignedOrders").value(1));
 
         mockMvc.perform(get("/api/admin/stats/top-products")
                         .header("Authorization", "Bearer " + token))
@@ -346,6 +349,74 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(jsonPath("$.data").isArray())
                 .andExpect(jsonPath("$.data[0].productId").isNumber())
                 .andExpect(jsonPath("$.data[0].amount").isNumber());
+    }
+
+    @Test
+    void statsDateRangeFiltersOrdersAndCompletions() throws Exception {
+        String token = login("admin", "admin123");
+        String fiveDaysAgo = LocalDate.now().minusDays(5).toString();
+        String eightDaysAgo = LocalDate.now().minusDays(8).toString();
+        String tenDaysAgo = LocalDate.now().minusDays(10).toString();
+
+        mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", fiveDaysAgo)
+                        .param("end", fiveDaysAgo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalOrders").value(1))
+                .andExpect(jsonPath("$.data.pendingFulfillment").value(0));
+
+        mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", tenDaysAgo)
+                        .param("end", fiveDaysAgo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalOrders").value(2));
+
+        mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", fiveDaysAgo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalOrders").value(1));
+
+        mockMvc.perform(get("/api/admin/stats/order-status")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", tenDaysAgo)
+                        .param("end", fiveDaysAgo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[3].status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data[3].count").value(2));
+
+        mockMvc.perform(get("/api/admin/stats/sales-trend")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", fiveDaysAgo)
+                        .param("end", fiveDaysAgo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].orderCount").value(1))
+                .andExpect(jsonPath("$.data[0].amount").isNumber());
+
+        mockMvc.perform(get("/api/admin/stats/staff-completions")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", eightDaysAgo)
+                        .param("end", eightDaysAgo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].completedOrders").value(1))
+                .andExpect(jsonPath("$.data[0].selfSignedOrders").value(0))
+                .andExpect(jsonPath("$.data[0].adminSignedOrders").value(1));
+
+        mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", fiveDaysAgo)
+                        .param("end", tenDaysAgo))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", LocalDate.now().minusDays(400).toString())
+                        .param("end", LocalDate.now().toString()))
+                .andExpect(status().isBadRequest());
     }
 
     private String login(String username, String password) throws Exception {

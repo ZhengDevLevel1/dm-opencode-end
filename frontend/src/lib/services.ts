@@ -21,6 +21,7 @@ import type {
   AiPromptTagGenerateRequest,
   AiPromptTagGenerateResult,
   AiPromptTagRequest,
+  AiPromptTagScope,
   AiReindexVO,
   AiStatusVO,
   AiWeightAdviceApplyRequest,
@@ -95,6 +96,7 @@ import type {
   ReviewReplyRequest,
   ReviewStatus,
   MetricConfig,
+  MetricDistribution,
   TagOptionVO,
   TagOverview,
   TagType,
@@ -357,6 +359,7 @@ export const adminService = {
     api.get<RecommendationStatsVO>("/admin/recommendations/stats"),
 
   metricConfig: () => api.get<MetricConfig>("/admin/metrics"),
+  metricDistribution: () => api.get<MetricDistribution>("/admin/metrics/distribution"),
   updateMetricConfig: (body: Omit<MetricConfig, "updatedAt">) =>
     api.put<MetricConfig>("/admin/metrics", body),
 
@@ -373,14 +376,22 @@ export const adminService = {
     items: Array<{ id: number; visible: boolean }>,
   ) => api.put<void>("/admin/tags/home-display", { type, items }),
 
-  overview: () => api.get<OverviewStatsVO>("/admin/stats/overview"),
-  salesTrend: (days: number) =>
-    api.get<SalesTrendVO[]>("/admin/stats/sales-trend", { query: { days } }),
-  categorySales: () => api.get<CategorySalesVO[]>("/admin/stats/category-sales"),
-  orderStatus: () => api.get<OrderStatusVO[]>("/admin/stats/order-status"),
-  topProducts: () => api.get<TopProductVO[]>("/admin/stats/top-products"),
-  staffCompletions: () =>
-    api.get<StaffCompletionVO[]>("/admin/stats/staff-completions"),
+  overview: (start?: string, end?: string) =>
+    api.get<OverviewStatsVO>("/admin/stats/overview", { query: { start, end } }),
+  salesTrend: (days: number, start?: string, end?: string) =>
+    api.get<SalesTrendVO[]>("/admin/stats/sales-trend", {
+      query: { days, start, end },
+    }),
+  categorySales: (start?: string, end?: string) =>
+    api.get<CategorySalesVO[]>("/admin/stats/category-sales", { query: { start, end } }),
+  orderStatus: (start?: string, end?: string) =>
+    api.get<OrderStatusVO[]>("/admin/stats/order-status", { query: { start, end } }),
+  topProducts: (start?: string, end?: string) =>
+    api.get<TopProductVO[]>("/admin/stats/top-products", { query: { start, end } }),
+  staffCompletions: (start?: string, end?: string) =>
+    api.get<StaffCompletionVO[]>("/admin/stats/staff-completions", {
+      query: { start, end },
+    }),
 };
 
 
@@ -542,7 +553,8 @@ export const aiService = {
   adminCalls: (query: AiCallLogQuery) =>
     api.get<PageResult<AiCallLogVO>>("/admin/ai/calls", { query }),
   adminReindex: () => api.post<AiReindexVO>("/admin/ai/reindex", undefined, { timeout: 60_000 }),
-  adminPromptTags: () => api.get<AiPromptTag[]>("/admin/ai/prompt-tags"),
+  adminPromptTags: (assistantScope: AiPromptTagScope = "MALL") =>
+    api.get<AiPromptTag[]>("/admin/ai/prompt-tags", { query: { assistantScope } }),
   createPromptTag: (body: AiPromptTagRequest) =>
     api.post<AiPromptTag>("/admin/ai/prompt-tags", body),
   updatePromptTag: (id: number, body: AiPromptTagRequest) =>
@@ -591,11 +603,16 @@ export const staffAiService = {
   batchPinConversations: (ids: number[], pinned = true) =>
     api.post<{ count: number }>("/staff/ai/conversations/batch-pin", { ids, pinned }),
 
+  promptTags: () => api.get<AiPromptTagBundle>("/staff/ai/prompt-tags"),
+
   chat: (body: AiChatRequest, handlers: AiChatHandlers = {}, signal?: AbortSignal) =>
     streamAiChat("/staff/ai/chat", body, handlers, signal),
 };
 
 export const merchantAiService = {
+  promptTags: () =>
+    api.get<AiPromptTag[]>("/admin/ai/prompt-tags", { query: { assistantScope: "MERCHANT" } }),
+
   conversations: () =>
     api.get<AiConversation[]>("/admin/ai/merchant/conversations"),
 

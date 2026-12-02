@@ -8,4 +8,6 @@ public class StaffCompletionRow {
     private Long staffId;
     private String staffName;
     private long completedOrders;
+    private long selfSignedOrders;
+    private long adminSignedOrders;
 }

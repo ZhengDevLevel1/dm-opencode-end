@@ -43,12 +43,20 @@ public class SuggestionService {
     public CompletableFuture<SuggestionResult> suggest(String question,
                                                        List<String> historyLines,
                                                        List<String> productNames) {
-        return suggest(question, historyLines, productNames, "MALL");
+        return suggest(question, historyLines, productNames, null, "MALL");
     }
 
     public CompletableFuture<SuggestionResult> suggest(String question,
                                                        List<String> historyLines,
                                                        List<String> productNames,
+                                                       String assistantScope) {
+        return suggest(question, historyLines, productNames, null, assistantScope);
+    }
+
+    public CompletableFuture<SuggestionResult> suggest(String question,
+                                                       List<String> historyLines,
+                                                       List<String> productNames,
+                                                       String answer,
                                                        String assistantScope) {
         if (!deepSeekClient.available()) {
             return CompletableFuture.completedFuture(
@@ -59,18 +67,20 @@ public class SuggestionService {
                     fallback(question, productNames, assistantScope, "AI 服务正在关闭"));
         }
         return CompletableFuture.supplyAsync(
-                () -> generate(question, historyLines, productNames, assistantScope), executor);
+                () -> generate(question, historyLines, productNames, answer, assistantScope),
+                executor);
     }
 
     private SuggestionResult generate(String question,
                                       List<String> historyLines,
                                       List<String> productNames,
+                                      String answer,
                                       String assistantScope) {
         boolean fulfillment = "FULFILLMENT".equals(assistantScope);
         try {
             String prompt = fulfillment
-                    ? fulfillmentPrompt(question, historyLines)
-                    : floristPrompt(question, historyLines, productNames);
+                    ? fulfillmentPrompt(question, historyLines, answer)
+                    : floristPrompt(question, historyLines, productNames, answer);
             DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
                     Map.of("role", "system", "content", "你只输出合法 JSON，不要输出 markdown。"),
                     Map.of("role", "user", "content", prompt)), 0.7, 320);
@@ -94,11 +104,14 @@ public class SuggestionService {
         }
     }
 
-    private String floristPrompt(String question, List<String> historyLines, List<String> productNames) {
+    private String floristPrompt(String question, List<String> historyLines,
+                                 List<String> productNames, String answer) {
         return "请为下面这轮花店 AI 挑花咨询生成 3-4 个用户接下来最可能追问的中文问题。\n"
-                + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话和可推荐商品；"
+                + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话、可推荐商品，以及助手刚才的回答；"
+                + "优先围绕回答里提到的具体花材、花束名、价格、人群、养护步骤或配送细节继续追问；"
+                + "不要提出与回答无关的泛泛问题，不要重复用户已经问过的内容；"
                 + "覆盖不同方向，例如预算、适合人群、花语寓意、养护、配送、卡片、售后；"
-                + "不要回答，不要编号，不要使用引号，不要重复用户已经问过的内容。\n"
+                + "不要回答，不要编号，不要使用引号。\n"
                 + "只输出 JSON：{\"questions\":[\"问题1\",\"问题2\",\"问题3\"]}。\n"
                 + "用户当前问题：" + trim(question, 300) + "\n"
                 + historyBlock(historyLines)
@@ -108,17 +121,28 @@ public class SuggestionService {
                 .filter(this::hasText)
                 .map(name -> trim(name, 40))
                 .limit(4)
-                .toList()) + "\n");
+                .toList()) + "\n")
+                + answerBlock(answer);
     }
 
-    private String fulfillmentPrompt(String question, List<String> historyLines) {
+    private String fulfillmentPrompt(String question, List<String> historyLines, String answer) {
         return "请为下面这轮花店履约 AI 咨询生成 3-4 个店员接下来最可能追问的中文问题。\n"
-                + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话和履约场景；"
+                + "要求：每个问题 8-24 个字；必须结合当前问题、最近对话、履约场景，以及助手刚才的回答；"
+                + "优先围绕回答里提到的具体花材、订单节点、养护步骤、打包方式或异常处理继续追问；"
+                + "不要提出与回答无关的泛泛问题，不要重复店员已经问过的内容；"
                 + "覆盖不同方向，例如花材验收、养护处理、制作打包、配送签收、异常处理、售后补发；"
-                + "不要回答，不要编号，不要使用引号，不要重复用户已经问过的内容。\n"
+                + "不要回答，不要编号，不要使用引号。\n"
                 + "只输出 JSON：{\"questions\":[\"问题1\",\"问题2\",\"问题3\"]}。\n"
                 + "店员当前问题：" + trim(question, 300) + "\n"
-                + historyBlock(historyLines);
+                + historyBlock(historyLines)
+                + answerBlock(answer);
+    }
+
+    private String answerBlock(String answer) {
+        if (!hasText(answer)) {
+            return "";
+        }
+        return "助手刚才的回答：" + trim(answer, 600) + "\n";
     }
 
     private String historyBlock(List<String> historyLines) {

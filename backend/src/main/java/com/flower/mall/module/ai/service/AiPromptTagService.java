@@ -16,6 +16,7 @@ import com.flower.mall.module.ai.entity.AiCallLog;
 import com.flower.mall.module.ai.entity.AiPromptTag;
 import com.flower.mall.module.ai.mapper.AiPromptTagMapper;
 import com.flower.mall.module.ai.support.AiPromptTagCategory;
+import com.flower.mall.module.ai.support.AiPromptTagScope;
 import com.flower.mall.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,7 +47,11 @@ public class AiPromptTagService {
                     "送朋友", "送同事", "送自己", "送爱人"),
             AiPromptTagCategory.NEED, List.of(
                     "预算友好", "高级感", "香味淡雅", "好打理",
-                    "拍照出片", "寓意美好", "当天送达", "不易过敏")
+                    "拍照出片", "寓意美好", "当天送达", "不易过敏"),
+            AiPromptTagCategory.PROMPT, List.of(
+                    "今天有哪些订单需要优先处理？", "哪些商品库存不足？",
+                    "帮我总结本周销售情况", "推荐适合上新的花束",
+                    "这单花材不够怎么办？", "如何向客户解释配送延迟？")
     );
 
     private final AiPromptTagMapper promptTagMapper;
@@ -55,16 +60,26 @@ public class AiPromptTagService {
     private final AppProperties properties;
 
     public AiPromptTagBundleVO bundle() {
-        List<AiPromptTagVO> tags = listAll();
+        return bundle(AiPromptTagScope.MALL);
+    }
+
+    public AiPromptTagBundleVO bundle(AiPromptTagScope scope) {
+        List<AiPromptTagVO> tags = listAll(scope);
         return AiPromptTagBundleVO.builder()
                 .scenes(wordsOf(tags, AiPromptTagCategory.SCENE))
                 .audiences(wordsOf(tags, AiPromptTagCategory.AUDIENCE))
                 .needs(wordsOf(tags, AiPromptTagCategory.NEED))
+                .prompts(wordsOf(tags, AiPromptTagCategory.PROMPT))
                 .build();
     }
 
     public List<AiPromptTagVO> listAll() {
+        return listAll(AiPromptTagScope.MALL);
+    }
+
+    public List<AiPromptTagVO> listAll(AiPromptTagScope scope) {
         return promptTagMapper.selectList(new LambdaQueryWrapper<AiPromptTag>()
+                        .eq(AiPromptTag::getAssistantScope, scope.name())
                         .orderByAsc(AiPromptTag::getCategory)
                         .orderByAsc(AiPromptTag::getSortOrder)
                         .orderByAsc(AiPromptTag::getId))
@@ -75,15 +90,17 @@ public class AiPromptTagService {
 
     @Transactional
     public AiPromptTagVO create(AiPromptTagRequest request) {
-        AiPromptTagCategory category = AiPromptTagCategory.fromValue(request.getCategory());
+        AiPromptTagScope scope = AiPromptTagScope.fromValue(request.getAssistantScope());
+        AiPromptTagCategory category = categoryOf(scope, request.getCategory());
         String word = normalizeWord(request.getWord());
-        ensureUnique(category, word, null);
+        ensureUnique(scope, category, word, null);
         LocalDateTime now = LocalDateTime.now();
         AiPromptTag entity = new AiPromptTag();
+        entity.setAssistantScope(scope.name());
         entity.setCategory(category.name());
         entity.setWord(word);
         entity.setSortOrder(request.getSortOrder() == null
-                ? nextSortOrder(category) : request.getSortOrder());
+                ? nextSortOrder(scope, category) : request.getSortOrder());
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         promptTagMapper.insert(entity);
@@ -93,9 +110,11 @@ public class AiPromptTagService {
     @Transactional
     public AiPromptTagVO update(Long id, AiPromptTagRequest request) {
         AiPromptTag entity = requireTag(id);
-        AiPromptTagCategory category = AiPromptTagCategory.fromValue(request.getCategory());
+        AiPromptTagScope scope = AiPromptTagScope.fromValue(request.getAssistantScope());
+        AiPromptTagCategory category = categoryOf(scope, request.getCategory());
         String word = normalizeWord(request.getWord());
-        ensureUnique(category, word, id);
+        ensureUnique(scope, category, word, id);
+        entity.setAssistantScope(scope.name());
         entity.setCategory(category.name());
         entity.setWord(word);
         if (request.getSortOrder() != null) {
@@ -114,7 +133,8 @@ public class AiPromptTagService {
 
     @Transactional
     public List<AiPromptTagVO> bulk(AiPromptTagBulkRequest request) {
-        AiPromptTagCategory category = AiPromptTagCategory.fromValue(request.getCategory());
+        AiPromptTagScope scope = AiPromptTagScope.fromValue(request.getAssistantScope());
+        AiPromptTagCategory category = categoryOf(scope, request.getCategory());
         List<String> words = cleanWords(request.getWords());
         if (words.isEmpty()) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "请至少提交一个标签词");
@@ -126,9 +146,11 @@ public class AiPromptTagService {
         }
         if ("REPLACE".equals(mode)) {
             promptTagMapper.delete(new LambdaQueryWrapper<AiPromptTag>()
+                    .eq(AiPromptTag::getAssistantScope, scope.name())
                     .eq(AiPromptTag::getCategory, category.name()));
         }
         List<AiPromptTag> existing = promptTagMapper.selectList(new LambdaQueryWrapper<AiPromptTag>()
+                .eq(AiPromptTag::getAssistantScope, scope.name())
                 .eq(AiPromptTag::getCategory, category.name()));
         Map<String, AiPromptTag> byWord = new LinkedHashMap<>();
         existing.forEach(tag -> byWord.put(tag.getWord().toLowerCase(Locale.ROOT), tag));
@@ -143,6 +165,7 @@ public class AiPromptTagService {
                 continue;
             }
             AiPromptTag entity = new AiPromptTag();
+            entity.setAssistantScope(scope.name());
             entity.setCategory(category.name());
             entity.setWord(word);
             entity.setSortOrder(++order);
@@ -150,7 +173,7 @@ public class AiPromptTagService {
             entity.setUpdatedAt(now);
             promptTagMapper.insert(entity);
         }
-        return listByCategory(category);
+        return listByCategory(scope, category);
     }
 
     public AiPromptTagGenerateVO generate(AiPromptTagGenerateRequest request) {
@@ -246,13 +269,13 @@ public class AiPromptTagService {
     private List<String> mergeFallback(
             AiPromptTagCategory category, String theme, List<String> words) {
         Map<String, String> merged = new LinkedHashMap<>();
-        if (StringUtils.hasText(theme) && theme.length() <= 20) {
+        if (StringUtils.hasText(theme) && theme.length() <= 40) {
             merged.put(theme.toLowerCase(Locale.ROOT), theme);
         }
         for (String word : words) {
             merged.putIfAbsent(word.toLowerCase(Locale.ROOT), word);
         }
-        for (String word : FALLBACK_WORDS.get(category)) {
+        for (String word : FALLBACK_WORDS.getOrDefault(category, List.of())) {
             merged.putIfAbsent(word.toLowerCase(Locale.ROOT), word);
             if (merged.size() >= 12) {
                 break;
@@ -261,8 +284,9 @@ public class AiPromptTagService {
         return new ArrayList<>(merged.values());
     }
 
-    private List<AiPromptTagVO> listByCategory(AiPromptTagCategory category) {
+    private List<AiPromptTagVO> listByCategory(AiPromptTagScope scope, AiPromptTagCategory category) {
         return promptTagMapper.selectList(new LambdaQueryWrapper<AiPromptTag>()
+                        .eq(AiPromptTag::getAssistantScope, scope.name())
                         .eq(AiPromptTag::getCategory, category.name())
                         .orderByAsc(AiPromptTag::getSortOrder)
                         .orderByAsc(AiPromptTag::getId))
@@ -279,8 +303,21 @@ public class AiPromptTagService {
         return entity;
     }
 
-    private void ensureUnique(AiPromptTagCategory category, String word, Long excludeId) {
+    private AiPromptTagCategory categoryOf(AiPromptTagScope scope, String value) {
+        AiPromptTagCategory category = AiPromptTagCategory.fromValue(value);
+        if (!scope.allows(category)) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST,
+                    scope == AiPromptTagScope.MALL
+                            ? "商城 AI 花艺师仅支持场景、人群与诉求分类"
+                            : "该助手仅支持「快捷提问」分类");
+        }
+        return category;
+    }
+
+    private void ensureUnique(AiPromptTagScope scope, AiPromptTagCategory category,
+                              String word, Long excludeId) {
         LambdaQueryWrapper<AiPromptTag> query = new LambdaQueryWrapper<AiPromptTag>()
+                .eq(AiPromptTag::getAssistantScope, scope.name())
                 .eq(AiPromptTag::getCategory, category.name())
                 .eq(AiPromptTag::getWord, word);
         if (excludeId != null) {
@@ -291,8 +328,9 @@ public class AiPromptTagService {
         }
     }
 
-    private int nextSortOrder(AiPromptTagCategory category) {
+    private int nextSortOrder(AiPromptTagScope scope, AiPromptTagCategory category) {
         AiPromptTag last = promptTagMapper.selectOne(new LambdaQueryWrapper<AiPromptTag>()
+                .eq(AiPromptTag::getAssistantScope, scope.name())
                 .eq(AiPromptTag::getCategory, category.name())
                 .orderByDesc(AiPromptTag::getSortOrder)
                 .last("limit 1"));
@@ -305,8 +343,8 @@ public class AiPromptTagService {
         }
         String word = value.trim().replace('\n', ' ').replace('\r', ' ').trim();
         word = word.replaceAll("^[\"'“”‘’]+|[\"'“”‘’]+$", "");
-        if (word.isBlank() || word.length() > 20) {
-            throw BusinessException.of(ErrorCode.BAD_REQUEST, "标签词需为1-20个字符");
+        if (word.isBlank() || word.length() > 40) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "标签词需为1-40个字符");
         }
         return word;
     }
@@ -322,7 +360,7 @@ public class AiPromptTagService {
             }
             String word = raw.trim().replace('\n', ' ').replace('\r', ' ').trim();
             word = word.replaceAll("^[\"'“”‘’]+|[\"'“”‘’]+$", "");
-            if (word.isBlank() || word.length() > 20) {
+            if (word.isBlank() || word.length() > 40) {
                 continue;
             }
             unique.putIfAbsent(word.toLowerCase(Locale.ROOT), word);
@@ -353,6 +391,7 @@ public class AiPromptTagService {
     private AiPromptTagVO toVO(AiPromptTag entity) {
         return AiPromptTagVO.builder()
                 .id(entity.getId())
+                .assistantScope(entity.getAssistantScope())
                 .category(entity.getCategory())
                 .word(entity.getWord())
                 .sortOrder(entity.getSortOrder())

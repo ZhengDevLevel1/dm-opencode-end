@@ -4,6 +4,7 @@ import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.module.metric.dto.MetricConfigRequest;
 import com.flower.mall.module.metric.dto.MetricConfigVO;
+import com.flower.mall.module.metric.dto.MetricDistributionVO;
 import com.flower.mall.module.metric.entity.MetricConfig;
 import com.flower.mall.module.metric.mapper.MetricConfigMapper;
 import com.flower.mall.support.CacheKeys;
@@ -53,6 +54,12 @@ public class MetricConfigService {
         cacheService.evict(CacheKeys.HOT_PRODUCTS);
         cacheService.evictByPrefix(CacheKeys.PRODUCT_DETAIL_PREFIX);
         return MetricConfigVO.from(config);
+    }
+
+    public MetricDistributionVO distribution() {
+        MetricConfig config = load();
+        return configMapper.distribution(config.getPriceMidThreshold(), config.getPriceHighThreshold(),
+                config.getStockLowThreshold(), config.getStockHighThreshold());
     }
 
     public String priceBand(BigDecimal price) {

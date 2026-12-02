@@ -77,10 +77,7 @@ public class ChatService {
                     .toList();
             boolean maybeFlower = QuestionAdmission.fallbackCategory(request.message())
                     == QuestionAdmission.Category.FLOWER;
-            CompletableFuture<SuggestionService.SuggestionResult> suggestionFuture = maybeFlower
-                    ? suggestionService.suggest(request.message(), dialogLines(request.history()),
-                    productNames, assistantScope)
-                    : null;
+            StringBuilder answerBuffer = new StringBuilder();
             boolean flowerAnswer = maybeFlower;
             int promptTokens = 0;
             int completionTokens = 0;
@@ -97,6 +94,7 @@ public class ChatService {
                             messages, 0.5, 900,
                             delta -> {
                                 delivered[0] = true;
+                                answerBuffer.append(delta);
                                 admissionStream.onDelta(delta);
                             });
                 } catch (AiServiceException ex) {
@@ -128,9 +126,15 @@ public class ChatService {
                 streamFallback(emitter, products, knowledge, fulfillment);
             }
 
-            SuggestionService.SuggestionResult suggestions = resolveSuggestions(
-                    suggestionFuture, request.message(), productNames, assistantScope);
-            if (flowerAnswer && suggestions != null && !suggestions.questions().isEmpty()) {
+            QuestionAdmission.Parsed parsedAnswer = QuestionAdmission.parseLeading(
+                    answerBuffer.toString());
+            String answerText = parsedAnswer == null ? answerBuffer.toString() : parsedAnswer.content();
+            boolean wantsSuggestions = fulfillment || flowerAnswer;
+            SuggestionService.SuggestionResult suggestions = wantsSuggestions
+                    ? resolveSuggestions(request.message(), dialogLines(request.history()),
+                    productNames, answerText, assistantScope)
+                    : null;
+            if (suggestions != null && !suggestions.questions().isEmpty()) {
                 send(emitter, "suggestions", Map.of("items", suggestions.questions()));
             }
             if (suggestions != null) {
@@ -154,13 +158,13 @@ public class ChatService {
     }
 
     private SuggestionService.SuggestionResult resolveSuggestions(
-            CompletableFuture<SuggestionService.SuggestionResult> future,
             String question,
+            List<String> historyLines,
             List<String> productNames,
+            String answer,
             String assistantScope) {
-        if (future == null) {
-            return null;
-        }
+        CompletableFuture<SuggestionService.SuggestionResult> future =
+                suggestionService.suggest(question, historyLines, productNames, answer, assistantScope);
         try {
             return future.get(4, TimeUnit.SECONDS);
         } catch (Exception ex) {

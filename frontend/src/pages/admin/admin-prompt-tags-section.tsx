@@ -10,6 +10,7 @@ import type {
   AiPromptTag,
   AiPromptTagBulkRequest,
   AiPromptTagCategory,
+  AiPromptTagScope,
 } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,11 +21,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const GROUPS: Array<{
+type TagGroup = {
   category: AiPromptTagCategory;
   label: string;
   description: string;
-}> = [
+};
+
+const MALL_GROUPS: TagGroup[] = [
   {
     category: "SCENE",
     label: "场景 / 节日",
@@ -42,15 +45,48 @@ const GROUPS: Array<{
   },
 ];
 
+const PROMPT_GROUPS: TagGroup[] = [
+  {
+    category: "PROMPT",
+    label: "快捷提问",
+    description: "整句提问会直接显示在对应助手的新对话快捷提问条中",
+  },
+];
+
+const SCOPE_TABS: Array<{
+  value: AiPromptTagScope;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "MALL",
+    label: "商城 AI 花艺师",
+    description: "新对话会从三类标签中随机组合 4 条可编辑提示词；用户点击后只填入输入框，不会直接发送。",
+  },
+  {
+    value: "FULFILLMENT",
+    label: "履约 AI 助手",
+    description: "店员履约助手的新对话会优先展示这里的整句快捷提问，点击后填入输入框。",
+  },
+  {
+    value: "MERCHANT",
+    label: "商家 AI 助手",
+    description: "商家 AI 助手的新对话会优先展示这里的整句快捷提问，点击后填入输入框。",
+  },
+];
+
 type Drafts = Record<AiPromptTagCategory, string>;
 
-const EMPTY_DRAFTS: Drafts = { SCENE: "", AUDIENCE: "", NEED: "" };
+const EMPTY_DRAFTS: Drafts = { SCENE: "", AUDIENCE: "", NEED: "", PROMPT: "" };
 
 export function AdminPromptTagsSection() {
   const queryClient = useQueryClient();
+  const [scope, setScope] = useState<AiPromptTagScope>("MALL");
+  const groups = scope === "MALL" ? MALL_GROUPS : PROMPT_GROUPS;
+  const activeScopeTab = SCOPE_TABS.find((tab) => tab.value === scope) ?? SCOPE_TABS[0];
   const tagsQuery = useQuery({
-    queryKey: queryKeys.adminAiPromptTags,
-    queryFn: aiService.adminPromptTags,
+    queryKey: queryKeys.adminAiPromptTags(scope),
+    queryFn: () => aiService.adminPromptTags(scope),
     staleTime: 30_000,
   });
   const [drafts, setDrafts] = useState<Drafts>(EMPTY_DRAFTS);
@@ -70,6 +106,7 @@ export function AdminPromptTagsSection() {
       SCENE: [],
       AUDIENCE: [],
       NEED: [],
+      PROMPT: [],
     };
     tags.forEach((tag) => {
       if (map[tag.category]) {
@@ -80,8 +117,9 @@ export function AdminPromptTagsSection() {
   }, [tags]);
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.adminAiPromptTags });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "ai", "prompt-tags"] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.aiPromptTags });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.staffAiPromptTags });
   };
 
   const createMutation = useMutation({
@@ -97,6 +135,7 @@ export function AdminPromptTagsSection() {
   const updateMutation = useMutation({
     mutationFn: ({ id, word }: { id: number; word: string }) =>
       aiService.updatePromptTag(id, {
+        assistantScope: editing?.assistantScope ?? scope,
         category: editing?.category ?? "SCENE",
         word,
       }),
@@ -155,7 +194,20 @@ export function AdminPromptTagsSection() {
   const submitAdd = (category: AiPromptTagCategory) => {
     const word = drafts[category].trim();
     if (!word) return;
-    createMutation.mutate({ category, word });
+    createMutation.mutate({ assistantScope: scope, category, word });
+  };
+
+  const switchScope = (next: AiPromptTagScope) => {
+    if (next === scope) return;
+    setScope(next);
+    setDrafts(EMPTY_DRAFTS);
+    setEditing(null);
+    setEditWord("");
+    setDeleting(null);
+    setGeneratorOpen(false);
+    setGenerated([]);
+    setSelectedWords(new Set());
+    setPendingReplace(false);
   };
 
   const openEditor = (tag: AiPromptTag) => {
@@ -194,7 +246,7 @@ export function AdminPromptTagsSection() {
       setPendingReplace(true);
       return;
     }
-    bulkMutation.mutate({ category: generateCategory, words, mode });
+    bulkMutation.mutate({ assistantScope: "MALL", category: generateCategory, words, mode });
   };
 
   const changeGenerateCategory = (category: AiPromptTagCategory) => {
@@ -211,18 +263,38 @@ export function AdminPromptTagsSection() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">快捷提问标签</h2>
             <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-muted-foreground">
-              新对话会从三类标签中随机组合 4 条可编辑提示词；用户点击后只填入输入框，不会直接发送。
+              {activeScopeTab.description}
             </p>
           </div>
-          <Button size="sm" onClick={() => openGenerator()}>
-            <Sparkles className="h-3.5 w-3.5" />
-            AI 生成标签
-          </Button>
+          {scope === "MALL" ? (
+            <Button size="sm" onClick={() => openGenerator()}>
+              <Sparkles className="h-3.5 w-3.5" />
+              AI 生成标签
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {SCOPE_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => switchScope(tab.value)}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs transition-colors",
+                scope === tab.value
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border/70 text-muted-foreground hover:border-primary/30 hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {tagsQuery.isLoading ? (
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            {GROUPS.map((group) => (
+          <div className={cn("mt-4 grid gap-3", scope === "MALL" && "lg:grid-cols-3")}>
+            {groups.map((group) => (
               <Skeleton key={group.category} className="h-64 rounded-xl" />
             ))}
           </div>
@@ -235,8 +307,8 @@ export function AdminPromptTagsSection() {
             onRetry={() => void tagsQuery.refetch()}
           />
         ) : (
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            {GROUPS.map((group) => {
+          <div className={cn("mt-4 grid gap-3", scope === "MALL" && "lg:grid-cols-3")}>
+            {groups.map((group) => {
               const groupTags = grouped[group.category];
               const adding =
                 createMutation.isPending &&
@@ -272,7 +344,7 @@ export function AdminPromptTagsSection() {
                           <button
                             type="button"
                             onClick={() => openEditor(tag)}
-                            className="max-w-36 truncate text-left transition-colors hover:text-primary"
+                            className="max-w-72 truncate text-left transition-colors hover:text-primary"
                             title={`编辑 ${tag.word}`}
                           >
                             {tag.word}
@@ -305,8 +377,8 @@ export function AdminPromptTagsSection() {
                           [group.category]: event.target.value,
                         }))
                       }
-                      placeholder="新增标签词"
-                      maxLength={20}
+                      placeholder={scope === "MALL" ? "新增标签词" : "新增快捷提问"}
+                      maxLength={40}
                       className="h-8 text-xs"
                       aria-label={`${group.label}新增标签`}
                     />
@@ -365,7 +437,7 @@ export function AdminPromptTagsSection() {
           <Input
             id="prompt-tag-edit"
             value={editWord}
-            maxLength={20}
+            maxLength={40}
             data-autofocus
             onChange={(event) => setEditWord(event.target.value)}
             onKeyDown={(event) => {
@@ -427,7 +499,7 @@ export function AdminPromptTagsSection() {
           <div className="space-y-1.5">
             <Label>标签分类</Label>
             <div className="flex flex-wrap gap-1.5">
-              {GROUPS.map((group) => (
+              {MALL_GROUPS.map((group) => (
                 <button
                   key={group.category}
                   type="button"

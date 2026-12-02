@@ -10,8 +10,11 @@ import com.flower.mall.module.ai.dto.AiConversationBatchRequest;
 import com.flower.mall.module.ai.dto.AiConversationDetailVO;
 import com.flower.mall.module.ai.dto.AiConversationRenameRequest;
 import com.flower.mall.module.ai.dto.AiConversationVO;
+import com.flower.mall.module.ai.dto.AiPromptTagBundleVO;
 import com.flower.mall.module.ai.service.AiChatService;
 import com.flower.mall.module.ai.service.AiConversationService;
+import com.flower.mall.module.ai.service.AiPromptTagService;
+import com.flower.mall.module.ai.support.AiPromptTagScope;
 import com.flower.mall.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +43,7 @@ public class StaffAiController {
 
     private final AiChatService chatService;
     private final AiConversationService conversationService;
+    private final AiPromptTagService promptTagService;
     private final AppProperties properties;
 
     @Operation(summary = "店员 AI 履约助手流式问答")
@@ -52,6 +56,12 @@ public class StaffAiController {
                 httpRequest.getRemoteAddr(), emitter,
                 AiConversationService.SCENE_FULFILLMENT, AiKnowledgeScope.FULFILLMENT.name());
         return emitter;
+    }
+
+    @Operation(summary = "履约 AI 快捷提问")
+    @GetMapping("/prompt-tags")
+    public ApiResponse<AiPromptTagBundleVO> promptTags() {
+        return ApiResponse.ok(promptTagService.bundle(AiPromptTagScope.FULFILLMENT));
     }
 
     @Operation(summary = "店员 AI 对话列表")

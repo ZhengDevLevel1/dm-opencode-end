@@ -70,6 +70,16 @@ export interface MetricConfig {
   updatedAt?: string;
 }
 
+export interface MetricDistribution {
+  totalProducts: number;
+  priceLow: number;
+  priceMid: number;
+  priceHigh: number;
+  stockLow: number;
+  stockSufficient: number;
+  stockOverstock: number;
+}
+
 export interface UserVO {
   id: number;
   username: string;
@@ -919,6 +929,8 @@ export interface StaffCompletionVO {
   staffId: number;
   staffName: string;
   completedOrders: number;
+  selfSignedOrders: number;
+  adminSignedOrders: number;
 }
 
 export interface OrderQuery {
@@ -1242,28 +1254,34 @@ export interface AiMerchantChatHandlers {
   onDone?: () => void;
 }
 
-export type AiPromptTagCategory = "SCENE" | "AUDIENCE" | "NEED";
+export type AiPromptTagCategory = "SCENE" | "AUDIENCE" | "NEED" | "PROMPT";
+
+export type AiPromptTagScope = "MALL" | "FULFILLMENT" | "MERCHANT";
 
 export interface AiPromptTagBundle {
   scenes: string[];
   audiences: string[];
   needs: string[];
+  prompts: string[];
 }
 
 export interface AiPromptTag {
   id: number;
+  assistantScope: AiPromptTagScope;
   category: AiPromptTagCategory;
   word: string;
   sortOrder: number;
 }
 
 export interface AiPromptTagRequest {
+  assistantScope?: AiPromptTagScope;
   category: AiPromptTagCategory;
   word: string;
   sortOrder?: number;
 }
 
 export interface AiPromptTagBulkRequest {
+  assistantScope?: AiPromptTagScope;
   category: AiPromptTagCategory;
   words: string[];
   mode: "APPEND" | "REPLACE";

@@ -65,6 +65,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-orders-page").then((module) => ({
       default: module.AdminOrdersPage,
     })),
+  adminOrderDetail: () =>
+    import("@/pages/admin/admin-order-detail-page").then((module) => ({
+      default: module.AdminOrderDetailPage,
+    })),
   adminProducts: () =>
     import("@/pages/admin/admin-products-page").then((module) => ({
       default: module.AdminProductsPage,
@@ -158,6 +162,7 @@ const dynamicRoutes: Array<[RegExp, () => Promise<unknown>]> = [
   [/^\/products\/\d+$/, routeLoaders.productDetail],
   [/^\/orders\/\d+$/, routeLoaders.orderDetail],
   [/^\/staff\/orders\/\d+$/, routeLoaders.staffOrderDetail],
+  [/^\/admin\/orders\/\d+$/, routeLoaders.adminOrderDetail],
 ];
 
 const preloaded = new Set<() => Promise<unknown>>();

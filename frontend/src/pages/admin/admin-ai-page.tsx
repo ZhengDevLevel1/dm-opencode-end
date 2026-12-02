@@ -92,13 +92,14 @@ function formatQps(value?: number) {
 }
 
 const sceneLabels: Record<string, string> = {
-  CHAT: "智能问答",
-  MERCHANT_CHAT: "商家 AI 助手",
-  PRODUCT_COPY: "商品文案",
-  PRODUCT_CARE_GUIDE: "养护指南",
-  RECOMMENDATION_ADVICE: "推荐权重建议",
-  PROMPT_TAG: "快捷提问",
-  TITLE: "对话标题",
+  CHAT: "商城 AI 花艺师-对话",
+  MERCHANT_CHAT: "商家 AI 助手-对话",
+  FULFILLMENT_CHAT: "履约 AI 助手-对话",
+  PRODUCT_COPY: "商品管理-商品文案生成",
+  PRODUCT_CARE_GUIDE: "商品管理-养护指南生成",
+  RECOMMENDATION_ADVICE: "商家 AI 助手-经营建议",
+  PROMPT_TAG: "AI 运营看板-快捷提问生成",
+  TITLE: "AI 对话-标题生成",
   UNKNOWN: "未知场景",
 };
 

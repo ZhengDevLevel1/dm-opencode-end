@@ -538,12 +538,13 @@ CREATE TABLE ai_chat_message (
 
 CREATE TABLE ai_prompt_tag (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    assistant_scope VARCHAR(20) NOT NULL DEFAULT 'MALL',
     category VARCHAR(20) NOT NULL,
     word VARCHAR(40) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uk_ai_prompt_tag_category_word UNIQUE (category, word)
+    CONSTRAINT uk_ai_prompt_tag_scope_category_word UNIQUE (assistant_scope, category, word)
 );
 
 CREATE TABLE ai_knowledge_document (

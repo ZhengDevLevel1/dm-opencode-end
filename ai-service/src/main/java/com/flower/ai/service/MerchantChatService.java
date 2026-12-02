@@ -359,7 +359,9 @@ public class MerchantChatService {
                 + "经营问答必须引用经营数据中的具体数字，不要编造；数据不足时明确说明。"
                 + "管理知识库参考只用于经营、商品、花材和履约规范问答；与问题无关时不要强行引用，"
                 + "知识库没有覆盖时明确说明。"
-                + "reply 使用简洁中文，可分短段落；suggestedQuestions 固定 3 条，围绕下一步可执行操作。";
+                + "reply 使用简洁中文，可分短段落；suggestedQuestions 固定 3 条，必须结合本轮 reply 中出现的"
+                + "具体商品名、数字、规格或经营对象，写成管理员可直接点击执行的下一步问题（如补货、调价、上新、"
+                + "查看库存、生成草稿），不要使用“继续优化”“还需要什么”这类空泛问法。";
     }
 
     private static String knowledgeBlock(List<RetrievalService.KnowledgeHit> knowledge) {
@@ -383,9 +385,9 @@ public class MerchantChatService {
 
     private static List<String> defaultSuggestions(String intent) {
         if (INTENT_PRODUCT.equals(intent)) {
-            return List.of("补充售价和库存", "改成四季款", "帮我写商品描述");
+            return List.of("给这个草稿补上售价和库存", "生成 2 个不同价位的规格", "补充花语和适用场景");
         }
-        return List.of("分析近7天销售趋势", "哪些商品需要补货", "推荐权重怎么调");
+        return List.of("列出近 7 天销量前 5 的商品", "哪些商品库存低于 10 件", "生成本周补货清单");
     }
 
     private static String fieldLabel(String field) {

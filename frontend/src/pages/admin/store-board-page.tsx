@@ -64,14 +64,14 @@ export function StoreBoardPage() {
   }, [navigate]);
 
   const overview = useQuery({
-    queryKey: queryKeys.adminOverview,
-    queryFn: adminService.overview,
+    queryKey: queryKeys.adminOverview(),
+    queryFn: () => adminService.overview(),
     ...queryPolicy.stats,
     refetchIntervalInBackground: true,
   });
   const statuses = useQuery({
-    queryKey: queryKeys.adminOrderStatus,
-    queryFn: adminService.orderStatus,
+    queryKey: queryKeys.adminOrderStatus(),
+    queryFn: () => adminService.orderStatus(),
     staleTime: 60_000,
     refetchInterval: 60_000,
     refetchIntervalInBackground: true,
@@ -84,8 +84,8 @@ export function StoreBoardPage() {
     refetchIntervalInBackground: true,
   });
   const topProducts = useQuery({
-    queryKey: queryKeys.adminTopProducts,
-    queryFn: adminService.topProducts,
+    queryKey: queryKeys.adminTopProducts(),
+    queryFn: () => adminService.topProducts(),
     staleTime: 60_000,
     refetchInterval: 60_000,
     refetchIntervalInBackground: true,

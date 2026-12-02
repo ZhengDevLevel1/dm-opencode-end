@@ -93,6 +93,48 @@ class AiPromptTagIntegrationTest {
     }
 
     @Test
+    void scopedPromptTagsAreIsolatedAndServedByAssistant() throws Exception {
+        String admin = login("admin", "admin123");
+
+        mockMvc.perform(post("/api/admin/ai/prompt-tags")
+                        .header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"assistantScope":"FULFILLMENT","category":"PROMPT",
+                                 "word":"今天哪些订单需要优先处理？"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assistantScope").value("FULFILLMENT"))
+                .andExpect(jsonPath("$.data.category").value("PROMPT"));
+
+        mockMvc.perform(get("/api/ai/prompt-tags"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.prompts.length()").value(0));
+
+        String staff = login("staff", "staff123");
+        mockMvc.perform(get("/api/staff/ai/prompt-tags")
+                        .header("Authorization", "Bearer " + staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.prompts[0]").value("今天哪些订单需要优先处理？"));
+
+        mockMvc.perform(post("/api/admin/ai/prompt-tags")
+                        .header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"assistantScope":"FULFILLMENT","category":"SCENE","word":"无效场景"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/admin/ai/prompt-tags")
+                        .header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"assistantScope":"MALL","category":"PROMPT","word":"无效提问"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void generationFallsBackWhenAiServiceIsDisabled() throws Exception {
         String token = login("admin", "admin123");
 

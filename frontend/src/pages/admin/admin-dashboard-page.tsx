@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Area,
@@ -36,11 +36,18 @@ import { adminService } from "@/lib/services";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import { useDict } from "@/hooks/queries";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDate, formatNumber, formatRating } from "@/lib/format";
+import { readDateRange, writeDateRange } from "@/lib/date-range";
+import {
+  formatCurrency,
+  formatDateTimeFull,
+  formatNumber,
+  formatRating,
+} from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { OrderStatus } from "@/types/api";
 import { orderStatusVariant } from "@/components/domain/status-badge";
 import { StatCard } from "@/components/domain/stat-card";
+import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,12 +55,6 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-
-const trendRanges = [
-  { days: 7, label: "近 7 天" },
-  { days: 30, label: "近 30 天" },
-  { days: 90, label: "近 90 天" },
-];
 
 const statusColors: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "bg-amber-400",
@@ -83,6 +84,8 @@ const tooltipStyle = {
   color: "var(--popover-foreground)",
   boxShadow: "0 8px 24px rgb(15 23 42 / 0.08)",
 };
+
+const TREND_DAYS = 30;
 
 type DashboardWidgetKey = "metrics" | "charts" | "breakdown";
 
@@ -149,10 +152,19 @@ function loadDashboardLayout(): DashboardLayoutConfig {
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const dict = useDict();
-  const [days, setDays] = useState(30);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { start, end } = readDateRange(searchParams);
+  const queryStart = start || undefined;
+  const queryEnd = end || undefined;
   const [moreMetricsOpen, setMoreMetricsOpen] = useState(false);
   const [layout, setLayout] = useState<DashboardLayoutConfig>(loadDashboardLayout);
   const [layoutOpen, setLayoutOpen] = useState(false);
+
+  const updateRange = (nextStart: string, nextEnd: string) => {
+    setSearchParams(writeDateRange(searchParams, nextStart, nextEnd), {
+      replace: true,
+    });
+  };
 
   useEffect(() => {
     localStorage.setItem(DASHBOARD_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
@@ -162,33 +174,38 @@ export function AdminDashboardPage() {
   const widgetHidden = (key: DashboardWidgetKey) => layout.hidden.includes(key);
 
   const overview = useQuery({
-    queryKey: queryKeys.adminOverview,
-    queryFn: adminService.overview,
+    queryKey: queryKeys.adminOverview(start, end),
+    queryFn: () => adminService.overview(queryStart, queryEnd),
     ...queryPolicy.stats,
   });
   const trend = useQuery({
-    queryKey: queryKeys.adminSalesTrend(days),
-    queryFn: () => adminService.salesTrend(days),
+    queryKey: queryKeys.adminSalesTrend(TREND_DAYS, start, end),
+    queryFn: () => adminService.salesTrend(TREND_DAYS, queryStart, queryEnd),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
   const categories = useQuery({
-    queryKey: queryKeys.adminCategorySales,
-    queryFn: adminService.categorySales,
+    queryKey: queryKeys.adminCategorySales(start, end),
+    queryFn: () => adminService.categorySales(queryStart, queryEnd),
     staleTime: 60_000,
   });
   const statuses = useQuery({
-    queryKey: queryKeys.adminOrderStatus,
-    queryFn: adminService.orderStatus,
+    queryKey: queryKeys.adminOrderStatus(start, end),
+    queryFn: () => adminService.orderStatus(queryStart, queryEnd),
     staleTime: 60_000,
   });
   const topProducts = useQuery({
-    queryKey: queryKeys.adminTopProducts,
-    queryFn: adminService.topProducts,
+    queryKey: queryKeys.adminTopProducts(start, end),
+    queryFn: () => adminService.topProducts(queryStart, queryEnd),
     staleTime: 60_000,
   });
 
   const data = overview.data;
+  const trendWindowLabel = start
+    ? end && end !== start
+      ? `${start} ~ ${end}`
+      : start
+    : `近 ${TREND_DAYS} 天`;
   const statusTotal = statuses.data?.reduce((sum, item) => sum + item.count, 0) ?? 0;
   const categoryTotal = categories.data?.reduce((sum, item) => sum + item.amount, 0) ?? 0;
   const categoryMax = Math.max(
@@ -254,25 +271,8 @@ export function AdminDashboardPage() {
             销售额只统计已支付、履约中、已完成与售后中的订单。数据来自后端实时统计。
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1">
-            {trendRanges.map((range) => (
-              <button
-                key={range.days}
-                type="button"
-                aria-pressed={days === range.days}
-                onClick={() => setDays(range.days)}
-                className={cn(
-                  "rounded-md px-2.5 py-1.5 text-[11px] font-medium",
-                  days === range.days
-                    ? "bg-primary-solid text-primary-solid-foreground"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {range.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <DateRangeFilter start={start} end={end} onChange={updateRange} />
           <Button
             variant="outline"
             size="sm"
@@ -305,7 +305,7 @@ export function AdminDashboardPage() {
         <span className="tabular">
           最近更新{" "}
           {lastUpdatedAt > 0
-            ? new Date(lastUpdatedAt).toLocaleTimeString("zh-CN", { hour12: false })
+            ? formatDateTimeFull(new Date(lastUpdatedAt).toISOString())
             : "—"}
         </span>
       </div>
@@ -422,10 +422,10 @@ export function AdminDashboardPage() {
             <div>
               <h2 className="text-sm font-semibold tracking-tight">销售趋势</h2>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                按天汇总销售额与订单数，窗口最长 90 天。
+                按天汇总销售额与订单数，未筛选时展示近 {TREND_DAYS} 天，筛选范围最长 366 天。
               </p>
             </div>
-            <Badge variant="secondary">近 {days} 天</Badge>
+            <Badge variant="secondary">{trendWindowLabel}</Badge>
           </div>
 
           {trend.isLoading ? (
@@ -693,10 +693,6 @@ export function AdminDashboardPage() {
         </div>
       </section>
       </div>
-
-      <p className="text-center text-[11px] text-muted-foreground">
-        统计口径由后端提供 · 最后加载 {formatDate(new Date().toISOString())}
-      </p>
 
       <DashboardLayoutDialog
         open={layoutOpen}

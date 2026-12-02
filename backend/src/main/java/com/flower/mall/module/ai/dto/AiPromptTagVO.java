@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 public class AiPromptTagVO {
 
     private Long id;
+    private String assistantScope;
     private String category;
     private String word;
     private Integer sortOrder;

@@ -11,11 +11,13 @@ import com.flower.mall.module.stats.service.StatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Tag(name = "管理员-经营分析")
@@ -28,37 +30,50 @@ public class StatsController {
 
     @Operation(summary = "经营总览")
     @GetMapping("/overview")
-    public ApiResponse<OverviewStatsVO> overview() {
-        return ApiResponse.ok(statsService.overview());
+    public ApiResponse<OverviewStatsVO> overview(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(statsService.overview(start, end));
     }
 
     @Operation(summary = "销售趋势")
     @GetMapping("/sales-trend")
-    public ApiResponse<List<SalesTrendVO>> salesTrend(@RequestParam(defaultValue = "30") int days) {
-        return ApiResponse.ok(statsService.salesTrend(days));
+    public ApiResponse<List<SalesTrendVO>> salesTrend(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(statsService.salesTrend(days, start, end));
     }
 
     @Operation(summary = "品类销售分布")
     @GetMapping("/category-sales")
-    public ApiResponse<List<CategorySalesVO>> categorySales() {
-        return ApiResponse.ok(statsService.categorySales());
+    public ApiResponse<List<CategorySalesVO>> categorySales(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(statsService.categorySales(start, end));
     }
 
     @Operation(summary = "订单状态分布")
     @GetMapping("/order-status")
-    public ApiResponse<List<OrderStatusVO>> orderStatus() {
-        return ApiResponse.ok(statsService.orderStatusDistribution());
+    public ApiResponse<List<OrderStatusVO>> orderStatus(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(statsService.orderStatusDistribution(start, end));
     }
 
     @Operation(summary = "热销商品排行")
     @GetMapping("/top-products")
-    public ApiResponse<List<TopProductVO>> topProducts() {
-        return ApiResponse.ok(statsService.topProducts());
+    public ApiResponse<List<TopProductVO>> topProducts(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(statsService.topProducts(start, end));
     }
 
     @Operation(summary = "员工完成订单统计")
     @GetMapping("/staff-completions")
-    public ApiResponse<List<StaffCompletionVO>> staffCompletions() {
-        return ApiResponse.ok(statsService.staffCompletions());
+    public ApiResponse<List<StaffCompletionVO>> staffCompletions(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(statsService.staffCompletions(start, end));
     }
 }

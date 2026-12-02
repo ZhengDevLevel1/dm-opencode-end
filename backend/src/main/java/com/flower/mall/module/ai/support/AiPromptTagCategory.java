@@ -8,7 +8,8 @@ import java.util.Locale;
 public enum AiPromptTagCategory {
     SCENE("场景/节日"),
     AUDIENCE("关系/人群"),
-    NEED("诉求/痛点");
+    NEED("诉求/痛点"),
+    PROMPT("快捷提问");
 
     private final String label;
 
@@ -33,6 +34,9 @@ public enum AiPromptTagCategory {
         }
         if ("诉求/痛点".equals(value.trim())) {
             return NEED;
+        }
+        if ("快捷提问".equals(value.trim())) {
+            return PROMPT;
         }
         try {
             return valueOf(normalized);

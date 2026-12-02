@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { staffService } from "@/lib/services";
+import { useAuthStore } from "@/stores/auth";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
@@ -90,16 +91,23 @@ const actionMeta: Record<
   },
 };
 
-export function StaffOrderDetailPage() {
+interface StaffOrderDetailPageProps {
+  admin?: boolean;
+}
+
+export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProps) {
   const params = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const backPath = admin ? "/admin/orders" : "/staff/orders";
+  const backLabel = admin ? "返回订单总览" : "返回履约工作台";
   const orderId = Number(params.id);
   const validId = Number.isInteger(orderId) && orderId > 0;
   const [dialog, setDialog] = useState<ActionDialog>(null);
   const [remark, setRemark] = useState("");
   const [trackingNo, setTrackingNo] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const currentUser = useAuthStore((state) => state.user);
 
   const order = useQuery({
     queryKey: queryKeys.staffOrder(orderId),
@@ -119,6 +127,19 @@ export function StaffOrderDetailPage() {
     queryFn: () => staffService.fulfillments(orderId),
     enabled: validId && showFulfillments,
   });
+
+  const acceptedBy = useMemo(
+    () =>
+      fulfillments.data?.find((record) => record.node === "ACCEPTED")?.operatorName ?? null,
+    [fulfillments.data],
+  );
+
+  const isAdvanceLocked = Boolean(
+    orderData?.status === "FULFILLING" &&
+      acceptedBy &&
+      currentUser?.role !== "ADMIN" &&
+      acceptedBy !== currentUser?.username,
+  );
 
   const latestNode = useMemo<FulfillmentNode | null>(() => {
     const records = fulfillments.data ?? [];
@@ -173,6 +194,12 @@ export function StaffOrderDetailPage() {
       invalidate();
     },
     onError: (error) => {
+      if (error instanceof ApiError && error.code === 4003) {
+        toast.error("无法推进该订单", getErrorMessage(error));
+        closeDialog();
+        void fulfillments.refetch();
+        return;
+      }
       if (error instanceof ApiError && (error.code === 5501 || error.code === 5502)) {
         toast.error("节点顺序或订单状态不允许", "正在刷新履约记录。");
         closeDialog();
@@ -246,6 +273,11 @@ export function StaffOrderDetailPage() {
       toast.error("没有可推进的下一节点");
       return;
     }
+    if (dialog === "advance" && isAdvanceLocked) {
+      toast.error("无法推进该订单", "该订单已由其他店员接单，仅接单店员或管理员可继续。");
+      closeDialog();
+      return;
+    }
     if (
       dialog === "advance" &&
       nextNode === "DELIVERING" &&
@@ -279,7 +311,7 @@ export function StaffOrderDetailPage() {
         icon={FileQuestion}
         title="订单不存在"
         description="链接中的订单编号无效。"
-        action={<Button onClick={() => navigate("/staff/orders")}>返回履约工作台</Button>}
+        action={<Button onClick={() => navigate(backPath)}>{backLabel}</Button>}
       />
     );
   }
@@ -307,7 +339,7 @@ export function StaffOrderDetailPage() {
           icon={FileQuestion}
           title="订单不存在"
           description="订单可能已被删除或编号有误。"
-          action={<Button onClick={() => navigate("/staff/orders")}>返回履约工作台</Button>}
+        action={<Button onClick={() => navigate(backPath)}>{backLabel}</Button>}
         />
       );
     }
@@ -324,7 +356,7 @@ export function StaffOrderDetailPage() {
 
   const canAccept = orderData.status === "PAID";
   const canCancel = ["PENDING_PAYMENT", "PAID"].includes(orderData.status);
-  const canAdvance = orderData.status === "FULFILLING";
+  const canAdvance = orderData.status === "FULFILLING" && !isAdvanceLocked;
   const canHandleAfterSale = orderData.status === "AFTER_SALE";
   const meta = dialog ? actionMeta[dialog] : null;
   const nextLabel = nextNode ? fulfillmentNodeLabel[nextNode] : null;
@@ -334,9 +366,9 @@ export function StaffOrderDetailPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/staff/orders">
+          <Link to={backPath}>
             <ArrowLeft className="h-3.5 w-3.5" />
-            返回履约工作台
+            {backLabel}
           </Link>
         </Button>
         <span className="font-mono-ui text-[11px] text-muted-foreground">
@@ -360,7 +392,9 @@ export function StaffOrderDetailPage() {
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold tracking-tight">履约详情</h1>
+                <h1 className="text-xl font-semibold tracking-tight">
+                  {admin ? "订单详情" : "履约详情"}
+                </h1>
                 <OrderStatusBadge status={orderData.status} label={orderData.statusLabel} />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{statusHint[orderData.status]}</p>
@@ -376,6 +410,12 @@ export function StaffOrderDetailPage() {
                 <Sprout className="h-4 w-4" />
                 接单开始备花
               </Button>
+            ) : null}
+            {orderData.status === "FULFILLING" && isAdvanceLocked ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-warning/30 bg-warning/[0.08] px-2.5 py-1.5 text-[11px] text-warning">
+                <Info className="h-3.5 w-3.5" />
+                {acceptedBy} 已接单，仅接单店员或管理员可继续推进
+              </span>
             ) : null}
             {canAdvance ? (
               <Button
@@ -765,6 +805,7 @@ export function StaffOrderDetailPage() {
             <SmallSectionHeader icon={Info} title="履约提示" />
             <ul className="mt-3 space-y-2 text-[11px] leading-relaxed text-muted-foreground">
               <li>· 只有已支付订单可以接单，接单后订单进入履约中。</li>
+              <li>· 接单后仅接单店员可继续推进，管理员可代为操作。</li>
               <li>· 节点必须按备花、配送、签收顺序推进。</li>
               <li>· 签收后订单自动完成，用户即可评价与申请售后。</li>
               <li>· 取消与售后会同步回补库存、退款并调整销量。</li>

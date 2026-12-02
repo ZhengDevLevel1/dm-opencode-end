@@ -799,14 +799,15 @@ CREATE TABLE ai_chat_message (
 
 CREATE TABLE ai_prompt_tag (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    category VARCHAR(20) NOT NULL COMMENT 'SCENE/AUDIENCE/NEED',
+    assistant_scope VARCHAR(20) NOT NULL DEFAULT 'MALL' COMMENT 'MALL/FULFILLMENT/MERCHANT',
+    category VARCHAR(20) NOT NULL COMMENT 'SCENE/AUDIENCE/NEED/PROMPT',
     word VARCHAR(40) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_ai_prompt_tag_category_word (category, word),
-    KEY idx_ai_prompt_tag_category_sort (category, sort_order)
+    UNIQUE KEY uk_ai_prompt_tag_scope_category_word (assistant_scope, category, word),
+    KEY idx_ai_prompt_tag_scope_category_sort (assistant_scope, category, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 快捷提问标签表';
 
 CREATE TABLE ai_knowledge_document (
@@ -886,6 +887,20 @@ INSERT INTO ai_prompt_tag (category, word, sort_order) VALUES
 ('NEED', '显档次', 7),
 ('NEED', '养护简单', 8),
 ('NEED', '香味不要太浓', 9);
+
+INSERT INTO ai_prompt_tag (assistant_scope, category, word, sort_order) VALUES
+('FULFILLMENT', 'PROMPT', '今天还有哪些订单待接单？', 1),
+('FULFILLMENT', 'PROMPT', '哪些订单需要优先配送？', 2),
+('FULFILLMENT', 'PROMPT', '帮我查看低库存商品', 3),
+('FULFILLMENT', 'PROMPT', '这单花材不够怎么办？', 4),
+('FULFILLMENT', 'PROMPT', '如何向客户解释配送延迟？', 5),
+('FULFILLMENT', 'PROMPT', '总结今天的履约情况', 6),
+('MERCHANT', 'PROMPT', '帮我分析本周销售趋势', 1),
+('MERCHANT', 'PROMPT', '哪些商品需要补货？', 2),
+('MERCHANT', 'PROMPT', '给我一个提升客单价的方案', 3),
+('MERCHANT', 'PROMPT', '总结最近的售后问题', 4),
+('MERCHANT', 'PROMPT', '推荐适合上新的花束', 5),
+('MERCHANT', 'PROMPT', '看看库存积压的商品', 6);
 
 INSERT INTO ai_knowledge_document (id, title, category, assistant_scopes, content, source, enabled) VALUES
 (1, '玫瑰花语与送花场景', '花语', 'MALL,MANAGEMENT', '红玫瑰代表热烈的爱情与告白，适合情人节、七夕、纪念日和表白；香槟玫瑰代表温柔与长久，适合纪念日和求婚；粉玫瑰更柔和，适合初恋、生日和日常惊喜。送玫瑰时优先确认对方是否喜欢浓香型花材，并搭配尤加利叶或满天星降低视觉压迫感。', '内置知识库', 1),

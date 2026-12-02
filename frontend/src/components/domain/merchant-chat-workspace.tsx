@@ -29,6 +29,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
+import { useAuthStore } from "@/stores/auth";
+import { useChatRuntime } from "@/stores/chat-runtime";
 import type {
   AiChatUsage,
   AiConversation,
@@ -178,13 +180,16 @@ function groupConversations(conversations: AiConversation[]): ConversationGroup[
 
 export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspaceProps) {
   const queryClient = useQueryClient();
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const [messageStores, setMessageStores] = useState<
-    Record<string, MerchantChatMessage[]>
-  >({});
-  const [streamingKeys, setStreamingKeys] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const user = useAuthStore((state) => state.user);
+  const {
+    runtime,
+    activeId,
+    messageStores,
+    streamingKeys,
+    setActiveId,
+    setMessageStores,
+    setStreamingKeys,
+  } = useChatRuntime<MerchantChatMessage>(`merchant:${user?.id ?? "guest"}`);
   const [input, setInput] = useState("");
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -196,9 +201,6 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
   const activeKey = activeId == null ? NEW_CHAT_KEY : chatStoreKey(activeId);
   const messages = messageStores[activeKey] ?? EMPTY_CHAT_MESSAGES;
   const sending = streamingKeys.has(activeKey);
-  const activeIdRef = useRef<number | null>(null);
-  const streamsRef = useRef(new Map<string, AbortController>());
-  const localKeysRef = useRef(new Set<string>());
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -208,6 +210,13 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
     queryKey: queryKeys.merchantAiConversations,
     queryFn: merchantAiService.conversations,
     staleTime: 15_000,
+  });
+
+  const promptTagsQuery = useQuery({
+    queryKey: queryKeys.merchantAiPromptTags,
+    queryFn: merchantAiService.promptTags,
+    staleTime: 5 * 60_000,
+    retry: 1,
   });
 
   const detailQuery = useQuery({
@@ -237,8 +246,11 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
   const outlineRef = useRef<ChatOutlineItem[]>(outlineItems);
   const newPrompts = useMemo(() => {
     void promptNonce;
-    return shuffle(MERCHANT_PROMPTS).slice(0, 4);
-  }, [promptNonce]);
+    const configured = (promptTagsQuery.data ?? [])
+      .map((tag) => tag.word)
+      .filter(Boolean);
+    return shuffle(configured.length > 0 ? configured : MERCHANT_PROMPTS).slice(0, 4);
+  }, [promptNonce, promptTagsQuery.data]);
   const lastAssistantMessage = useMemo(
     () => [...messages].reverse().find((message) => message.role === "assistant"),
     [messages],
@@ -294,29 +306,21 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
   useLayoutEffect(() => {
     if (activeId == null) return;
     const key = chatStoreKey(activeId);
-    if (streamingKeys.has(key) || localKeysRef.current.has(key)) return;
+    if (streamingKeys.has(key) || runtime.localKeys.has(key)) return;
     const detail = detailQuery.data;
     if (!detail || detail.conversation.id !== activeId) return;
     setMessageStores((previous) => ({
       ...previous,
       [key]: detail.messages.map(toChatMessage),
     }));
-  }, [activeId, detailQuery.data, streamingKeys]);
+  }, [activeId, detailQuery.data, runtime.localKeys, setMessageStores, streamingKeys]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  useEffect(() => {
-    const streams = streamsRef.current;
-    return () => {
-      streams.forEach((controller) => controller.abort());
-      streams.clear();
-    };
-  }, []);
-
   const setActiveConversation = (id: number | null) => {
-    activeIdRef.current = id;
+    runtime.activeIdRef.current = id;
     setActiveId(id);
   };
 
@@ -352,9 +356,9 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
   };
 
   const cancelStream = (key: string) => {
-    const controller = streamsRef.current.get(key);
+    const controller = runtime.streams.get(key);
     if (!controller) return;
-    streamsRef.current.delete(key);
+    runtime.streams.delete(key);
     controller.abort();
     markStreaming(key, false);
   };
@@ -396,11 +400,11 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         assistantMessage,
       ],
     }));
-    localKeysRef.current.add(initialKey);
+    runtime.localKeys.add(initialKey);
     setInput("");
 
     const controller = new AbortController();
-    streamsRef.current.set(initialKey, controller);
+    runtime.streams.set(initialKey, controller);
     markStreaming(initialKey, true);
     let conversationId = activeId;
     try {
@@ -419,12 +423,12 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
           next[createdKey] = current;
           return next;
         });
-        localKeysRef.current.delete(initialKey);
-        localKeysRef.current.add(createdKey);
-        const activeController = streamsRef.current.get(initialKey);
+        runtime.localKeys.delete(initialKey);
+        runtime.localKeys.add(createdKey);
+        const activeController = runtime.streams.get(initialKey);
         if (activeController) {
-          streamsRef.current.delete(initialKey);
-          streamsRef.current.set(createdKey, activeController);
+          runtime.streams.delete(initialKey);
+          runtime.streams.set(createdKey, activeController);
         }
         setStreamingKeys((previous) => {
           if (!previous.has(initialKey)) return previous;
@@ -434,7 +438,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
           return next;
         });
         streamKey = createdKey;
-        if (activeIdRef.current === null) {
+        if (runtime.activeIdRef.current === null) {
           setActiveConversation(created.id);
         }
         void queryClient.invalidateQueries({
@@ -518,10 +522,10 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         }));
       }
     } finally {
-      if (streamsRef.current.get(streamKey) === controller) {
-        streamsRef.current.delete(streamKey);
+      if (runtime.streams.get(streamKey) === controller) {
+        runtime.streams.delete(streamKey);
       }
-      if (!streamsRef.current.has(streamKey)) {
+      if (!runtime.streams.has(streamKey)) {
         markStreaming(streamKey, false);
       }
     }
@@ -544,7 +548,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
       delete next[NEW_CHAT_KEY];
       return next;
     });
-    localKeysRef.current.delete(NEW_CHAT_KEY);
+    runtime.localKeys.delete(NEW_CHAT_KEY);
   };
 
   const applyPrompt = (prompt: string) => {
@@ -577,7 +581,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
     }
     if (id === activeId) {
       if (
-        !localKeysRef.current.has(chatStoreKey(id)) &&
+        !runtime.localKeys.has(chatStoreKey(id)) &&
         detailQuery.data?.conversation.id !== id &&
         !detailQuery.isFetching
       ) {
@@ -624,7 +628,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         keys.forEach((key) => delete next[key]);
         return next;
       });
-      keys.forEach((key) => localKeysRef.current.delete(key));
+      keys.forEach((key) => runtime.localKeys.delete(key));
       if (activeId != null && ids.includes(activeId)) {
         setActiveConversation(null);
       }

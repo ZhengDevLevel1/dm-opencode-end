@@ -1,21 +1,45 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeDollarSign, Boxes, SlidersHorizontal } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { BadgeDollarSign, Boxes, ChartColumnBig, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getErrorMessage } from "@/lib/api-client";
+import { formatNumber } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/lib/services";
 import { toast } from "@/stores/toast";
+
+const distributionTooltipStyle = {
+  background: "var(--popover)",
+  border: "1px solid var(--border)",
+  borderRadius: 10,
+  fontSize: 12,
+  color: "var(--popover-foreground)",
+  boxShadow: "0 8px 24px rgb(15 23 42 / 0.08)",
+};
 
 export function AdminMetricsPage() {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.adminMetrics,
     queryFn: adminService.metricConfig,
+  });
+  const distribution = useQuery({
+    queryKey: queryKeys.adminMetricDistribution,
+    queryFn: adminService.metricDistribution,
   });
 
   const [priceMid, setPriceMid] = useState("100");
@@ -42,6 +66,7 @@ export function AdminMetricsPage() {
     onSuccess: () => {
       toast.success("指标已保存", "价格带与库存分档已更新。");
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminMetrics });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminMetricDistribution });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dict });
       void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -232,6 +257,66 @@ export function AdminMetricsPage() {
         </div>
       )}
 
+      <section className="ui-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <ChartColumnBig className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold">商品数量分布</h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                按当前阈值统计全部商品的价格带与库存带数量，保存新阈值后自动刷新。
+              </p>
+            </div>
+          </div>
+          {distribution.data ? (
+            <span className="rounded-full border border-border/70 px-2.5 py-1 text-[11px] text-muted-foreground">
+              共 {formatNumber(distribution.data.totalProducts)} 件商品
+            </span>
+          ) : null}
+        </div>
+
+        {distribution.isLoading ? (
+          <Skeleton className="mt-5 h-60 w-full rounded-lg" />
+        ) : distribution.isError ? (
+          <ErrorState
+            className="mt-5"
+            compact
+            title="分布统计没送到"
+            description={getErrorMessage(distribution.error)}
+            onRetry={() => void distribution.refetch()}
+          />
+        ) : (
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <DistributionChart
+              title="价格带"
+              data={[
+                { name: "平价", count: distribution.data?.priceLow ?? 0, color: "#34d399" },
+                { name: "中端", count: distribution.data?.priceMid ?? 0, color: "#fbbf24" },
+                { name: "高端", count: distribution.data?.priceHigh ?? 0, color: "#fb7185" },
+              ]}
+            />
+            <DistributionChart
+              title="库存带"
+              data={[
+                { name: "低库存", count: distribution.data?.stockLow ?? 0, color: "#fb7185" },
+                {
+                  name: "充足",
+                  count: distribution.data?.stockSufficient ?? 0,
+                  color: "#34d399",
+                },
+                {
+                  name: "过量",
+                  count: distribution.data?.stockOverstock ?? 0,
+                  color: "#fbbf24",
+                },
+              ]}
+            />
+          </div>
+        )}
+      </section>
+
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
         <p className="inline-flex items-center gap-2 text-[11px] text-muted-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
@@ -246,6 +331,50 @@ export function AdminMetricsPage() {
         >
           保存指标
         </Button>
+      </div>
+    </div>
+  );
+}
+
+function DistributionChart({
+  title,
+  data,
+}: {
+  title: string;
+  data: { name: string; count: number; color: string }[];
+}) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium text-muted-foreground">{title}</p>
+      <div className="mt-2 h-52 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+            <XAxis
+              dataKey="name"
+              tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <YAxis
+              tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+              tickLine={false}
+              axisLine={false}
+              width={36}
+              allowDecimals={false}
+            />
+            <Tooltip
+              contentStyle={distributionTooltipStyle}
+              cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+              formatter={(value: number) => [`${formatNumber(value)} 件`, "商品数量"]}
+            />
+            <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={64}>
+              {data.map((item) => (
+                <Cell key={item.name} fill={item.color} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
       </div>
     </div>
   );

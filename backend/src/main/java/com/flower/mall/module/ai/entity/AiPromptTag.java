@@ -13,6 +13,7 @@ public class AiPromptTag {
 
     @TableId(type = IdType.AUTO)
     private Long id;
+    private String assistantScope;
     private String category;
     private String word;
     private Integer sortOrder;

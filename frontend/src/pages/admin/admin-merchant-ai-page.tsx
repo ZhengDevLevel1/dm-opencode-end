@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,12 +24,8 @@ import { formatAiCost, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { DEFAULT_CARE_GUIDE, DEFAULT_GIFT_ACCESSORIES } from "@/lib/product-defaults";
 import { productImageLabel } from "@/lib/product-images";
-import {
-  FESTIVAL_TAG_OPTIONS,
-  FLOWER_MEANING_OPTIONS,
-  OCCASION_TAG_OPTIONS,
-} from "@/lib/product-tags";
 import { useDict, useFlowerMaterialsQuery } from "@/hooks/queries";
+import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
 import type {
   AiWeightAdviceVO,
@@ -378,9 +374,44 @@ function ProductDraftCard({
 }) {
   const dict = useDict();
   const flowerMaterials = useFlowerMaterialsQuery();
-  const [form, setForm] = useState<DraftForm>(() => toDraftForm(draft));
+  const userId = useAuthStore((state) => state.user?.id);
+  const storageKey = draftStorageKey(userId, messageId);
+  const [form, setForm] = useState<DraftForm>(
+    () => readStoredDraft(storageKey) ?? toDraftForm(draft),
+  );
   const [createdProductId, setCreatedProductId] = useState<number | undefined>(draft.productId);
   const created = draft.draftStatus === "CREATED" || createdProductId != null;
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ version: DRAFT_STORAGE_VERSION, form }),
+    );
+  }, [form, storageKey]);
+
+  useEffect(() => {
+    const options = dict.data;
+    if (!options) return;
+    setForm((current) => ({
+      ...current,
+      category: options.categories.includes(current.category) ? current.category : "",
+      flowerMeaning: filterDraftTags(
+        current.flowerMeaning,
+        options.flowerMeanings,
+        options.tagMaxCounts.flowerMeanings,
+      ),
+      occasionTags: filterDraftTags(
+        current.occasionTags,
+        options.occasions,
+        options.tagMaxCounts.occasions,
+      ),
+      festivalTags: filterDraftTags(
+        current.festivalTags,
+        options.festivals,
+        options.tagMaxCounts.festivals,
+      ),
+    }));
+  }, [dict.data]);
 
   const update = (patch: Partial<DraftForm>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -390,6 +421,7 @@ function ProductDraftCard({
     mutationFn: () => merchantAiService.confirmProduct(messageId, toRequest(form)),
     onSuccess: (product) => {
       setCreatedProductId(product.id);
+      window.localStorage.removeItem(storageKey);
       toast.success("商品已创建", `「${product.name}」已写入商品库。`);
       onConfirmed(product);
     },
@@ -400,12 +432,13 @@ function ProductDraftCard({
   const selectedMaterials = materialOptions.filter((material) =>
     form.materialIds.includes(material.id),
   );
-  const meaningOptions = dict.data?.flowerMeanings ?? FLOWER_MEANING_OPTIONS;
-  const occasionOptions = dict.data?.occasions ?? OCCASION_TAG_OPTIONS;
-  const festivalOptions = dict.data?.festivals ?? FESTIVAL_TAG_OPTIONS;
-  const categoryOptions = Array.from(
-    new Set([...(dict.data?.categories ?? []), form.category.trim()].filter(Boolean)),
-  ).map((category) => ({ value: category, label: category }));
+  const meaningOptions = dict.data?.flowerMeanings ?? [];
+  const occasionOptions = dict.data?.occasions ?? [];
+  const festivalOptions = dict.data?.festivals ?? [];
+  const categoryOptions = (dict.data?.categories ?? []).map((category) => ({
+    value: category,
+    label: category,
+  }));
 
   const toggleMaterial = (materialId: number) => {
     const active = form.materialIds.includes(materialId);
@@ -619,6 +652,7 @@ function ProductDraftCard({
                 value={form.occasionTags}
                 onChange={(value) => update({ occasionTags: value })}
                 options={occasionOptions}
+                joinWith="，"
                 maxSelected={dict.data?.tagMaxCounts?.occasions}
                 placeholder="选择场景标签"
                 maxLength={200}
@@ -631,6 +665,7 @@ function ProductDraftCard({
                 value={form.festivalTags}
                 onChange={(value) => update({ festivalTags: value })}
                 options={festivalOptions}
+                joinWith="，"
                 maxSelected={dict.data?.tagMaxCounts?.festivals}
                 placeholder="选择节日标签"
                 maxLength={200}
@@ -868,6 +903,37 @@ function ProductDraftCard({
       )}
     </div>
   );
+}
+
+const DRAFT_STORAGE_VERSION = 1;
+const TAG_SEPARATOR = /[,，、;；/|\s]+/;
+
+function filterDraftTags(value: string, allowed: readonly string[], max: number) {
+  const selected = Array.from(
+    new Set(
+      value
+        .split(TAG_SEPARATOR)
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ).filter((tag) => allowed.includes(tag));
+  return selected.slice(0, max).join("，");
+}
+
+function draftStorageKey(userId: number | undefined, messageId: number) {
+  return `flower.merchant-draft.${userId ?? "guest"}.${messageId}`;
+}
+
+function readStoredDraft(key: string): DraftForm | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { version?: number; form?: DraftForm } | null;
+    if (!parsed || parsed.version !== DRAFT_STORAGE_VERSION || !parsed.form) return null;
+    return parsed.form;
+  } catch {
+    return null;
+  }
 }
 
 function toRequest(form: DraftForm): ProductSaveRequest {

@@ -75,6 +75,7 @@ public class FulfillmentService {
             throw BusinessException.of(ErrorCode.FULFILLMENT_NODE_INVALID,
                     "下一履约节点应为「" + expected.getLabel() + "」");
         }
+        assertAcceptedByCurrentOperator(orderId);
         if (node == FulfillmentNode.DELIVERING) {
             if (DeliveryType.EXPRESS.name().equals(order.getDeliveryType())
                     && !StringUtils.hasText(trackingNo)) {
@@ -144,6 +145,23 @@ public class FulfillmentService {
         }
         if (!staff.getStoreId().equals(order.getStoreId())) {
             throw BusinessException.of(ErrorCode.ORDER_ACCESS_DENIED);
+        }
+    }
+
+    private void assertAcceptedByCurrentOperator(Long orderId) {
+        AuthUser authUser = SecurityUtils.currentUserOrNull();
+        if (authUser == null || authUser.getRole() == UserRole.ADMIN) {
+            return;
+        }
+        FulfillmentRecord accepted = fulfillmentRecordMapper.selectOne(
+                Wrappers.<FulfillmentRecord>lambdaQuery()
+                        .eq(FulfillmentRecord::getOrderId, orderId)
+                        .eq(FulfillmentRecord::getNode, FulfillmentNode.ACCEPTED.name())
+                        .orderByAsc(FulfillmentRecord::getId)
+                        .last("LIMIT 1"));
+        if (accepted == null || !authUser.getId().equals(accepted.getOperatorId())) {
+            throw BusinessException.of(ErrorCode.ORDER_ACCESS_DENIED,
+                    "该订单已由其他店员接单，仅接单店员或管理员可继续推进");
         }
     }
 

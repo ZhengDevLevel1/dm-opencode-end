@@ -308,28 +308,28 @@ public class AiMerchantChatService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("date", LocalDateTime.now().toLocalDate().toString());
         try {
-            data.put("overview", statsService.overview());
+            data.put("overview", statsService.overview(null, null));
         } catch (Exception ex) {
             log.debug("Merchant business overview unavailable: {}", ex.getMessage());
         }
         try {
-            data.put("salesTrend14d", statsService.salesTrend(14));
+            data.put("salesTrend14d", statsService.salesTrend(14, null, null));
         } catch (Exception ex) {
             log.debug("Merchant sales trend unavailable: {}", ex.getMessage());
         }
         try {
-            List<?> categories = statsService.categorySales();
+            List<?> categories = statsService.categorySales(null, null);
             data.put("categorySales", categories.stream().limit(8).toList());
         } catch (Exception ex) {
             log.debug("Merchant category sales unavailable: {}", ex.getMessage());
         }
         try {
-            data.put("orderStatus", statsService.orderStatusDistribution());
+            data.put("orderStatus", statsService.orderStatusDistribution(null, null));
         } catch (Exception ex) {
             log.debug("Merchant order status unavailable: {}", ex.getMessage());
         }
         try {
-            data.put("topProducts", statsService.topProducts());
+            data.put("topProducts", statsService.topProducts(null, null));
         } catch (Exception ex) {
             log.debug("Merchant top products unavailable: {}", ex.getMessage());
         }

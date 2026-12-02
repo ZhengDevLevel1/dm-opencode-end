@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/cn";
 import { preloadRoute } from "@/app/route-loaders";
 import { useAuthStore } from "@/stores/auth";
+import { usePageTabsStore } from "@/stores/page-tabs";
 import { useUiStore } from "@/stores/ui";
 import { useThemeStore } from "@/stores/theme";
 import { useResolvedDark } from "@/app/providers/theme-provider";
@@ -55,6 +56,7 @@ export function Topbar() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const clearPageTabs = usePageTabsStore((state) => state.clear);
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
   const setCommandOpen = useUiStore((state) => state.setCommandOpen);
   const setTheme = useThemeStore((state) => state.set);
@@ -101,6 +103,7 @@ export function Topbar() {
     bloom.play({
       run: async () => {
         await logout();
+        clearPageTabs();
         toast.success("已退出登录", "期待下次再见。");
         navigate("/login", { replace: true });
       },

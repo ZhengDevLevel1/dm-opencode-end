@@ -14,4 +14,6 @@ public class StaffCompletionVO {
     private Long staffId;
     private String staffName;
     private long completedOrders;
+    private long selfSignedOrders;
+    private long adminSignedOrders;
 }

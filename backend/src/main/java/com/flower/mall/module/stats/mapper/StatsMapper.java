@@ -17,12 +17,16 @@ import java.util.List;
 public interface StatsMapper {
 
     @Select("""
+            <script>
             SELECT COALESCE(SUM(pay_amount), 0)
             FROM shop_order
             WHERE deleted = 0
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
+              <if test="start != null">AND created_at &gt;= #{start}</if>
+              <if test="end != null">AND created_at &lt; #{end}</if>
+            </script>
             """)
-    BigDecimal totalSales();
+    BigDecimal totalSales(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Select("""
             SELECT COALESCE(SUM(pay_amount), 0)
@@ -33,14 +37,28 @@ public interface StatsMapper {
             """)
     BigDecimal todaySales();
 
-    @Select("SELECT COUNT(*) FROM shop_order WHERE deleted = 0")
-    long totalOrders();
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM shop_order
+            WHERE deleted = 0
+              <if test="start != null">AND created_at &gt;= #{start}</if>
+              <if test="end != null">AND created_at &lt; #{end}</if>
+            </script>
+            """)
+    long totalOrders(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Select("SELECT COUNT(*) FROM shop_order WHERE deleted = 0 AND CAST(created_at AS DATE) = CURRENT_DATE")
     long todayOrders();
 
-    @Select("SELECT COUNT(*) FROM shop_order WHERE deleted = 0 AND status = 'PAID'")
-    long pendingFulfillment();
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM shop_order
+            WHERE deleted = 0 AND status = 'PAID'
+              <if test="start != null">AND created_at &gt;= #{start}</if>
+              <if test="end != null">AND created_at &lt; #{end}</if>
+            </script>
+            """)
+    long pendingFulfillment(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Select("""
             SELECT COUNT(*) FROM product
@@ -67,19 +85,24 @@ public interface StatsMapper {
     BigDecimal averageRating();
 
     @Select("""
+            <script>
             SELECT CAST(COALESCE(paid_at, created_at) AS DATE) AS stat_date,
                    COALESCE(SUM(pay_amount), 0) AS amount,
                    COUNT(*) AS order_count
             FROM shop_order
             WHERE deleted = 0
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
-              AND created_at >= #{start}
+              <if test="start != null">AND created_at &gt;= #{start}</if>
+              <if test="end != null">AND created_at &lt; #{end}</if>
             GROUP BY CAST(COALESCE(paid_at, created_at) AS DATE)
             ORDER BY stat_date
+            </script>
             """)
-    List<SalesTrendRow> selectSalesTrend(@Param("start") LocalDateTime start);
+    List<SalesTrendRow> selectSalesTrend(@Param("start") LocalDateTime start,
+                                         @Param("end") LocalDateTime end);
 
     @Select("""
+            <script>
             SELECT p.category AS category,
                    COALESCE(SUM(oi.subtotal), 0) AS amount,
                    COALESCE(SUM(oi.quantity), 0) AS quantity
@@ -88,20 +111,30 @@ public interface StatsMapper {
             JOIN product p ON oi.product_id = p.id
             WHERE o.deleted = 0
               AND o.status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
+              <if test="start != null">AND o.created_at &gt;= #{start}</if>
+              <if test="end != null">AND o.created_at &lt; #{end}</if>
             GROUP BY p.category
             ORDER BY amount DESC
+            </script>
             """)
-    List<CategorySalesRow> selectCategorySales();
+    List<CategorySalesRow> selectCategorySales(@Param("start") LocalDateTime start,
+                                               @Param("end") LocalDateTime end);
 
     @Select("""
+            <script>
             SELECT status, COUNT(*) AS order_count
             FROM shop_order
             WHERE deleted = 0
+              <if test="start != null">AND created_at &gt;= #{start}</if>
+              <if test="end != null">AND created_at &lt; #{end}</if>
             GROUP BY status
+            </script>
             """)
-    List<OrderStatusRow> selectOrderStatusCounts();
+    List<OrderStatusRow> selectOrderStatusCounts(@Param("start") LocalDateTime start,
+                                                 @Param("end") LocalDateTime end);
 
     @Select("""
+            <script>
             SELECT oi.product_id AS product_id,
                    oi.product_name AS product_name,
                    COALESCE(SUM(oi.quantity), 0) AS quantity,
@@ -110,22 +143,47 @@ public interface StatsMapper {
             JOIN shop_order o ON oi.order_id = o.id
             WHERE o.deleted = 0
               AND o.status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
+              <if test="start != null">AND o.created_at &gt;= #{start}</if>
+              <if test="end != null">AND o.created_at &lt; #{end}</if>
             GROUP BY oi.product_id, oi.product_name
             ORDER BY quantity DESC
             LIMIT 10
+            </script>
             """)
-    List<TopProductRow> selectTopProducts();
+    List<TopProductRow> selectTopProducts(@Param("start") LocalDateTime start,
+                                          @Param("end") LocalDateTime end);
 
     @Select("""
-            SELECT fr.operator_id AS staff_id,
+            <script>
+            SELECT accepted.operator_id AS staff_id,
                    COALESCE(u.nickname, u.username) AS staff_name,
-                   COUNT(DISTINCT fr.order_id) AS completed_orders
-            FROM fulfillment_record fr
-            JOIN shop_order o ON o.id = fr.order_id AND o.deleted = 0
-            JOIN sys_user u ON u.id = fr.operator_id AND u.deleted = 0 AND u.role = 'STAFF'
-            WHERE fr.node = 'SIGNED'
-            GROUP BY fr.operator_id, u.nickname, u.username
+                   COUNT(DISTINCT signed.order_id) AS completed_orders,
+                   COUNT(DISTINCT CASE
+                       WHEN signer.role = 'STAFF' AND signer.id = accepted.operator_id
+                       THEN signed.order_id
+                   END) AS self_signed_orders,
+                   COUNT(DISTINCT CASE
+                       WHEN signer.role = 'ADMIN'
+                       THEN signed.order_id
+                   END) AS admin_signed_orders
+            FROM fulfillment_record signed
+            JOIN (
+                SELECT order_id, MIN(id) AS accepted_id
+                FROM fulfillment_record
+                WHERE node = 'ACCEPTED'
+                GROUP BY order_id
+            ) first_accepted ON first_accepted.order_id = signed.order_id
+            JOIN fulfillment_record accepted ON accepted.id = first_accepted.accepted_id
+            JOIN shop_order o ON o.id = signed.order_id AND o.deleted = 0
+            JOIN sys_user u ON u.id = accepted.operator_id AND u.deleted = 0 AND u.role = 'STAFF'
+            LEFT JOIN sys_user signer ON signer.id = signed.operator_id
+            WHERE signed.node = 'SIGNED'
+              <if test="start != null">AND signed.created_at &gt;= #{start}</if>
+              <if test="end != null">AND signed.created_at &lt; #{end}</if>
+            GROUP BY accepted.operator_id, u.nickname, u.username
             ORDER BY completed_orders DESC, staff_name ASC
+            </script>
             """)
-    List<StaffCompletionRow> selectStaffCompletions();
+    List<StaffCompletionRow> selectStaffCompletions(@Param("start") LocalDateTime start,
+                                                    @Param("end") LocalDateTime end);
 }
