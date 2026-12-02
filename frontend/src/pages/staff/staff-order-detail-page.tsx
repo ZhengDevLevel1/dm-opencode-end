@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,7 +17,6 @@ import {
   Palette,
   Phone,
   Sprout,
-  TriangleAlert,
   Truck,
   UserRound,
   XCircle,
@@ -25,7 +24,6 @@ import {
 } from "lucide-react";
 import { staffService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
-import { cn } from "@/lib/cn";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { toast } from "@/stores/toast";
@@ -34,6 +32,7 @@ import { OrderStatusBadge, fulfillmentNodeLabel } from "@/components/domain/stat
 import { ProductImage } from "@/components/domain/product-image";
 import { DeliveryMap } from "@/components/domain/delivery-map";
 import { FulfillmentTimeline } from "@/components/domain/fulfillment-timeline";
+import { InfoCard, SectionHeader } from "@/components/domain/section-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
@@ -611,12 +610,6 @@ export function StaffOrderDetailPage() {
               <SectionHeader
                 icon={Package}
                 title="收花信息"
-                subtitle={
-                  <span className="flex items-start gap-1.5 text-warning">
-                    <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-                    配送前请先电话确认收花人是否在址。
-                  </span>
-                }
                 tone="primary"
                 action={
                   <Badge variant="secondary" className="bg-primary/10 text-primary">
@@ -724,16 +717,12 @@ export function StaffOrderDetailPage() {
             <SmallSectionHeader icon={UserRound} title="买家信息" />
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">买家账号</dt>
-                <dd>{orderData.buyerUsername || `#${orderData.userId}`}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">买家昵称</dt>
                 <dd>{orderData.buyerNickname || "—"}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">用户 ID</dt>
-                <dd className="font-mono-ui">#{orderData.userId}</dd>
+                <dt className="text-muted-foreground">买家电话</dt>
+                <dd className="tabular">{orderData.buyerPhone || "—"}</dd>
               </div>
             </dl>
           </section>
@@ -889,79 +878,6 @@ function ItemMeta({
         <p className="text-[10px] tracking-[0.12em] text-muted-foreground uppercase">{label}</p>
         <p className="mt-0.5 break-words text-xs leading-relaxed text-foreground/85">{value}</p>
       </div>
-    </div>
-  );
-}
-
-function InfoCard({
-  icon: Icon,
-  label,
-  className,
-  children,
-}: {
-  icon: LucideIcon;
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-2.5 rounded-xl border border-border/50 bg-muted/25 px-3 py-2.5",
-        className,
-      )}
-    >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0">
-        <p className="text-[11px] text-muted-foreground">{label}</p>
-        <div className="mt-0.5 break-words text-sm">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-type SectionTone = "rose" | "leaf" | "primary";
-
-const sectionToneClass: Record<SectionTone, string> = {
-  rose: "bg-flower-rose/10 text-flower-rose",
-  leaf: "bg-flower-leaf/10 text-flower-leaf",
-  primary: "bg-primary/10 text-primary",
-};
-
-function SectionHeader({
-  icon: Icon,
-  title,
-  subtitle,
-  tone,
-  action,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle?: ReactNode;
-  tone: SectionTone;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-3">
-        <span
-          className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-            sectionToneClass[tone],
-          )}
-        >
-          <Icon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-          {subtitle ? (
-            <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-              {subtitle}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      {action}
     </div>
   );
 }

@@ -106,6 +106,14 @@ class AiPromptTagIntegrationTest {
                 .andExpect(jsonPath("$.data.degraded").value(true))
                 .andExpect(jsonPath("$.data.words[0]").value("同事"))
                 .andExpect(jsonPath("$.data.words.length()").value(9));
+
+        mockMvc.perform(get("/api/admin/ai/calls")
+                        .param("scene", "PROMPT_TAG")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records.length()").value(1))
+                .andExpect(jsonPath("$.data.records[0].scene").value("PROMPT_TAG"))
+                .andExpect(jsonPath("$.data.records[0].status").value("FALLBACK"));
     }
 
     @Test

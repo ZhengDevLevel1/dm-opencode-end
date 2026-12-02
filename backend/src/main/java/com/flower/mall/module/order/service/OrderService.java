@@ -659,6 +659,7 @@ public class OrderService {
             if (user != null) {
                 vo.setBuyerUsername(user.getUsername());
                 vo.setBuyerNickname(user.getNickname());
+                vo.setBuyerPhone(user.getPhone());
             }
         }
     }

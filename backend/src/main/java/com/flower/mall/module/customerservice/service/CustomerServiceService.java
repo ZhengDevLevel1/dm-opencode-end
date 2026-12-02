@@ -103,6 +103,11 @@ public class CustomerServiceService {
         return detail(conversation.getId(), userId);
     }
 
+    public int customerUnread(Long userId) {
+        CustomerServiceConversation conversation = findConversation(userId);
+        return conversation == null ? 0 : valueOrZero(conversation.getCustomerUnread());
+    }
+
     @Transactional
     public ServiceConversationDetailVO clearCustomerHistory(Long userId) {
         CustomerServiceConversation conversation = getOrCreate(userId);

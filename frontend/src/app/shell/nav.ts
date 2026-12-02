@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Bot,
   Boxes,
   ClipboardList,
@@ -37,7 +38,7 @@ export interface NavItem {
   roles?: UserRole[];
   auth?: boolean;
   match?: (pathname: string) => boolean;
-  badge?: "cart" | "favorites" | "pending";
+  badge?: "cart" | "favorites" | "pending" | "messages" | "service" | "reviews";
 }
 
 export interface NavGroup {
@@ -129,6 +130,7 @@ export const navGroups: NavGroup[] = [
         description: "客服回复与咨询记录",
         to: "/messages",
         icon: Headset,
+        badge: "messages",
       },
       {
         label: "收货地址",
@@ -141,6 +143,7 @@ export const navGroups: NavGroup[] = [
         description: "留下的花礼评价",
         to: "/reviews",
         icon: MessageSquareText,
+        badge: "reviews",
       },
       {
         label: "个人中心",
@@ -151,7 +154,7 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "履约",
+    label: "订单与库存",
     workbench: "staff",
     roles: ["STAFF", "ADMIN"],
     items: [
@@ -169,11 +172,19 @@ export const navGroups: NavGroup[] = [
         to: "/staff/inventory",
         icon: Boxes,
       },
+    ],
+  },
+  {
+    label: "客服与助手",
+    workbench: "staff",
+    roles: ["STAFF", "ADMIN"],
+    items: [
       {
         label: "客服接待",
         description: "客户商品与订单咨询",
         to: "/staff/service",
         icon: Headset,
+        badge: "service",
         match: (path) => path.startsWith("/staff/service"),
       },
       {
@@ -195,6 +206,13 @@ export const navGroups: NavGroup[] = [
         to: "/admin",
         icon: LayoutDashboard,
         match: (path) => path === "/admin",
+      },
+      {
+        label: "订单总览",
+        description: "订单结构与员工完成量",
+        to: "/admin/orders",
+        icon: BarChart3,
+        match: (path) => path === "/admin/orders",
       },
     ],
   },
@@ -380,6 +398,11 @@ const staticMeta: Record<string, RouteMeta> = {
     icon: Bot,
   },
   "/admin": { title: "经营总览", description: "销售额、订单与花礼经营状况", icon: LayoutDashboard },
+  "/admin/orders": {
+    title: "订单总览",
+    description: "订单结构、待处理量与员工完成统计",
+    icon: BarChart3,
+  },
   "/admin/products": { title: "商品管理", description: "维护花礼信息、状态与库存", icon: PackageSearch },
   "/admin/catalog": {
     title: "商品配置",

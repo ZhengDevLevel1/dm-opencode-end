@@ -538,6 +538,7 @@ export interface OrderVO {
   userId: number;
   buyerUsername?: string;
   buyerNickname?: string;
+  buyerPhone?: string;
   totalAmount: number;
   payAmount: number;
   status: OrderStatus;
@@ -914,6 +915,12 @@ export interface TopProductVO {
   amount: number;
 }
 
+export interface StaffCompletionVO {
+  staffId: number;
+  staffName: string;
+  completedOrders: number;
+}
+
 export interface OrderQuery {
   page?: number;
   size?: number;
@@ -1203,6 +1210,9 @@ export interface MerchantProductDraft {
   originalPrice?: number;
   stock: number;
   imageUrl?: string;
+  imageUrls?: string[];
+  flowerMaterialIds?: number[];
+  specs?: ProductSpecSaveRequest[];
   description?: string;
   giftAccessories?: string;
   careGuide?: string;

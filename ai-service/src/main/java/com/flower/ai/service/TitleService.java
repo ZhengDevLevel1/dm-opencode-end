@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,13 +45,17 @@ public class TitleService {
             JsonNode node = parseJson(completion.content());
             String title = node == null ? "" : node.path("title").asText("").trim();
             if (title.isBlank()) {
-                return fallback(userMessage, "AI 返回标题为空");
+                Map<String, Object> fallback = fallback(userMessage, "AI 返回标题为空");
+                fallback.put("model", completion.model());
+                applyUsage(fallback, completion);
+                return fallback;
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("title", title);
             result.put("degraded", false);
             result.put("model", completion.model());
             result.put("fallbackReason", null);
+            applyUsage(result, completion);
             return result;
         } catch (Exception ex) {
             log.warn("Conversation title generation failed: {}", ex.getMessage());
@@ -75,6 +80,15 @@ public class TitleService {
         }
     }
 
+    private static void applyUsage(Map<String, Object> result, DeepSeekClient.Completion completion) {
+        int promptTokens = completion.promptTokens();
+        int completionTokens = completion.completionTokens();
+        result.put("promptTokens", promptTokens);
+        result.put("completionTokens", completionTokens);
+        result.put("totalTokens", promptTokens + completionTokens);
+        result.put("estimatedCost", completion.estimatedCost());
+    }
+
     private static Map<String, Object> fallback(String userMessage, String reason) {
         String normalized = userMessage.replace('\n', ' ').replace('\r', ' ').trim();
         String title = normalized.length() <= 16 ? normalized : normalized.substring(0, 16) + "…";
@@ -83,6 +97,10 @@ public class TitleService {
         result.put("degraded", true);
         result.put("model", "fallback");
         result.put("fallbackReason", reason);
+        result.put("promptTokens", 0);
+        result.put("completionTokens", 0);
+        result.put("totalTokens", 0);
+        result.put("estimatedCost", BigDecimal.ZERO);
         return result;
     }
 

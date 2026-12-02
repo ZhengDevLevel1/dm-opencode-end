@@ -9,6 +9,8 @@ import com.flower.mall.module.stats.dto.OrderStatusVO;
 import com.flower.mall.module.stats.dto.OverviewStatsVO;
 import com.flower.mall.module.stats.dto.SalesTrendRow;
 import com.flower.mall.module.stats.dto.SalesTrendVO;
+import com.flower.mall.module.stats.dto.StaffCompletionRow;
+import com.flower.mall.module.stats.dto.StaffCompletionVO;
 import com.flower.mall.module.stats.dto.TopProductRow;
 import com.flower.mall.module.stats.dto.TopProductVO;
 import com.flower.mall.module.stats.mapper.StatsMapper;
@@ -98,6 +100,16 @@ public class StatsService {
                         .productName(row.getProductName())
                         .quantity(row.getQuantity())
                         .amount(scale(row.getAmount()))
+                        .build())
+                .toList();
+    }
+
+    public List<StaffCompletionVO> staffCompletions() {
+        return statsMapper.selectStaffCompletions().stream()
+                .map(row -> StaffCompletionVO.builder()
+                        .staffId(row.getStaffId())
+                        .staffName(row.getStaffName())
+                        .completedOrders(row.getCompletedOrders())
                         .build())
                 .toList();
     }

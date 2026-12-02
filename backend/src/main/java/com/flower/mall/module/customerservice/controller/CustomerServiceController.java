@@ -31,6 +31,12 @@ public class CustomerServiceController {
         return ApiResponse.ok(customerServiceService.customerDetail(SecurityUtils.currentUserId()));
     }
 
+    @Operation(summary = "我的客服未读消息数")
+    @GetMapping("/unread")
+    public ApiResponse<Integer> unread() {
+        return ApiResponse.ok(customerServiceService.customerUnread(SecurityUtils.currentUserId()));
+    }
+
     @Operation(summary = "清除我的客服会话记录")
     @DeleteMapping("/conversation")
     public ApiResponse<ServiceConversationDetailVO> clearConversation() {

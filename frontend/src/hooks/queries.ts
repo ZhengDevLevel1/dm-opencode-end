@@ -11,6 +11,7 @@ import {
   dictService,
   favoriteService,
   preferenceService,
+  reviewService,
   staffCustomerService,
   storeService,
 } from "@/lib/services";
@@ -193,11 +194,36 @@ export function useServiceConversationQuery(enabled = true) {
   });
 }
 
-export function useStaffServiceConversationsQuery(keyword?: string) {
+export function useCustomerServiceUnreadQuery(enabled = true) {
+  const authenticated = useAuthStore((state) => Boolean(state.user));
+  return useQuery({
+    queryKey: queryKeys.serviceUnread,
+    queryFn: customerService.unread,
+    enabled: enabled && authenticated,
+    staleTime: 10 * 1000,
+    refetchInterval: 10 * 1000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useMyReviewUnreadQuery(enabled = true) {
+  const authenticated = useAuthStore((state) => Boolean(state.user));
+  return useQuery({
+    queryKey: queryKeys.reviewsMyUnread,
+    queryFn: reviewService.myUnread,
+    enabled: enabled && authenticated,
+    staleTime: 15 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useStaffServiceConversationsQuery(keyword?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.staffServiceConversations(keyword),
     queryFn: () => staffCustomerService.conversations(keyword),
+    enabled,
     staleTime: 0,
-    refetchInterval: 5000,
+    refetchInterval: enabled ? 5000 : false,
   });
 }

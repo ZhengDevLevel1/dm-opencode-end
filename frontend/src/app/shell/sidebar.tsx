@@ -1,14 +1,29 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { ChevronsRight, Flower2, Lock, LockOpen, Pin, PinOff, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronsRight,
+  Flower2,
+  Lock,
+  LockOpen,
+  Pin,
+  PinOff,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getWorkbenchRoute } from "@/lib/workbench-memory";
 import { preloadRoute } from "@/app/route-loaders";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
-import { useCartQuery, useFavoritesQuery } from "@/hooks/queries";
+import {
+  useCartQuery,
+  useCustomerServiceUnreadQuery,
+  useFavoritesQuery,
+  useMyReviewUnreadQuery,
+  useStaffServiceConversationsQuery,
+} from "@/hooks/queries";
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { staffService } from "@/lib/services";
@@ -22,23 +37,52 @@ import {
 } from "./nav";
 import { Button } from "@/components/ui/button";
 
+const COLLAPSED_GROUPS_STORAGE_KEY = "flower.sidebar.collapsed-groups";
+
+function loadCollapsedGroups(): string[] {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_GROUPS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((value): value is string => typeof value === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 function useBadgeCounts() {
   const user = useAuthStore((state) => state.user);
   const authenticated = Boolean(user);
   const isStaff = user?.role === "STAFF" || user?.role === "ADMIN";
   const cart = useCartQuery(authenticated);
   const favorites = useFavoritesQuery(authenticated);
-  const pending = useQuery({
+  const pendingOrders = useQuery({
     queryKey: queryKeys.staffOrders({ page: 1, size: 1, status: "PAID" }),
     queryFn: () => staffService.orders({ page: 1, size: 1, status: "PAID" }),
     enabled: authenticated && isStaff,
     staleTime: 30 * 1000,
     refetchOnWindowFocus: true,
   });
+  const pendingAfterSales = useQuery({
+    queryKey: queryKeys.staffOrders({ page: 1, size: 1, status: "AFTER_SALE" }),
+    queryFn: () => staffService.orders({ page: 1, size: 1, status: "AFTER_SALE" }),
+    enabled: authenticated && isStaff,
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
+  });
+  const customerMessages = useCustomerServiceUnreadQuery(authenticated);
+  const staffConversations = useStaffServiceConversationsQuery(undefined, authenticated && isStaff);
+  const unreadReviews = useMyReviewUnreadQuery(authenticated);
   return {
     cart: cart.data?.reduce((total, item) => total + item.quantity, 0) ?? 0,
     favorites: favorites.data?.length ?? 0,
-    pending: pending.data?.total ?? 0,
+    pending: (pendingOrders.data?.total ?? 0) + (pendingAfterSales.data?.total ?? 0),
+    messages: customerMessages.data ?? 0,
+    service:
+      staffConversations.data?.reduce((total, item) => total + item.staffUnread, 0) ?? 0,
+    reviews: unreadReviews.data ?? 0,
   };
 }
 
@@ -158,11 +202,15 @@ function WorkbenchSwitch({ expanded }: { expanded: boolean }) {
 function SidebarContent({
   expanded,
   mobile,
+  collapsedGroups,
+  onToggleGroup,
   onNavigate,
   onUnlock,
 }: {
   expanded: boolean;
   mobile?: boolean;
+  collapsedGroups: string[];
+  onToggleGroup: (label: string) => void;
   onNavigate?: () => void;
   onUnlock?: () => void;
 }) {
@@ -215,38 +263,56 @@ function SidebarContent({
             }
           >
             <LayoutGroup id={layoutKey}>
-              {groups.map((group) => (
+              {groups.map((group) => {
+                const groupCollapsed = expanded && collapsedGroups.includes(group.label);
+                return (
                 <div key={group.label} className="mb-4 last:mb-0">
               <div className="relative mb-2 h-4">
-                <p
-                  className={cn(
-                    "absolute inset-0 flex items-center px-2 text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase transition-opacity duration-150",
-                    expanded ? "opacity-100" : "opacity-0",
-                  )}
-                >
-                  {group.label}
-                </p>
-                <div
-                  className={cn(
-                    "absolute top-1/2 left-2 h-px w-10 -translate-y-1/2 bg-sidebar-border transition-opacity duration-150",
-                    expanded ? "opacity-0" : "opacity-100",
-                  )}
-                />
+                {expanded ? (
+                  <button
+                    type="button"
+                    onClick={() => onToggleGroup(group.label)}
+                    aria-expanded={!groupCollapsed}
+                    className="absolute inset-0 flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
+                  >
+                    <span className="truncate">{group.label}</span>
+                    <ChevronDown
+                      className={cn(
+                        "h-3 w-3 shrink-0 transition-transform duration-150",
+                        groupCollapsed && "-rotate-90",
+                      )}
+                    />
+                  </button>
+                ) : (
+                  <>
+                    <p className="absolute inset-0 flex items-center px-2 text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase opacity-0">
+                      {group.label}
+                    </p>
+                    <div className="absolute top-1/2 left-2 h-px w-10 -translate-y-1/2 bg-sidebar-border" />
+                  </>
+                )}
               </div>
+              <AnimatePresence initial={false}>
+                {groupCollapsed ? null : (
+                  <motion.div
+                    key="items"
+                    initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
+                    }
+                    className="overflow-hidden"
+                  >
               <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = item.match
                     ? item.match(location.pathname)
                     : location.pathname === item.to;
-                  const badge =
-                    item.badge === "cart"
-                      ? counts.cart
-                      : item.badge === "favorites"
-                        ? counts.favorites
-                        : item.badge === "pending"
-                          ? counts.pending
-                          : 0;
+                  const badge = item.badge ? counts[item.badge] : 0;
                   const link = (
                     <NavLink
                       key={item.to}
@@ -330,8 +396,12 @@ function SidebarContent({
                   return link;
                 })}
               </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-              ))}
+                );
+              })}
             </LayoutGroup>
           </motion.div>
         </AnimatePresence>
@@ -403,9 +473,22 @@ export function Sidebar() {
   const prefersReducedMotion = useReducedMotion();
   const [hovered, setHovered] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>(loadCollapsedGroups);
   const reduceMotion = Boolean(reduceMotionSetting || prefersReducedMotion);
   const collapsed = !pinned && (locked || (!hovered && !focusWithin));
   const [contentExpanded, setContentExpanded] = useState(!collapsed);
+
+  useEffect(() => {
+    localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify(collapsedGroups));
+  }, [collapsedGroups]);
+
+  const toggleGroup = (label: string) => {
+    setCollapsedGroups((current) =>
+      current.includes(label)
+        ? current.filter((item) => item !== label)
+        : [...current, label],
+    );
+  };
 
   useEffect(() => {
     if (reduceMotion) {
@@ -455,6 +538,8 @@ export function Sidebar() {
         <div className="h-full w-[248px]">
           <SidebarContent
             expanded={contentExpanded}
+            collapsedGroups={collapsedGroups}
+            onToggleGroup={toggleGroup}
             onUnlock={() => {
               setHovered(false);
               setFocusWithin(false);
@@ -471,7 +556,13 @@ export function Sidebar() {
             aria-hidden
           />
           <aside className="slide-in-left relative h-full w-[264px] border-r border-sidebar-border shadow-2xl">
-            <SidebarContent expanded mobile onNavigate={() => setMobileOpen(false)} />
+            <SidebarContent
+              expanded
+              mobile
+              collapsedGroups={collapsedGroups}
+              onToggleGroup={toggleGroup}
+              onNavigate={() => setMobileOpen(false)}
+            />
           </aside>
         </div>
       ) : null}

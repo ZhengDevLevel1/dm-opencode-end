@@ -16,6 +16,7 @@ import com.flower.mall.module.ai.dto.AiConversationDetailVO;
 import com.flower.mall.module.ai.dto.AiConversationMessageVO;
 import com.flower.mall.module.ai.dto.AiConversationVO;
 import com.flower.mall.module.ai.dto.AiProductDraftVO;
+import com.flower.mall.module.ai.entity.AiCallLog;
 import com.flower.mall.module.ai.entity.AiChatConversation;
 import com.flower.mall.module.ai.entity.AiChatMessageEntity;
 import com.flower.mall.module.ai.mapper.AiChatConversationMapper;
@@ -26,12 +27,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -52,6 +55,7 @@ public class AiConversationService {
     private final AiChatMessageMapper messageMapper;
     private final ObjectMapper objectMapper;
     private final AiClient aiClient;
+    private final AiCallLogService callLogService;
     private final AppProperties properties;
     private final ExecutorService titleExecutor = Executors.newFixedThreadPool(2);
 
@@ -351,10 +355,13 @@ public class AiConversationService {
             return;
         }
 
+        long startedAt = System.currentTimeMillis();
         String title = fallbackTitle(userMessage);
+        JsonNode response = null;
+        String failure = null;
         if (properties.getAi().isEnabled()) {
             try {
-                JsonNode response = aiClient.post("/internal/ai/title", Map.of(
+                response = aiClient.post("/internal/ai/title", Map.of(
                         "userMessage", userMessage,
                         "assistantMessage", assistantMessage == null ? "" : assistantMessage
                 ), 15000);
@@ -363,11 +370,13 @@ public class AiConversationService {
                     title = candidate;
                 }
             } catch (Exception ex) {
+                failure = ex.getMessage();
                 log.debug("AI title request failed, using fallback: {}", ex.getMessage());
             }
         }
 
         title = sanitizeTitle(title);
+        logTitleCall(conversation, userMessage, title, response, failure, startedAt);
         AiChatConversation latest = conversationMapper.selectById(conversationId);
         if (latest == null || !ACTIVE.equals(latest.getStatus())
                 || !isDefaultTitle(latest.getTitle())) {
@@ -375,6 +384,40 @@ public class AiConversationService {
         }
         latest.setTitle(title);
         conversationMapper.updateById(latest);
+    }
+
+    private void logTitleCall(AiChatConversation conversation, String userMessage, String title,
+                              JsonNode response, String failure, long startedAt) {
+        try {
+            boolean degraded = response == null || response.path("degraded").asBoolean(false);
+            int promptTokens = response == null ? 0 : response.path("promptTokens").asInt(0);
+            int completionTokens = response == null ? 0 : response.path("completionTokens").asInt(0);
+            String status = failure != null ? "FAILED" : (degraded ? "FALLBACK" : "SUCCESS");
+            AiCallLog callLog = new AiCallLog();
+            callLog.setRequestId(UUID.randomUUID().toString());
+            callLog.setUserId(conversation.getUserId());
+            callLog.setScene("TITLE");
+            callLog.setModel(response == null ? "fallback" : response.path("model").asText("fallback"));
+            callLog.setStatus(status);
+            callLog.setDegraded(!"SUCCESS".equals(status));
+            callLog.setDegradedStage(failure != null ? "backend-title-call"
+                    : (degraded ? "ai-service" : null));
+            callLog.setFallbackReason(failure != null ? failure
+                    : (response == null ? null : response.path("fallbackReason").asText(null)));
+            callLog.setLatencyMs((int) (System.currentTimeMillis() - startedAt));
+            callLog.setPromptTokens(promptTokens);
+            callLog.setCompletionTokens(completionTokens);
+            callLog.setTotalTokens(promptTokens + completionTokens);
+            callLog.setLlmCalls(promptTokens + completionTokens > 0 ? 1 : 0);
+            callLog.setEstimatedCost(response != null && response.hasNonNull("estimatedCost")
+                    ? response.path("estimatedCost").decimalValue() : BigDecimal.ZERO);
+            callLog.setRequestChars(userMessage.length());
+            callLog.setResponseChars(title == null ? 0 : title.length());
+            callLog.setCreatedAt(LocalDateTime.now());
+            callLogService.save(callLog);
+        } catch (Exception ex) {
+            log.debug("Failed to record AI title call log: {}", ex.getMessage());
+        }
     }
 
     private AiChatConversation owned(Long conversationId, Long userId, String sessionKey, String scene) {

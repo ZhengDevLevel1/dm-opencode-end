@@ -163,12 +163,22 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[1].senderRole").value("STAFF"))
                 .andExpect(jsonPath("$.data.messages[1].senderName").value("花艺店员"));
 
+        mockMvc.perform(get("/api/service/unread")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(1));
+
         mockMvc.perform(get("/api/service/conversation")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.customerUnread").value(0))
                 .andExpect(jsonPath("$.data.messages[1].content")
                         .value("今天下午会安排配送，请留意电话。"));
+
+        mockMvc.perform(get("/api/service/unread")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(0));
 
         mockMvc.perform(delete("/api/staff/service/conversations/" + conversationId + "/lock")
                         .header("Authorization", "Bearer " + staffToken))

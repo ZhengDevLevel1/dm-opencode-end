@@ -1,5 +1,6 @@
 package com.flower.mall.module.ai.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.mall.common.api.PageResult;
@@ -16,8 +17,11 @@ import com.flower.mall.module.ai.entity.AiCallLog;
 import com.flower.mall.module.ai.entity.AiChatConversation;
 import com.flower.mall.module.ai.entity.AiChatMessageEntity;
 import com.flower.mall.module.ai.monitor.AiRuntimeMetrics;
+import com.flower.mall.module.catalog.service.CatalogService;
 import com.flower.mall.module.product.dto.ProductQuery;
 import com.flower.mall.module.product.dto.ProductSaveRequest;
+import com.flower.mall.module.product.dto.ProductSpecFlowerSaveRequest;
+import com.flower.mall.module.product.dto.ProductSpecSaveRequest;
 import com.flower.mall.module.product.dto.ProductVO;
 import com.flower.mall.module.product.service.ProductService;
 import com.flower.mall.module.recommendation.service.RecommendationService;
@@ -54,6 +58,7 @@ public class AiMerchantChatService {
     private static final String INTENT_BUSINESS = "BUSINESS_QA";
     private static final String DRAFT = "DRAFT";
     private static final String CREATED = "CREATED";
+    private static final String DEFAULT_GIFT_ACCESSORIES = "手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1";
 
     private final AiClient aiClient;
     private final AiConversationService conversationService;
@@ -64,6 +69,7 @@ public class AiMerchantChatService {
     private final StatsService statsService;
     private final RecommendationService recommendationService;
     private final ProductService productService;
+    private final CatalogService catalogService;
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
     @PreDestroy
@@ -265,10 +271,15 @@ public class AiMerchantChatService {
         if (requestId.isBlank()) {
             requestId = UUID.randomUUID().toString();
         }
-        AiChatUsageVO usage = readUsage(response.path("usage"), model);
+        JsonNode usageNode = response.path("usage");
+        if (!usageNode.isObject()) {
+            usageNode = response;
+        }
+        AiChatUsageVO usage = readUsage(usageNode, model);
         List<String> suggestions = readStringList(response.path("suggestedQuestions"));
+        int llmCalls = response.path("llmCalls").asInt(1);
         return new MerchantResult(reply, intent, draft, missingFields, suggestions, usage,
-                model, degraded, degradedStage, fallbackReason, requestId, 1);
+                model, degraded, degradedStage, fallbackReason, requestId, llmCalls);
     }
 
     private MerchantResult fallbackResult(String message, Map<String, Object> businessData) {
@@ -328,6 +339,16 @@ public class AiMerchantChatService {
             log.debug("Merchant scene weights unavailable: {}", ex.getMessage());
         }
         try {
+            data.put("flowerMaterials", catalogService.flowerMaterials(false).stream()
+                    .map(material -> Map.of(
+                            "id", material.getId(),
+                            "name", material.getName(),
+                            "latinName", material.getLatinName() == null ? "" : material.getLatinName()))
+                    .toList());
+        } catch (Exception ex) {
+            log.debug("Merchant flower materials unavailable: {}", ex.getMessage());
+        }
+        try {
             ProductQuery query = new ProductQuery();
             query.setPage(1);
             query.setSize(5);
@@ -359,6 +380,16 @@ public class AiMerchantChatService {
         if (node == null || !node.isObject()) {
             return null;
         }
+        List<Long> materialIds = firstLongList(node.get("flowerMaterialIds"),
+                previous == null ? null : previous.getFlowerMaterialIds());
+        List<ProductSpecSaveRequest> specs = firstSpecs(node.get("specs"),
+                previous == null ? null : previous.getSpecs());
+        if (specs != null) {
+            if (materialIds == null || materialIds.isEmpty()) {
+                materialIds = materialIdsOf(specs);
+            }
+            specs = normalizeSpecs(specs, materialIds);
+        }
         AiProductDraftVO draft = AiProductDraftVO.builder()
                 .draftStatus(DRAFT)
                 .name(firstText(node, "name", previous == null ? null : previous.getName()))
@@ -371,6 +402,8 @@ public class AiMerchantChatService {
                         previous == null ? null : previous.getOriginalPrice()))
                 .stock(firstInt(node.get("stock"), previous == null ? null : previous.getStock()))
                 .imageUrl(firstText(node, "imageUrl", previous == null ? null : previous.getImageUrl()))
+                .flowerMaterialIds(materialIds)
+                .specs(specs)
                 .description(firstText(node, "description", previous == null ? null : previous.getDescription()))
                 .giftAccessories(firstText(node, "giftAccessories",
                         previous == null ? null : previous.getGiftAccessories()))
@@ -380,10 +413,122 @@ public class AiMerchantChatService {
                 .productStatus(normalizeProductStatus(firstText(node, "productStatus",
                         previous == null ? null : previous.getProductStatus())))
                 .build();
+        if (isBlank(draft.getGiftAccessories())) {
+            draft.setGiftAccessories(DEFAULT_GIFT_ACCESSORIES);
+        }
         if (!missingFields(draft).isEmpty()) {
             return null;
         }
         return draft;
+    }
+
+    private List<Long> firstLongList(JsonNode node, List<Long> fallback) {
+        if (node == null || node.isNull()) {
+            return fallback;
+        }
+        if (!node.isArray()) {
+            return fallback;
+        }
+        List<Long> values = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (item.isNumber()) {
+                values.add(item.asLong());
+            }
+        }
+        return values;
+    }
+
+    private List<ProductSpecSaveRequest> firstSpecs(JsonNode node, List<ProductSpecSaveRequest> fallback) {
+        if (node == null || node.isNull() || !node.isArray()) {
+            return fallback;
+        }
+        try {
+            return objectMapper.convertValue(node,
+                    new TypeReference<List<ProductSpecSaveRequest>>() {
+                    });
+        } catch (Exception ex) {
+            log.debug("Ignoring invalid AI product specs: {}", ex.getMessage());
+            return fallback;
+        }
+    }
+
+    private List<Long> materialIdsOf(List<ProductSpecSaveRequest> specs) {
+        Set<Long> ids = new LinkedHashSet<>();
+        for (ProductSpecSaveRequest spec : specs) {
+            if (spec.getFlowers() == null) {
+                continue;
+            }
+            for (ProductSpecFlowerSaveRequest flower : spec.getFlowers()) {
+                if (flower != null && flower.getMaterialId() != null) {
+                    ids.add(flower.getMaterialId());
+                }
+                if (ids.size() >= 20) {
+                    return new ArrayList<>(ids);
+                }
+            }
+        }
+        return new ArrayList<>(ids);
+    }
+
+    private List<ProductSpecSaveRequest> normalizeSpecs(List<ProductSpecSaveRequest> specs,
+                                                        List<Long> materialIds) {
+        if (specs == null || specs.isEmpty()) {
+            return List.of();
+        }
+        List<ProductSpecSaveRequest> normalized = new ArrayList<>();
+        Set<String> names = new LinkedHashSet<>();
+        for (ProductSpecSaveRequest spec : specs) {
+            if (spec == null || normalized.size() >= 10) {
+                continue;
+            }
+            String name = spec.getName() == null ? "" : spec.getName().trim();
+            if (name.isEmpty() || name.length() > 60 || !names.add(name)) {
+                continue;
+            }
+            BigDecimal price = spec.getPrice();
+            if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            BigDecimal originalPrice = spec.getOriginalPrice();
+            if (originalPrice == null || originalPrice.compareTo(price) < 0) {
+                originalPrice = price;
+            }
+            Set<Long> used = new LinkedHashSet<>();
+            List<ProductSpecFlowerSaveRequest> flowers = new ArrayList<>();
+            if (spec.getFlowers() != null) {
+                for (ProductSpecFlowerSaveRequest flower : spec.getFlowers()) {
+                    if (flower == null || flower.getMaterialId() == null
+                            || flower.getQuantity() == null || flower.getQuantity() < 1
+                            || !materialIds.contains(flower.getMaterialId())
+                            || !used.add(flower.getMaterialId())) {
+                        continue;
+                    }
+                    ProductSpecFlowerSaveRequest item = new ProductSpecFlowerSaveRequest();
+                    item.setMaterialId(flower.getMaterialId());
+                    item.setQuantity(flower.getQuantity());
+                    flowers.add(item);
+                }
+            }
+            for (Long materialId : materialIds) {
+                if (used.add(materialId)) {
+                    ProductSpecFlowerSaveRequest item = new ProductSpecFlowerSaveRequest();
+                    item.setMaterialId(materialId);
+                    item.setQuantity(1);
+                    flowers.add(item);
+                }
+            }
+            if (flowers.isEmpty()) {
+                continue;
+            }
+            ProductSpecSaveRequest item = new ProductSpecSaveRequest();
+            item.setName(name);
+            item.setDescription(spec.getDescription());
+            item.setPrice(price.setScale(2, RoundingMode.HALF_UP));
+            item.setOriginalPrice(originalPrice.setScale(2, RoundingMode.HALF_UP));
+            item.setFlowers(flowers);
+            normalized.add(item);
+        }
+        return normalized;
     }
 
     private List<String> missingFields(AiProductDraftVO draft) {

@@ -44,6 +44,25 @@ class TitleServiceTest {
     }
 
     @Test
+    void blankModelTitleFallsBackButKeepsUsage() {
+        DeepSeekClient client = mock(DeepSeekClient.class);
+        when(client.available()).thenReturn(true);
+        when(client.complete(anyList(), anyDouble(), anyInt()))
+                .thenReturn(new DeepSeekClient.Completion("{}", 20, 8, "deepseek-chat"));
+        TitleService service = new TitleService(client, objectMapper);
+
+        Map<String, Object> result = service.generate(new TitleService.TitleRequest(
+                "纪念日送女朋友什么花", "可以选择粉色玫瑰"));
+
+        assertThat(result.get("degraded")).isEqualTo(true);
+        assertThat(result.get("fallbackReason")).isEqualTo("AI 返回标题为空");
+        assertThat(result.get("model")).isEqualTo("deepseek-chat");
+        assertThat(result.get("promptTokens")).isEqualTo(20);
+        assertThat(result.get("completionTokens")).isEqualTo(8);
+        assertThat(result.get("totalTokens")).isEqualTo(28);
+    }
+
+    @Test
     void parsesTitleFromModelJson() {
         DeepSeekClient client = mock(DeepSeekClient.class);
         when(client.available()).thenReturn(true);

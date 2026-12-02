@@ -25,7 +25,7 @@ export const useToastStore = create<ToastState>((set, get) => ({
     const item: ToastItem = {
       ...toast,
       id,
-      duration: duration ?? (toast.variant === "error" ? 0 : 3000),
+      duration: duration ?? (toast.variant === "error" ? 6000 : 3000),
     };
     set({ toasts: [...get().toasts.slice(-2), item] });
     if (item.duration > 0) {

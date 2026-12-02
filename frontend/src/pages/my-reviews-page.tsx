@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquareQuote, PenLine, Search, Star, Store } from "lucide-react";
 import { useClientPagination } from "@/hooks/use-client-pagination";
+import { useMyReviewUnreadQuery } from "@/hooks/queries";
 import { orderService, reviewService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
@@ -91,10 +92,24 @@ export function MyReviewsPage() {
     placeholderData: keepPreviousData,
   });
 
+  const unreadReplies = useMyReviewUnreadQuery();
+  const unreadReplyCount = unreadReplies.data ?? 0;
+
   useEffect(() => {
     setHistoryKeywordInput(keywordParam);
     setHistoryPage(1);
   }, [keywordParam]);
+
+  useEffect(() => {
+    if (tab !== "history" || unreadReplyCount <= 0) return;
+    reviewService
+      .markMyRepliesRead()
+      .then(() => {
+        queryClient.setQueryData(queryKeys.reviewsMyUnread, 0);
+        void queryClient.invalidateQueries({ queryKey: ["reviews", "my"] });
+      })
+      .catch(() => undefined);
+  }, [queryClient, tab, unreadReplyCount]);
 
   const submitHistorySearch = () => {
     const next = new URLSearchParams(searchParams);
@@ -282,6 +297,12 @@ export function MyReviewsPage() {
           <TabsTrigger value="history">
             我的评价
             {historyTotal > 0 ? <span className="ml-1.5 text-[10px] tabular">{historyTotal}</span> : null}
+            {unreadReplyCount > 0 ? (
+              <span
+                className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-destructive align-middle"
+                title="有新的门店回复"
+              />
+            ) : null}
           </TabsTrigger>
         </TabsList>
 
@@ -546,11 +567,13 @@ export function MyReviewsPage() {
               onChange={setImages}
               category="review"
               max={6}
+              sortable
+              dragHandle
               showPrimary={false}
               tileClassName="aspect-square"
               cropAspect={1}
               label="上传实拍"
-              hint="选填，最多 6 张；支持 JPG/PNG/WEBP/GIF，单张不超过 5MB。"
+              hint="选填，最多 6 张；拖动图片上方按钮排序；支持 JPG/PNG/WEBP/GIF，单张不超过 5MB。"
             />
           </div>
           <p className="text-[11px] leading-relaxed text-muted-foreground">

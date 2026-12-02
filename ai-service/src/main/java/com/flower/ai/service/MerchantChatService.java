@@ -24,18 +24,22 @@ public class MerchantChatService {
     private static final String INTENT_BUSINESS = "BUSINESS_QA";
     private static final List<String> DRAFT_FIELDS = List.of(
             "name", "category", "flowerMeaning", "occasionTags", "festivalTags",
-            "price", "originalPrice", "stock", "imageUrl", "description",
-            "giftAccessories", "careGuide", "seasonSuitability", "productStatus");
+            "price", "originalPrice", "stock", "imageUrl", "flowerMaterialIds",
+            "specs", "description", "giftAccessories", "careGuide",
+            "seasonSuitability", "productStatus");
 
     private final DeepSeekClient deepSeekClient;
     private final ObjectMapper objectMapper;
     private final RetrievalService retrievalService;
+    private final CareGuideService careGuideService;
 
     public MerchantChatService(DeepSeekClient deepSeekClient, ObjectMapper objectMapper,
-                               RetrievalService retrievalService) {
+                               RetrievalService retrievalService,
+                               CareGuideService careGuideService) {
         this.deepSeekClient = deepSeekClient;
         this.objectMapper = objectMapper;
         this.retrievalService = retrievalService;
+        this.careGuideService = careGuideService;
     }
 
     public Map<String, Object> chat(MerchantChatRequest request) {
@@ -65,14 +69,23 @@ public class MerchantChatService {
             messages.add(Map.of("role", "user", "content", prompt));
             DeepSeekClient.Completion completion = deepSeekClient.complete(messages, 0.3, 2200);
             JsonNode node = parseJson(completion.content());
+            int llmCalls = 1;
             if (node == null) {
-                completion = deepSeekClient.complete(messages, 0.1, 2200);
-                node = parseJson(completion.content());
+                DeepSeekClient.Completion retry = deepSeekClient.complete(messages, 0.1, 2200);
+                completion = mergeUsage(completion, retry);
+                llmCalls = 2;
+                node = parseJson(retry.content());
             }
             if (node == null) {
-                return fallback(request, "AI 返回内容无法解析", "ai-service");
+                Map<String, Object> result = fallback(request, "AI 返回内容无法解析", "ai-service");
+                result.put("model", completion.model());
+                result.put("llmCalls", llmCalls);
+                applyUsage(result, completion);
+                return result;
             }
-            return readResult(node, request, completion);
+            Map<String, Object> result = readResult(node, request, completion, llmCalls);
+            attachStrictCareGuide(result);
+            return result;
         } catch (Exception ex) {
             log.warn("Merchant chat generation failed: {}", ex.getMessage());
             return fallback(request, "AI 服务暂不可用，已使用本地经营摘要", "deepseek");
@@ -80,7 +93,7 @@ public class MerchantChatService {
     }
 
     private Map<String, Object> readResult(JsonNode node, MerchantChatRequest request,
-                                           DeepSeekClient.Completion completion) throws Exception {
+                                           DeepSeekClient.Completion completion, int llmCalls) throws Exception {
         String intent = node.path("intent").asText("").trim().toUpperCase();
         List<String> missingFields = readStringList(node.path("missingFields"));
         Map<String, Object> draft = mergeDraft(request.draftState(), node.path("draft"));
@@ -115,8 +128,101 @@ public class MerchantChatService {
         result.put("degradedStage", null);
         result.put("fallbackReason", null);
         result.put("requestId", UUID.randomUUID().toString());
+        result.put("llmCalls", llmCalls);
         applyUsage(result, completion);
         return result;
+    }
+
+    private static DeepSeekClient.Completion mergeUsage(DeepSeekClient.Completion first,
+                                                        DeepSeekClient.Completion second) {
+        return new DeepSeekClient.Completion(
+                second.content(),
+                first.promptTokens() + second.promptTokens(),
+                first.completionTokens() + second.completionTokens(),
+                second.model(),
+                first.cacheHitTokens() + second.cacheHitTokens(),
+                first.cacheMissTokens() + second.cacheMissTokens(),
+                first.estimatedCost().add(second.estimatedCost()));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void attachStrictCareGuide(Map<String, Object> result) {
+        Object rawDraft = result.get("draft");
+        if (!(rawDraft instanceof Map<?, ?>)) {
+            return;
+        }
+        Map<String, Object> draft = (Map<String, Object>) rawDraft;
+        String name = text(draft.get("name"), "");
+        if (name.isBlank()) {
+            return;
+        }
+        String current = draft.get("careGuide") == null ? null : draft.get("careGuide").toString();
+        if (isStrictCareGuide(current)) {
+            return;
+        }
+        Map<String, Object> product = new LinkedHashMap<>();
+        product.put("name", name);
+        product.put("category", text(draft.get("category"), ""));
+        product.put("description", text(draft.get("description"), ""));
+        product.put("flowerMeaning", text(draft.get("flowerMeaning"), ""));
+        product.put("specs", draft.get("specs"));
+        product.put("flowerMaterialIds", draft.get("flowerMaterialIds"));
+        Map<String, Object> guide = careGuideService.careGuide(
+                new CareGuideService.CareGuideRequest(product, current));
+        String careGuide = text(guide.get("careGuide"), "");
+        if (!careGuide.isBlank()) {
+            draft.put("careGuide", careGuide);
+        }
+        mergeUsage(result, guide, !Boolean.TRUE.equals(guide.get("degraded")));
+    }
+
+    private static boolean isStrictCareGuide(String careGuide) {
+        if (careGuide == null || careGuide.isBlank()) {
+            return false;
+        }
+        String text = careGuide.trim();
+        return text.startsWith("01 ")
+                && text.contains("\n02 ")
+                && text.contains("\n03 ")
+                && text.contains("\n04 ")
+                && text.contains("\n常见小状况");
+    }
+
+    private static void mergeUsage(Map<String, Object> result, Map<String, Object> extra,
+                                   boolean addLlmCall) {
+        int promptTokens = intValue(result.get("promptTokens")) + intValue(extra.get("promptTokens"));
+        int completionTokens = intValue(result.get("completionTokens"))
+                + intValue(extra.get("completionTokens"));
+        result.put("promptTokens", promptTokens);
+        result.put("completionTokens", completionTokens);
+        result.put("totalTokens", promptTokens + completionTokens);
+        BigDecimal cost = decimalOrZero(result.get("estimatedCost"))
+                .add(decimalOrZero(extra.get("estimatedCost")));
+        result.put("estimatedCost", cost);
+        int llmCalls = intValue(result.get("llmCalls")) + (addLlmCall ? 1 : 0);
+        result.put("llmCalls", llmCalls);
+    }
+
+    private static int intValue(Object value) {
+        if (value == null) {
+            return 0;
+        }
+        try {
+            return new BigDecimal(value.toString()).intValue();
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
+    private static BigDecimal decimalOrZero(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            return new BigDecimal(value.toString());
+        } catch (Exception ex) {
+            return BigDecimal.ZERO;
+        }
     }
 
     private Map<String, Object> fallback(MerchantChatRequest request, String reason, String stage) {
@@ -144,6 +250,7 @@ public class MerchantChatService {
         result.put("totalTokens", 0);
         result.put("estimatedCost", BigDecimal.ZERO);
         result.put("model", "fallback");
+        result.put("llmCalls", 0);
         return result;
     }
 
@@ -232,11 +339,22 @@ public class MerchantChatService {
                 + "{\"intent\":\"PRODUCT_CREATE 或 BUSINESS_QA\",\"reply\":\"中文回复\","
                 + "\"missingFields\":[\"name\"],\"draft\":{\"name\":\"\",\"category\":\"\",\"price\":0,"
                 + "\"stock\":0,\"flowerMeaning\":\"\",\"occasionTags\":\"\",\"festivalTags\":\"\","
-                + "\"originalPrice\":0,\"description\":\"\",\"giftAccessories\":\"\",\"careGuide\":\"\","
+                + "\"originalPrice\":0,\"flowerMaterialIds\":[],"
+                + "\"specs\":[{\"name\":\"\",\"description\":\"\",\"price\":0,\"originalPrice\":0,"
+                + "\"flowers\":[{\"materialId\":0,\"quantity\":1}]}],"
+                + "\"description\":\"\",\"giftAccessories\":\"\",\"careGuide\":\"\","
                 + "\"seasonSuitability\":\"ALL\",\"productStatus\":\"ON_SALE\"},\"suggestedQuestions\":[\"\"]}。"
                 + "创建商品必须收集 name、category、price、stock；管理员没有提供价格或库存时必须追问，绝不能编造。"
                 + "缺失字段用 missingFields 列出，draft 只返回已收集到的字段。信息齐全时 draft 返回完整商品草稿，"
-                + "并可补充花语、场景标签、节日标签、描述、随赠配件、养护指南。"
+                + "并可补充花语、场景标签、节日标签、描述、随赠配件、规格与养护指南。"
+                + "规格必须基于经营数据中的 flowerMaterials（每项含 id/name）：flowerMaterialIds 填本商品使用的花材 id，"
+                + "specs 生成 1-3 个有区分度的规格，每个规格包含 name、price、originalPrice、flowers；"
+                + "flowers 只能使用 flowerMaterialIds 中的 materialId，且每个规格必须覆盖全部 flowerMaterialIds，quantity 为正整数；"
+                + "originalPrice 不得低于 price。管理员未说明价格时不得编造规格价格。"
+                + "管理员未说明随赠配件时，giftAccessories 必须填写“手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1”。"
+                + "careGuide 必须严格按以下模板输出：以“01 斜剪根”“02 去叶入水”“03 浅水养护”“04 避开风口”四个编号段落开头，"
+                + "每段标题后换行写 1-2 句具体做法，最后一段以“常见小状况”开头并逐行列出 2-4 个问题与处理方法；"
+                + "不得使用 markdown 或额外编号。"
                 + "seasonSuitability 只能是 SPRING/SUMMER/AUTUMN/WINTER/ALL，默认 ALL；productStatus 只能是 ON_SALE/OFF_SHELF，默认 ON_SALE。"
                 + "经营问答必须引用经营数据中的具体数字，不要编造；数据不足时明确说明。"
                 + "管理知识库参考只用于经营、商品、花材和履约规范问答；与问题无关时不要强行引用，"
@@ -396,6 +514,14 @@ public class MerchantChatService {
 
     private static String value(Object value) {
         return value == null ? "0" : value.toString();
+    }
+
+    private static String text(Object value, String fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        String text = value.toString();
+        return text.isBlank() ? fallback : text;
     }
 
     private static String safeText(String value) {

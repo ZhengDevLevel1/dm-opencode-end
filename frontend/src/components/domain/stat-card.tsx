@@ -10,6 +10,7 @@ interface StatCardProps {
   hint?: string;
   onClick?: () => void;
   filled?: boolean;
+  indicator?: boolean;
   className?: string;
 }
 
@@ -20,21 +21,29 @@ export function StatCard({
   hint,
   onClick,
   filled,
+  indicator,
   className,
 }: StatCardProps) {
   const content = (
     <>
       <span
         className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
           filled ? "bg-primary-solid text-primary-solid-foreground" : "bg-primary/10 text-primary",
         )}
       >
         <Icon className="h-5 w-5" strokeWidth={1.9} />
+        {indicator ? (
+          <span
+            className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-card"
+            aria-hidden
+          />
+        ) : null}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
           {label}
+          {indicator ? <span className="sr-only">，有未读回复</span> : null}
         </span>
         <span className="mt-0.5 block text-lg font-semibold tracking-tight tabular">{value}</span>
         {hint ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{hint}</span> : null}

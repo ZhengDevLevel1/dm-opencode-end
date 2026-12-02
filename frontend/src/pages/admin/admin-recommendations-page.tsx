@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { adminService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
+import { cn } from "@/lib/cn";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
@@ -892,7 +893,7 @@ function StatsSection() {
   );
 }
 
-function RecommendedProductChip({ id }: { id: string }) {
+function RecommendedProductChip({ id, compact = false }: { id: string; compact?: boolean }) {
   const productId = Number(id);
   const query = useQuery({
     queryKey: queryKeys.adminProduct(productId),
@@ -902,10 +903,16 @@ function RecommendedProductChip({ id }: { id: string }) {
     staleTime: 60_000,
   });
   const label = query.data?.name ?? `商品 #${id}`;
+  const to = query.data?.name
+    ? `/admin/products?keyword=${encodeURIComponent(query.data.name)}`
+    : `/products/${id}`;
   return (
     <Link
-      to={`/admin/products?keyword=${encodeURIComponent(query.data?.name ?? "")}`}
-      className="max-w-56 truncate rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-primary"
+      to={to}
+      className={cn(
+        "max-w-56 truncate rounded-full border border-border text-muted-foreground hover:border-primary/40 hover:text-primary",
+        compact ? "max-w-28 px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]",
+      )}
       title={label}
     >
       {label}
@@ -1137,13 +1144,7 @@ function LogsSection() {
                       <TD>
                         <div className="flex max-w-64 flex-wrap gap-1">
                           {productIds.slice(0, 4).map((id) => (
-                            <Link
-                              key={id}
-                              to={`/products/${id}`}
-                              className="rounded-full border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-primary"
-                            >
-                              #{id}
-                            </Link>
+                            <RecommendedProductChip key={id} id={id} compact />
                           ))}
                           {productIds.length > 4 ? (
                             <span className="text-[10px] text-muted-foreground">
@@ -1244,13 +1245,7 @@ function LogsSection() {
                   .map((id) => id.trim())
                   .filter(Boolean)
                   .map((id) => (
-                    <Link
-                      key={id}
-                      to={`/products/${id}`}
-                      className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-primary"
-                    >
-                      #{id}
-                    </Link>
+                    <RecommendedProductChip key={id} id={id} />
                   ))}
                 {!detail.productIds ? (
                   <span className="text-xs text-muted-foreground">—</span>

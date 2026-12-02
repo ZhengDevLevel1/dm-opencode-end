@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Star, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { GripVertical, ImagePlus, Loader2, Star, Trash2 } from "lucide-react";
+import { useLongPressSort } from "@/hooks/use-long-press-sort";
 import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { resolveImageUrl } from "@/lib/image";
@@ -26,6 +27,9 @@ interface MultiImageUploadProps {
   label?: string;
   hint?: string;
   showPrimary?: boolean;
+  sortable?: boolean;
+  dragHandle?: boolean;
+  imageLabel?: (index: number) => string;
   cropAspect?: number;
 }
 
@@ -39,6 +43,9 @@ export function MultiImageUpload({
   label = "上传图片",
   hint,
   showPrimary = true,
+  sortable = false,
+  dragHandle = false,
+  imageLabel,
   cropAspect = 1,
 }: MultiImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +54,7 @@ export function MultiImageUpload({
   const [cropQueue, setCropQueue] = useState<CropItem[]>([]);
   const cropSource = cropQueue[0] ?? null;
   const full = value.length >= max;
+  const imageLabelAsHandle = sortable && dragHandle && Boolean(imageLabel);
 
   useEffect(() => {
     valueRef.current = value;
@@ -57,22 +65,37 @@ export function MultiImageUpload({
     onChange(urls);
   };
 
+  const sortableItems = useMemo(
+    () => value.map((url, index) => ({ id: index, url })),
+    [value],
+  );
+  const imageSort = useLongPressSort({
+    items: sortableItems,
+    group: "multi-image-upload",
+    onCommit: (items) => commit(items.map((item) => item.url)),
+    disabled: !sortable || uploading > 0,
+    dragHandle,
+    delay: dragHandle ? 0 : undefined,
+  });
+
   const uploadFiles = async (files: File[]) => {
     if (files.length === 0) return;
     setUploading((count) => count + files.length);
     const uploaded: string[] = [];
-    for (const file of files) {
-      try {
-        const result = await fileService.uploadImage(file, category);
-        uploaded.push(result.url);
-      } catch (error) {
-        toast.error("图片上传失败", getErrorMessage(error));
-      } finally {
-        setUploading((count) => Math.max(0, count - 1));
+    try {
+      for (const file of files) {
+        try {
+          const result = await fileService.uploadImage(file, category);
+          uploaded.push(result.url);
+        } catch (error) {
+          toast.error("图片上传失败", getErrorMessage(error));
+        }
       }
-    }
-    if (uploaded.length > 0) {
-      commit([...valueRef.current, ...uploaded].slice(0, max));
+      if (uploaded.length > 0) {
+        commit([...valueRef.current, ...uploaded].slice(0, max));
+      }
+    } finally {
+      setUploading((count) => Math.max(0, count - files.length));
     }
   };
 
@@ -133,34 +156,108 @@ export function MultiImageUpload({
 
   return (
     <div className={className}>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <div
+        {...(sortable ? imageSort.getGroupProps() : {})}
+        className="grid grid-cols-3 gap-2 sm:grid-cols-4"
+      >
         {value.map((url, index) => {
           const resolved = resolveImageUrl(url);
+          const sortProps = sortable ? imageSort.getItemProps(index) : {};
           return (
             <div
-              key={`${url}-${index}`}
+              key={url}
+              {...(dragHandle ? {} : sortProps)}
+              data-sortable-id={sortable ? index : undefined}
+              title={
+                sortable
+                  ? dragHandle
+                    ? imageLabel
+                      ? "拖动图片左上角标签排序；聚焦后可用方向键调整"
+                      : "拖动图片上方按钮排序；聚焦按钮后可用方向键调整"
+                    : "长按图片拖动排序；聚焦后可用方向键调整"
+                  : undefined
+              }
               className={cn(
                 "group relative overflow-hidden rounded-lg border border-border bg-muted/30",
+                sortable &&
+                  !dragHandle &&
+                  "cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
                 tileClassName,
               )}
             >
               {resolved ? (
-                <img src={resolved} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={resolved}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                   <ImagePlus className="h-5 w-5" />
                 </div>
               )}
-              {showPrimary && index === 0 ? (
+              {sortable && dragHandle && !imageLabel ? (
+                <button
+                  type="button"
+                  data-sort-handle
+                  {...sortProps}
+                  aria-label="拖动排序"
+                  title="拖动排序"
+                  onClick={(event) => event.preventDefault()}
+                  className="absolute top-1.5 left-1.5 z-10 flex cursor-grab touch-none select-none items-center gap-1 rounded-md border border-white/60 bg-white/60 px-2 py-1 text-[11px] font-medium leading-none text-zinc-700 shadow-sm backdrop-blur-sm transition-colors hover:bg-white/80 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:cursor-grabbing"
+                >
+                  <GripVertical className="h-3.5 w-3.5" />
+                  拖动
+                </button>
+              ) : null}
+              {imageLabel ? (
+                imageLabelAsHandle ? (
+                  <button
+                    type="button"
+                    data-sort-handle
+                    {...sortProps}
+                    aria-label={`${imageLabel(index)}，拖动排序`}
+                    title="拖动排序；聚焦后可用方向键调整"
+                    onClick={(event) => event.preventDefault()}
+                    className={cn(
+                      "absolute top-1.5 left-1.5 flex max-w-[calc(100%_-_0.75rem)] cursor-grab touch-none select-none items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:cursor-grabbing",
+                      showPrimary && index === 0
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-background/85 text-foreground backdrop-blur",
+                    )}
+                  >
+                    {showPrimary && index === 0 ? (
+                      <Star className="h-2.5 w-2.5 shrink-0" />
+                    ) : null}
+                    <span className="truncate">{imageLabel(index)}</span>
+                  </button>
+                ) : (
+                  <span
+                    className={cn(
+                      "absolute top-1.5 left-1.5 flex max-w-[calc(100%_-_0.75rem)] items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px]",
+                      showPrimary && index === 0
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-background/85 text-foreground backdrop-blur",
+                    )}
+                  >
+                    {showPrimary && index === 0 ? (
+                      <Star className="h-2.5 w-2.5 shrink-0" />
+                    ) : null}
+                    <span className="truncate">{imageLabel(index)}</span>
+                  </span>
+                )
+              ) : showPrimary && index === 0 ? (
                 <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
                   <Star className="h-2.5 w-2.5" />
                   主图
                 </span>
-              ) : showPrimary ? (
+              ) : null}
+              {showPrimary && index > 0 ? (
                 <button
                   type="button"
                   onClick={() => makePrimary(index)}
-                  className="absolute top-1.5 left-1.5 rounded-full bg-background/85 p-1 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute top-1.5 right-1.5 rounded-full bg-background/85 p-1 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   title="设为主图"
                 >
                   <Star className="h-2.5 w-2.5" />
@@ -182,6 +279,7 @@ export function MultiImageUpload({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading > 0}
+            data-no-sort
             className={cn(
               "flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-muted/20 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed",
               tileClassName,
@@ -198,9 +296,7 @@ export function MultiImageUpload({
       </div>
       <p className="mt-1.5 text-[11px] text-muted-foreground">
         {hint ??
-          (showPrimary
-            ? `最多 ${max} 张，第一张作为主图；支持 JPG/PNG/WEBP/GIF，单张不超过 5MB。`
-            : `最多 ${max} 张；支持 JPG/PNG/WEBP/GIF，单张不超过 5MB。`)}
+          `${sortable ? (dragHandle ? (imageLabel ? "拖动图片左上角标签排序；" : "拖动图片上方按钮排序；") : "长按图片拖动排序；") : ""}${showPrimary ? "第一张作为主图；" : ""}最多 ${max} 张；支持 JPG/PNG/WEBP/GIF，单张不超过 5MB。`}
       </p>
       <input
         ref={inputRef}

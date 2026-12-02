@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { authService, orderService, reviewService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
-import { useFavoritesQuery } from "@/hooks/queries";
+import { useFavoritesQuery, useMyReviewUnreadQuery } from "@/hooks/queries";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatDate, formatNumber, maskPhone } from "@/lib/format";
 import { roleLabelOf } from "@/lib/permissions";
@@ -79,6 +79,7 @@ export function ProfilePage() {
     queryFn: () => reviewService.myReviews({ page: 1, size: 1 }),
     staleTime: 60_000,
   });
+  const reviewUnread = useMyReviewUnreadQuery(Boolean(profile));
 
   const {
     register,
@@ -237,6 +238,7 @@ export function ProfilePage() {
           label="我的评价"
           value={reviewValue}
           hint="查看评价记录"
+          indicator={(reviewUnread.data ?? 0) > 0}
           onClick={() => navigate("/reviews")}
         />
       </div>
@@ -297,9 +299,9 @@ export function ProfilePage() {
               <div className="flex items-center justify-between gap-3">
                 <dt className="flex items-center gap-1.5 text-muted-foreground">
                   <UserRound className="h-3.5 w-3.5" />
-                  用户 ID
+                  用户账号
                 </dt>
-                <dd className="font-mono-ui">#{profile.id}</dd>
+                <dd className="font-mono-ui">{profile.username}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="flex items-center gap-1.5 text-muted-foreground">

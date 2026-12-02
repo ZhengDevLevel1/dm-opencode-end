@@ -5,6 +5,7 @@ import com.flower.mall.module.stats.dto.CategorySalesVO;
 import com.flower.mall.module.stats.dto.OrderStatusVO;
 import com.flower.mall.module.stats.dto.OverviewStatsVO;
 import com.flower.mall.module.stats.dto.SalesTrendVO;
+import com.flower.mall.module.stats.dto.StaffCompletionVO;
 import com.flower.mall.module.stats.dto.TopProductVO;
 import com.flower.mall.module.stats.service.StatsService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,5 +54,11 @@ public class StatsController {
     @GetMapping("/top-products")
     public ApiResponse<List<TopProductVO>> topProducts() {
         return ApiResponse.ok(statsService.topProducts());
+    }
+
+    @Operation(summary = "员工完成订单统计")
+    @GetMapping("/staff-completions")
+    public ApiResponse<List<StaffCompletionVO>> staffCompletions() {
+        return ApiResponse.ok(statsService.staffCompletions());
     }
 }

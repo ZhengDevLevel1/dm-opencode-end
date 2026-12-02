@@ -124,6 +124,8 @@ class AddressBookIntegrationTest {
         mockMvc.perform(get("/api/staff/orders/" + orderId)
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.buyerNickname").value("小玫"))
+                .andExpect(jsonPath("$.data.buyerPhone").value("13900000003"))
                 .andExpect(jsonPath("$.data.receiverName").value("小玫"))
                 .andExpect(jsonPath("$.data.receiverLongitude").value(121.4468))
                 .andExpect(jsonPath("$.data.receiverLatitude").value(31.2043));

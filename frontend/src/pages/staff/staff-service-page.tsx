@@ -236,67 +236,78 @@ export function StaffServicePage() {
               description={keyword ? "换个关键词试试。" : "客户发送商品或订单咨询后会出现在这里。"}
             />
           ) : (
-            groups.map((group) => (
-              <div key={group.label} className="mb-3">
-                <p className="px-2 pb-1 text-[10px] font-medium tracking-wider text-muted-foreground/80">
-                  {group.label}
-                </p>
-                <div className="space-y-0.5">
-                  {group.items.map((conversation) => {
-                    const active = conversation.id === activeId;
-                    return (
-                      <button
-                        key={conversation.id}
-                        type="button"
-                        onClick={() => openConversation(conversation.id)}
-                        disabled={lockMutation.isPending}
-                        className={cn(
-                          "flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent disabled:cursor-wait",
-                          active && "bg-primary/10 hover:bg-primary/10",
-                        )}
-                      >
-                        <UserAvatar
-                          name={conversation.userNickname}
-                          src={conversation.userAvatarUrl}
-                          size="sm"
-                          className="mt-0.5"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-sm font-medium">
-                              {conversation.userNickname}
-                            </span>
-                            <span className="shrink-0 text-[10px] text-muted-foreground">
-                              {formatRelative(conversation.lastMessageAt)}
-                            </span>
+            groups.map((group) => {
+              const groupUnread = group.items.reduce(
+                (total, conversation) => total + conversation.staffUnread,
+                0,
+              );
+              return (
+                <div key={group.label} className="mb-3">
+                  <p className="flex items-center justify-between gap-2 px-2 pb-1 text-[10px] font-medium tracking-wider text-muted-foreground/80">
+                    <span>{group.label}</span>
+                    {groupUnread > 0 ? (
+                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold text-destructive-foreground tabular">
+                        {groupUnread > 99 ? "99+" : groupUnread}
+                      </span>
+                    ) : null}
+                  </p>
+                  <div className="space-y-0.5">
+                    {group.items.map((conversation) => {
+                      const active = conversation.id === activeId;
+                      return (
+                        <button
+                          key={conversation.id}
+                          type="button"
+                          onClick={() => openConversation(conversation.id)}
+                          disabled={lockMutation.isPending}
+                          className={cn(
+                            "flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent disabled:cursor-wait",
+                            active && "bg-primary/10 hover:bg-primary/10",
+                          )}
+                        >
+                          <UserAvatar
+                            name={conversation.userNickname}
+                            src={conversation.userAvatarUrl}
+                            size="sm"
+                            className="mt-0.5"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-sm font-medium">
+                                {conversation.userNickname}
+                              </span>
+                              <span className="shrink-0 text-[10px] text-muted-foreground">
+                                {formatRelative(conversation.lastMessageAt)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                              {conversation.lastMessagePreview ?? "暂无消息"}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              {conversation.locked ? (
+                                <Badge
+                                  variant={conversation.lockedByMe ? "success" : "warning"}
+                                  className="text-[9px]"
+                                >
+                                  {conversation.lockedByMe
+                                    ? "我接待中"
+                                    : `${conversation.lockedByName ?? "其他客服"}接待中`}
+                                </Badge>
+                              ) : null}
+                              {conversation.staffUnread > 0 ? (
+                                <Badge variant="destructive" className="text-[9px]">
+                                  {conversation.staffUnread} 条未读
+                                </Badge>
+                              ) : null}
+                            </div>
                           </div>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                            {conversation.lastMessagePreview ?? "暂无消息"}
-                          </p>
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {conversation.locked ? (
-                              <Badge
-                                variant={conversation.lockedByMe ? "success" : "warning"}
-                                className="text-[9px]"
-                              >
-                                {conversation.lockedByMe
-                                  ? "我接待中"
-                                  : `${conversation.lockedByName ?? "其他客服"}接待中`}
-                              </Badge>
-                            ) : null}
-                            {conversation.staffUnread > 0 ? (
-                              <Badge variant="destructive" className="text-[9px]">
-                                {conversation.staffUnread} 条未读
-                              </Badge>
-                            ) : null}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </aside>

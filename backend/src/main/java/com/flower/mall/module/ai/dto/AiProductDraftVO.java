@@ -1,11 +1,13 @@
 package com.flower.mall.module.ai.dto;
 
+import com.flower.mall.module.product.dto.ProductSpecSaveRequest;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 @Builder
@@ -24,6 +26,8 @@ public class AiProductDraftVO {
     private BigDecimal originalPrice;
     private Integer stock;
     private String imageUrl;
+    private List<Long> flowerMaterialIds;
+    private List<ProductSpecSaveRequest> specs;
     private String description;
     private String giftAccessories;
     private String careGuide;

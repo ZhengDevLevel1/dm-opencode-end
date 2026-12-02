@@ -333,6 +333,13 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(7));
 
+        mockMvc.perform(get("/api/admin/stats/staff-completions")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].staffId").value(2))
+                .andExpect(jsonPath("$.data[0].completedOrders").value(2));
+
         mockMvc.perform(get("/api/admin/stats/top-products")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())

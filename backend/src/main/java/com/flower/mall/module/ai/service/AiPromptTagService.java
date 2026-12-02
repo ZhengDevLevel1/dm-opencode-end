@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
+import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.config.AppProperties;
 import com.flower.mall.module.ai.dto.AiPromptTagBundleVO;
 import com.flower.mall.module.ai.dto.AiPromptTagBulkRequest;
@@ -11,21 +12,25 @@ import com.flower.mall.module.ai.dto.AiPromptTagGenerateRequest;
 import com.flower.mall.module.ai.dto.AiPromptTagGenerateVO;
 import com.flower.mall.module.ai.dto.AiPromptTagRequest;
 import com.flower.mall.module.ai.dto.AiPromptTagVO;
+import com.flower.mall.module.ai.entity.AiCallLog;
 import com.flower.mall.module.ai.entity.AiPromptTag;
 import com.flower.mall.module.ai.mapper.AiPromptTagMapper;
 import com.flower.mall.module.ai.support.AiPromptTagCategory;
+import com.flower.mall.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -46,6 +51,7 @@ public class AiPromptTagService {
 
     private final AiPromptTagMapper promptTagMapper;
     private final AiClient aiClient;
+    private final AiCallLogService callLogService;
     private final AppProperties properties;
 
     public AiPromptTagBundleVO bundle() {
@@ -150,14 +156,18 @@ public class AiPromptTagService {
     public AiPromptTagGenerateVO generate(AiPromptTagGenerateRequest request) {
         AiPromptTagCategory category = AiPromptTagCategory.fromValue(request.getCategory());
         String theme = StringUtils.hasText(request.getTheme()) ? request.getTheme().trim() : "";
+        long startedAt = System.currentTimeMillis();
         if (!properties.getAi().isEnabled()) {
-            return fallbackGenerate(category, theme, "backend-fallback");
+            AiPromptTagGenerateVO result = fallbackGenerate(category, theme, "backend-fallback");
+            logGenerateCall(result, theme, startedAt, null, null);
+            return result;
         }
         Map<String, Object> body = Map.of(
                 "category", category.name(),
                 "theme", theme);
+        JsonNode response = null;
         try {
-            JsonNode response = aiClient.post("/internal/ai/prompt-tags", body,
+            response = aiClient.post("/internal/ai/prompt-tags", body,
                     properties.getAi().getTimeoutMs());
             List<String> words = cleanWords(textList(response.path("words")));
             if (words.size() < 3) {
@@ -165,19 +175,61 @@ public class AiPromptTagService {
             }
             int totalTokens = response.path("promptTokens").asInt(0)
                     + response.path("completionTokens").asInt(0);
-            return AiPromptTagGenerateVO.builder()
+            AiPromptTagGenerateVO result = AiPromptTagGenerateVO.builder()
                     .words(words)
                     .degraded(response.path("degraded").asBoolean(false))
                     .fallbackReason(response.path("fallbackReason").asText(null))
                     .totalTokens(totalTokens)
                     .build();
+            logGenerateCall(result, theme, startedAt, response, null);
+            return result;
         } catch (BusinessException ex) {
             if (ex.getCode() != ErrorCode.AI_UNAVAILABLE.getCode()
                     && ex.getCode() != ErrorCode.AI_DISABLED.getCode()) {
                 throw ex;
             }
             log.warn("Prompt tag generation fell back: {}", ex.getMessage());
-            return fallbackGenerate(category, theme, "backend-fallback");
+            AiPromptTagGenerateVO result = fallbackGenerate(category, theme, "backend-fallback");
+            logGenerateCall(result, theme, startedAt, response, ex);
+            return result;
+        }
+    }
+
+    private void logGenerateCall(AiPromptTagGenerateVO result, String theme, long startedAt,
+                                 JsonNode response, BusinessException failure) {
+        try {
+            AuthUser user = SecurityUtils.currentUserOrNull();
+            boolean degraded = failure != null || Boolean.TRUE.equals(result.getDegraded());
+            int promptTokens = response == null ? 0 : response.path("promptTokens").asInt(0);
+            int completionTokens = response == null ? 0 : response.path("completionTokens").asInt(0);
+            AiCallLog callLog = new AiCallLog();
+            callLog.setRequestId(UUID.randomUUID().toString());
+            callLog.setUserId(user == null ? null : user.getId());
+            callLog.setUserRole(user == null ? null : user.getRole().name());
+            callLog.setScene("PROMPT_TAG");
+            callLog.setModel(response == null ? "fallback"
+                    : response.path("model").asText("fallback"));
+            callLog.setStatus(degraded ? "FALLBACK" : "SUCCESS");
+            callLog.setDegraded(degraded);
+            callLog.setDegradedStage(failure != null ? "backend-prompt-tag"
+                    : (degraded ? "ai-service" : null));
+            callLog.setFallbackReason(failure != null
+                    ? failure.getMessage() : result.getFallbackReason());
+            callLog.setLatencyMs((int) (System.currentTimeMillis() - startedAt));
+            callLog.setPromptTokens(promptTokens);
+            callLog.setCompletionTokens(completionTokens);
+            callLog.setTotalTokens(promptTokens + completionTokens);
+            callLog.setLlmCalls(promptTokens + completionTokens > 0 ? 1 : 0);
+            callLog.setEstimatedCost(response != null && response.hasNonNull("estimatedCost")
+                    ? response.path("estimatedCost").decimalValue() : BigDecimal.ZERO);
+            callLog.setRequestChars(theme.length());
+            callLog.setResponseChars(result.getWords() == null ? 0
+                    : String.join(",", result.getWords()).length());
+            callLog.setErrorCode(failure == null ? null : failure.getCode());
+            callLog.setCreatedAt(LocalDateTime.now());
+            callLogService.save(callLog);
+        } catch (Exception ex) {
+            log.debug("Failed to record AI prompt tag call log: {}", ex.getMessage());
         }
     }
 

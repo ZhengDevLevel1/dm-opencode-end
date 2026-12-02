@@ -12,7 +12,12 @@ export interface AMapMap {
   setZoom: (zoom: number) => void;
   getZoom: () => number;
   resize: () => void;
-  setFitView?: (overlays?: unknown[]) => void;
+  setFitView?: (
+    overlays?: unknown[],
+    immediately?: boolean,
+    avoid?: number[],
+    maxZoom?: number,
+  ) => unknown;
   destroy: () => void;
   on: (event: string, handler: (event: { lnglat: AMapLngLat }) => void) => void;
 }

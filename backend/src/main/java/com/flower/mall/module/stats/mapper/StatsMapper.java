@@ -3,6 +3,7 @@ package com.flower.mall.module.stats.mapper;
 import com.flower.mall.module.stats.dto.CategorySalesRow;
 import com.flower.mall.module.stats.dto.OrderStatusRow;
 import com.flower.mall.module.stats.dto.SalesTrendRow;
+import com.flower.mall.module.stats.dto.StaffCompletionRow;
 import com.flower.mall.module.stats.dto.TopProductRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -114,4 +115,17 @@ public interface StatsMapper {
             LIMIT 10
             """)
     List<TopProductRow> selectTopProducts();
+
+    @Select("""
+            SELECT fr.operator_id AS staff_id,
+                   COALESCE(u.nickname, u.username) AS staff_name,
+                   COUNT(DISTINCT fr.order_id) AS completed_orders
+            FROM fulfillment_record fr
+            JOIN shop_order o ON o.id = fr.order_id AND o.deleted = 0
+            JOIN sys_user u ON u.id = fr.operator_id AND u.deleted = 0 AND u.role = 'STAFF'
+            WHERE fr.node = 'SIGNED'
+            GROUP BY fr.operator_id, u.nickname, u.username
+            ORDER BY completed_orders DESC, staff_name ASC
+            """)
+    List<StaffCompletionRow> selectStaffCompletions();
 }

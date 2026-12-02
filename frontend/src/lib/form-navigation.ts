@@ -42,6 +42,19 @@ function moveFocus(
   return true;
 }
 
+function moveCaret(
+  target: HTMLInputElement | HTMLTextAreaElement,
+  edge: "start" | "end",
+) {
+  const offset = edge === "start" ? 0 : target.value.length;
+  try {
+    target.setSelectionRange(offset, offset);
+  } catch {
+    return;
+  }
+  target.scrollLeft = edge === "start" ? 0 : target.scrollWidth;
+}
+
 export function handleFormFieldNavigation(event: KeyboardEvent<HTMLFormElement>) {
   if (
     event.defaultPrevented ||
@@ -58,13 +71,27 @@ export function handleFormFieldNavigation(event: KeyboardEvent<HTMLFormElement>)
 
   if (event.key === "PageUp" || event.key === "PageDown") {
     event.preventDefault();
-    moveFocus(event.currentTarget, target, event.key === "PageUp" ? -1 : 1);
+    moveCaret(target, event.key === "PageDown" ? "start" : "end");
     return;
   }
 
   const start = target.selectionStart;
   const end = target.selectionEnd;
   if (start === null || end === null || start !== end) return;
+
+  if (event.key === "Home" && start === 0) {
+    if (moveFocus(event.currentTarget, target, -1)) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (event.key === "End" && start === target.value.length) {
+    if (moveFocus(event.currentTarget, target, 1)) {
+      event.preventDefault();
+    }
+    return;
+  }
 
   if (event.key === "ArrowLeft" && start === 0) {
     if (moveFocus(event.currentTarget, target, -1)) {

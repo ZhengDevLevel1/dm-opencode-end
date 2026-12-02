@@ -103,6 +103,7 @@ import type {
   ServiceContextRequest,
   ServiceConversation,
   ServiceConversationDetail,
+  StaffCompletionVO,
   StaffOrderQuery,
   StockAdjustRequest,
   TopProductVO,
@@ -220,6 +221,8 @@ export const reviewService = {
     api.get<PageResult<ReviewVO>>(`/reviews/products/${productId}`, { query }),
   myReviews: (query: ReviewPageQuery) =>
     api.get<PageResult<ReviewVO>>("/reviews/my", { query }),
+  myUnread: () => api.get<number>("/reviews/my/unread"),
+  markMyRepliesRead: () => api.put<void>("/reviews/my/read", undefined),
 };
 
 export const recommendationService = {
@@ -250,6 +253,7 @@ export const staffService = {
 
 export const customerService = {
   conversation: () => api.get<ServiceConversationDetail>("/service/conversation"),
+  unread: () => api.get<number>("/service/unread"),
   sendContext: (body: ServiceContextRequest) =>
     api.post<ServiceConversationDetail>("/service/context", body),
   sendMessage: (content: string) =>
@@ -375,6 +379,8 @@ export const adminService = {
   categorySales: () => api.get<CategorySalesVO[]>("/admin/stats/category-sales"),
   orderStatus: () => api.get<OrderStatusVO[]>("/admin/stats/order-status"),
   topProducts: () => api.get<TopProductVO[]>("/admin/stats/top-products"),
+  staffCompletions: () =>
+    api.get<StaffCompletionVO[]>("/admin/stats/staff-completions"),
 };
 
 

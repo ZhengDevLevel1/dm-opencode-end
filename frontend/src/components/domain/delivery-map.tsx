@@ -8,12 +8,56 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { loadAMap, mapStyleUrl, type AMapMap, type AMapMarker } from "@/lib/amap";
+import { distanceKm } from "@/lib/geo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 const DEFAULT_ZOOM = 16;
 const MIN_ZOOM = 5;
 const MAX_ZOOM = 20;
+
+function createMarkerContent(kind: "store" | "receiver", offsetX = 0) {
+  const wrapper = document.createElement("div");
+  wrapper.style.display = "flex";
+  wrapper.style.flexDirection = "column";
+  wrapper.style.alignItems = "center";
+  wrapper.style.gap = "4px";
+  wrapper.style.pointerEvents = "none";
+  if (offsetX !== 0) {
+    wrapper.style.transform = `translateX(${offsetX}px)`;
+  }
+
+  const label = document.createElement("span");
+  label.textContent = kind === "store" ? "发货店铺" : "收货地址";
+  label.style.whiteSpace = "nowrap";
+  label.style.borderRadius = "999px";
+  label.style.background = "var(--card)";
+  label.style.color = "var(--foreground)";
+  label.style.border = "1px solid var(--border)";
+  label.style.padding = "2px 6px";
+  label.style.fontSize = "10px";
+  label.style.fontWeight = "600";
+  label.style.lineHeight = "1.2";
+  label.style.boxShadow = "0 1px 4px rgb(15 23 42 / 0.18)";
+
+  const pin = document.createElement("span");
+  pin.textContent = kind === "store" ? "店" : "收";
+  pin.style.display = "flex";
+  pin.style.width = "30px";
+  pin.style.height = "30px";
+  pin.style.alignItems = "center";
+  pin.style.justifyContent = "center";
+  pin.style.borderRadius = "999px";
+  pin.style.background = kind === "store" ? "var(--primary)" : "var(--flower-rose)";
+  pin.style.color = "var(--primary-foreground)";
+  pin.style.border = "2px solid var(--card)";
+  pin.style.fontSize = "12px";
+  pin.style.fontWeight = "700";
+  pin.style.boxShadow = "0 2px 8px rgb(15 23 42 / 0.28)";
+
+  wrapper.append(label, pin);
+  return wrapper;
+}
 
 interface DeliveryMapProps {
   longitude?: number;
@@ -44,6 +88,12 @@ export function DeliveryMap({
   const hasCoordinate = typeof longitude === "number" && typeof latitude === "number";
   const hasStoreCoordinate =
     typeof storeLongitude === "number" && typeof storeLatitude === "number";
+  const markersOverlap =
+    typeof longitude === "number" &&
+    typeof latitude === "number" &&
+    typeof storeLongitude === "number" &&
+    typeof storeLatitude === "number" &&
+    distanceKm(storeLongitude, storeLatitude, longitude, latitude) < 0.05;
 
   useEffect(() => {
     if (!hasCoordinate) return;
@@ -75,7 +125,9 @@ export function DeliveryMap({
           map,
           position,
           anchor: "bottom-center",
-          title: address || "送达位置",
+          title: address || "收货地址",
+          content: createMarkerContent("receiver", markersOverlap ? 28 : 0),
+          zIndex: 130,
         });
         if (hasStoreCoordinate) {
           storeMarker = new amap.Marker({
@@ -83,6 +135,8 @@ export function DeliveryMap({
             position: [storeLongitude, storeLatitude],
             anchor: "bottom-center",
             title: storeAddress || "发货店铺",
+            content: createMarkerContent("store", markersOverlap ? -28 : 0),
+            zIndex: 120,
           });
           map.setFitView?.([storeMarker, marker]);
         }
@@ -110,6 +164,7 @@ export function DeliveryMap({
     hasStoreCoordinate,
     latitude,
     longitude,
+    markersOverlap,
     storeAddress,
     storeLatitude,
     storeLongitude,
@@ -223,7 +278,7 @@ export function DeliveryMap({
                 发货店铺
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-foreground/70" />
+                <span className="h-2 w-2 rounded-full bg-flower-rose" />
                 收货地址
               </span>
             </div>

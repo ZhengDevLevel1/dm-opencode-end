@@ -171,8 +171,11 @@ export function RegisterPage() {
           <Label htmlFor="email">邮箱 *</Label>
           <Input
             id="email"
-            type="email"
+            type="text"
+            inputMode="email"
             autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
             placeholder="用于接收验证码，注册后可用邮箱登录"
             aria-invalid={Boolean(errors.email)}
             {...register("email")}

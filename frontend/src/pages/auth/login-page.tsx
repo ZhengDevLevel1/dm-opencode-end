@@ -306,8 +306,11 @@ export function LoginPage() {
                 <Label htmlFor="login-email">邮箱</Label>
                 <Input
                   id="login-email"
-                  type="email"
+                  type="text"
+                  inputMode="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   placeholder="请输入注册邮箱"
                   data-autofocus
                   aria-invalid={Boolean(emailForm.formState.errors.email)}

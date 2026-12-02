@@ -10,19 +10,32 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Flower2,
   Gauge,
+  Plus,
   Sparkles,
+  Trash2,
   WandSparkles,
 } from "lucide-react";
 import { adminService, aiService, merchantAiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatAiCost, formatPercent } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { DEFAULT_CARE_GUIDE, DEFAULT_GIFT_ACCESSORIES } from "@/lib/product-defaults";
+import { productImageLabel } from "@/lib/product-images";
+import {
+  FESTIVAL_TAG_OPTIONS,
+  FLOWER_MEANING_OPTIONS,
+  OCCASION_TAG_OPTIONS,
+} from "@/lib/product-tags";
+import { useDict, useFlowerMaterialsQuery } from "@/hooks/queries";
 import { toast } from "@/stores/toast";
 import type {
   AiWeightAdviceVO,
   MerchantProductDraft,
   ProductSaveRequest,
+  ProductSpecSaveRequest,
   ProductStatus,
   ProductVO,
   RecommendationSceneWeightVO,
@@ -33,6 +46,7 @@ import {
   type MerchantChatMessage,
 } from "@/components/domain/merchant-chat-workspace";
 import { MarkdownMessage } from "@/components/domain/markdown-message";
+import { MultiImageUpload } from "@/components/domain/multi-image-upload";
 import { StemLoader } from "@/components/domain/stem-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +56,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TagPicker } from "@/components/ui/tag-picker";
 import { Textarea } from "@/components/ui/textarea";
 
 const SEASON_OPTIONS: Array<{ value: SeasonSuitability; label: string }> = [
@@ -276,6 +291,15 @@ function AssistantBubble({
   );
 }
 
+interface DraftSpec {
+  key: string;
+  name: string;
+  description: string;
+  price: string;
+  originalPrice: string;
+  flowers: Record<number, string>;
+}
+
 interface DraftForm {
   name: string;
   category: string;
@@ -285,12 +309,25 @@ interface DraftForm {
   price: string;
   originalPrice: string;
   stock: string;
-  imageUrl: string;
+  imageUrls: string[];
   description: string;
   giftAccessories: string;
   careGuide: string;
   seasonSuitability: SeasonSuitability;
   productStatus: ProductStatus;
+  materialIds: number[];
+  specs: DraftSpec[];
+}
+
+function createSpec(key?: string): DraftSpec {
+  return {
+    key: key ?? `spec-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    name: "",
+    description: "",
+    price: "",
+    originalPrice: "",
+    flowers: {},
+  };
 }
 
 function toDraftForm(draft: MerchantProductDraft): DraftForm {
@@ -303,12 +340,30 @@ function toDraftForm(draft: MerchantProductDraft): DraftForm {
     price: draft.price == null ? "" : String(draft.price),
     originalPrice: draft.originalPrice == null ? "" : String(draft.originalPrice),
     stock: draft.stock == null ? "" : String(draft.stock),
-    imageUrl: draft.imageUrl ?? "",
+    imageUrls: draft.imageUrls?.length
+      ? draft.imageUrls
+      : draft.imageUrl
+        ? [draft.imageUrl]
+        : [],
     description: draft.description ?? "",
-    giftAccessories: draft.giftAccessories ?? "",
-    careGuide: draft.careGuide ?? "",
+    giftAccessories: draft.giftAccessories?.trim() || DEFAULT_GIFT_ACCESSORIES,
+    careGuide: draft.careGuide?.trim() || DEFAULT_CARE_GUIDE,
     seasonSuitability: draft.seasonSuitability ?? "ALL",
     productStatus: draft.productStatus ?? "ON_SALE",
+    materialIds: draft.flowerMaterialIds ?? [],
+    specs: (draft.specs ?? []).map((spec, index) => ({
+      key: spec.id ? `draft-spec-${spec.id}` : `draft-spec-${index}`,
+      name: spec.name ?? "",
+      description: spec.description ?? "",
+      price: spec.price == null ? "" : String(spec.price),
+      originalPrice: spec.originalPrice == null ? "" : String(spec.originalPrice),
+      flowers: Object.fromEntries(
+        (spec.flowers ?? []).map((flower) => [
+          flower.materialId,
+          String(flower.quantity),
+        ]),
+      ),
+    })),
   };
 }
 
@@ -321,9 +376,15 @@ function ProductDraftCard({
   draft: MerchantProductDraft;
   onConfirmed: (product: ProductVO) => void;
 }) {
+  const dict = useDict();
+  const flowerMaterials = useFlowerMaterialsQuery();
   const [form, setForm] = useState<DraftForm>(() => toDraftForm(draft));
   const [createdProductId, setCreatedProductId] = useState<number | undefined>(draft.productId);
   const created = draft.draftStatus === "CREATED" || createdProductId != null;
+
+  const update = (patch: Partial<DraftForm>) => {
+    setForm((current) => ({ ...current, ...patch }));
+  };
 
   const confirm = useMutation({
     mutationFn: () => merchantAiService.confirmProduct(messageId, toRequest(form)),
@@ -335,9 +396,96 @@ function ProductDraftCard({
     onError: (error) => toast.error("创建商品失败", getErrorMessage(error)),
   });
 
-  const update = (patch: Partial<DraftForm>) => {
-    setForm((current) => ({ ...current, ...patch }));
+  const materialOptions = flowerMaterials.data ?? [];
+  const selectedMaterials = materialOptions.filter((material) =>
+    form.materialIds.includes(material.id),
+  );
+  const meaningOptions = dict.data?.flowerMeanings ?? FLOWER_MEANING_OPTIONS;
+  const occasionOptions = dict.data?.occasions ?? OCCASION_TAG_OPTIONS;
+  const festivalOptions = dict.data?.festivals ?? FESTIVAL_TAG_OPTIONS;
+  const categoryOptions = Array.from(
+    new Set([...(dict.data?.categories ?? []), form.category.trim()].filter(Boolean)),
+  ).map((category) => ({ value: category, label: category }));
+
+  const toggleMaterial = (materialId: number) => {
+    const active = form.materialIds.includes(materialId);
+    setForm((current) => {
+      const materialIds = active
+        ? current.materialIds.filter((id) => id !== materialId)
+        : [...current.materialIds, materialId];
+      return {
+        ...current,
+        materialIds,
+        specs: active
+          ? current.specs
+          : current.specs.map((spec) => ({
+              ...spec,
+              flowers: {
+                ...spec.flowers,
+                [materialId]: spec.flowers[materialId] ?? "1",
+              },
+            })),
+      };
+    });
   };
+
+  const addSpec = () => {
+    const spec = createSpec();
+    spec.flowers = Object.fromEntries(
+      form.materialIds.map((materialId) => [materialId, "1"]),
+    );
+    setForm((current) => ({ ...current, specs: [...current.specs, spec] }));
+  };
+
+  const updateSpec = (index: number, patch: Partial<DraftSpec>) => {
+    setForm((current) => ({
+      ...current,
+      specs: current.specs.map((spec, currentIndex) =>
+        currentIndex === index ? { ...spec, ...patch } : spec,
+      ),
+    }));
+  };
+
+  const updateSpecFlower = (index: number, materialId: number, value: string) => {
+    setForm((current) => ({
+      ...current,
+      specs: current.specs.map((spec, currentIndex) =>
+        currentIndex === index
+          ? { ...spec, flowers: { ...spec.flowers, [materialId]: value } }
+          : spec,
+      ),
+    }));
+  };
+
+  const removeSpec = (index: number) => {
+    setForm((current) => ({
+      ...current,
+      specs: current.specs.filter((_, currentIndex) => currentIndex !== index),
+    }));
+  };
+
+  const specError = (() => {
+    if (form.specs.length === 0) return "请至少添加一个规格后再确认。";
+    for (const [index, spec] of form.specs.entries()) {
+      if (!spec.name.trim()) return `请填写规格 ${index + 1} 的名称。`;
+      if (spec.name.trim().length > 60) return `规格 ${index + 1} 的名称不能超过 60 个字。`;
+      if (!(Number(spec.price) > 0)) return `规格 ${index + 1} 的售价必须大于 0。`;
+      const originalPrice = Number(spec.originalPrice);
+      if (!(spec.originalPrice.trim() && originalPrice > 0)) {
+        return `规格 ${index + 1} 的划线价必须大于 0。`;
+      }
+      if (originalPrice < Number(spec.price)) {
+        return `规格 ${index + 1} 的划线价不能低于售价。`;
+      }
+      for (const material of selectedMaterials) {
+        const quantity = Number(spec.flowers[material.id]);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          return `规格 ${index + 1} 中「${material.name}」的枝数至少为 1。`;
+        }
+      }
+    }
+    return null;
+  })();
 
   const price = Number(form.price);
   const stock = Number(form.stock);
@@ -347,7 +495,8 @@ function ProductDraftCard({
     Number.isFinite(price) &&
     price > 0 &&
     Number.isFinite(stock) &&
-    stock >= 0;
+    stock >= 0 &&
+    !specError;
 
   return (
     <div className="max-w-[540px] overflow-hidden rounded-xl border border-primary/25 bg-primary/[0.03]">
@@ -392,11 +541,11 @@ function ProductDraftCard({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`draft-category-${messageId}`}>分类</Label>
-              <Input
+              <CustomSelect
                 id={`draft-category-${messageId}`}
                 value={form.category}
-                onChange={(event) => update({ category: event.target.value })}
-                maxLength={30}
+                onChange={(value) => update({ category: value })}
+                options={categoryOptions}
               />
             </div>
             <div className="space-y-1.5">
@@ -452,49 +601,213 @@ function ProductDraftCard({
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor={`draft-meaning-${messageId}`}>花语（可选）</Label>
-              <Input
+              <TagPicker
                 id={`draft-meaning-${messageId}`}
                 value={form.flowerMeaning}
-                onChange={(event) => update({ flowerMeaning: event.target.value })}
+                onChange={(value) => update({ flowerMeaning: value })}
+                options={meaningOptions}
+                joinWith="，"
+                maxSelected={dict.data?.tagMaxCounts?.flowerMeanings}
+                placeholder="选择花语短语"
                 maxLength={200}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`draft-occasion-${messageId}`}>场景标签（可选）</Label>
-              <Input
+              <TagPicker
                 id={`draft-occasion-${messageId}`}
                 value={form.occasionTags}
-                onChange={(event) => update({ occasionTags: event.target.value })}
+                onChange={(value) => update({ occasionTags: value })}
+                options={occasionOptions}
+                maxSelected={dict.data?.tagMaxCounts?.occasions}
+                placeholder="选择场景标签"
                 maxLength={200}
-                placeholder="表白,纪念日"
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`draft-festival-${messageId}`}>节日标签（可选）</Label>
-              <Input
+              <TagPicker
                 id={`draft-festival-${messageId}`}
                 value={form.festivalTags}
-                onChange={(event) => update({ festivalTags: event.target.value })}
+                onChange={(value) => update({ festivalTags: value })}
+                options={festivalOptions}
+                maxSelected={dict.data?.tagMaxCounts?.festivals}
+                placeholder="选择节日标签"
                 maxLength={200}
-                placeholder="情人节,母亲节"
               />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label>商品图片</Label>
+              <span className="text-[10px] text-muted-foreground">
+                最多 8 张，长按拖动排序
+              </span>
+            </div>
+            <MultiImageUpload
+              value={form.imageUrls}
+              onChange={(imageUrls) => update({ imageUrls })}
+              category="product"
+              max={8}
+              sortable
+              imageLabel={productImageLabel}
+              cropAspect={4 / 5}
+            />
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-border/60 bg-card/60 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Flower2 className="h-3.5 w-3.5 text-primary" />
+                <span className="text-xs font-medium">花材与规格</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">
+                已选 {selectedMaterials.length} 种花材
+              </span>
+            </div>
+
+            {flowerMaterials.isLoading ? (
+              <p className="text-[11px] text-muted-foreground">花材加载中…</p>
+            ) : materialOptions.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground">暂无可用花材，请先在花材库配置。</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {materialOptions.map((material) => {
+                  const active = form.materialIds.includes(material.id);
+                  return (
+                    <button
+                      key={material.id}
+                      type="button"
+                      onClick={() => toggleMaterial(material.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors",
+                        active
+                          ? "border-primary/40 bg-primary/10 text-primary"
+                          : "border-border bg-background/60 text-muted-foreground hover:border-primary/30 hover:text-foreground",
+                      )}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-black/10"
+                        style={{ backgroundColor: material.colorHex || "var(--primary)" }}
+                      />
+                      {material.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="space-y-2 border-t border-border/50 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium">规格设置</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    必填，每个规格需填写名称、售价与划线价后再确认。
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addSpec}
+                  disabled={form.specs.length >= 10}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  新增规格
+                </Button>
+              </div>
+
+              {form.specs.map((spec, index) => (
+                <div
+                  key={spec.key}
+                  className="space-y-2 rounded-lg border border-border/60 bg-background/50 p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium">规格 {index + 1}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-destructive hover:text-destructive"
+                      onClick={() => removeSpec(index)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      删除
+                    </Button>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Input
+                      value={spec.name}
+                      onChange={(event) => updateSpec(index, { name: event.target.value })}
+                      placeholder="规格名称，如 11 枝红玫瑰"
+                      maxLength={60}
+                    />
+                    <Input
+                      value={spec.description}
+                      onChange={(event) =>
+                        updateSpec(index, { description: event.target.value })
+                      }
+                      placeholder="规格说明（可选）"
+                      maxLength={200}
+                    />
+                    <Input
+                      type="number"
+                      min={0.01}
+                      step={0.01}
+                      value={spec.price}
+                      onChange={(event) => updateSpec(index, { price: event.target.value })}
+                      placeholder="售价"
+                    />
+                    <Input
+                      type="number"
+                      min={0.01}
+                      step={0.01}
+                      value={spec.originalPrice}
+                      onChange={(event) =>
+                        updateSpec(index, { originalPrice: event.target.value })
+                      }
+                      placeholder="划线价"
+                    />
+                  </div>
+                  {selectedMaterials.length > 0 ? (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {selectedMaterials.map((material) => (
+                        <label
+                          key={material.id}
+                          className="flex items-center gap-2 text-[11px] text-muted-foreground"
+                        >
+                          <span className="min-w-0 flex-1 truncate">{material.name}</span>
+                          <Input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={spec.flowers[material.id] ?? "1"}
+                            onChange={(event) =>
+                              updateSpecFlower(index, material.id, event.target.value)
+                            }
+                            className="h-8 w-16 text-right"
+                            aria-label={`${material.name}枝数`}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-muted-foreground">
+                      选择花材后可为每个规格填写枝数。
+                    </p>
+                  )}
+                </div>
+              ))}
+              {specError ? <p className="text-[11px] text-destructive">{specError}</p> : null}
             </div>
           </div>
 
           <details className="rounded-lg border border-border/60 bg-card/60 p-3">
             <summary className="cursor-pointer text-xs font-medium">
-              更多商品信息（可选）
+              描述、养护与随赠（已填默认值）
             </summary>
             <div className="mt-3 space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor={`draft-image-${messageId}`}>商品图片 URL</Label>
-                <Input
-                  id={`draft-image-${messageId}`}
-                  value={form.imageUrl}
-                  onChange={(event) => update({ imageUrl: event.target.value })}
-                  placeholder="https://…"
-                />
-              </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`draft-description-${messageId}`}>商品描述</Label>
                 <Textarea
@@ -506,29 +819,33 @@ function ProductDraftCard({
                   className="text-xs"
                 />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor={`draft-gift-${messageId}`}>随赠配件</Label>
-                  <Textarea
-                    id={`draft-gift-${messageId}`}
-                    value={form.giftAccessories}
-                    onChange={(event) => update({ giftAccessories: event.target.value })}
-                    rows={2}
-                    maxLength={500}
-                    className="text-xs"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor={`draft-care-${messageId}`}>养护指南</Label>
-                  <Textarea
-                    id={`draft-care-${messageId}`}
-                    value={form.careGuide}
-                    onChange={(event) => update({ careGuide: event.target.value })}
-                    rows={2}
-                    maxLength={2000}
-                    className="text-xs"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`draft-care-${messageId}`}>养护指南</Label>
+                <Textarea
+                  id={`draft-care-${messageId}`}
+                  value={form.careGuide}
+                  onChange={(event) => update({ careGuide: event.target.value })}
+                  rows={7}
+                  maxLength={2000}
+                  className="text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  AI 会按“01 斜剪根 / 02 去叶入水 / 03 浅水养护 / 04 避开风口 / 常见小状况”模板生成，可直接修改。
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`draft-gift-${messageId}`}>随赠配件</Label>
+                <Textarea
+                  id={`draft-gift-${messageId}`}
+                  value={form.giftAccessories}
+                  onChange={(event) => update({ giftAccessories: event.target.value })}
+                  rows={2}
+                  maxLength={200}
+                  className="text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  留空提交时自动使用默认赠品。
+                </p>
               </div>
             </div>
           </details>
@@ -555,6 +872,26 @@ function ProductDraftCard({
 
 function toRequest(form: DraftForm): ProductSaveRequest {
   const originalPrice = Number(form.originalPrice);
+  const specs: ProductSpecSaveRequest[] = form.specs.map((spec, index) => {
+    const specOriginalPrice = Number(spec.originalPrice);
+    return {
+      name: spec.name.trim(),
+      description: spec.description.trim() || undefined,
+      price: Number(spec.price),
+      originalPrice:
+        spec.originalPrice.trim() &&
+        Number.isFinite(specOriginalPrice) &&
+        specOriginalPrice > 0
+          ? specOriginalPrice
+          : undefined,
+      sortOrder: index * 10,
+      enabled: 1,
+      flowers: form.materialIds.map((materialId) => ({
+        materialId,
+        quantity: Number(spec.flowers[materialId] ?? 1),
+      })),
+    };
+  });
   return {
     name: form.name.trim(),
     category: form.category.trim(),
@@ -567,10 +904,13 @@ function toRequest(form: DraftForm): ProductSaveRequest {
         ? originalPrice
         : undefined,
     stock: Number(form.stock),
-    imageUrl: form.imageUrl.trim() || undefined,
+    imageUrl: form.imageUrls[0] || undefined,
+    imageUrls: form.imageUrls.length ? form.imageUrls : undefined,
+    flowerMaterialIds: form.materialIds.length ? form.materialIds : undefined,
+    specs: specs.length ? specs : undefined,
     description: form.description.trim() || undefined,
-    giftAccessories: form.giftAccessories.trim() || undefined,
-    careGuide: form.careGuide.trim() || undefined,
+    giftAccessories: form.giftAccessories.trim() || DEFAULT_GIFT_ACCESSORIES,
+    careGuide: form.careGuide.trim() || DEFAULT_CARE_GUIDE,
     seasonSuitability: form.seasonSuitability,
     status: form.productStatus,
   };

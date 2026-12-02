@@ -24,6 +24,7 @@ public class OrderVO {
     private Long userId;
     private String buyerUsername;
     private String buyerNickname;
+    private String buyerPhone;
     private BigDecimal totalAmount;
     private BigDecimal payAmount;
     private String status;

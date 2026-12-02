@@ -132,6 +132,11 @@ export function CustomerServiceThread({
   }, [messages.length, sendMutation.isPending]);
 
   useEffect(() => {
+    if (!conversationQuery.data) return;
+    queryClient.setQueryData(queryKeys.serviceUnread, 0);
+  }, [conversationQuery.data, conversationQuery.dataUpdatedAt, queryClient]);
+
+  useEffect(() => {
     updateScrollState();
   }, [messages.length, loading, updateScrollState]);
 

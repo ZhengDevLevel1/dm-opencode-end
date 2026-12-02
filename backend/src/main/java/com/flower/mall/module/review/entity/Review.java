@@ -30,6 +30,8 @@ public class Review {
 
     private String reply;
 
+    private LocalDateTime replyReadAt;
+
     private String status;
 
     @TableField(fill = FieldFill.INSERT)

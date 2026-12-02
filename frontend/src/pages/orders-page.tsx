@@ -191,7 +191,7 @@ export function OrdersPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">我的订单</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            查看支付、配送与售后进度。订单状态由后端实时返回。
+            查看支付、配送与售后进度。订单状态由后台实时返回。
           </p>
         </div>
         <Button variant="outline" size="sm" asChild>

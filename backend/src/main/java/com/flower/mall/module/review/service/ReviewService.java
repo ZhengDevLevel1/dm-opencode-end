@@ -34,6 +34,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -164,12 +165,31 @@ public class ReviewService {
 
     @Transactional
     public ReviewVO reply(Long reviewId, String reply) {
-        Review review = getRequired(reviewId);
-        Review update = new Review();
-        update.setId(reviewId);
-        update.setReply(reply);
-        reviewMapper.updateById(update);
+        getRequired(reviewId);
+        reviewMapper.update(null, Wrappers.<Review>lambdaUpdate()
+                .eq(Review::getId, reviewId)
+                .set(Review::getReply, reply)
+                .set(Review::getReplyReadAt, null)
+                .set(Review::getUpdatedAt, LocalDateTime.now()));
         return toVOList(List.of(reviewMapper.selectById(reviewId)), true).get(0);
+    }
+
+    public long countUnreadReplies() {
+        Long userId = SecurityUtils.currentUserId();
+        return reviewMapper.selectCount(Wrappers.<Review>lambdaQuery()
+                .eq(Review::getUserId, userId)
+                .apply("reply IS NOT NULL AND reply <> ''")
+                .isNull(Review::getReplyReadAt));
+    }
+
+    @Transactional
+    public void markMyRepliesRead() {
+        Long userId = SecurityUtils.currentUserId();
+        reviewMapper.update(null, Wrappers.<Review>lambdaUpdate()
+                .eq(Review::getUserId, userId)
+                .apply("reply IS NOT NULL AND reply <> ''")
+                .isNull(Review::getReplyReadAt)
+                .set(Review::getReplyReadAt, LocalDateTime.now()));
     }
 
     private Review getRequired(Long reviewId) {

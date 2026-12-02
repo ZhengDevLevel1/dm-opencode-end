@@ -24,6 +24,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { invalidateCatalogQueries } from "@/lib/query-invalidation";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
+import { DEFAULT_CARE_GUIDE, DEFAULT_GIFT_ACCESSORIES } from "@/lib/product-defaults";
+import { productImageLabel } from "@/lib/product-images";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { useDict, useFlowerMaterialsQuery } from "@/hooks/queries";
 import { toast } from "@/stores/toast";
@@ -95,25 +97,6 @@ const productSortOptions: Array<{ value: ProductSort; label: string }> = [
   { value: "stock_asc", label: "库存从低到高" },
   { value: "stock_desc", label: "库存从高到低" },
 ];
-
-const DEFAULT_GIFT_ACCESSORIES = "手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1";
-
-const DEFAULT_CARE_GUIDE = `01 45° 斜剪根
-收到花束后，在根部以上 2cm 处以 45° 斜剪，扩大吸水面积，避免平剪导致吸水面贴住瓶底。
-
-02 去叶入水
-摘除所有会浸入水中的叶片，避免叶片在水中腐烂滋生细菌，每两天清洗花瓶并更换清水。
-
-03 浅水养护
-水位控制在花瓶的 1/3，深水反而会加速茎秆腐烂。加入附赠保鲜剂，可延长 2–3 天花期。
-
-04 避开风口
-远离空调直吹、暖气与成熟水果（乙烯会催谢）。夜间可移至阴凉处，玫瑰会缓慢恢复挺立。
-
-常见小状况
-花头下垂：剪根后深水浸泡 1 小时（水位到花头下），多数可在 2 小时内恢复挺立。
-外层花瓣发软：玫瑰外层为保护瓣，属正常现象，请勿摘除。
-水质发浑：立即洗瓶换水并再次斜剪 1cm，避免细菌堵塞导管。`;
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "请输入商品名称").max(100, "商品名称最多 100 个字符"),
@@ -1169,7 +1152,7 @@ function ProductEditorDialog({
           <div className="flex flex-wrap items-end justify-between gap-2">
             <Label>商品图片</Label>
             <span className="text-[11px] text-muted-foreground">
-              第一张为主图，最多 8 张
+              拖动左上角标签排序，第一张为主图，最多 8 张
             </span>
           </div>
           <MultiImageUpload
@@ -1177,6 +1160,9 @@ function ProductEditorDialog({
             onChange={setImageUrls}
             category="product"
             max={8}
+            sortable
+            dragHandle
+            imageLabel={productImageLabel}
             cropAspect={4 / 5}
           />
         </div>

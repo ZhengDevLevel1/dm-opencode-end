@@ -21,6 +21,7 @@ export const queryKeys = {
   reviewsProduct: (productId: number, params: object) =>
     ["reviews", "product", productId, params] as const,
   reviewsMy: (params: object) => ["reviews", "my", params] as const,
+  reviewsMyUnread: ["reviews", "my", "unread"] as const,
   staffOrders: (params: object) => ["staff", "orders", params] as const,
   staffOrder: (id: number) => ["staff", "order", id] as const,
   staffFulfillments: (orderId: number) => ["staff", "fulfillments", orderId] as const,
@@ -28,6 +29,7 @@ export const queryKeys = {
   staffProduct: (id: number) => ["staff", "product", id] as const,
   staffInventory: (params: object) => ["staff", "inventory", params] as const,
   serviceConversation: (userId?: number) => ["service", "conversation", userId] as const,
+  serviceUnread: ["service", "unread"] as const,
   staffServiceConversationRoot: ["staff", "service", "conversations"] as const,
   staffServiceConversations: (keyword?: string) =>
     ["staff", "service", "conversations", keyword ?? ""] as const,
@@ -40,6 +42,7 @@ export const queryKeys = {
   adminCategorySales: ["admin", "category-sales"] as const,
   adminOrderStatus: ["admin", "order-status"] as const,
   adminTopProducts: ["admin", "top-products"] as const,
+  adminStaffCompletions: ["admin", "staff-completions"] as const,
   adminProducts: (params: object) => ["admin", "products", params] as const,
   adminProduct: (id: number) => ["admin", "product", id] as const,
   adminFlowerMaterials: ["admin", "catalog", "flower-materials"] as const,

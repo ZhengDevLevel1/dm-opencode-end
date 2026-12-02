@@ -55,6 +55,7 @@ import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, splitTags } from "@/lib/format";
 import { resolveImageUrl } from "@/lib/image";
+import { productImageLabel } from "@/lib/product-images";
 import { distanceKm, isExpressDelivery, nearestStoreId } from "@/lib/geo";
 import {
   businessHourFor,
@@ -86,13 +87,6 @@ import { Tooltip } from "@/components/ui/tooltip";
 const GREETING_STORAGE_KEY = "flower.greetingCard";
 const DELIVERY_STORAGE_KEY = "flower.deliveryAt";
 const STORE_STORAGE_KEY = "flower.storeId";
-const IMAGE_LABELS = ["花束全貌", "花材特写", "包装细节", "随赠配件", "现场制作"];
-
-function imageLabel(index: number): string {
-  const label = IMAGE_LABELS[index];
-  if (label) return label;
-  return `细节图${index + 1}`;
-}
 
 const CARE_STEPS = [
   {
@@ -741,7 +735,7 @@ export function ProductDetailPage() {
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/50 to-transparent p-4 pt-16 text-white">
         <span className="rounded-full bg-background/75 px-3 py-1 text-[11px] tracking-[0.14em] text-foreground backdrop-blur">
-          {imageLabel(activeImage)}
+          {productImageLabel(activeImage)}
         </span>
         <span className="flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 font-display text-[10px] tracking-[0.18em] text-foreground backdrop-blur tabular">
           <Sparkles className="h-3 w-3 text-primary" />
@@ -802,7 +796,7 @@ export function ProductDetailPage() {
                           ? "border-primary ring-1 ring-primary/25"
                           : "border-border/60 opacity-70 hover:opacity-100",
                       )}
-                      aria-label={imageLabel(index)}
+                      aria-label={productImageLabel(index)}
                     >
                       <ProductImage
                         src={image}
@@ -813,7 +807,7 @@ export function ProductDetailPage() {
                       />
                       {index === activeImage ? (
                         <span className="absolute inset-x-0 bottom-0 bg-primary/85 py-0.5 text-center text-[9px] text-primary-foreground">
-                          {imageLabel(index)}
+                          {productImageLabel(index)}
                         </span>
                       ) : null}
                     </button>
@@ -1355,7 +1349,7 @@ export function ProductDetailPage() {
             </div>
             <Button
               variant="outline"
-              className="h-11 w-full rounded-xl text-sm text-muted-foreground hover:text-foreground"
+              className="h-11 w-full select-none rounded-xl text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground active:scale-100"
               disabled={previewMode}
               onClick={handleConsult}
             >
@@ -1976,7 +1970,7 @@ export function ProductDetailPage() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="hidden h-11 w-11 shrink-0 rounded-full sm:inline-flex"
+                  className="hidden h-11 w-11 shrink-0 rounded-full active:scale-100 sm:inline-flex"
                   aria-label="咨询客服"
                   disabled={previewMode}
                   onClick={handleConsult}

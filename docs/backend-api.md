@@ -426,6 +426,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/stats/category-sales` | 管理员 | `ApiResponse<CategorySalesVO[]>` |
 | GET | `/api/admin/stats/order-status` | 管理员 | `ApiResponse<OrderStatusVO[]>` |
 | GET | `/api/admin/stats/top-products` | 管理员 | `ApiResponse<TopProductVO[]>` |
+| GET | `/api/admin/stats/staff-completions` | 管理员 | `ApiResponse<StaffCompletionVO[]>` |
 
 ## 4. 认证与个人中心
 
@@ -1012,7 +1013,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - `GET /api/orders/{id}/fulfillments` 只允许订单所属用户访问；未接单时返回空数组。
 - 订单列表支持 `status` 精确筛选，使用枚举值。
 - 订单列表支持 `keyword` 模糊搜索订单号、收货人、收货电话或订单商品名称，搜索范围仅限当前用户自己的订单。
-- `OrderVO.buyerUsername`、`buyerNickname` 主要出现在店员端和创建订单响应中，普通用户列表/详情中通常省略。
+- `OrderVO.buyerUsername`、`buyerNickname`、`buyerPhone` 主要出现在店员端和创建订单响应中，普通用户列表/详情中通常省略。
 - 订单项会快照 `specId`/`specName`、`wrapId`/`wrapName`、`flowerSummary` 与 `giftAccessories`；之后修改花材库、包装色系或商品配件不会改变历史订单。旧订单缺少快照字段时前端应显示“未记录”或“无”。
 - `OrderVO` 同时返回发货店铺快照、配送方式与距离；`EXPRESS` 订单在店员发货后通过 `trackingNo` 返回快递单号，旧订单这些字段可能缺失。
 
@@ -1020,7 +1021,8 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>` |
+| GET | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（同时清零客户未读） |
+| GET | `/api/service/unread` | 登录 | 无 | `ApiResponse<Integer>`（仅读取未读数，不清零） |
 | DELETE | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（删除全部消息并释放客服锁） |
 | POST | `/api/service/context` | 登录 | `ServiceContextRequest` | `ApiResponse<ServiceConversationDetailVO>` |
 | POST | `/api/service/messages` | 登录 | `ServiceMessageRequest` | `ApiResponse<ServiceConversationDetailVO>` |
@@ -1103,6 +1105,8 @@ AFTER_SALE --店员拒绝--> COMPLETED
 | POST | `/api/reviews` | 登录 | `ReviewCreateRequest` | `ApiResponse<ReviewVO>` |
 | GET | `/api/reviews/products/{productId}` | 公开 | `page`、`size` | `ApiResponse<PageResult<ReviewVO>>` |
 | GET | `/api/reviews/my` | 登录 | `page`、`size`、`keyword` | `ApiResponse<PageResult<ReviewVO>>` |
+| GET | `/api/reviews/my/unread` | 登录 | 无 | `ApiResponse<Long>`（未读商家回复数） |
+| PUT | `/api/reviews/my/read` | 登录 | 无 | `ApiResponse<Void>`（将当前用户的商家回复全部标记为已读） |
 
 ### 10.2 请求体
 
@@ -1124,6 +1128,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - “我的评价”支持 `keyword` 模糊搜索商品名称/花语、评价内容或门店回复，范围仅限当前用户自己的评价。
 - 隐藏评价不会出现在商品评价列表，也不会进入商品评分统计。
 - `ReviewVO` 中 `content`、`reply`、`productName` 可能因为空值被省略。
+- 管理员回复或修改回复会重置该评价的 `reply_read_at`，使商家回复重新计入当前用户的未读数；用户进入“我的评价”时调用 `PUT /api/reviews/my/read` 清零。
 
 评价提交示例：
 
@@ -1448,7 +1453,7 @@ SSE 事件：
 
 说明：
 
-- 会话列表按最后消息时间倒序，最多返回 200 条；`keyword` 模糊匹配客户昵称、用户名、手机号、最后消息预览和接待人。
+- 会话列表按最后消息时间倒序，最多返回 200 条；`keyword` 模糊匹配客户昵称、用户名、手机号、最后消息预览和接待人。客户新消息会增加 `staffUnread`，店员进入会话（`lock`/`detail`/`view`）后清零；前端侧边栏汇总 `staffUnread`，列表按日期分组显示组内未读数。
 - 同一客户同一时间只允许一名店员回复。进入会话调用 `lock` 抢占，锁有效期 300 秒；页面打开期间每 60 秒调用 `heartbeat` 续期，离开页面调用 `DELETE .../lock` 释放。
 - 已被其他店员锁定时 `lock` 返回 `409/9202`；其他店员或管理员仍可调用 `view` 只读查看会话和消息，但不能回复。管理员可调用 `takeover` 强制接管锁。
 - 锁过期或已被释放后继续读取/回复返回 `409/9203`。锁过期后其他店员可重新抢占。
@@ -1711,12 +1716,14 @@ SSE 事件：
 | GET | `/api/admin/stats/category-sales` | 管理员 | 无 | `ApiResponse<CategorySalesVO[]>` |
 | GET | `/api/admin/stats/order-status` | 管理员 | 无 | `ApiResponse<OrderStatusVO[]>` |
 | GET | `/api/admin/stats/top-products` | 管理员 | 无 | `ApiResponse<TopProductVO[]>` |
+| GET | `/api/admin/stats/staff-completions` | 管理员 | 无 | `ApiResponse<StaffCompletionVO[]>` |
 
 - `sales-trend` 的 `days` 默认 30，会被限制在 1-90；返回按日期升序、无数据日期补 0 的连续序列。
 - 销售类统计只计算状态为 `PAID`、`FULFILLING`、`COMPLETED`、`AFTER_SALE` 的订单，不包含待支付、取消、已退款订单。
 - `overview.pendingFulfillment` 统计 `PAID` 订单；`lowStockProducts` 统计在售且库存低于指标配置中低库存阈值的商品（默认 `<10`）；`overstockProducts` 统计在售且库存达到过量库存阈值的商品（默认 `≥50`）；`averageRating` 基于可见评价。
 - `order-status` 返回全部 7 种订单状态，即使数量为 0。
 - `top-products` 按销量降序，最多 10 条。
+- `staff-completions` 按 `SIGNED` 履约记录的操作人统计完成订单数，仅包含未删除的 `STAFF` 账号；返回 `{ staffId, staffName, completedOrders }`，按完成量降序、姓名升序。
 
 ### 13.7 指标配置
 
@@ -1814,7 +1821,7 @@ SSE 事件：
 
 `AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`，`draft` 为 `MerchantProductDraft` 草稿，`done` 后消息已持久化。商家会话与花艺师、履约会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST` / `FULFILLMENT`），商家会话只在管理端接口可见，履约会话只在店员接口可见。
 
-`MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`。`draftStatus` 为 `DRAFT`/`CREATED`；`CREATED` 表示该草稿已通过确认接口创建商品，重复确认返回 `409`。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。
+`MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, imageUrls?, flowerMaterialIds?, specs?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`；`specs` 为 `ProductSpecSaveRequest[]`，AI 会同时返回 `flowerMaterialIds` 和基于花材库的规格草案。`draftStatus` 为 `DRAFT`/`CREATED`；`CREATED` 表示该草稿已通过确认接口创建商品，重复确认返回 `409`。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。
 
 `AiWeightAdviceRequest`：`{ scene: string, days?: number }`。
 
@@ -1824,7 +1831,7 @@ SSE 事件：
 
 `AiMetricsVO`：包含 `startDate`、`endDate`、`totalCalls`、`successCalls`、`fallbackCalls`、`failedCalls`、`successRate`、`fallbackRate`、`totalTokens`、`promptTokens`、`completionTokens`、`estimatedCost`、`todayCost`、`monthCost`、`avgLatencyMs`、`p95LatencyMs`、`firstTokenP95Ms`、`qps`、`avgLatencyMs5m`、`p95LatencyMs5m`、`callsByScene`、`costByScene`、`degradedStages`、`daily`、`hourly`、`endpoints`。`qps`/`avgLatencyMs5m`/`p95LatencyMs5m` 来自 5 分钟实时窗口；`daily` 含 `calls/fallback/failed/tokens/promptTokens/completionTokens/cost`，`hourly` 含 `calls/fallback/failed/tokens/cost/avgLatencyMs/p95LatencyMs`，`endpoints` 含 `path/calls/failures/qps/avgLatencyMs/p95LatencyMs/lastStatus/lastCalledAt`。
 
-`AiCallLogVO`：包含 `requestId`、`userId`、`userRole`、`scene`、`model`、`status`、`degraded`、`fallbackReason`、`latencyMs`、`firstTokenMs`、`promptTokens`、`completionTokens`、`totalTokens`、`estimatedCost`、`createdAt` 等字段。
+`AiCallLogVO`：包含 `requestId`、`userId`、`userRole`、`scene`、`model`、`status`、`degraded`、`fallbackReason`、`latencyMs`、`firstTokenMs`、`promptTokens`、`completionTokens`、`totalTokens`、`estimatedCost`、`createdAt` 等字段。场景包含 `CHAT`、`MERCHANT_CHAT`、`PRODUCT_CARE_GUIDE`、`RECOMMENDATION_ADVICE`、`TITLE`、`PROMPT_TAG` 等；自动标题和快捷词生成即使走降级也会记录真实 token/cost（未发生模型调用时记为 0）。
 
 `AiHealthVO`：`{ enabled, reachable, endpoint, service, status, qdrantReady, llmReady, embeddingReady, degraded, message }`。
 
@@ -2275,6 +2282,7 @@ export interface OrderVO {
   userId: number;
   buyerUsername?: string;
   buyerNickname?: string;
+  buyerPhone?: string;
   totalAmount: number;
   payAmount: number;
   status: OrderStatus;
@@ -2670,6 +2678,12 @@ export interface TopProductVO {
   productName: string;
   quantity: number;
   amount: number;
+}
+
+export interface StaffCompletionVO {
+  staffId: number;
+  staffName: string;
+  completedOrders: number;
 }
 ```
 

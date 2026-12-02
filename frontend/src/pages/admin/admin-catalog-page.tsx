@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import {
   Clock3,
   Flower2,
@@ -208,6 +208,7 @@ export function AdminCatalogPage() {
     items: flowers.data ?? [],
     group: "flower",
     disabled: reorderFlowers.isPending,
+    animation: reduceMotion ? 0 : 260,
     onCommit: (ordered) => reorderFlowers.mutate(ordered),
   });
 
@@ -215,6 +216,7 @@ export function AdminCatalogPage() {
     items: wraps.data ?? [],
     group: "wrap",
     disabled: reorderWraps.isPending,
+    animation: reduceMotion ? 0 : 260,
     onCommit: (ordered) => reorderWraps.mutate(ordered),
   });
 
@@ -281,32 +283,22 @@ export function AdminCatalogPage() {
                 bare
               />
             ) : (
-              <ul data-sortable-group="flower" className="divide-y divide-border/60">
+              <ul {...flowerSort.getGroupProps()} className="divide-y divide-border/60">
                 {flowerSort.items.map((material) => {
                   const image = resolveImageUrl(material.imageUrl);
                   return (
-                    <motion.li
+                    <li
                       key={material.id}
-                      layout="position"
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : { type: "spring", stiffness: 520, damping: 38, mass: 0.6 }
-                      }
                       data-sortable-id={material.id}
                       {...flowerSort.getItemProps(material.id)}
                       title="长按整行拖动排序；聚焦后可用方向键调整"
-                      className={cn(
-                        "flex cursor-grab touch-none flex-wrap items-center gap-3 px-5 py-3.5 outline-none transition-[background-color,box-shadow] focus-visible:ring-2 focus-visible:ring-primary/30",
-                        flowerSort.pressingId === material.id && "bg-accent/40",
-                        flowerSort.draggingId === material.id &&
-                          "relative z-10 cursor-grabbing bg-primary/[0.06] shadow-md ring-1 ring-primary/20",
-                      )}
+                      className="flex cursor-grab touch-none flex-wrap items-center gap-3 px-5 py-3.5 outline-none transition-[background-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     >
                       {image ? (
                         <img
                           src={image}
                           alt={material.name}
+                          draggable={false}
                           className="h-11 w-11 shrink-0 rounded-xl border border-border/60 object-cover"
                         />
                       ) : (
@@ -350,7 +342,7 @@ export function AdminCatalogPage() {
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                    </motion.li>
+                    </li>
                   );
                 })}
               </ul>
@@ -394,25 +386,14 @@ export function AdminCatalogPage() {
                 bare
               />
             ) : (
-              <div data-sortable-group="wrap" className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div {...wrapSort.getGroupProps()} className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
                 {wrapSort.items.map((color) => (
-                  <motion.article
+                  <article
                     key={color.id}
-                    layout="position"
-                    transition={
-                      reduceMotion
-                        ? { duration: 0 }
-                        : { type: "spring", stiffness: 520, damping: 38, mass: 0.6 }
-                    }
                     data-sortable-id={color.id}
                     {...wrapSort.getItemProps(color.id)}
                     title="长按整张卡片拖动排序；聚焦后可用方向键调整"
-                    className={cn(
-                      "flex cursor-grab touch-none items-start gap-3 rounded-xl border border-border/60 p-4 outline-none transition-[border-color,background-color,box-shadow] focus-visible:ring-2 focus-visible:ring-primary/30",
-                      wrapSort.pressingId === color.id && "border-primary/30 bg-accent/40",
-                      wrapSort.draggingId === color.id &&
-                        "relative z-10 cursor-grabbing border-primary/40 bg-primary/[0.06] shadow-md ring-1 ring-primary/20",
-                    )}
+                    className="flex cursor-grab touch-none items-start gap-3 rounded-xl border border-border/60 p-4 outline-none transition-[border-color,background-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   >
                     <span
                       className="h-12 w-12 shrink-0 rounded-full"
@@ -453,7 +434,7 @@ export function AdminCatalogPage() {
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
-                  </motion.article>
+                  </article>
                 ))}
               </div>
             )}

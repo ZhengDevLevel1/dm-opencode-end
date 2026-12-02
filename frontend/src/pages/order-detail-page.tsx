@@ -9,14 +9,15 @@ import {
   MapPin,
   MessageCircle,
   MessageSquareText,
+  Package,
   Phone,
   ReceiptText,
   ShieldCheck,
   Sparkles,
   Star,
-  Store as StoreIcon,
   Truck,
   UserRound,
+  XCircle,
 } from "lucide-react";
 import { orderService, paymentService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
@@ -30,6 +31,7 @@ import { ProductImage } from "@/components/domain/product-image";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { FulfillmentTimeline } from "@/components/domain/fulfillment-timeline";
 import { DeliveryMap } from "@/components/domain/delivery-map";
+import { InfoCard, SectionHeader } from "@/components/domain/section-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
@@ -481,131 +483,146 @@ export function OrderDetailPage() {
             </section>
           ) : null}
 
-          <section className="ui-card p-5">
-            <h2 className="text-base font-semibold tracking-tight">收货信息</h2>
-            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="flex items-start gap-2.5">
-                <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <dt className="text-[11px] text-muted-foreground">收货人</dt>
-                  <dd className="mt-0.5 text-sm">{orderData.receiverName}</dd>
-                </div>
+          {typeof orderData.receiverLongitude === "number" &&
+          typeof orderData.receiverLatitude === "number" ? (
+            <section className="ui-card overflow-hidden">
+              <div className="border-b border-border/60 px-5 py-4">
+                <SectionHeader
+                  icon={MapPin}
+                  title="配送地图"
+                  tone="primary"
+                  action={
+                    <span className="font-mono-ui text-[10px] text-muted-foreground">
+                      {orderData.receiverLongitude.toFixed(6)},{" "}
+                      {orderData.receiverLatitude.toFixed(6)}
+                    </span>
+                  }
+                />
               </div>
-              <div className="flex items-start gap-2.5">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <dt className="text-[11px] text-muted-foreground">联系电话</dt>
-                  <dd className="mt-0.5 text-sm tabular">{orderData.receiverPhone}</dd>
-                </div>
+              <div className="p-5">
+                <DeliveryMap
+                  height={260}
+                  longitude={orderData.receiverLongitude}
+                  latitude={orderData.receiverLatitude}
+                  address={orderData.receiverAddress}
+                  storeLongitude={orderData.storeLongitude}
+                  storeLatitude={orderData.storeLatitude}
+                  storeAddress={orderData.storeAddress}
+                />
               </div>
-              <div className="flex items-start gap-2.5 sm:col-span-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <dt className="text-[11px] text-muted-foreground">收货地址</dt>
-                  <dd className="mt-0.5 text-sm leading-relaxed">{orderData.receiverAddress}</dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <dt className="text-[11px] text-muted-foreground">配送方式</dt>
-                  <dd className="mt-0.5 text-sm">
-                    {orderData.deliveryTypeLabel}
-                    {typeof orderData.deliveryDistanceKm === "number" ? (
-                      <span className="ml-1.5 text-[11px] text-muted-foreground">
-                        约 {orderData.deliveryDistanceKm.toFixed(1)} km
-                      </span>
-                    ) : null}
-                  </dd>
-                </div>
-              </div>
-              {orderData.deliveryAt ? (
-                <div className="flex items-start gap-2.5">
-                  <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div>
-                    <dt className="text-[11px] text-muted-foreground">预约送达</dt>
-                    <dd className="mt-0.5 text-sm tabular">
-                      {formatDateTime(orderData.deliveryAt)}
-                    </dd>
-                  </div>
-                </div>
-              ) : null}
-              {orderData.storeName ? (
-                <div className="flex items-start gap-2.5 sm:col-span-2">
-                  <StoreIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div>
-                    <dt className="text-[11px] text-muted-foreground">发货店铺</dt>
-                    <dd className="mt-0.5 text-sm leading-relaxed">
-                      {orderData.storeName}
-                      {orderData.storeAddress ? (
-                        <span className="ml-1.5 text-[11px] text-muted-foreground">
-                          {orderData.storeAddress}
-                        </span>
-                      ) : null}
-                    </dd>
-                  </div>
-                </div>
-              ) : null}
-              {orderData.trackingNo ? (
-                <div className="flex items-start gap-2.5 sm:col-span-2">
-                  <ReceiptText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div>
-                    <dt className="text-[11px] text-muted-foreground">快递单号</dt>
-                    <dd className="mt-0.5 font-mono-ui text-sm">{orderData.trackingNo}</dd>
-                  </div>
-                </div>
-              ) : null}
-              {orderData.greetingCard ? (
-                <div className="flex items-start gap-2.5 sm:col-span-2">
-                  <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div>
-                    <dt className="text-[11px] text-muted-foreground">贺卡留言</dt>
-                    <dd className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed">
-                      {orderData.greetingCard}
-                    </dd>
-                  </div>
-                </div>
-              ) : null}
-            </dl>
-            {typeof orderData.receiverLongitude === "number" &&
-            typeof orderData.receiverLatitude === "number" ? (
-              <DeliveryMap
-                className="mt-4"
-                height={220}
-                longitude={orderData.receiverLongitude}
-                latitude={orderData.receiverLatitude}
-                address={orderData.receiverAddress}
-                storeLongitude={orderData.storeLongitude}
-                storeLatitude={orderData.storeLatitude}
-                storeAddress={orderData.storeAddress}
-              />
-            ) : null}
-            {orderData.remark || orderData.cancelReason || orderData.afterSaleReason ? (
-              <div className="mt-4 space-y-2.5 border-t border-border/60 pt-4 text-sm">
-                {orderData.remark ? (
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">订单备注</p>
-                    <p className="mt-0.5 leading-relaxed">{orderData.remark}</p>
-                  </div>
-                ) : null}
-                {orderData.cancelReason ? (
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">取消原因</p>
-                    <p className="mt-0.5 leading-relaxed">{orderData.cancelReason}</p>
-                  </div>
-                ) : null}
-                {orderData.afterSaleReason ? (
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">售后原因</p>
-                    <p className="mt-0.5 leading-relaxed">{orderData.afterSaleReason}</p>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </section>
+            </section>
+          ) : null}
         </div>
 
-        <aside className="space-y-5 lg:sticky lg:top-20">
+        <aside className="space-y-5">
+          <section className="ui-card overflow-hidden">
+            <div className="border-b border-border/60 px-5 py-4">
+              <SectionHeader
+                icon={Package}
+                title="收货信息"
+                tone="primary"
+                action={
+                  <Badge variant="secondary" className="bg-primary/10 text-primary">
+                    配送信息
+                  </Badge>
+                }
+              />
+            </div>
+            <div className="space-y-3 p-5">
+              <div className="grid grid-cols-2 gap-3">
+                <InfoCard icon={Truck} label="配送方式">
+                  {orderData.deliveryTypeLabel}
+                  {typeof orderData.deliveryDistanceKm === "number" ? (
+                    <span className="ml-1 text-[11px] text-muted-foreground">
+                      约 {orderData.deliveryDistanceKm.toFixed(1)} km
+                    </span>
+                  ) : null}
+                </InfoCard>
+                <InfoCard icon={Package} label="快递单号">
+                  {orderData.trackingNo ? (
+                    <span className="font-mono-ui break-all">{orderData.trackingNo}</span>
+                  ) : (
+                    "—"
+                  )}
+                </InfoCard>
+              </div>
+              {orderData.storeName ? (
+                <InfoCard icon={MapPin} label="发货店铺">
+                  <span className="leading-relaxed">
+                    {orderData.storeName}
+                    {orderData.storeAddress ? (
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        {orderData.storeAddress}
+                      </span>
+                    ) : null}
+                  </span>
+                </InfoCard>
+              ) : null}
+              {orderData.deliveryAt ? (
+                <div className="rounded-xl border border-warning/30 bg-warning/[0.08] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    预约送达时间
+                  </p>
+                  <p className="mt-1 text-sm font-semibold tabular">
+                    {formatDateTime(orderData.deliveryAt)}
+                  </p>
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-3">
+                <InfoCard icon={UserRound} label="收货人">
+                  {orderData.receiverName}
+                </InfoCard>
+                <InfoCard icon={Phone} label="联系电话">
+                  <span className="tabular">{orderData.receiverPhone}</span>
+                </InfoCard>
+              </div>
+              <InfoCard icon={MapPin} label="收货地址">
+                <span className="leading-relaxed">{orderData.receiverAddress}</span>
+              </InfoCard>
+              {orderData.greetingCard ? (
+                <div className="rounded-xl border border-flower-rose/25 bg-flower-rose/[0.07] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-flower-rose">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    贺卡留言
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
+                    “{orderData.greetingCard}”
+                  </p>
+                </div>
+              ) : null}
+              {orderData.remark ? (
+                <div className="rounded-xl border border-border/50 bg-muted/25 px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    订单备注
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
+                    {orderData.remark}
+                  </p>
+                </div>
+              ) : null}
+              {orderData.cancelReason ? (
+                <div className="rounded-xl border border-warning/30 bg-warning/[0.06] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                    <XCircle className="h-3.5 w-3.5" />
+                    取消原因
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">{orderData.cancelReason}</p>
+                </div>
+              ) : null}
+              {orderData.afterSaleReason ? (
+                <div className="rounded-xl border border-warning/30 bg-warning/[0.06] px-3.5 py-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    售后说明
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">{orderData.afterSaleReason}</p>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
           <section className="ui-card p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold tracking-tight">支付信息</h2>
@@ -699,7 +716,7 @@ export function OrderDetailPage() {
             </div>
             <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
               <Sparkles className="mt-0.5 h-3 w-3 shrink-0" />
-              订单状态由后端实时返回，页面在待支付、待发货与配送中会自动刷新。
+              订单状态由后台实时返回，页面在待支付、待发货与配送中会自动刷新。
             </p>
           </section>
         </aside>

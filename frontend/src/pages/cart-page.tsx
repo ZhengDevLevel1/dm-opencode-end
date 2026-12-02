@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  Loader2,
   Minus,
   Plus,
   ReceiptText,
@@ -353,12 +352,11 @@ export function CartPage() {
                       >
                         <Minus className="h-3 w-3" />
                       </Button>
-                      <span className="w-9 text-center text-xs font-medium tabular">
-                        {pendingIds.has(item.id) ? (
-                          <Loader2 className="mx-auto h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          item.quantity
-                        )}
+                      <span
+                        className="w-9 text-center text-xs font-medium tabular"
+                        aria-busy={pendingIds.has(item.id)}
+                      >
+                        {item.quantity}
                       </span>
                       <Button
                         variant="ghost"

@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -49,5 +50,18 @@ public class ReviewController {
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String keyword) {
         return ApiResponse.ok(reviewService.pageMine(page, size, keyword));
+    }
+
+    @Operation(summary = "我的未读商家回复数")
+    @GetMapping("/my/unread")
+    public ApiResponse<Long> unreadReplies() {
+        return ApiResponse.ok(reviewService.countUnreadReplies());
+    }
+
+    @Operation(summary = "将我的商家回复标记为已读")
+    @PutMapping("/my/read")
+    public ApiResponse<Void> markRepliesRead() {
+        reviewService.markMyRepliesRead();
+        return ApiResponse.ok();
     }
 }

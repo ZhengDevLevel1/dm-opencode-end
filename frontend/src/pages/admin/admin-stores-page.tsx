@@ -32,6 +32,7 @@ import { loadAMap, geocodeAddress, type PickedLocation } from "@/lib/amap";
 import { toast } from "@/stores/toast";
 import type { StoreSaveRequest, StoreVO } from "@/types/api";
 import { AMapLocationPicker } from "@/components/domain/amap-location-picker";
+import { StoreOverviewMap } from "@/components/domain/store-overview-map";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -295,6 +296,26 @@ export function AdminStoresPage() {
           ) : null}
         </div>
       )}
+
+      {!query.isLoading && !query.isError && stores.length > 0 ? (
+        <section className="ui-card overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 px-5 py-4">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                <MapPinned className="h-4 w-4 text-primary" />
+                全部门店地图
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                显示所有门店的位置与名称，不受上方搜索筛选影响。
+              </p>
+            </div>
+            <Badge variant="secondary">{stores.length} 家门店</Badge>
+          </div>
+          <div className="p-4">
+            <StoreOverviewMap stores={stores} height={460} />
+          </div>
+        </section>
+      ) : null}
 
       <StoreDialog
         store={editing}
