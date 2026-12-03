@@ -120,9 +120,6 @@ export function DateRangeFilter({
           </button>
         ) : null}
       </div>
-      <span className="text-[10px] text-muted-foreground">
-        只选开始日期时按单日统计
-      </span>
     </div>
   );
 }

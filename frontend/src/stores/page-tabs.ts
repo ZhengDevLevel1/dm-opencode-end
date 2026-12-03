@@ -10,6 +10,7 @@ interface PageTabsState {
   tabs: PageTab[];
   ensureTab: (path: string, href: string) => void;
   removeTabs: (paths: string[]) => void;
+  reorderTabs: (paths: string[]) => void;
   clear: () => void;
 }
 
@@ -54,6 +55,29 @@ export const usePageTabsStore = create<PageTabsState>()(
           tabs: state.tabs.filter((tab) => !removing.has(tab.path)),
         }));
       },
+      reorderTabs: (paths) =>
+        set((state) => {
+          if (paths.length === 0) return state;
+          const orderIndex = new Map(
+            paths.map((path, index) => [path, index]),
+          );
+          const reordered = state.tabs
+            .filter((tab) => orderIndex.has(tab.path))
+            .sort(
+              (left, right) =>
+                (orderIndex.get(left.path) ?? 0) -
+                (orderIndex.get(right.path) ?? 0),
+            );
+          if (reordered.length === 0) return state;
+          let cursor = 0;
+          const tabs = state.tabs.map((tab) =>
+            orderIndex.has(tab.path) ? reordered[cursor++] : tab,
+          );
+          const unchanged = tabs.every(
+            (tab, index) => tab.path === state.tabs[index]?.path,
+          );
+          return unchanged ? state : { tabs };
+        }),
       clear: () => set({ tabs: [] }),
     }),
     {

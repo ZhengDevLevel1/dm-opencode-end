@@ -1,3 +1,5 @@
+import { keepPreviousData } from "@tanstack/react-query";
+
 export const queryKeys = {
   dict: ["dict"] as const,
   me: ["auth", "me"] as const,
@@ -91,6 +93,10 @@ export const queryPolicy = {
   products: { staleTime: 60 * 1000 },
   cart: { staleTime: 30 * 1000 },
   orders: { staleTime: 30 * 1000 },
-  stats: { staleTime: 60 * 1000, refetchInterval: 60 * 1000 },
+  stats: {
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    placeholderData: keepPreviousData,
+  },
   recommendations: { staleTime: 5 * 60 * 1000 },
 };

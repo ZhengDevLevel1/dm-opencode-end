@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { Reorder, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,6 +25,7 @@ import { cn } from "@/lib/cn";
 import { defaultLandingFor } from "@/lib/permissions";
 import { useAuthStore } from "@/stores/auth";
 import { usePageTabsStore, type PageTab } from "@/stores/page-tabs";
+import { useThemeStore } from "@/stores/theme";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import type { UserRole } from "@/types/api";
@@ -103,14 +105,20 @@ export function PageTabs() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = Boolean(reduceMotionSetting || prefersReducedMotion);
   const tabs = usePageTabsStore((state) => state.tabs);
   const ensureTab = usePageTabsStore((state) => state.ensureTab);
   const removeTabs = usePageTabsStore((state) => state.removeTabs);
+  const reorderTabs = usePageTabsStore((state) => state.reorderTabs);
   const clearTabs = usePageTabsStore((state) => state.clear);
   const [menu, setMenu] = useState<TabMenuState | null>(null);
+  const [draggingPath, setDraggingPath] = useState<string | null>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const previousUserRef = useRef(user);
+  const suppressClickRef = useRef(false);
 
   const pathname = normalizePageTabPath(location.pathname);
   const href = `${pathname}${location.search}${location.hash}`;
@@ -166,11 +174,30 @@ export function PageTabs() {
   }, [menu]);
 
   const goToTab = (tab: PageTab) => {
+    if (suppressClickRef.current) return;
     if (tab.path === pathname) return;
     navigate(tab.href);
   };
 
+  const handleTabReorder = (nextTabs: PageTab[]) => {
+    reorderTabs(nextTabs.map((tab) => tab.path));
+  };
+
+  const handleTabDragStart = (path: string) => {
+    suppressClickRef.current = true;
+    setDraggingPath(path);
+    setMenu(null);
+  };
+
+  const handleTabDragEnd = () => {
+    setDraggingPath(null);
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+  };
+
   const closeTab = (path: string) => {
+    setMenu(null);
     const index = visibleTabs.findIndex((tab) => tab.path === path);
     if (index < 0) return;
     const remaining = visibleTabs.filter((tab) => tab.path !== path);
@@ -257,8 +284,13 @@ export function PageTabs() {
   return (
     <>
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-background/75 px-2 backdrop-blur-md md:px-4">
-        <div
+        <Reorder.Group
           ref={stripRef}
+          as="div"
+          axis="x"
+          values={visibleTabs}
+          onReorder={handleTabReorder}
+          layoutScroll
           role="tablist"
           aria-label="已打开页面"
           className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden"
@@ -269,21 +301,45 @@ export function PageTabs() {
             const title = getPageTabTitle(tab.path);
             const selected = tab.path === pathname;
             return (
-              <div
+              <Reorder.Item
+                as="div"
                 key={tab.path}
+                value={tab}
                 data-page-tab={tab.path}
                 data-page-tab-active={selected ? "true" : undefined}
+                data-page-tab-dragging={
+                  draggingPath === tab.path ? "true" : undefined
+                }
+                onDragStart={() => handleTabDragStart(tab.path)}
+                onDragEnd={handleTabDragEnd}
                 onContextMenu={(event) => openContextMenu(event, tab.path)}
                 onAuxClick={(event) => {
                   if (event.button !== 1) return;
                   event.preventDefault();
                   closeTab(tab.path);
                 }}
+                whileDrag={{
+                  scale: reduceMotion ? 1 : 1.04,
+                  zIndex: 30,
+                  boxShadow: "0 10px 28px rgb(15 23 42 / 0.22)",
+                }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : {
+                        type: "spring",
+                        stiffness: 480,
+                        damping: 40,
+                        mass: 0.8,
+                      }
+                }
+                dragMomentum={false}
                 className={cn(
-                  "group flex h-8 max-w-52 shrink-0 items-center rounded-md border pr-1 transition-colors",
+                  "group relative flex h-8 max-w-52 shrink-0 cursor-grab items-center rounded-md border pr-1 transition-colors select-none",
                   selected
                     ? "border-border/70 bg-card text-foreground shadow-sm"
                     : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  draggingPath === tab.path && "z-30 cursor-grabbing",
                 )}
               >
                 <button
@@ -303,7 +359,9 @@ export function PageTabs() {
                 </button>
                 <button
                   type="button"
+                  data-tab-close
                   aria-label={`关闭 ${title}`}
+                  onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => closeTab(tab.path)}
                   className={cn(
                     "flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-[opacity,color,background-color] hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none max-sm:opacity-60",
@@ -314,10 +372,10 @@ export function PageTabs() {
                 >
                   <X className="h-3 w-3" />
                 </button>
-              </div>
+              </Reorder.Item>
             );
           })}
-        </div>
+        </Reorder.Group>
         <Button
           variant="ghost"
           size="icon-sm"

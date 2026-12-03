@@ -166,6 +166,16 @@ export function AdminDashboardPage() {
     });
   };
 
+  const orderOverviewHref = (status?: OrderStatus) => {
+    const params = new URLSearchParams();
+    if (start) params.set("start", start);
+    if (end) params.set("end", end);
+    if (status) params.set("status", status);
+    const query = params.toString();
+    const hash = status ? "#admin-order-fulfillment" : "";
+    return `/admin/orders${query ? `?${query}` : ""}${hash}`;
+  };
+
   useEffect(() => {
     localStorage.setItem(DASHBOARD_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
   }, [layout]);
@@ -188,16 +198,19 @@ export function AdminDashboardPage() {
     queryKey: queryKeys.adminCategorySales(start, end),
     queryFn: () => adminService.categorySales(queryStart, queryEnd),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
   const statuses = useQuery({
     queryKey: queryKeys.adminOrderStatus(start, end),
     queryFn: () => adminService.orderStatus(queryStart, queryEnd),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
   const topProducts = useQuery({
     queryKey: queryKeys.adminTopProducts(start, end),
     queryFn: () => adminService.topProducts(queryStart, queryEnd),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 
   const data = overview.data;
@@ -331,14 +344,14 @@ export function AdminDashboardPage() {
           label="订单总数"
           value={formatNumber(data?.totalOrders)}
           hint={`今日新增 ${formatNumber(data?.todayOrders)} 笔`}
-          onClick={() => navigate("/staff/orders")}
+          onClick={() => navigate(orderOverviewHref())}
         />
         <StatCard
           icon={PackageCheck}
           label="待履约订单"
           value={formatNumber(data?.pendingFulfillment)}
           hint="已支付，等待店员接单"
-          onClick={() => navigate("/staff/orders?status=PAID")}
+          onClick={() => navigate(orderOverviewHref("PAID"))}
         />
         <StatCard
           icon={TriangleAlert}
