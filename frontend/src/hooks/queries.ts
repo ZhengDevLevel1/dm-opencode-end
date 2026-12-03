@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getSnapToLandmark, saveSnapToLandmark } from "@/lib/map-preferences";
+import {
+  getShowDeliveryRadius,
+  getSnapToLandmark,
+  saveShowDeliveryRadius,
+  saveSnapToLandmark,
+} from "@/lib/map-preferences";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import {
   addressService,
@@ -65,10 +70,14 @@ export function useMapSnapPreference() {
     queryFn: async () => {
       const data = await preferenceService.getMap();
       saveSnapToLandmark(userId, data.snapToLandmark);
+      saveShowDeliveryRadius(userId, data.showDeliveryRadius);
       return data;
     },
     enabled: Boolean(userId),
-    initialData: () => ({ snapToLandmark: getSnapToLandmark(userId) }),
+    initialData: () => ({
+      snapToLandmark: getSnapToLandmark(userId),
+      showDeliveryRadius: getShowDeliveryRadius(userId),
+    }),
     initialDataUpdatedAt: 0,
     staleTime: 30 * 1000,
   });
@@ -79,25 +88,35 @@ export function useMapSnapPreference() {
       const previous = queryClient.getQueryData<MapPreference>(queryKey);
       queryClient.setQueryData<MapPreference>(queryKey, next);
       saveSnapToLandmark(userId, next.snapToLandmark);
+      saveShowDeliveryRadius(userId, next.showDeliveryRadius);
       return { previous };
     },
     onError: (_error, _next, context) => {
       if (context?.previous) {
         queryClient.setQueryData(queryKey, context.previous);
         saveSnapToLandmark(userId, context.previous.snapToLandmark);
+        saveShowDeliveryRadius(userId, context.previous.showDeliveryRadius);
       }
       void queryClient.invalidateQueries({ queryKey });
-      toast.error("自动跳转地标设置保存失败", "请检查网络后重试");
+      toast.error("地图偏好保存失败", "请检查网络后重试");
     },
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
       saveSnapToLandmark(userId, data.snapToLandmark);
+      saveShowDeliveryRadius(userId, data.showDeliveryRadius);
     },
   });
+  const current = query.data ?? {
+    snapToLandmark: false,
+    showDeliveryRadius: true,
+  };
   return {
-    snapToLandmark: query.data?.snapToLandmark ?? false,
+    snapToLandmark: current.snapToLandmark,
     setSnapToLandmark: (value: boolean) =>
-      mutation.mutate({ snapToLandmark: value }),
+      mutation.mutate({ ...current, snapToLandmark: value }),
+    showDeliveryRadius: current.showDeliveryRadius,
+    setShowDeliveryRadius: (value: boolean) =>
+      mutation.mutate({ ...current, showDeliveryRadius: value }),
     isLoading: query.isFetching,
     isSaving: mutation.isPending,
   };

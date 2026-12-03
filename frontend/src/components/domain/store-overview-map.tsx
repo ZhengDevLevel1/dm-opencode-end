@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Loader2, MapPinned } from "lucide-react";
-import { loadAMap, mapStyleUrl, type AMapMap, type AMapMarker } from "@/lib/amap";
+import {
+  loadAMap,
+  mapStyleUrl,
+  resolveAccentColor,
+  type AMapCircle,
+  type AMapMap,
+  type AMapMarker,
+} from "@/lib/amap";
 import { cn } from "@/lib/cn";
+import { useMapSnapPreference } from "@/hooks/queries";
+import { Switch } from "@/components/ui/switch";
+import { useThemeStore } from "@/stores/theme";
 import type { StoreVO } from "@/types/api";
 
 const DEFAULT_ZOOM = 12;
@@ -66,6 +76,14 @@ export function StoreOverviewMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<AMapMap | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const themeAccent = useThemeStore((state) => state.accent);
+  const customAccent = useThemeStore((state) => state.customAccent);
+  const themeMode = useThemeStore((state) => state.mode);
+  const {
+    showDeliveryRadius,
+    setShowDeliveryRadius,
+    isSaving: isSavingRadius,
+  } = useMapSnapPreference();
 
   const locatedStores = useMemo(
     () =>
@@ -79,12 +97,24 @@ export function StoreOverviewMap({
     [stores],
   );
   const missingCount = stores.length - locatedStores.length;
+  const hasRadiusStores = useMemo(
+    () => locatedStores.some((store) => store.deliveryRadiusKm > 0),
+    [locatedStores],
+  );
+  const radiusStores = useMemo(
+    () =>
+      showDeliveryRadius
+        ? locatedStores.filter((store) => store.deliveryRadiusKm > 0)
+        : [],
+    [locatedStores, showDeliveryRadius],
+  );
 
   useEffect(() => {
     if (locatedStores.length === 0) return;
     let disposed = false;
     let map: AMapMap | null = null;
     let markers: AMapMarker[] = [];
+    let circles: AMapCircle[] = [];
     let observer: ResizeObserver | null = null;
     const container = containerRef.current;
     if (!container) return;
@@ -116,7 +146,26 @@ export function StoreOverviewMap({
               zIndex: store.enabled === 1 ? 120 : 110,
             }),
         );
-        map.setFitView?.(markers, false, [90, 70, 60, 60], 15);
+        const Circle = amap.Circle;
+        if (Circle && radiusStores.length > 0) {
+          const accentColor = resolveAccentColor();
+          circles = radiusStores.map((store) => {
+            const circle = new Circle({
+              center: [store.longitude, store.latitude],
+              radius: store.deliveryRadiusKm * 1000,
+              strokeColor: accentColor,
+              strokeWeight: 1.5,
+              strokeOpacity: 0.85,
+              fillColor: accentColor,
+              fillOpacity: 0.15,
+              zIndex: 90,
+              bubble: true,
+            });
+            circle.setMap(map);
+            return circle;
+          });
+        }
+        map.setFitView?.([...markers, ...circles], false, [90, 70, 60, 60], 15);
         observer = new ResizeObserver(() => map?.resize());
         observer.observe(container);
         mapRef.current = map;
@@ -131,9 +180,10 @@ export function StoreOverviewMap({
       mapRef.current = null;
       observer?.disconnect();
       markers.forEach((marker) => marker.setMap(null));
+      circles.forEach((circle) => circle.setMap(null));
       map?.destroy();
     };
-  }, [locatedStores]);
+  }, [locatedStores, radiusStores, themeAccent, customAccent, themeMode]);
 
   if (locatedStores.length === 0) {
     return (
@@ -189,10 +239,26 @@ export function StoreOverviewMap({
               <span className="h-2 w-2 rounded-full bg-muted-foreground" />
               已停用
             </span>
+            {radiusStores.length > 0 ? (
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full border border-primary bg-primary/15" />
+                配送范围
+              </span>
+            ) : null}
           </div>
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-card/92 px-2.5 py-1 text-[11px] text-muted-foreground shadow-sm">
             共 {locatedStores.length} 家门店
             {missingCount > 0 ? ` · ${missingCount} 家未标注` : ""} · 拖动查看
+          </div>
+          <div className="absolute top-2.5 right-2.5 flex items-center gap-2 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] shadow-sm">
+            <span className="text-muted-foreground">配送范围</span>
+            <Switch
+              id="store-overview-radius"
+              checked={showDeliveryRadius}
+              onCheckedChange={setShowDeliveryRadius}
+              disabled={!hasRadiusStores || isSavingRadius}
+              label="显示配送范围"
+            />
           </div>
         </>
       ) : null}

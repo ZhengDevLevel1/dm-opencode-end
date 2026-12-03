@@ -283,6 +283,7 @@ export interface ThemePreference {
   componentOpacity: number;
   sidebarPinned: boolean;
   sidebarLocked: boolean;
+  topbarVisible: boolean;
   updatedAt?: string;
 }
 
@@ -290,6 +291,7 @@ export type ThemePreferenceRequest = Omit<ThemePreference, "updatedAt">;
 
 export interface MapPreference {
   snapToLandmark: boolean;
+  showDeliveryRadius: boolean;
 }
 
 export interface FlowerMaterialVO {

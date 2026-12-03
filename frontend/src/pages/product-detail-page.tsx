@@ -40,6 +40,7 @@ import {
   favoriteService,
   productService,
   recommendationService,
+  staffService,
 } from "@/lib/services";
 import {
   useAddressesQuery,
@@ -229,8 +230,8 @@ export function ProductDetailPage() {
   const [searchParams] = useSearchParams();
   const role = useAuthStore((state) => state.user?.role);
   const standalonePreview = /^\/products\/\d+\/preview\/?$/.test(location.pathname);
-  const previewMode =
-    (searchParams.get("preview") === "1" || standalonePreview) && role === "ADMIN";
+  const canPreview = role === "ADMIN" || role === "STAFF";
+  const previewMode = (searchParams.get("preview") === "1" || standalonePreview) && canPreview;
   const blockPreviewNavigation = previewMode
     ? (event: ReactMouseEvent<HTMLElement>) => {
         if ((event.target as HTMLElement).closest("a")) event.preventDefault();
@@ -272,8 +273,15 @@ export function ProductDetailPage() {
   const [mainFrame, setMainFrame] = useState<{ left: number; width: number } | null>(null);
 
   const product = useQuery({
-    queryKey: previewMode ? queryKeys.adminProduct(id) : queryKeys.product(id),
-    queryFn: () => (previewMode ? adminService.product(id) : productService.detail(id)),
+    queryKey: previewMode
+      ? role === "ADMIN"
+        ? queryKeys.adminProduct(id)
+        : queryKeys.staffProduct(id)
+      : queryKeys.product(id),
+    queryFn: () => {
+      if (!previewMode) return productService.detail(id);
+      return role === "ADMIN" ? adminService.product(id) : staffService.product(id);
+    },
     enabled: validId,
     staleTime: 60 * 1000,
     retry: false,

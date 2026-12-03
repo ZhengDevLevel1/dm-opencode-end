@@ -6,7 +6,9 @@ import {
   getCurrentPosition,
   loadAMap,
   mapStyleUrl,
+  resolveAccentColor,
   reverseGeocode,
+  type AMapCircle,
   type AMapMap,
   type AMapMarker,
   type PickedLocation,
@@ -28,6 +30,7 @@ interface AMapLocationPickerProps {
   city?: string;
   district?: string;
   detailAddress?: string;
+  deliveryRadiusKm?: number;
   onPick: (location: PickedLocation) => void;
   className?: string;
   height?: number;
@@ -36,6 +39,7 @@ interface AMapLocationPickerProps {
 interface PickerApi {
   showPosition: (position: [number, number], center: boolean) => void;
   clearPosition: () => void;
+  refreshDeliveryRadius: () => void;
   geocode: (query: string, fillParts: boolean, contextCity?: string) => void;
   locate: () => void;
 }
@@ -111,6 +115,7 @@ export function AMapLocationPicker({
   city,
   district,
   detailAddress,
+  deliveryRadiusKm,
   onPick,
   className,
   height = 320,
@@ -121,7 +126,9 @@ export function AMapLocationPicker({
   const {
     snapToLandmark,
     setSnapToLandmark,
-    isLoading: snapPreferenceLoading,
+    showDeliveryRadius,
+    setShowDeliveryRadius,
+    isLoading: mapPreferenceLoading,
   } = useMapSnapPreference();
   const coordsRef = useRef<{ longitude?: number; latitude?: number }>({});
   const textRef = useRef({ province, city, district, detailAddress });
@@ -139,6 +146,8 @@ export function AMapLocationPicker({
   const [hint, setHint] = useState("");
   const [attempt, setAttempt] = useState(0);
   const snapToLandmarkRef = useRef(snapToLandmark);
+  const showDeliveryRadiusRef = useRef(showDeliveryRadius);
+  const deliveryRadiusKmRef = useRef(deliveryRadiusKm);
 
   useEffect(() => {
     onPickRef.current = onPick;
@@ -147,6 +156,14 @@ export function AMapLocationPicker({
   useEffect(() => {
     snapToLandmarkRef.current = snapToLandmark;
   }, [snapToLandmark]);
+
+  useEffect(() => {
+    showDeliveryRadiusRef.current = showDeliveryRadius;
+  }, [showDeliveryRadius]);
+
+  useEffect(() => {
+    deliveryRadiusKmRef.current = deliveryRadiusKm;
+  }, [deliveryRadiusKm]);
 
   useEffect(() => {
     coordsRef.current = { longitude, latitude };
@@ -164,6 +181,7 @@ export function AMapLocationPicker({
     let disposed = false;
     let map: AMapMap | null = null;
     let marker: AMapMarker | null = null;
+    let circle: AMapCircle | null = null;
     let observer: ResizeObserver | null = null;
     let geocodeSeq = 0;
     const container = containerRef.current;
@@ -175,10 +193,44 @@ export function AMapLocationPicker({
     apiRef.current = null;
     readyGeocodeRef.current = true;
 
+    const drawDeliveryCircle = (position: [number, number]) => {
+      if (disposed || !map) return;
+      const radiusKm = deliveryRadiusKmRef.current;
+      const radius =
+        typeof radiusKm === "number" && Number.isFinite(radiusKm) && radiusKm > 0
+          ? radiusKm * 1000
+          : 0;
+      const Circle = window.AMap?.Circle;
+      if (!showDeliveryRadiusRef.current || !radius || !Circle) {
+        circle?.setMap(null);
+        circle = null;
+        return;
+      }
+      if (circle) {
+        circle.setCenter?.(position);
+        circle.setRadius?.(radius);
+        return;
+      }
+      const accentColor = resolveAccentColor();
+      circle = new Circle({
+        center: position,
+        radius,
+        strokeColor: accentColor,
+        strokeWeight: 1.5,
+        strokeOpacity: 0.85,
+        fillColor: accentColor,
+        fillOpacity: 0.15,
+        zIndex: 80,
+        bubble: true,
+      });
+      circle.setMap(map);
+    };
+
     const ensureMarker = (position: [number, number]) => {
       if (disposed || !map) return;
       if (marker) {
         marker.setPosition(position);
+        drawDeliveryCircle(position);
         return;
       }
       marker = new window.AMap!.Marker({
@@ -188,6 +240,11 @@ export function AMapLocationPicker({
         cursor: "move",
         anchor: "bottom-center",
         title: "送达位置",
+      });
+      drawDeliveryCircle(position);
+      marker.on("dragging", () => {
+        if (!marker) return;
+        drawDeliveryCircle(coordinateOf(marker.getPosition()));
       });
       marker.on("dragend", () => {
         if (!marker) return;
@@ -365,7 +422,17 @@ export function AMapLocationPicker({
             geocodeSeq += 1;
             marker?.setMap(null);
             marker = null;
+            circle?.setMap(null);
+            circle = null;
             setBusyLabel(null);
+          },
+          refreshDeliveryRadius: () => {
+            if (!marker) {
+              circle?.setMap(null);
+              circle = null;
+              return;
+            }
+            drawDeliveryCircle(coordinateOf(marker.getPosition()));
           },
           geocode: runGeocode,
           locate: () => {
@@ -391,6 +458,7 @@ export function AMapLocationPicker({
       disposed = true;
       apiRef.current = null;
       observer?.disconnect();
+      circle?.setMap(null);
       marker?.setMap(null);
       map?.destroy();
     };
@@ -406,6 +474,11 @@ export function AMapLocationPicker({
       api.clearPosition();
     }
   }, [latitude, longitude, status]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    apiRef.current?.refreshDeliveryRadius();
+  }, [deliveryRadiusKm, showDeliveryRadius, status]);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -441,6 +514,11 @@ export function AMapLocationPicker({
     }, LIVE_GEOCODE_DELAY);
     return () => window.clearTimeout(timer);
   }, [city, detailAddress, district, province, status]);
+
+  const hasDeliveryRadius =
+    typeof deliveryRadiusKm === "number" &&
+    Number.isFinite(deliveryRadiusKm) &&
+    deliveryRadiusKm > 0;
 
   if (status === "error") {
     return (
@@ -503,30 +581,60 @@ export function AMapLocationPicker({
         </Button>
       ) : null}
       {status === "ready" ? (
-        <div
-          className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-card/95 px-2.5 py-1 text-[11px] shadow-sm"
-          title="开启后，选点会自动跳转到最近的地标；关闭则保留点击位置"
-        >
-          <Switch
-            id="amap-snap-landmark"
-            checked={snapToLandmark}
-            disabled={snapPreferenceLoading}
-            onCheckedChange={(checked) => {
-              snapToLandmarkRef.current = checked;
-              setSnapToLandmark(checked);
-            }}
-            label="自动跳转最近地标"
-          />
-          <label
-            htmlFor="amap-snap-landmark"
-            className="cursor-pointer select-none text-muted-foreground"
+        <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+          <div
+            className="flex items-center gap-2 rounded-full bg-card/95 px-2.5 py-1 text-[11px] shadow-sm"
+            title="开启后，选点会自动跳转到最近的地标；关闭则保留点击位置"
           >
-            自动跳转地标
-          </label>
+            <Switch
+              id="amap-snap-landmark"
+              checked={snapToLandmark}
+              disabled={mapPreferenceLoading}
+              onCheckedChange={(checked) => {
+                snapToLandmarkRef.current = checked;
+                setSnapToLandmark(checked);
+              }}
+              label="自动跳转最近地标"
+            />
+            <label
+              htmlFor="amap-snap-landmark"
+              className="cursor-pointer select-none text-muted-foreground"
+            >
+              自动跳转地标
+            </label>
+          </div>
+          {hasDeliveryRadius ? (
+            <div
+              className="flex items-center gap-2 rounded-full bg-card/95 px-2.5 py-1 text-[11px] shadow-sm"
+              title="显示或隐藏当前门店的配送范围圈"
+            >
+              <Switch
+                id="amap-delivery-radius"
+                checked={showDeliveryRadius}
+                disabled={mapPreferenceLoading}
+                onCheckedChange={(checked) => {
+                  showDeliveryRadiusRef.current = checked;
+                  setShowDeliveryRadius(checked);
+                }}
+                label="显示配送范围"
+              />
+              <label
+                htmlFor="amap-delivery-radius"
+                className="cursor-pointer select-none text-muted-foreground"
+              >
+                配送范围圈
+              </label>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {busyLabel && busyLabel !== "正在获取当前位置…" ? (
-        <div className="absolute left-3 top-14 flex items-center gap-1.5 rounded-full bg-card/95 px-2.5 py-1 text-[11px] shadow-sm">
+        <div
+          className={cn(
+            "absolute left-3 flex items-center gap-1.5 rounded-full bg-card/95 px-2.5 py-1 text-[11px] shadow-sm",
+            hasDeliveryRadius ? "top-[5.5rem]" : "top-14",
+          )}
+        >
           <Loader2 className="h-3 w-3 animate-spin" />
           {busyLabel}
         </div>

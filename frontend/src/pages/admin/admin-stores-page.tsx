@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useReducedMotion } from "framer-motion";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
 import { adminService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
+import { cn } from "@/lib/cn";
 import {
   getCityOptions,
   getDistrictOptions,
@@ -27,6 +29,7 @@ import {
   withCurrentOption,
 } from "@/lib/china-regions";
 import { useClientPagination } from "@/hooks/use-client-pagination";
+import { useLongPressSort } from "@/hooks/use-long-press-sort";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { loadAMap, geocodeAddress, type PickedLocation } from "@/lib/amap";
 import { toast } from "@/stores/toast";
@@ -65,11 +68,6 @@ const storeSchema = z
       .number({ invalid_type_error: "请输入配送半径" })
       .min(0.5, "配送半径至少 0.5 公里")
       .max(200, "配送半径最多 200 公里"),
-    sortOrder: z
-      .number({ invalid_type_error: "请输入排序值" })
-      .int("排序值需为整数")
-      .min(0, "排序值不能为负")
-      .max(9999, "排序值最多 9999"),
     enabled: z.boolean(),
   })
   .refine((values) => typeof values.longitude === "number" && typeof values.latitude === "number", {
@@ -79,8 +77,26 @@ const storeSchema = z
 
 type StoreValues = z.infer<typeof storeSchema>;
 
+function toStoreSaveRequest(store: StoreVO, sortOrder: number): StoreSaveRequest {
+  return {
+    name: store.name,
+    phone: store.phone ?? "",
+    province: store.province,
+    city: store.city,
+    district: store.district,
+    detailAddress: store.detailAddress,
+    formattedAddress: store.fullAddress,
+    longitude: store.longitude,
+    latitude: store.latitude,
+    deliveryRadiusKm: store.deliveryRadiusKm,
+    enabled: store.enabled,
+    sortOrder,
+  };
+}
+
 export function AdminStoresPage() {
   const queryClient = useQueryClient();
+  const reduceMotion = useReducedMotion();
   const [editing, setEditing] = useState<StoreVO | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<StoreVO | null>(null);
@@ -122,6 +138,48 @@ export function AdminStoresPage() {
     resetPage();
   }, [resetPage, search]);
 
+  const reorderStores = useMutation({
+    mutationFn: async (ordered: StoreVO[]) => {
+      await Promise.all(
+        ordered.map((store, index) =>
+          adminService.updateStore(store.id, toStoreSaveRequest(store, (index + 1) * 10)),
+        ),
+      );
+    },
+    onMutate: async (ordered) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.adminStores });
+      const previous = queryClient.getQueryData<StoreVO[]>(queryKeys.adminStores);
+      queryClient.setQueryData(queryKeys.adminStores, ordered);
+      return { previous };
+    },
+    onSuccess: () => {
+      toast.success("店铺顺序已更新");
+      invalidateStores(queryClient);
+    },
+    onError: (error, _ordered, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKeys.adminStores, context.previous);
+      }
+      toast.error("调整店铺顺序失败", getErrorMessage(error));
+    },
+  });
+
+  const storeSort = useLongPressSort({
+    items: records,
+    group: "admin-store",
+    disabled: reorderStores.isPending || Boolean(search),
+    animation: reduceMotion ? 0 : 260,
+    onCommit: (orderedPage) => {
+      const all = query.data ?? [];
+      const pageStart = (page - 1) * pageSize;
+      const ordered = [...all];
+      orderedPage.forEach((store, index) => {
+        ordered[pageStart + index] = store;
+      });
+      reorderStores.mutate(ordered);
+    },
+  });
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -133,6 +191,11 @@ export function AdminStoresPage() {
               ? search
                 ? ` 当前已有 ${stores.length} 家店铺，筛选出 ${filteredStores.length} 家。`
                 : ` 当前已有 ${stores.length} 家店铺。`
+              : ""}
+            {stores.length > 0
+              ? search
+                ? " 清空搜索后可拖动排序。"
+                : " 长按店铺卡片可拖动排序。"
               : ""}
           </p>
         </div>
@@ -192,18 +255,30 @@ export function AdminStoresPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {records.map((store) => (
+          <div
+            {...storeSort.getGroupProps()}
+            className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {storeSort.items.map((store) => (
               <article
                 key={store.id}
-                className="ui-card group relative flex flex-col overflow-hidden p-5"
+                data-sortable-id={store.id}
+                {...storeSort.getItemProps(store.id)}
+                title={
+                  search
+                    ? "清空搜索后可拖动排序"
+                    : "长按整张店铺卡片拖动排序；聚焦后可用方向键调整"
+                }
+                className={cn(
+                  "ui-card group relative flex flex-col overflow-hidden p-5 outline-none transition-[border-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                  !search && "cursor-grab touch-none",
+                )}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant={store.enabled === 1 ? "default" : "secondary"}>
                       {store.enabled === 1 ? "营业中" : "已停用"}
                     </Badge>
-                    <Badge variant="secondary">排序 {store.sortOrder}</Badge>
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
@@ -385,7 +460,6 @@ function StoreDialog({
       longitude: undefined,
       latitude: undefined,
       deliveryRadiusKm: 20,
-      sortOrder: 10,
       enabled: true,
     },
   });
@@ -397,6 +471,7 @@ function StoreDialog({
   const district = watch("district");
   const detailAddress = watch("detailAddress");
   const formattedAddress = watch("formattedAddress");
+  const deliveryRadiusKm = watch("deliveryRadiusKm");
   const enabled = watch("enabled");
   const provinceOptions = useMemo(
     () => withCurrentOption(PROVINCE_OPTIONS, province),
@@ -434,7 +509,6 @@ function StoreDialog({
       longitude: store?.longitude,
       latitude: store?.latitude,
       deliveryRadiusKm: store?.deliveryRadiusKm ?? 20,
-      sortOrder: store?.sortOrder ?? 10,
       enabled: store ? store.enabled === 1 : true,
     });
   }, [open, store, reset]);
@@ -513,7 +587,6 @@ function StoreDialog({
         longitude: values.longitude!,
         latitude: values.latitude!,
         deliveryRadiusKm: values.deliveryRadiusKm,
-        sortOrder: values.sortOrder,
         enabled: values.enabled ? 1 : 0,
       };
       return store
@@ -676,33 +749,21 @@ function StoreDialog({
 
           <section className="space-y-3">
             <h3 className="text-sm font-semibold tracking-tight">配送设置</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="store-radius">配送半径（公里）*</Label>
-                <Input
-                  id="store-radius"
-                  type="number"
-                  step="0.1"
-                  min={0.5}
-                  max={200}
-                  aria-invalid={Boolean(errors.deliveryRadiusKm)}
-                  {...register("deliveryRadiusKm", { valueAsNumber: true })}
-                />
-                <FieldError message={errors.deliveryRadiusKm?.message} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="store-sort">排序值</Label>
-                <Input
-                  id="store-sort"
-                  type="number"
-                  step="1"
-                  min={0}
-                  max={9999}
-                  aria-invalid={Boolean(errors.sortOrder)}
-                  {...register("sortOrder", { valueAsNumber: true })}
-                />
-                <FieldError message={errors.sortOrder?.message} />
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="store-radius">配送半径（公里）*</Label>
+              <Input
+                id="store-radius"
+                type="number"
+                step="0.1"
+                min={0.5}
+                max={200}
+                aria-invalid={Boolean(errors.deliveryRadiusKm)}
+                {...register("deliveryRadiusKm", { valueAsNumber: true })}
+              />
+              <FieldError message={errors.deliveryRadiusKm?.message} />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                门店展示顺序在店铺列表中长按卡片拖动调整，新增店铺会排在最后。
+              </p>
             </div>
             <div className="flex items-start justify-between gap-3 rounded-lg border border-border/60 px-3 py-3">
               <div>
@@ -771,6 +832,7 @@ function StoreDialog({
             city={city}
             district={district}
             detailAddress={detailAddress}
+            deliveryRadiusKm={deliveryRadiusKm}
             onPick={applyPicked}
             height={360}
           />

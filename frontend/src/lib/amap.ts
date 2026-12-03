@@ -29,6 +29,12 @@ export interface AMapMarker {
   on: (event: string, handler: () => void) => void;
 }
 
+export interface AMapCircle {
+  setMap: (map: AMapMap | null) => void;
+  setCenter?: (position: [number, number]) => void;
+  setRadius?: (radius: number) => void;
+}
+
 export interface AMapRegeocodeResult {
   regeocode?: {
     formattedAddress?: string;
@@ -81,6 +87,7 @@ export interface AMapGeolocation {
 export interface AMapNamespace {
   Map: new (container: HTMLElement, options: Record<string, unknown>) => AMapMap;
   Marker: new (options: Record<string, unknown>) => AMapMarker;
+  Circle?: new (options: Record<string, unknown>) => AMapCircle;
   Geocoder: new (options?: Record<string, unknown>) => AMapGeocoder;
   Geolocation?: new (options?: Record<string, unknown>) => AMapGeolocation;
   plugin?: (plugins: string[], callback?: () => void) => void;
@@ -164,6 +171,24 @@ export function loadAMap(): Promise<AMapNamespace> {
 
 export function isDarkTheme(): boolean {
   return document.documentElement.classList.contains("dark");
+}
+
+export function resolveAccentColor(): string {
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue("--primary")
+    .trim();
+  if (!raw) return "#38bdf8";
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (!context) return raw;
+  context.fillStyle = raw;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[red, green, blue]
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`;
 }
 
 export function mapStyleUrl(): string {

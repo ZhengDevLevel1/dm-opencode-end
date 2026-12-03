@@ -35,6 +35,7 @@ function toPayload(state: ThemeState): ThemePayload {
     componentOpacity: state.componentOpacity,
     sidebarPinned: useUiStore.getState().sidebarPinned,
     sidebarLocked: useUiStore.getState().sidebarLocked,
+    topbarVisible: useUiStore.getState().topbarVisible,
   };
 }
 
@@ -59,6 +60,7 @@ function normalize(preference: ThemePreference): ThemePayload {
     componentOpacity: preference.componentOpacity,
     sidebarPinned: preference.sidebarPinned ?? false,
     sidebarLocked: preference.sidebarLocked ?? false,
+    topbarVisible: preference.topbarVisible ?? true,
   };
 }
 
@@ -67,12 +69,16 @@ function serialize(payload: ThemePayload): string {
 }
 
 function applyPayload(payload: ThemePayload) {
-  const { sidebarPinned, sidebarLocked, ...theme } = payload;
+  const { sidebarPinned, sidebarLocked, topbarVisible, ...theme } = payload;
   useThemeStore.setState({
     ...theme,
     fontSize: theme.fontSize ?? DEFAULT_FONT_SIZE,
   });
-  useUiStore.setState({ sidebarPinned, sidebarLocked: sidebarLocked && !sidebarPinned });
+  useUiStore.setState({
+    sidebarPinned,
+    sidebarLocked: sidebarLocked && !sidebarPinned,
+    topbarVisible,
+  });
 }
 
 export function ThemePreferenceSync() {
@@ -107,6 +113,7 @@ export function ThemePreferenceSync() {
         }
         useUiStore.getState().setSidebarPinned(false);
         useUiStore.getState().setSidebarLocked(false);
+        useUiStore.getState().setTopbarVisible(true);
         prevUserIdRef.current = null;
         window.setTimeout(() => {
           applyingRef.current = false;

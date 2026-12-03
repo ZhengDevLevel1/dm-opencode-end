@@ -554,6 +554,8 @@ CREATE TABLE user_theme_preference (
     sidebar_pinned TINYINT NOT NULL DEFAULT 0,
     sidebar_locked TINYINT NOT NULL DEFAULT 0,
     map_snap_to_landmark TINYINT NOT NULL DEFAULT 0,
+    map_show_delivery_radius TINYINT NOT NULL DEFAULT 1,
+    topbar_visible TINYINT NOT NULL DEFAULT 1,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id),
     CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)

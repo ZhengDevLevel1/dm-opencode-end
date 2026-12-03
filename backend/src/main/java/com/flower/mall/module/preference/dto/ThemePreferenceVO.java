@@ -30,6 +30,7 @@ public class ThemePreferenceVO {
     private Double componentOpacity;
     private Boolean sidebarPinned;
     private Boolean sidebarLocked;
+    private Boolean topbarVisible;
     private LocalDateTime updatedAt;
 
     public static ThemePreferenceVO from(UserThemePreference entity) {
@@ -53,6 +54,7 @@ public class ThemePreferenceVO {
                 .componentOpacity(entity.getComponentOpacity() == null ? 1.0 : entity.getComponentOpacity())
                 .sidebarPinned(Boolean.TRUE.equals(entity.getSidebarPinned()))
                 .sidebarLocked(Boolean.TRUE.equals(entity.getSidebarLocked()))
+                .topbarVisible(entity.getTopbarVisible() == null || Boolean.TRUE.equals(entity.getTopbarVisible()))
                 .updatedAt(entity.getUpdatedAt())
                 .build();
     }

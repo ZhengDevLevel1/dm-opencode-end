@@ -28,6 +28,8 @@ const RegisterPage = lazy(routeLoaders.register);
 const StaffOrdersPage = lazy(routeLoaders.staffOrders);
 const StaffOrderDetailPage = lazy(routeLoaders.staffOrderDetail);
 const StaffInventoryPage = lazy(routeLoaders.staffInventory);
+const StaffCatalogPage = lazy(routeLoaders.staffCatalog);
+const StaffStorePage = lazy(routeLoaders.staffStore);
 const StaffAiChatPage = lazy(routeLoaders.staffAi);
 const StaffServicePage = lazy(routeLoaders.staffService);
 const AdminDashboardPage = lazy(routeLoaders.adminDashboard);
@@ -176,6 +178,22 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="staff/catalog"
+            element={
+              <RequireRole roles={["STAFF", "ADMIN"]}>
+                <StaffCatalogPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="staff/store"
+            element={
+              <RequireRole roles={["STAFF", "ADMIN"]}>
+                <StaffStorePage />
+              </RequireRole>
+            }
+          />
+          <Route
             path="staff/ai"
             element={
               <RequireRole roles={["STAFF", "ADMIN"]}>
@@ -320,7 +338,7 @@ export function AppRoutes() {
         <Route
           path="/products/:id/preview"
           element={
-            <RequireRole roles={["ADMIN"]}>
+            <RequireRole roles={["STAFF", "ADMIN"]}>
               <div
                 id="main-content"
                 className="h-dvh overflow-y-auto overscroll-contain bg-background text-foreground"

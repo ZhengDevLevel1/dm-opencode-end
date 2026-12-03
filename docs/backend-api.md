@@ -358,6 +358,12 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/staff/products/{id}` | 店员 | `ApiResponse<ProductVO>` |
 | POST | `/api/staff/products/{id}/stock` | 店员 | `ApiResponse<InventoryRecord>` |
 | GET | `/api/staff/inventory` | 店员 | `ApiResponse<PageResult<InventoryRecord>>` |
+| GET | `/api/staff/catalog/flower-materials` | 店员 | `ApiResponse<FlowerMaterialVO[]>` |
+| POST | `/api/staff/catalog/flower-materials` | 店员 | `ApiResponse<FlowerMaterialVO>` |
+| PUT | `/api/staff/catalog/flower-materials/{id}` | 店员 | `ApiResponse<FlowerMaterialVO>` |
+| GET | `/api/staff/catalog/wrap-colors` | 店员 | `ApiResponse<WrapColorVO[]>` |
+| POST | `/api/staff/catalog/wrap-colors` | 店员 | `ApiResponse<WrapColorVO>` |
+| PUT | `/api/staff/catalog/wrap-colors/{id}` | 店员 | `ApiResponse<WrapColorVO>` |
 | GET | `/api/admin/users` | 管理员 | `ApiResponse<PageResult<UserVO>>` |
 | GET | `/api/admin/users/{id}` | 管理员 | `ApiResponse<UserVO>` |
 | POST | `/api/admin/users` | 管理员 | `ApiResponse<UserVO>` |
@@ -829,7 +835,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | GET | `/api/catalog/wrap-colors` | 公开 | 启用的包装色系列表，按 `sortOrder` 升序 |
 | GET | `/api/catalog/business-hours` | 公开 | 周一至周日营业时间 |
 
-公开接口只返回 `enabled=true` 的花材/色系；管理端 `/api/admin/catalog/*` 返回全部记录。花材和包装色系保存后立即生效，商品详情与结算页会重新读取。
+公开接口只返回 `enabled=true` 的花材/色系；管理端 `/api/admin/catalog/*` 返回全部记录并支持删除、营业时间维护。店员端 `/api/staff/catalog/*` 可读取全部记录并新增/编辑花材与包装色系，但不可删除，也不维护营业时间。花材和包装色系保存后立即生效，商品详情与结算页会重新读取。
 
 ```ts
 export interface FlowerMaterialVO {

@@ -30,6 +30,8 @@ export const queryKeys = {
   staffProducts: (params: object) => ["staff", "products", params] as const,
   staffProduct: (id: number) => ["staff", "product", id] as const,
   staffInventory: (params: object) => ["staff", "inventory", params] as const,
+  staffFlowerMaterials: ["staff", "catalog", "flower-materials"] as const,
+  staffWrapColors: ["staff", "catalog", "wrap-colors"] as const,
   serviceConversation: (userId?: number) => ["service", "conversation", userId] as const,
   serviceUnread: ["service", "unread"] as const,
   staffServiceConversationRoot: ["staff", "service", "conversations"] as const,

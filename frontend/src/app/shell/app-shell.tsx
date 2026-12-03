@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { PanelTop } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { rememberWorkbenchRoute } from "@/lib/workbench-memory";
 import { useAuthStore } from "@/stores/auth";
@@ -8,6 +9,7 @@ import { PageLoading } from "@/components/ui/page-loading";
 import { resolveWorkbenchMemoryPath } from "./nav";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { TopNav } from "./top-nav";
 import { PageTabs } from "./page-tabs";
 import { PageTransition } from "./page-transition";
 import { CommandMenu } from "@/components/ui/command-menu";
@@ -18,6 +20,9 @@ export function AppShell() {
   const user = useAuthStore((state) => state.user);
   const pinned = useUiStore((state) => state.sidebarPinned);
   const setPinned = useUiStore((state) => state.setSidebarPinned);
+  const navLayout = useUiStore((state) => state.navLayout);
+  const topbarVisible = useUiStore((state) => state.topbarVisible);
+  const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
   const setCommandOpen = useUiStore((state) => state.setCommandOpen);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
 
@@ -47,9 +52,17 @@ export function AppShell() {
     <div className="flex h-dvh w-full max-w-full overflow-hidden bg-sidebar text-foreground">
       <Sidebar />
 
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background md:rounded-tl-2xl md:shadow-[0_0_18px_-6px_rgb(0_0_0/0.14)]">
+      <div
+        className={cn(
+          "relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background",
+          navLayout === "sidebar"
+            ? "md:rounded-tl-2xl md:shadow-[0_0_18px_-6px_rgb(0_0_0/0.14)]"
+            : "md:rounded-none md:shadow-none",
+        )}
+      >
         <div className="app-background pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
-        <Topbar />
+        {topbarVisible ? <Topbar /> : null}
+        {navLayout === "top" ? <TopNav /> : null}
         <PageTabs />
         <main
           id="main-content"
@@ -63,15 +76,26 @@ export function AppShell() {
                 : "mx-auto max-w-[1600px] px-4 py-5 md:px-6 md:py-6 lg:px-8",
             )}
           >
-            <PageTransition>
-              <Suspense fallback={<PageLoading />}>
+            <Suspense fallback={<PageLoading />}>
+              <PageTransition>
                 <Outlet />
-              </Suspense>
-            </PageTransition>
+              </PageTransition>
+            </Suspense>
           </div>
         </main>
       </div>
 
+      {!topbarVisible ? (
+        <button
+          type="button"
+          aria-label="显示顶部栏"
+          title="显示顶部栏"
+          onClick={() => setTopbarVisible(true)}
+          className="fixed top-3 left-3 z-40 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:text-foreground md:hidden"
+        >
+          <PanelTop className="h-4 w-4" />
+        </button>
+      ) : null}
       <CommandMenu />
       <Toaster />
     </div>

@@ -1,5 +1,7 @@
 package com.flower.mall.module.preference.service;
 
+import com.flower.mall.common.exception.BusinessException;
+import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.preference.dto.MapPreferenceRequest;
 import com.flower.mall.module.preference.dto.MapPreferenceVO;
@@ -29,6 +31,9 @@ public class ThemePreferenceService {
 
     @Transactional
     public MapPreferenceVO updateMap(MapPreferenceRequest request) {
+        if (request.getSnapToLandmark() == null && request.getShowDeliveryRadius() == null) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "地图偏好设置不能为空");
+        }
         Long userId = SecurityUtils.currentUserId();
         UserThemePreference preference = preferenceMapper.selectById(userId);
         boolean create = preference == null;
@@ -36,7 +41,12 @@ public class ThemePreferenceService {
             preference = new UserThemePreference();
             preference.setUserId(userId);
         }
-        preference.setMapSnapToLandmark(request.getSnapToLandmark());
+        if (request.getSnapToLandmark() != null) {
+            preference.setMapSnapToLandmark(request.getSnapToLandmark());
+        }
+        if (request.getShowDeliveryRadius() != null) {
+            preference.setMapShowDeliveryRadius(request.getShowDeliveryRadius());
+        }
         if (create) {
             try {
                 preferenceMapper.insert(preference);
@@ -92,5 +102,8 @@ public class ThemePreferenceService {
         boolean locked = Boolean.TRUE.equals(source.getSidebarLocked());
         target.setSidebarPinned(!locked && Boolean.TRUE.equals(source.getSidebarPinned()));
         target.setSidebarLocked(locked);
+        if (source.getTopbarVisible() != null) {
+            target.setTopbarVisible(source.getTopbarVisible());
+        }
     }
 }

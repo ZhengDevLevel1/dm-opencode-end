@@ -53,7 +53,8 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.scale").value(1.05))
                 .andExpect(jsonPath("$.data.componentOpacity").value(0.9))
                 .andExpect(jsonPath("$.data.sidebarPinned").value(true))
-                .andExpect(jsonPath("$.data.sidebarLocked").value(false));
+                .andExpect(jsonPath("$.data.sidebarLocked").value(false))
+                .andExpect(jsonPath("$.data.topbarVisible").value(false));
 
         mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
@@ -62,7 +63,8 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.fontFamily").value("kai"))
                 .andExpect(jsonPath("$.data.fontSize").value(15.5))
                 .andExpect(jsonPath("$.data.sidebarPinned").value(true))
-                .andExpect(jsonPath("$.data.sidebarLocked").value(false));
+                .andExpect(jsonPath("$.data.sidebarLocked").value(false))
+                .andExpect(jsonPath("$.data.topbarVisible").value(false));
 
         mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
@@ -99,36 +101,43 @@ class ThemePreferenceIntegrationTest {
 
         mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(false));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(false))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(true));
 
         mockMvc.perform(put("/api/auth/preferences/map")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"snapToLandmark\":true}"))
+                        .content("{\"snapToLandmark\":true,\"showDeliveryRadius\":false}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(true));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(true))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
 
         mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(true));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(true))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
 
         mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(false));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(false))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(true));
 
         mockMvc.perform(put("/api/auth/preferences/map")
                         .header("Authorization", bearer(alice))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"snapToLandmark\":true}"))
+                        .content("{\"showDeliveryRadius\":false}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(true));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(false))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
 
         mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(true));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(true))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
         mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(true));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(false))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
     }
 
     @Test
@@ -148,7 +157,7 @@ class ThemePreferenceIntegrationTest {
         mockMvc.perform(put("/api/auth/preferences/map")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"snapToLandmark\":true}"))
+                        .content("{\"snapToLandmark\":true,\"showDeliveryRadius\":false}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(put("/api/auth/preferences")
@@ -159,7 +168,8 @@ class ThemePreferenceIntegrationTest {
 
         mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.snapToLandmark").value(true));
+                .andExpect(jsonPath("$.data.snapToLandmark").value(true))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
     }
 
     @Test
@@ -263,7 +273,8 @@ class ThemePreferenceIntegrationTest {
                   "backgroundBlur": 8,
                   "componentOpacity": 0.9,
                   "sidebarPinned": %s,
-                  "sidebarLocked": %s
+                  "sidebarLocked": %s,
+                  "topbarVisible": false
                 }
                 """.formatted(sidebarPinned, sidebarLocked);
     }

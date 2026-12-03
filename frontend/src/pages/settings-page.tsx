@@ -40,6 +40,7 @@ import {
   type ThemeMode,
 } from "@/stores/theme";
 import { useAuthStore } from "@/stores/auth";
+import { useUiStore } from "@/stores/ui";
 import { appearanceService, authService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { roleLabelOf } from "@/lib/permissions";
@@ -144,6 +145,8 @@ export function SettingsPage() {
     })),
   );
   const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
+  const topbarVisible = useUiStore((state) => state.topbarVisible);
+  const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState("appearance");
   const [resetOpen, setResetOpen] = useState(false);
@@ -444,6 +447,13 @@ export function SettingsPage() {
                     ))}
                   </OptionRow>
                   <ScaleControl />
+                  <SwitchRow
+                    id="show-topbar"
+                    label="显示顶部栏"
+                    description="隐藏后可通过此开关或左侧栏重新显示；移动端会保留一个悬浮恢复按钮。"
+                    checked={topbarVisible}
+                    onCheckedChange={setTopbarVisible}
+                  />
                 </div>
               </section>
 

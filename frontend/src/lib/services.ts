@@ -251,6 +251,16 @@ export const staffService = {
     api.post<InventoryRecord>(`/staff/products/${productId}/stock`, body),
   inventory: (query: InventoryQuery) =>
     api.get<PageResult<InventoryRecord>>("/staff/inventory", { query }),
+  flowerMaterials: () => api.get<FlowerMaterialVO[]>("/staff/catalog/flower-materials"),
+  createFlowerMaterial: (body: FlowerMaterialSaveRequest) =>
+    api.post<FlowerMaterialVO>("/staff/catalog/flower-materials", body),
+  updateFlowerMaterial: (id: number, body: FlowerMaterialSaveRequest) =>
+    api.put<FlowerMaterialVO>(`/staff/catalog/flower-materials/${id}`, body),
+  wrapColors: () => api.get<WrapColorVO[]>("/staff/catalog/wrap-colors"),
+  createWrapColor: (body: WrapColorSaveRequest) =>
+    api.post<WrapColorVO>("/staff/catalog/wrap-colors", body),
+  updateWrapColor: (id: number, body: WrapColorSaveRequest) =>
+    api.put<WrapColorVO>(`/staff/catalog/wrap-colors/${id}`, body),
 };
 
 export const customerService = {

@@ -14,7 +14,7 @@ if (!container) throw new Error("缺少 #root 挂载节点");
 createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      <BrowserRouter useTransitions>
         <ThemeProvider>
           <AuthEvents>
             <App />

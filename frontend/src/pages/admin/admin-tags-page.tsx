@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutGroup, motion } from "framer-motion";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
   CalendarDays,
   Check,
-  ChevronDown,
-  ChevronUp,
   Flower2,
+  GripVertical,
   Heart,
   Home,
   LayoutGrid,
@@ -19,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLongPressSort } from "@/hooks/use-long-press-sort";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -207,16 +207,6 @@ export function AdminTagsPage() {
     [overview.data],
   );
 
-  const moveHomeItem = (index: number, direction: -1 | 1) => {
-    setHomeDraft((current) => {
-      const target = index + direction;
-      if (target < 0 || target >= current.length) return current;
-      const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  };
-
   const toggleHomeItem = (id: number, visible: boolean) => {
     setHomeDraft((current) =>
       current.map((item) => (item.id === id ? { ...item, visible } : item)),
@@ -381,7 +371,7 @@ export function AdminTagsPage() {
               dirty={homeDirty}
               saving={homeMutation.isPending}
               onToggle={toggleHomeItem}
-              onMove={moveHomeItem}
+              onReorder={(ordered) => setHomeDraft(ordered)}
               onSave={() => {
                 if (!homeDirty) return;
                 homeMutation.mutate();
@@ -490,7 +480,7 @@ function HomeDisplayPanel({
   dirty,
   saving,
   onToggle,
-  onMove,
+  onReorder,
   onSave,
 }: {
   type: "CATEGORY" | "OCCASION";
@@ -499,10 +489,11 @@ function HomeDisplayPanel({
   dirty: boolean;
   saving: boolean;
   onToggle: (id: number, visible: boolean) => void;
-  onMove: (index: number, direction: -1 | 1) => void;
+  onReorder: (items: HomeDraftItem[]) => void;
   onSave: () => void;
 }) {
   const isCategory = type === "CATEGORY";
+  const reduceMotion = useReducedMotion();
   const visibleCount = items.filter((item) => item.visible).length;
   const [keyword, setKeyword] = useState("");
   const search = keyword.trim().toLowerCase();
@@ -513,6 +504,13 @@ function HomeDisplayPanel({
         .filter(({ item }) => !search || item.name.toLowerCase().includes(search)),
     [items, search],
   );
+  const homeSort = useLongPressSort({
+    items,
+    group: `tag-home-${type}`,
+    disabled: loading || Boolean(search),
+    animation: reduceMotion ? 0 : 260,
+    onCommit: onReorder,
+  });
 
   useEffect(() => {
     setKeyword("");
@@ -554,20 +552,34 @@ function HomeDisplayPanel({
             aria-label="搜索首页展示标签"
             containerClassName="mt-3"
           />
+          <p className="mt-1.5 text-[10px] text-muted-foreground">
+            {search ? "清空搜索后可拖动排序。" : "长按列表项拖动排序；聚焦后可用方向键调整。"}
+          </p>
           {indexedItems.length === 0 ? (
             <p className="mt-3 rounded-lg border border-dashed border-border py-6 text-center text-[11px] text-muted-foreground">
               没有匹配“{keyword.trim()}”的标签。
             </p>
           ) : (
-            <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
+            <ul
+              {...homeSort.getGroupProps()}
+              className="mt-2 max-h-72 space-y-1.5 overflow-y-auto overscroll-contain pr-0.5"
+            >
               {indexedItems.map(({ item, index }) => (
                 <li
                   key={item.id}
+                  data-sortable-id={item.id}
+                  {...homeSort.getItemProps(item.id)}
+                  title={
+                    search
+                      ? "清空搜索后可拖动排序"
+                      : "长按拖动排序；聚焦后可用方向键调整"
+                  }
                   className={cn(
-                    "flex items-center gap-1.5 rounded-lg border px-2 py-1.5 transition-colors",
+                    "flex items-center gap-1.5 rounded-lg border px-2 py-1.5 outline-none transition-[background-color,border-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30",
                     item.visible
                       ? "border-border/70 bg-muted/20"
                       : "border-dashed border-border/70 bg-transparent",
+                    !search && "cursor-grab touch-none",
                   )}
                 >
                   <span className="w-4 shrink-0 text-center text-[10px] tabular-nums text-muted-foreground">
@@ -581,24 +593,10 @@ function HomeDisplayPanel({
                   >
                     {item.name}
                   </span>
-                  <button
-                    type="button"
-                    aria-label={`上移 ${item.name}`}
-                    disabled={index === 0}
-                    onClick={() => onMove(index, -1)}
-                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`下移 ${item.name}`}
-                    disabled={index === items.length - 1}
-                    onClick={() => onMove(index, 1)}
-                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
+                  <GripVertical
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
+                  />
                   <Switch
                     checked={item.visible}
                     onCheckedChange={(checked) => onToggle(item.id, checked)}

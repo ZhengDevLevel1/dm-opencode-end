@@ -9,8 +9,9 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Reorder, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
+import Sortable from "sortablejs";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
@@ -65,6 +66,34 @@ function canAccessPageTab(pathname: string, role: UserRole | undefined): boolean
   return true;
 }
 
+function revealPageTab(strip: HTMLDivElement | null, tab: HTMLElement | null) {
+  if (!strip || !tab) return;
+  const stripRect = strip.getBoundingClientRect();
+  const tabRect = tab.getBoundingClientRect();
+  const inset = 4;
+  if (tabRect.left < stripRect.left + inset) {
+    strip.scrollLeft += tabRect.left - stripRect.left - inset;
+  } else if (tabRect.right > stripRect.right - inset) {
+    strip.scrollLeft += tabRect.right - stripRect.right + inset;
+  }
+}
+
+function revealActivePageTab(strip: HTMLDivElement | null) {
+  if (!strip) return;
+  revealPageTab(
+    strip,
+    strip.querySelector<HTMLElement>('[data-page-tab-active="true"]'),
+  );
+}
+
+function revealPageTabByPath(strip: HTMLDivElement | null, path: string) {
+  if (!strip) return;
+  const tab = Array.from(
+    strip.querySelectorAll<HTMLElement>("[data-page-tab]"),
+  ).find((item) => item.dataset.pageTab === path);
+  revealPageTab(strip, tab ?? null);
+}
+
 interface TabMenuState {
   path: string;
   x: number;
@@ -115,6 +144,11 @@ export function PageTabs() {
   const clearTabs = usePageTabsStore((state) => state.clear);
   const [menu, setMenu] = useState<TabMenuState | null>(null);
   const [draggingPath, setDraggingPath] = useState<string | null>(null);
+  const [tabScroll, setTabScroll] = useState({
+    overflowing: false,
+    canLeft: false,
+    canRight: false,
+  });
   const stripRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const previousUserRef = useRef(user);
@@ -143,13 +177,123 @@ export function PageTabs() {
 
   const activeIndex = visibleTabs.findIndex((tab) => tab.path === pathname);
   const activeTab = activeIndex >= 0 ? visibleTabs[activeIndex] : undefined;
+  const visibleTabsRef = useRef<PageTab[]>([]);
+  const reorderTabsRef = useRef(reorderTabs);
+  visibleTabsRef.current = visibleTabs;
+  reorderTabsRef.current = reorderTabs;
+  const tabsKey = visibleTabs.map((tab) => tab.path).join("\n");
 
   useEffect(() => {
-    const active = stripRef.current?.querySelector<HTMLElement>(
-      '[data-page-tab-active="true"]',
-    );
-    active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const strip = stripRef.current;
+    if (!strip || visibleTabs.length < 2) return;
+    const instance = Sortable.create(strip, {
+      animation: reduceMotion ? 0 : 220,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      draggable: "[data-page-tab]",
+      filter: "[data-tab-close]",
+      preventOnFilter: false,
+      forceFallback: true,
+      fallbackOnBody: true,
+      fallbackTolerance: 4,
+      delay: 180,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 6,
+      ghostClass: "catalog-sort-ghost",
+      chosenClass: "catalog-sort-chosen",
+      dragClass: "catalog-sort-drag",
+      scroll: true,
+      scrollSensitivity: 80,
+      scrollSpeed: 16,
+      bubbleScroll: false,
+      swapThreshold: 0.6,
+      onStart: (event) => {
+        const path = (event.item as HTMLElement).dataset.pageTab;
+        if (!path) return;
+        suppressClickRef.current = true;
+        setDraggingPath(path);
+        setMenu(null);
+        document.body.style.cursor = "grabbing";
+      },
+      onEnd: (event) => {
+        const path = (event.item as HTMLElement).dataset.pageTab;
+        document.body.style.cursor = "";
+        setDraggingPath(null);
+        const current = visibleTabsRef.current;
+        const byPath = new Map(current.map((tab) => [tab.path, tab]));
+        const ordered = Array.from(
+          strip.querySelectorAll<HTMLElement>("[data-page-tab]"),
+        )
+          .map((item) => byPath.get(item.dataset.pageTab ?? ""))
+          .filter((tab): tab is PageTab => Boolean(tab));
+        if (
+          ordered.length === current.length &&
+          ordered.some((tab, index) => tab.path !== current[index]?.path)
+        ) {
+          reorderTabsRef.current(ordered.map((tab) => tab.path));
+        }
+        if (path) {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() =>
+              revealPageTabByPath(strip, path),
+            );
+          });
+        }
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      },
+    });
+    return () => {
+      document.body.style.cursor = "";
+      instance.destroy();
+    };
+  }, [reduceMotion, tabsKey, visibleTabs.length]);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    let frame = requestAnimationFrame(() => {
+      revealActivePageTab(strip);
+      frame = requestAnimationFrame(() => revealActivePageTab(strip));
+    });
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => revealActivePageTab(strip));
+    });
+    observer.observe(strip);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [pathname, visibleTabs.length]);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const update = () => {
+      const overflowing = strip.scrollWidth > strip.clientWidth + 1;
+      const canLeft = strip.scrollLeft > 1;
+      const canRight =
+        strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1;
+      setTabScroll((current) =>
+        current.overflowing === overflowing &&
+        current.canLeft === canLeft &&
+        current.canRight === canRight
+          ? current
+          : { overflowing, canLeft, canRight },
+      );
+    };
+    update();
+    const frame = requestAnimationFrame(update);
+    strip.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(strip);
+    return () => {
+      cancelAnimationFrame(frame);
+      strip.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [visibleTabs.length]);
 
   useEffect(() => {
     if (!menu) return;
@@ -177,23 +321,6 @@ export function PageTabs() {
     if (suppressClickRef.current) return;
     if (tab.path === pathname) return;
     navigate(tab.href);
-  };
-
-  const handleTabReorder = (nextTabs: PageTab[]) => {
-    reorderTabs(nextTabs.map((tab) => tab.path));
-  };
-
-  const handleTabDragStart = (path: string) => {
-    suppressClickRef.current = true;
-    setDraggingPath(path);
-    setMenu(null);
-  };
-
-  const handleTabDragEnd = () => {
-    setDraggingPath(null);
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 0);
   };
 
   const closeTab = (path: string) => {
@@ -247,6 +374,15 @@ export function PageTabs() {
     toast.success("页签数据已刷新", getPageTabTitle(path));
   };
 
+  const scrollTabs = (direction: -1 | 1) => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    strip.scrollBy({
+      left: direction * Math.max(160, Math.round(strip.clientWidth * 0.7)),
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  };
+
   const openContextMenu = (event: ReactMouseEvent, path: string) => {
     event.preventDefault();
     setMenu({ path, x: event.clientX, y: event.clientY, align: "left" });
@@ -284,98 +420,103 @@ export function PageTabs() {
   return (
     <>
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-background/75 px-2 backdrop-blur-md md:px-4">
-        <Reorder.Group
-          ref={stripRef}
-          as="div"
-          axis="x"
-          values={visibleTabs}
-          onReorder={handleTabReorder}
-          layoutScroll
-          role="tablist"
-          aria-label="已打开页面"
-          className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden"
-        >
-          {visibleTabs.map((tab) => {
-            const meta = getRouteMeta(tab.path);
-            const Icon = meta.icon;
-            const title = getPageTabTitle(tab.path);
-            const selected = tab.path === pathname;
-            return (
-              <Reorder.Item
-                as="div"
-                key={tab.path}
-                value={tab}
-                data-page-tab={tab.path}
-                data-page-tab-active={selected ? "true" : undefined}
-                data-page-tab-dragging={
-                  draggingPath === tab.path ? "true" : undefined
-                }
-                onDragStart={() => handleTabDragStart(tab.path)}
-                onDragEnd={handleTabDragEnd}
-                onContextMenu={(event) => openContextMenu(event, tab.path)}
-                onAuxClick={(event) => {
-                  if (event.button !== 1) return;
-                  event.preventDefault();
-                  closeTab(tab.path);
-                }}
-                whileDrag={{
-                  scale: reduceMotion ? 1 : 1.04,
-                  zIndex: 30,
-                  boxShadow: "0 10px 28px rgb(15 23 42 / 0.22)",
-                }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : {
-                        type: "spring",
-                        stiffness: 480,
-                        damping: 40,
-                        mass: 0.8,
-                      }
-                }
-                dragMomentum={false}
-                className={cn(
-                  "group relative flex h-8 max-w-52 shrink-0 cursor-grab items-center rounded-md border pr-1 transition-colors select-none",
-                  selected
-                    ? "border-border/70 bg-card text-foreground shadow-sm"
-                    : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                  draggingPath === tab.path && "z-30 cursor-grabbing",
-                )}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => goToTab(tab)}
-                  className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-l-md pr-1.5 pl-2.5 text-xs font-medium focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
-                >
-                  <Icon
-                    className={cn(
-                      "h-3.5 w-3.5 shrink-0",
-                      selected ? "text-primary" : "text-muted-foreground",
-                    )}
-                  />
-                  <span className="truncate">{title}</span>
-                </button>
-                <button
-                  type="button"
-                  data-tab-close
-                  aria-label={`关闭 ${title}`}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => closeTab(tab.path)}
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <div
+            ref={stripRef}
+            role="tablist"
+            aria-label="已打开页面"
+            className="scrollbar-none flex w-full items-center gap-1 overflow-x-auto overflow-y-hidden"
+          >
+            {visibleTabs.map((tab) => {
+              const meta = getRouteMeta(tab.path);
+              const Icon = meta.icon;
+              const title = getPageTabTitle(tab.path);
+              const selected = tab.path === pathname;
+              return (
+                <div
+                  key={tab.path}
+                  data-page-tab={tab.path}
+                  data-page-tab-active={selected ? "true" : undefined}
+                  data-page-tab-dragging={
+                    draggingPath === tab.path ? "true" : undefined
+                  }
+                  onContextMenu={(event) => openContextMenu(event, tab.path)}
+                  onAuxClick={(event) => {
+                    if (event.button !== 1) return;
+                    event.preventDefault();
+                    closeTab(tab.path);
+                  }}
                   className={cn(
-                    "flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-[opacity,color,background-color] hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none max-sm:opacity-60",
+                    "group relative flex h-8 max-w-52 shrink-0 cursor-grab items-center rounded-md border pr-1 transition-colors select-none",
                     selected
-                      ? "opacity-50 hover:opacity-100"
-                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+                      ? "border-border/70 bg-card text-foreground shadow-sm"
+                      : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    draggingPath === tab.path && "z-30 cursor-grabbing",
                   )}
                 >
-                  <X className="h-3 w-3" />
-                </button>
-              </Reorder.Item>
-            );
-          })}
-        </Reorder.Group>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => goToTab(tab)}
+                    className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-l-md pr-1.5 pl-2.5 text-xs font-medium focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
+                  >
+                    <Icon
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        selected ? "text-primary" : "text-muted-foreground",
+                      )}
+                    />
+                    <span className="truncate">{title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-tab-close
+                    aria-label={`关闭 ${title}`}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => closeTab(tab.path)}
+                    className={cn(
+                      "flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-[opacity,color,background-color] hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none max-sm:opacity-60",
+                      selected
+                        ? "opacity-50 hover:opacity-100"
+                        : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+                    )}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div
+          aria-hidden={!tabScroll.overflowing}
+          className={cn(
+            "flex shrink-0 items-center gap-0.5",
+            !tabScroll.overflowing && "invisible",
+          )}
+        >
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="向左滚动页签"
+            disabled={!tabScroll.canLeft}
+            className="shrink-0 text-muted-foreground"
+            onClick={() => scrollTabs(-1)}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="向右滚动页签"
+            disabled={!tabScroll.canRight}
+            className="shrink-0 text-muted-foreground"
+            onClick={() => scrollTabs(1)}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
         <Button
           variant="ghost"
           size="icon-sm"

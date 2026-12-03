@@ -56,6 +56,10 @@ public class UserThemePreference {
 
     private Boolean mapSnapToLandmark;
 
+    private Boolean mapShowDeliveryRadius;
+
+    private Boolean topbarVisible;
+
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 }

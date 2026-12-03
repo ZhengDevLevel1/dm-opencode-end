@@ -49,6 +49,14 @@ export const routeLoaders = {
     import("@/pages/staff/staff-inventory-page").then((module) => ({
       default: module.StaffInventoryPage,
     })),
+  staffCatalog: () =>
+    import("@/pages/staff/staff-catalog-page").then((module) => ({
+      default: module.StaffCatalogPage,
+    })),
+  staffStore: () =>
+    import("@/pages/staff/staff-store-page").then((module) => ({
+      default: module.StaffStorePage,
+    })),
   staffAi: () =>
     import("@/pages/ai-chat-page").then((module) => ({
       default: module.StaffAiChatPage,
@@ -136,6 +144,8 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/settings": routeLoaders.settings,
   "/staff/orders": routeLoaders.staffOrders,
   "/staff/inventory": routeLoaders.staffInventory,
+  "/staff/catalog": routeLoaders.staffCatalog,
+  "/staff/store": routeLoaders.staffStore,
   "/staff/ai": routeLoaders.staffAi,
   "/staff/service": routeLoaders.staffService,
   "/admin": routeLoaders.adminDashboard,

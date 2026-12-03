@@ -139,8 +139,15 @@ public class StoreService {
         if (request.getSortOrder() != null) {
             store.setSortOrder(request.getSortOrder());
         } else if (creating) {
-            store.setSortOrder(0);
+            store.setSortOrder(nextStoreSortOrder());
         }
+    }
+
+    private int nextStoreSortOrder() {
+        return storeMapper.selectList(null).stream()
+                .mapToInt(store -> store.getSortOrder() == null ? 0 : store.getSortOrder())
+                .max()
+                .orElse(0) + 10;
     }
 
     private String trimToNull(String value) {

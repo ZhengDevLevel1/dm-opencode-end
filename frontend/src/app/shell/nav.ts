@@ -175,6 +175,25 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "门店工具",
+    workbench: "staff",
+    roles: ["STAFF", "ADMIN"],
+    items: [
+      {
+        label: "花材与包装",
+        description: "维护门店共用的花材库与包装色系",
+        to: "/staff/catalog",
+        icon: Palette,
+      },
+      {
+        label: "我的门店",
+        description: "查看绑定门店、地址与配送范围",
+        to: "/staff/store",
+        icon: Store,
+      },
+    ],
+  },
+  {
     label: "客服与助手",
     workbench: "staff",
     roles: ["STAFF", "ADMIN"],
@@ -390,6 +409,16 @@ const staticMeta: Record<string, RouteMeta> = {
   "/settings": { title: "外观与偏好", description: "主题、色板与界面密度", icon: Settings2 },
   "/staff/orders": { title: "履约工作台", description: "接单、备花、配送与售后处理", icon: ClipboardList },
   "/staff/inventory": { title: "库存管理", description: "查看流水并调整在售花礼库存", icon: Boxes },
+  "/staff/catalog": {
+    title: "花材与包装",
+    description: "维护门店共用的花材库与包装色系",
+    icon: Palette,
+  },
+  "/staff/store": {
+    title: "我的门店",
+    description: "查看绑定门店、地址与配送范围",
+    icon: Store,
+  },
   "/staff/service": {
     title: "客服接待",
     description: "共享接待客户商品与订单咨询",
@@ -489,6 +518,12 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (pathname.startsWith("/staff/orders")) {
     return staticMeta["/staff/orders"];
+  }
+  if (pathname.startsWith("/staff/catalog")) {
+    return staticMeta["/staff/catalog"];
+  }
+  if (pathname.startsWith("/staff/store")) {
+    return staticMeta["/staff/store"];
   }
   if (pathname.startsWith("/admin/products")) {
     return staticMeta["/admin/products"];

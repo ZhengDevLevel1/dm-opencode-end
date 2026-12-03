@@ -7,6 +7,7 @@ import {
   Flower2,
   Lock,
   LockOpen,
+  PanelTop,
   Pin,
   PinOff,
   X,
@@ -17,16 +18,7 @@ import { preloadRoute } from "@/app/route-loaders";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
-import {
-  useCartQuery,
-  useCustomerServiceUnreadQuery,
-  useFavoritesQuery,
-  useMyReviewUnreadQuery,
-  useStaffServiceConversationsQuery,
-} from "@/hooks/queries";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-keys";
-import { staffService } from "@/lib/services";
+import { useBadgeCounts } from "./use-badge-counts";
 import {
   canSeeRole,
   navGroups,
@@ -50,40 +42,6 @@ function loadCollapsedGroups(): string[] {
   } catch {
     return [];
   }
-}
-
-function useBadgeCounts() {
-  const user = useAuthStore((state) => state.user);
-  const authenticated = Boolean(user);
-  const isStaff = user?.role === "STAFF" || user?.role === "ADMIN";
-  const cart = useCartQuery(authenticated);
-  const favorites = useFavoritesQuery(authenticated);
-  const pendingOrders = useQuery({
-    queryKey: queryKeys.staffOrders({ page: 1, size: 1, status: "PAID" }),
-    queryFn: () => staffService.orders({ page: 1, size: 1, status: "PAID" }),
-    enabled: authenticated && isStaff,
-    staleTime: 30 * 1000,
-    refetchOnWindowFocus: true,
-  });
-  const pendingAfterSales = useQuery({
-    queryKey: queryKeys.staffOrders({ page: 1, size: 1, status: "AFTER_SALE" }),
-    queryFn: () => staffService.orders({ page: 1, size: 1, status: "AFTER_SALE" }),
-    enabled: authenticated && isStaff,
-    staleTime: 30 * 1000,
-    refetchOnWindowFocus: true,
-  });
-  const customerMessages = useCustomerServiceUnreadQuery(authenticated);
-  const staffConversations = useStaffServiceConversationsQuery(undefined, authenticated && isStaff);
-  const unreadReviews = useMyReviewUnreadQuery(authenticated);
-  return {
-    cart: cart.data?.reduce((total, item) => total + item.quantity, 0) ?? 0,
-    favorites: favorites.data?.length ?? 0,
-    pending: (pendingOrders.data?.total ?? 0) + (pendingAfterSales.data?.total ?? 0),
-    messages: customerMessages.data ?? 0,
-    service:
-      staffConversations.data?.reduce((total, item) => total + item.staffUnread, 0) ?? 0,
-    reviews: unreadReviews.data ?? 0,
-  };
 }
 
 function Brand({ expanded }: { expanded: boolean }) {
@@ -406,16 +364,25 @@ function SidebarContent({
           </motion.div>
         </AnimatePresence>
       </nav>
-      <SidebarFooter expanded={expanded} onUnlock={onUnlock} />
+      <SidebarFooter expanded={expanded} onUnlock={onUnlock} mobile={mobile} />
     </div>
   );
 }
 
-function SidebarFooter({ expanded, onUnlock }: { expanded: boolean; onUnlock?: () => void }) {
+function SidebarFooter({
+  expanded,
+  onUnlock,
+  mobile,
+}: {
+  expanded: boolean;
+  onUnlock?: () => void;
+  mobile?: boolean;
+}) {
   const pinned = useUiStore((state) => state.sidebarPinned);
   const locked = useUiStore((state) => state.sidebarLocked);
   const setPinned = useUiStore((state) => state.setSidebarPinned);
   const setLocked = useUiStore((state) => state.setSidebarLocked);
+  const setNavLayout = useUiStore((state) => state.setNavLayout);
   return (
     <div data-sidebar-footer className="shrink-0 border-t border-sidebar-border px-3 py-2.5">
       <div className="relative flex h-9 items-center">
@@ -446,18 +413,32 @@ function SidebarFooter({ expanded, onUnlock }: { expanded: boolean; onUnlock?: (
             </p>
             <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">© 2026 花屿</p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={pinned ? "取消固定侧栏" : "固定侧栏"}
-            aria-pressed={pinned}
-            title={pinned ? "取消固定侧栏" : "固定侧栏"}
-            tabIndex={expanded ? undefined : -1}
-            onClick={() => setPinned(!pinned)}
-            className={cn("shrink-0", pinned && "text-primary")}
-          >
-            {pinned ? <Pin className="h-3.5 w-3.5" /> : <PinOff className="h-3.5 w-3.5" />}
-          </Button>
+          <div className="flex shrink-0 items-center">
+            {mobile ? null : (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="切换为顶部菜单"
+                title="切换为顶部菜单"
+                tabIndex={expanded ? undefined : -1}
+                onClick={() => setNavLayout("top")}
+              >
+                <PanelTop className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={pinned ? "取消固定侧栏" : "固定侧栏"}
+              aria-pressed={pinned}
+              title={pinned ? "取消固定侧栏" : "固定侧栏"}
+              tabIndex={expanded ? undefined : -1}
+              onClick={() => setPinned(!pinned)}
+              className={cn("shrink-0", pinned && "text-primary")}
+            >
+              {pinned ? <Pin className="h-3.5 w-3.5" /> : <PinOff className="h-3.5 w-3.5" />}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -467,6 +448,7 @@ function SidebarFooter({ expanded, onUnlock }: { expanded: boolean; onUnlock?: (
 export function Sidebar() {
   const pinned = useUiStore((state) => state.sidebarPinned);
   const locked = useUiStore((state) => state.sidebarLocked);
+  const navLayout = useUiStore((state) => state.navLayout);
   const mobileOpen = useUiStore((state) => state.mobileNavOpen);
   const setMobileOpen = useUiStore((state) => state.setMobileNavOpen);
   const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
@@ -504,7 +486,8 @@ export function Sidebar() {
 
   return (
     <>
-      <motion.aside
+      {navLayout === "sidebar" ? (
+        <motion.aside
         aria-label="侧栏"
         initial={false}
         animate={{ width: collapsed ? 64 : 248 }}
@@ -547,6 +530,7 @@ export function Sidebar() {
           />
         </div>
       </motion.aside>
+      ) : null}
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 md:hidden">

@@ -16,6 +16,8 @@ export function invalidateCatalogQueries(queryClient: QueryClient, productId?: n
     queryKeys.wrapColors,
     queryKeys.adminFlowerMaterials,
     queryKeys.adminWrapColors,
+    queryKeys.staffFlowerMaterials,
+    queryKeys.staffWrapColors,
   ];
 
   prefixes.forEach((queryKey) => {

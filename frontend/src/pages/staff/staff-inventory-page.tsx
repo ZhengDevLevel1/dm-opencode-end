@@ -10,6 +10,7 @@ import {
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Eye,
   History,
   LayoutGrid,
   List,
@@ -1258,15 +1259,28 @@ function ProductStockCard({
             />
             {stockTone === "low" ? "低库存" : stockTone === "over" ? "过量库存" : "充足库存"}
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-[11px]"
-            onClick={() => onAdjust(product)}
-          >
-            <Plus className="h-3 w-3" />
-            调整
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-[11px]">
+              <Link
+                to={`/products/${product.id}/preview`}
+                target="_blank"
+                rel="noreferrer"
+                title="在新标签页预览商品详情"
+              >
+                <Eye className="h-3 w-3" />
+                预览
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => onAdjust(product)}
+            >
+              <Plus className="h-3 w-3" />
+              调整
+            </Button>
+          </div>
         </div>
       </div>
     </article>
