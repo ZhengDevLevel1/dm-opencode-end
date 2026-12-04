@@ -279,7 +279,18 @@ export function AdminDashboardPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">经营总览</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">经营总览</h1>
+            <span
+              className="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-medium"
+              style={{
+                color: "var(--workspace-accent)",
+                backgroundColor: "color-mix(in oklab, var(--workspace-accent) 10%, transparent)",
+              }}
+            >
+              管理端 · 经营分析
+            </span>
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             销售额只统计已支付、履约中、已完成与售后中的订单。数据来自后端实时统计。
           </p>

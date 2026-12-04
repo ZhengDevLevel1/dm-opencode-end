@@ -9,6 +9,7 @@ import com.flower.mall.module.order.dto.AfterSaleRequest;
 import com.flower.mall.module.order.dto.CancelOrderRequest;
 import com.flower.mall.module.order.dto.CreateOrderRequest;
 import com.flower.mall.module.order.dto.OrderVO;
+import com.flower.mall.module.order.service.OrderExpiryService;
 import com.flower.mall.module.order.service.OrderService;
 import com.flower.mall.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,6 +33,7 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderExpiryService orderExpiryService;
     private final FulfillmentService fulfillmentService;
 
     @Operation(summary = "提交订单")
@@ -48,12 +50,15 @@ public class OrderController {
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(orderService.pageForUser(SecurityUtils.currentUserId(), page, size, status, keyword));
+        Long userId = SecurityUtils.currentUserId();
+        orderExpiryService.cancelExpiredForUser(userId);
+        return ApiResponse.ok(orderService.pageForUser(userId, page, size, status, keyword));
     }
 
     @Operation(summary = "订单详情")
     @GetMapping("/{id}")
     public ApiResponse<OrderVO> detail(@PathVariable Long id) {
+        orderExpiryService.cancelExpiredForUser(SecurityUtils.currentUserId());
         return ApiResponse.ok(orderService.detailForUser(id));
     }
 

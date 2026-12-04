@@ -163,6 +163,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `4002` | `409` | 订单状态不允许该操作 | 取消、支付、售后等状态不匹配 |
 | `4003` | `403` | 无权操作该订单 | 评价时订单明细不属于当前用户 |
 | `4004` | `404` | 订单明细不存在 | 评价时订单明细 ID 不存在 |
+| `4005` | `409` | 订单已超过支付时限，已自动取消 | 待支付订单超时后发起支付或支付回调 |
 | `5001` | `404` | 支付记录不存在 | 支付单号不存在或不属于当前用户 |
 | `5002` | `409` | 支付状态不允许该操作 | 支付回调状态异常 |
 | `5003` | `409` | 订单已支付，请勿重复支付 | 已支付订单再次发起支付 |
@@ -402,6 +403,8 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/metrics` | 管理员 | `ApiResponse<MetricConfigVO>` |
 | PUT | `/api/admin/metrics` | 管理员 | `ApiResponse<MetricConfigVO>` |
 | GET | `/api/admin/metrics/distribution` | 管理员 | `ApiResponse<MetricDistributionVO>` |
+| GET | `/api/admin/order-settings` | 管理员 | `ApiResponse<OrderSettingVO>` |
+| PUT | `/api/admin/order-settings` | 管理员 | `ApiResponse<OrderSettingVO>` |
 | GET | `/api/admin/reviews` | 管理员 | `ApiResponse<PageResult<ReviewVO>>` |
 | PUT | `/api/admin/reviews/{id}/status` | 管理员 | `ApiResponse<ReviewVO>` |
 | PUT | `/api/admin/reviews/{id}/reply` | 管理员 | `ApiResponse<ReviewVO>` |
@@ -1047,6 +1050,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 - 用户端订单列表/详情只允许访问自己的订单。
 - 用户取消仅允许 `PENDING_PAYMENT`，会回补库存并把待支付支付单标记为 `FAILED`。
+- 待支付订单的有效期由管理员在 `/admin/orders` 配置的支付限时决定（默认 30 分钟，范围 1–1440 分钟）；创建订单时写入 `paymentExpireAt`，已有订单保留原截止时间。超时会自动取消、回补库存并把待支付支付单标记为 `FAILED`。过期后发起支付或回调返回 `409/4005`。
 - 用户申请售后仅允许 `COMPLETED`，申请后订单变为 `AFTER_SALE`，此时尚未退款。
 - `GET /api/orders/{id}/fulfillments` 只允许订单所属用户访问；未接单时返回空数组。
 - 订单列表支持 `status` 精确筛选，使用枚举值。
@@ -1113,6 +1117,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 同一订单存在 `PENDING` 支付记录时，发起支付会直接返回已有记录，不会重复创建。
 - 已支付订单再次发起支付返回 `409/5003`。
 - 其他订单状态发起支付返回 `409/4002`。
+- 超过 `OrderVO.paymentExpireAt` 后发起支付或回调返回 `409/4005`，订单自动取消。
 - 回调是幂等的：支付记录已经是 `SUCCESS` 时直接返回该记录。
 - 支付记录必须属于当前用户，否则返回 `404/5001`。
 - `GET /api/payments/orders/{orderId}` 返回最近一条支付记录；如果从未发起支付，接口返回 200 且不返回 `data`。
@@ -1800,6 +1805,26 @@ SSE 事件：
 - `priceHighThreshold` 必须大于 `priceMidThreshold`；`stockHighThreshold` 必须大于 `stockLowThreshold`，否则返回 `400`。
 - 保存后后端会清理商品详情与热销缓存，新的阈值立即生效。
 
+### 13.7.1 订单支付限时
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/order-settings` | 管理员 | 无 | `ApiResponse<OrderSettingVO>` |
+| PUT | `/api/admin/order-settings` | 管理员 | `{ paymentTimeoutMinutes: number }` | `ApiResponse<OrderSettingVO>` |
+
+`OrderSettingVO`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `paymentTimeoutMinutes` | number | 待支付订单的支付时限（分钟），默认 30，范围 1–1440 |
+| `updatedAt` | string | 最近更新时间 |
+
+说明：
+
+- 保存后仅影响之后创建的订单；已有订单继续使用创建时写入的 `paymentExpireAt`。
+- 支付限时超时由 `OrderExpiryService` 定时扫描和客户订单列表/详情懒取消共同处理。
+- 非管理员访问返回 `403`；非法分钟数返回 `400`。
+
 ### 13.8 标签管理
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
@@ -2359,6 +2384,7 @@ export interface OrderVO {
   remark?: string;
   cancelReason?: string;
   afterSaleReason?: string;
+  paymentExpireAt?: string;
   paidAt?: string;
   completedAt?: string;
   createdAt: string;

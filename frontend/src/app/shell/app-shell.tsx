@@ -6,7 +6,8 @@ import { rememberWorkbenchRoute } from "@/lib/workbench-memory";
 import { useAuthStore } from "@/stores/auth";
 import { useUiStore } from "@/stores/ui";
 import { PageLoading } from "@/components/ui/page-loading";
-import { resolveWorkbenchMemoryPath } from "./nav";
+import { resolveWorkbench, resolveWorkbenchMemoryPath } from "./nav";
+import { getWorkspaceMeta } from "./workspace";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { TopNav } from "./top-nav";
@@ -20,6 +21,8 @@ export function AppShell() {
   const user = useAuthStore((state) => state.user);
   const pinned = useUiStore((state) => state.sidebarPinned);
   const setPinned = useUiStore((state) => state.setSidebarPinned);
+  const workspace = resolveWorkbench(location.pathname);
+  const workspaceInfo = getWorkspaceMeta(workspace);
   const navLayout = useUiStore((state) => state.navLayout);
   const topbarVisible = useUiStore((state) => state.topbarVisible);
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
@@ -49,7 +52,11 @@ export function AppShell() {
   }, [pinned, setPinned, setCommandOpen]);
 
   return (
-    <div className="flex h-dvh w-full max-w-full overflow-hidden bg-sidebar text-foreground">
+    <div
+      data-workspace={workspace}
+      data-nav-layout={navLayout}
+      className="workspace-shell flex h-dvh w-full max-w-full overflow-hidden bg-sidebar text-foreground"
+    >
       <Sidebar />
 
       <div
@@ -73,7 +80,7 @@ export function AppShell() {
               "relative z-[1] w-full",
               isChatPage
                 ? "py-5 pr-4 pl-4 md:py-6 md:pr-6 md:pl-6 lg:py-6 lg:pr-0 lg:pl-[max(2rem,calc((100%_-_1600px)/2_+_2rem))]"
-                : "mx-auto max-w-[1600px] px-4 py-5 md:px-6 md:py-6 lg:px-8",
+                : cn("mx-auto px-4 py-5 md:px-6 md:py-6 lg:px-8", workspaceInfo.contentClassName),
             )}
           >
             <Suspense fallback={<PageLoading />}>

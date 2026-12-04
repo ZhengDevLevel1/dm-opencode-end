@@ -65,6 +65,8 @@ public class Order {
 
     private String afterSaleReason;
 
+    private LocalDateTime paymentExpireAt;
+
     private LocalDateTime paidAt;
 
     private LocalDateTime completedAt;

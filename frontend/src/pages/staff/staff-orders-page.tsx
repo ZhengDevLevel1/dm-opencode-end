@@ -1,7 +1,6 @@
 import { useIsFetching } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { ClipboardList, Loader2 } from "lucide-react";
 import { OrderFulfillmentPanel } from "@/components/domain/order-fulfillment-panel";
-import { Badge } from "@/components/ui/badge";
 
 export function StaffOrdersPage() {
   const fetching = useIsFetching({ queryKey: ["staff", "orders"] });
@@ -10,7 +9,7 @@ export function StaffOrdersPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">订单履约</h1>
+          <h1 className="text-xl font-semibold tracking-tight">履约工作台</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             接单、推进备花与配送节点，处理取消与售后。列表每 30 秒自动刷新。
           </p>
@@ -22,7 +21,16 @@ export function StaffOrdersPage() {
               同步中
             </span>
           ) : null}
-          <Badge variant="secondary">STAFF 工作台</Badge>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-medium"
+            style={{
+              color: "var(--workspace-accent)",
+              backgroundColor: "color-mix(in oklab, var(--workspace-accent) 10%, transparent)",
+            }}
+          >
+            <ClipboardList className="h-3 w-3" />
+            店员端 · 接单备花
+          </span>
         </div>
       </div>
 

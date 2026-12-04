@@ -11,6 +11,7 @@ import {
   Search,
   Settings2,
   ShoppingBag,
+  Store,
   Sun,
   UserRound,
   ReceiptText,
@@ -39,7 +40,24 @@ import { UserAvatar } from "@/components/domain/user-avatar";
 import { GuestThemeMenu } from "@/components/domain/guest-theme-menu";
 import { useBloomTransition } from "@/components/domain/bloom-transition";
 import { Badge } from "@/components/ui/badge";
-import { getRouteMeta } from "./nav";
+import { getRouteMeta, resolveWorkbench } from "./nav";
+import { getWorkspaceMeta } from "./workspace";
+import type { WorkbenchKey } from "@/lib/workbench-memory";
+
+function WorkspaceBadge({ workspace }: { workspace: WorkbenchKey }) {
+  const info = getWorkspaceMeta(workspace);
+  return (
+    <span
+      className="hidden shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium tracking-wide sm:inline-flex"
+      style={{
+        color: "var(--workspace-accent)",
+        backgroundColor: "color-mix(in oklab, var(--workspace-accent) 10%, transparent)",
+      }}
+    >
+      {info.badge}
+    </span>
+  );
+}
 
 function IconBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -65,6 +83,11 @@ export function Topbar() {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date>(new Date());
 
+  const workspace = resolveWorkbench(location.pathname);
+  const workspaceInfo = getWorkspaceMeta(workspace);
+  const isMall = workspace === "mall";
+  const isStaffWorkspace = workspace === "staff";
+  const isAdminWorkspace = workspace === "admin";
   const authenticated = Boolean(user);
   const isStaff = user?.role === "STAFF" || user?.role === "ADMIN";
   const cart = useCartQuery(authenticated);
@@ -72,7 +95,7 @@ export function Topbar() {
   const pending = useQuery({
     queryKey: queryKeys.staffOrders({ page: 1, size: 1, status: "PAID" }),
     queryFn: () => staffService.orders({ page: 1, size: 1, status: "PAID" }),
-    enabled: authenticated && isStaff,
+    enabled: authenticated && isStaff && isStaffWorkspace,
     staleTime: 30 * 1000,
     refetchOnWindowFocus: true,
   });
@@ -123,20 +146,28 @@ export function Topbar() {
       </Button>
 
       <div key={location.pathname} className="fade-in flex min-w-0 flex-1 items-center gap-2.5">
-        <Icon className="hidden h-4 w-4 shrink-0 text-primary sm:block" strokeWidth={2} />
+        <Icon
+          className="hidden h-4 w-4 shrink-0 text-[var(--workspace-accent)] sm:block"
+          strokeWidth={2}
+        />
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold tracking-tight">{meta.title}</h1>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-sm font-semibold tracking-tight">{meta.title}</h1>
+            <WorkspaceBadge workspace={workspace} />
+          </div>
           <p className="hidden truncate text-xs text-muted-foreground sm:block">
-            {meta.description}
+            {workspaceInfo.label} · {meta.description}
           </p>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
-        <span className="mr-1 hidden text-[11px] text-muted-foreground xl:inline">
-          数据更新于{" "}
-          {updatedAt.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
-        </span>
+        {isAdminWorkspace ? (
+          <span className="mr-1 hidden text-[11px] text-muted-foreground xl:inline">
+            数据更新于{" "}
+            {updatedAt.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+          </span>
+        ) : null}
 
         <Button
           variant="ghost"
@@ -147,7 +178,7 @@ export function Topbar() {
           <Search className="h-[18px] w-[18px]" />
         </Button>
 
-        {authenticated ? (
+        {authenticated && isMall ? (
           <>
             <Link
               to="/favorites"
@@ -172,7 +203,21 @@ export function Topbar() {
           </>
         ) : null}
 
-        {isStaff ? (
+        {isStaffWorkspace && authenticated ? (
+          <Link
+            to="/staff/store"
+            onMouseEnter={() => preloadRoute("/staff/store")}
+            onFocus={() => preloadRoute("/staff/store")}
+            className="relative hidden h-10 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:flex"
+          >
+            <Store className="h-[15px] w-[15px]" />
+            <span className="max-w-28 truncate">
+              {user?.role === "ADMIN" ? "全部门店" : user?.storeName || "未绑定门店"}
+            </span>
+          </Link>
+        ) : null}
+
+        {isStaffWorkspace && isStaff ? (
           <Link
             to="/staff/orders"
             onMouseEnter={() => preloadRoute("/staff/orders")}

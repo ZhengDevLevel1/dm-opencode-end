@@ -1,25 +1,33 @@
 package com.flower.mall.module.order;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.mall.module.cart.entity.CartItem;
 import com.flower.mall.module.cart.mapper.CartItemMapper;
+import com.flower.mall.module.order.entity.Order;
+import com.flower.mall.module.order.mapper.OrderMapper;
+import com.flower.mall.module.product.entity.Product;
 import com.flower.mall.module.product.mapper.ProductMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,6 +48,12 @@ class OrderPaymentFlowIntegrationTest {
 
     @Autowired
     private CartItemMapper cartItemMapper;
+
+    @Autowired
+    private OrderMapper orderMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void loginWorksAndRoleProtectionIsEnforced() throws Exception {
@@ -109,6 +123,82 @@ class OrderPaymentFlowIntegrationTest {
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
+    }
+
+    @Test
+    void pendingPaymentExposesDeadlineAndRejectsExpiredPayment() throws Exception {
+        String token = login("customer", "customer123");
+        long cartItemId = addToCart(token, 5L, 1);
+        long orderId = createOrder(token, cartItemId);
+
+        Order created = orderMapper.selectById(orderId);
+        assertThat(created.getPaymentExpireAt()).isNotNull();
+        assertThat(created.getPaymentExpireAt()).isAfter(LocalDateTime.now().plusMinutes(29));
+
+        mockMvc.perform(get("/api/orders/" + orderId)
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentExpireAt").isNotEmpty());
+
+        MvcResult paymentResult = mockMvc.perform(post("/api/payments/orders/" + orderId)
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String paymentNo = read(paymentResult).path("data").path("paymentNo").asText();
+
+        Order patch = new Order();
+        patch.setId(orderId);
+        patch.setPaymentExpireAt(LocalDateTime.now().minusSeconds(1));
+        orderMapper.updateById(patch);
+
+        mockMvc.perform(post("/api/payments/" + paymentNo + "/mock-callback")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4005));
+
+        mockMvc.perform(post("/api/payments/orders/" + orderId)
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4005));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void expiredPendingOrderIsCancelledOnReadAndRestoresStock() throws Exception {
+        String token = login("customer", "customer123");
+        int stockBefore = productMapper.selectById(5L).getStock();
+        long orderId = 0;
+        try {
+            long cartItemId = addToCart(token, 5L, 1);
+            orderId = createOrder(token, cartItemId);
+            assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore - 1);
+
+            jdbcTemplate.update(
+                    "UPDATE shop_order SET payment_expire_at = ? WHERE id = ?",
+                    LocalDateTime.now().minusSeconds(1),
+                    orderId);
+
+            mockMvc.perform(get("/api/orders/" + orderId)
+                            .header("Authorization", bearer(token)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                    .andExpect(jsonPath("$.data.cancelReason").value("支付超时，系统自动取消"));
+
+            assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore);
+        } finally {
+            Order created = orderId > 0 ? orderMapper.selectById(orderId) : null;
+            if (created != null) {
+                if ("PENDING_PAYMENT".equals(created.getStatus())) {
+                    productMapper.update(null, Wrappers.<Product>lambdaUpdate()
+                            .eq(Product::getId, 5L)
+                            .setSql("stock = stock + 1"));
+                }
+                jdbcTemplate.update("DELETE FROM payment_record WHERE order_id = ?", orderId);
+                jdbcTemplate.update("DELETE FROM order_item WHERE order_id = ?", orderId);
+                jdbcTemplate.update("DELETE FROM inventory_record WHERE order_no = ?", created.getOrderNo());
+                jdbcTemplate.update("DELETE FROM shop_order WHERE id = ?", orderId);
+            }
+        }
     }
 
     @Test
@@ -435,6 +525,45 @@ class OrderPaymentFlowIntegrationTest {
         advanceFulfillment(adminToken, orderId, "PREPARING");
         advanceFulfillment(staffToken, orderId, "DELIVERING");
         advanceFulfillment(staffToken, orderId, "SIGNED");
+    }
+
+    @Test
+    void adminCanUpdatePaymentTimeoutAndNewOrdersUseIt() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String customerToken = login("customer", "customer123");
+
+        mockMvc.perform(get("/api/admin/order-settings")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        mockMvc.perform(get("/api/admin/order-settings")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentTimeoutMinutes").isNumber());
+
+        mockMvc.perform(put("/api/admin/order-settings")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"paymentTimeoutMinutes":45}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentTimeoutMinutes").value(45));
+
+        mockMvc.perform(put("/api/admin/order-settings")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"paymentTimeoutMinutes":0}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        long cartItemId = addToCart(customerToken, 5L, 1);
+        long orderId = createOrder(customerToken, cartItemId);
+        Order created = orderMapper.selectById(orderId);
+        assertThat(created.getPaymentExpireAt()).isAfter(LocalDateTime.now().plusMinutes(44));
     }
 
     private String login(String username, String password) throws Exception {

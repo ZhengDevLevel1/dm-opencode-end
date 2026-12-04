@@ -90,6 +90,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 const GREETING_STORAGE_KEY = "flower.greetingCard";
 const DELIVERY_STORAGE_KEY = "flower.deliveryAt";
 const STORE_STORAGE_KEY = "flower.storeId";
+const ADDRESS_STORAGE_KEY = "flower.addressId";
 
 const CARE_STEPS = [
   {
@@ -268,7 +269,15 @@ export function ProductDetailPage() {
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryTime, setDeliveryTime] = useState("");
   const [storeId, setStoreId] = useState<number | null>(null);
-  const [addressId, setAddressId] = useState<number | null>(null);
+  const [addressId, setAddressId] = useState<number | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(ADDRESS_STORAGE_KEY);
+      const stored = raw ? Number(raw) : null;
+      return stored && Number.isInteger(stored) ? stored : null;
+    } catch {
+      return null;
+    }
+  });
   const [showAllStores, setShowAllStores] = useState(false);
   const [showAllAddresses, setShowAllAddresses] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
@@ -458,15 +467,24 @@ export function ProductDetailPage() {
   }, [stores, selectedAddress]);
 
   useEffect(() => {
+    if (addresses.isLoading) return;
     if (addressList.length === 0) {
       setAddressId(null);
       return;
     }
     setAddressId((current) => {
       if (current && addressList.some((address) => address.id === current)) return current;
+      let stored: number | null = null;
+      try {
+        const raw = sessionStorage.getItem(ADDRESS_STORAGE_KEY);
+        stored = raw ? Number(raw) : null;
+      } catch {
+        stored = null;
+      }
+      if (stored && addressList.some((address) => address.id === stored)) return stored;
       return (addressList.find((address) => address.isDefault) ?? addressList[0]).id;
     });
-  }, [addressList]);
+  }, [addressList, addresses.isLoading]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -476,6 +494,16 @@ export function ProductDetailPage() {
       /* storage unavailable */
     }
   }, [storeId]);
+
+  useEffect(() => {
+    if (addresses.isLoading) return;
+    try {
+      if (addressId) sessionStorage.setItem(ADDRESS_STORAGE_KEY, String(addressId));
+      else sessionStorage.removeItem(ADDRESS_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [addressId, addresses.isLoading]);
 
   useEffect(() => {
     if (hours.length === 0) return;

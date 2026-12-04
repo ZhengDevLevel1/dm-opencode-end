@@ -32,6 +32,7 @@ import { toast } from "@/stores/toast";
 import type { FulfillmentNode, OrderStatus } from "@/types/api";
 import { OrderStatusBadge, fulfillmentNodeLabel } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
+import { PaymentCountdown } from "@/components/domain/payment-countdown";
 import { DeliveryMap } from "@/components/domain/delivery-map";
 import { FulfillmentTimeline } from "@/components/domain/fulfillment-timeline";
 import { InfoCard, SectionHeader } from "@/components/domain/section-card";
@@ -59,7 +60,7 @@ const statusHint: Record<OrderStatus, string> = {
   COMPLETED: "订单已完成并签收。",
   CANCELLED: "订单已取消，库存已回补。",
   AFTER_SALE: "用户已申请售后，请确认退款或拒绝并填写处理备注。",
-  REFUNDED: "订单已退款，库存与销量已由后端回补。",
+  REFUNDED: "订单已退款，库存与销量已自动回补。",
 };
 
 type ActionDialog = "advance" | "cancel" | "approve" | "reject" | null;
@@ -219,7 +220,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   const cancel = useMutation({
     mutationFn: () => staffService.cancel(orderId, remark.trim() ? { reason: remark.trim() } : undefined),
     onSuccess: () => {
-      toast.success("订单已取消", "支付与库存已由后端处理。");
+      toast.success("订单已取消", "支付与库存已自动处理。");
       closeDialog();
       invalidate();
     },
@@ -408,6 +409,17 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                 下单于 {formatDateTime(orderData.createdAt)} · 实付{" "}
                 {formatCurrency(orderData.payAmount)}
               </p>
+              {orderData.status === "PENDING_PAYMENT" && orderData.paymentExpireAt ? (
+                <PaymentCountdown
+                  className="mt-2"
+                  expireAt={orderData.paymentExpireAt}
+                  onExpire={() => {
+                    toast.info("待支付订单已超时", "正在刷新订单状态。");
+                    invalidate();
+                    void order.refetch();
+                  }}
+                />
+              ) : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -762,7 +774,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
           </section>
 
           <section className="ui-card p-5">
-            <SmallSectionHeader icon={UserRound} title="买家信息" />
+            <SmallSectionHeader icon={ClipboardList} title="订单信息" />
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">买家昵称</dt>
@@ -772,13 +784,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                 <dt className="text-muted-foreground">买家电话</dt>
                 <dd className="tabular">{orderData.buyerPhone || "—"}</dd>
               </div>
-            </dl>
-          </section>
-
-          <section className="ui-card p-5">
-            <SmallSectionHeader icon={ClipboardList} title="订单信息" />
-            <dl className="mt-4 space-y-2.5 text-xs">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3 border-t border-border/60 pt-2.5">
                 <dt className="shrink-0 text-muted-foreground">订单编号</dt>
                 <dd className="font-mono-ui break-all text-right text-[11px]">
                   {orderData.orderNo}

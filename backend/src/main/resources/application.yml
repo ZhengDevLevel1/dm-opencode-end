@@ -99,6 +99,8 @@ app:
     product-detail-seconds: 600
     hot-products-seconds: 300
     hot-products-limit: 8
+  order:
+    payment-expiry-scan-ms: ${APP_ORDER_PAYMENT_EXPIRY_SCAN_MS:30000}
   recommendation:
     candidate-limit: 60
     catalog-scan-limit: 500

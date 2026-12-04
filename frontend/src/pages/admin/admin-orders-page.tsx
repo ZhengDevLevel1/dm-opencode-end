@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
@@ -17,7 +18,9 @@ import {
   PackageCheck,
   RefreshCw,
   RotateCcw,
+  Save,
   ShoppingBag,
+  Timer,
   UsersRound,
 } from "lucide-react";
 import { adminService } from "@/lib/services";
@@ -34,7 +37,10 @@ import { Button } from "@/components/ui/button";
 import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/stores/toast";
 
 const tooltipStyle = {
   background: "var(--popover)",
@@ -47,7 +53,9 @@ const tooltipStyle = {
 
 export function AdminOrdersPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [paymentTimeout, setPaymentTimeout] = useState("30");
   const { start, end } = readDateRange(searchParams);
   const queryStart = start || undefined;
   const queryEnd = end || undefined;
@@ -85,6 +93,34 @@ export function AdminOrdersPage() {
     queryFn: () => adminService.staffCompletions(queryStart, queryEnd),
     ...queryPolicy.stats,
   });
+  const orderSettings = useQuery({
+    queryKey: queryKeys.adminOrderSettings,
+    queryFn: adminService.orderSettings,
+  });
+
+  useEffect(() => {
+    if (!orderSettings.data) return;
+    setPaymentTimeout(String(orderSettings.data.paymentTimeoutMinutes));
+  }, [orderSettings.data]);
+
+  const timeoutMutation = useMutation({
+    mutationFn: () => adminService.updateOrderSettings(Number(paymentTimeout)),
+    onSuccess: (settings) => {
+      setPaymentTimeout(String(settings.paymentTimeoutMinutes));
+      queryClient.setQueryData(queryKeys.adminOrderSettings, settings);
+      toast.success(
+        "支付限时已保存",
+        `新订单的支付截止时间将按 ${settings.paymentTimeoutMinutes} 分钟计算。`,
+      );
+    },
+    onError: (error) => toast.error("保存支付限时失败", getErrorMessage(error)),
+  });
+
+  const timeoutValue = Number(paymentTimeout);
+  const timeoutValid =
+    Number.isInteger(timeoutValue) && timeoutValue >= 1 && timeoutValue <= 1440;
+  const timeoutDirty =
+    !orderSettings.data || timeoutValue !== orderSettings.data.paymentTimeoutMinutes;
 
   const statusCount = (status: OrderStatus) =>
     statuses.data?.find((item) => item.status === status)?.count ?? 0;
@@ -93,12 +129,16 @@ export function AdminOrdersPage() {
     staffCompletions.data?.reduce((sum, item) => sum + item.completedOrders, 0) ?? 0;
 
   const refreshing =
-    overview.isFetching || statuses.isFetching || staffCompletions.isFetching;
+    overview.isFetching ||
+    statuses.isFetching ||
+    staffCompletions.isFetching ||
+    orderSettings.isFetching;
 
   const refreshAll = () => {
     void overview.refetch();
     void statuses.refetch();
     void staffCompletions.refetch();
+    void orderSettings.refetch();
   };
 
   if (overview.isLoading) {
@@ -323,6 +363,77 @@ export function AdminOrdersPage() {
           )}
         </div>
       </div>
+
+      <section className="ui-card p-4 md:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Timer className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold tracking-tight">支付限时</h2>
+                <Badge variant="secondary">仅影响新订单</Badge>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                设置待支付订单的支付截止时间，超时后系统自动取消并恢复库存。
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                创建订单时写入支付截止时间，已有订单不受影响。
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 lg:shrink-0 lg:items-end">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="w-full space-y-1.5 sm:w-44">
+                <Label htmlFor="admin-payment-timeout">支付时限（分钟）</Label>
+                <div className="relative">
+                  <Input
+                    id="admin-payment-timeout"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    step={1}
+                    inputMode="numeric"
+                    value={paymentTimeout}
+                    disabled={orderSettings.isLoading || timeoutMutation.isPending}
+                    aria-invalid={!timeoutValid || undefined}
+                    onChange={(event) => setPaymentTimeout(event.target.value)}
+                    className="pr-12"
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] text-muted-foreground">
+                    分钟
+                  </span>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                disabled={
+                  !timeoutValid ||
+                  !timeoutDirty ||
+                  timeoutMutation.isPending ||
+                  orderSettings.isLoading
+                }
+                aria-busy={timeoutMutation.isPending || undefined}
+                onClick={() => timeoutMutation.mutate()}
+              >
+                {timeoutMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                保存设置
+              </Button>
+            </div>
+            {orderSettings.isError ? (
+              <p className="text-[11px] text-destructive">支付限时加载失败，请刷新重试。</p>
+            ) : !timeoutValid ? (
+              <p className="text-[11px] text-destructive">请输入 1–1440 的整数分钟。</p>
+            ) : null}
+          </div>
+        </div>
+      </section>
 
       <section
         id="admin-order-fulfillment"

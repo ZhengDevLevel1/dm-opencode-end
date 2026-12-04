@@ -20,6 +20,7 @@ import type { OrderStatus, OrderVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
 import { OrderStatusBadge } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
+import { PaymentCountdown } from "@/components/domain/payment-countdown";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -311,6 +312,10 @@ export function OrdersPage() {
               onCancel={() => openDialog("cancel", order)}
               onAfterSale={() => openDialog("after-sale", order)}
               onConsult={() => setConsultOrder(order)}
+              onExpired={() => {
+                void queryClient.invalidateQueries({ queryKey: ["orders"] });
+                void queryClient.invalidateQueries({ queryKey: queryKeys.order(order.id) });
+              }}
             />
           ))}
         </div>
@@ -339,7 +344,7 @@ export function OrdersPage() {
         title={dialog?.type === "cancel" ? "取消订单？" : "申请售后"}
         description={
           dialog?.type === "cancel"
-            ? `订单 ${dialog.order.orderNo} 取消后库存会由后端回补，操作不可撤销。`
+            ? `订单 ${dialog.order.orderNo} 取消后库存会自动回补，操作不可撤销。`
             : "请描述遇到的问题，例如花材与描述不符、配送破损等。"
         }
         size="sm"
@@ -395,11 +400,13 @@ function OrderRow({
   onCancel,
   onAfterSale,
   onConsult,
+  onExpired,
 }: {
   order: OrderVO;
   onCancel: () => void;
   onAfterSale: () => void;
   onConsult: () => void;
+  onExpired: () => void;
 }) {
   const previewItems = order.items.slice(0, 3);
   const restCount = order.items.length - previewItems.length;
@@ -411,7 +418,16 @@ function OrderRow({
           <span className="font-mono-ui text-[11px] text-muted-foreground">{order.orderNo}</span>
           <span className="text-muted-foreground">{formatDateTime(order.createdAt)}</span>
         </div>
-        <OrderStatusBadge status={order.status} label={order.statusLabel} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {order.status === "PENDING_PAYMENT" && order.paymentExpireAt ? (
+            <PaymentCountdown
+              expireAt={order.paymentExpireAt}
+              compact
+              onExpire={onExpired}
+            />
+          ) : null}
+          <OrderStatusBadge status={order.status} label={order.statusLabel} />
+        </div>
       </header>
 
       <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center">

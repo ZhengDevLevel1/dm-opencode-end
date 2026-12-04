@@ -29,6 +29,7 @@ import { useDict } from "@/hooks/queries";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
+import { PaymentCountdown } from "@/components/domain/payment-countdown";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { FulfillmentTimeline } from "@/components/domain/fulfillment-timeline";
 import { DeliveryMap } from "@/components/domain/delivery-map";
@@ -47,7 +48,7 @@ const statusHint: Record<OrderVO["status"], string> = {
   PAID: "支付已完成，花艺师会尽快接单备花。",
   FULFILLING: "花礼正在准备或配送，可以在下方查看履约轨迹。",
   COMPLETED: "订单已签收完成。欢迎分享真实评价，或申请售后。",
-  CANCELLED: "订单已取消，库存已由后端回补。",
+  CANCELLED: "订单已取消，库存已自动回补。",
   AFTER_SALE: "售后申请处理中，请留意店员联系。",
   REFUNDED: "订单已退款，款项按支付渠道规则处理。",
 };
@@ -144,7 +145,11 @@ export function OrderDetailPage() {
       void queryClient.setQueryData(queryKeys.payment(orderId), record);
       setPaymentOpen(true);
     } catch (error) {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === 4005) {
+        toast.error("支付时间已到", "订单已自动取消，请重新下单。");
+        invalidateOrder();
+        void order.refetch();
+      } else if (error instanceof ApiError && error.code === 4002) {
         toast.error("当前订单状态无法支付", "正在刷新订单。");
         void order.refetch();
       } else {
@@ -153,7 +158,7 @@ export function OrderDetailPage() {
     } finally {
       setPayLoading(false);
     }
-  }, [order, orderData, orderId, payment, paymentQuery.data, queryClient]);
+  }, [invalidateOrder, order, orderData, orderId, payment, paymentQuery.data, queryClient]);
 
   useEffect(() => {
     if (searchParams.get("pay") !== "1" || autoPayRef.current) return;
@@ -169,7 +174,7 @@ export function OrderDetailPage() {
     mutationFn: (cancelReason: string) =>
       orderService.cancel(orderId, cancelReason ? { reason: cancelReason } : undefined),
     onSuccess: () => {
-      toast.success("订单已取消", "库存已由后端回补。");
+      toast.success("订单已取消", "库存已自动回补。");
       setActionDialog(null);
       setReason("");
       invalidateOrder();
@@ -227,6 +232,11 @@ export function OrderDetailPage() {
       if (error instanceof ApiError) {
         if (error.code === 5003) {
           toast.info("订单已支付", "无需重复支付。");
+          setPaymentOpen(false);
+          invalidateOrder();
+          void order.refetch();
+        } else if (error.code === 4005) {
+          toast.error("支付时间已到", "订单已自动取消，请重新下单。");
           setPaymentOpen(false);
           invalidateOrder();
           void order.refetch();
@@ -305,6 +315,13 @@ export function OrderDetailPage() {
   const unreviewedCount = orderData.items.filter((item) => !item.reviewed).length;
   const paymentRecord = payment ?? paymentQuery.data;
 
+  const handlePaymentExpired = () => {
+    setPaymentOpen(false);
+    toast.info("支付时间已到", "订单已自动取消，正在刷新状态。");
+    invalidateOrder();
+    void order.refetch();
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -345,6 +362,13 @@ export function OrderDetailPage() {
                 <CalendarClock className="h-3 w-3" />
                 下单于 {formatDateTime(orderData.createdAt)}
               </p>
+              {pending && orderData.paymentExpireAt ? (
+                <PaymentCountdown
+                  className="mt-2"
+                  expireAt={orderData.paymentExpireAt}
+                  onExpire={handlePaymentExpired}
+                />
+              ) : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -463,31 +487,40 @@ export function OrderDetailPage() {
             </div>
           </section>
 
-          {showFulfillment ? (
-            <section className="ui-card p-5">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold tracking-tight">履约进度</h2>
-                {fulfillments.isFetching ? (
-                  <span className="text-[11px] text-muted-foreground">同步中…</span>
-                ) : null}
+          <section className="ui-card p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight">履约进度</h2>
+              {fulfillments.isFetching ? (
+                <span className="text-[11px] text-muted-foreground">同步中…</span>
+              ) : null}
+            </div>
+            {!showFulfillment ? (
+              <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center">
+                <p className="text-sm font-medium">
+                  {pending ? "支付后开始履约" : "当前订单暂无履约记录"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  {pending
+                    ? "完成支付后，花艺师会尽快接单，并在这里更新备花、配送与签收记录。"
+                    : "已取消或无需履约的订单不会产生接单与配送记录。"}
+                </p>
               </div>
-              {fulfillments.isLoading ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-16 w-full" />
-                </div>
-              ) : fulfillments.isError ? (
-                <ErrorState
-                  compact
-                  title="履约轨迹暂时不可用"
-                  description={getErrorMessage(fulfillments.error)}
-                  onRetry={() => void fulfillments.refetch()}
-                />
-              ) : (
-                <FulfillmentTimeline records={fulfillments.data ?? []} />
-              )}
-            </section>
-          ) : null}
+            ) : fulfillments.isLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ) : fulfillments.isError ? (
+              <ErrorState
+                compact
+                title="履约轨迹暂时不可用"
+                description={getErrorMessage(fulfillments.error)}
+                onRetry={() => void fulfillments.refetch()}
+              />
+            ) : (
+              <FulfillmentTimeline records={fulfillments.data ?? []} />
+            )}
+          </section>
 
           {typeof orderData.receiverLongitude === "number" &&
           typeof orderData.receiverLatitude === "number" ? (
@@ -507,7 +540,7 @@ export function OrderDetailPage() {
               </div>
               <div className="p-5">
                 <DeliveryMap
-                  height={260}
+                  height={360}
                   longitude={orderData.receiverLongitude}
                   latitude={orderData.receiverLatitude}
                   address={orderData.receiverAddress}
@@ -631,99 +664,103 @@ export function OrderDetailPage() {
 
           <section className="ui-card p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold tracking-tight">支付信息</h2>
+              <h2 className="text-base font-semibold tracking-tight">支付与订单</h2>
               <ShieldCheck className="h-4 w-4 text-muted-foreground" />
             </div>
-            {paymentQuery.isLoading ? (
-              <div className="mt-4 space-y-3">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-              </div>
-            ) : paymentRecord ? (
-              <dl className="mt-4 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-muted-foreground">支付状态</dt>
-                  <dd>
-                    <PaymentStatusBadge
-                      status={paymentRecord.status}
-                      label={
-                        dict.data?.paymentStatuses.find(
-                          (item) => item.value === paymentRecord.status,
-                        )?.label ?? paymentRecord.statusLabel
-                      }
-                    />
-                  </dd>
+
+            <div className="mt-4">
+              <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                支付信息
+              </h3>
+              {paymentQuery.isLoading ? (
+                <div className="mt-2 space-y-3">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
                 </div>
+              ) : paymentRecord ? (
+                <dl className="mt-2 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">支付状态</dt>
+                    <dd>
+                      <PaymentStatusBadge
+                        status={paymentRecord.status}
+                        label={
+                          dict.data?.paymentStatuses.find(
+                            (item) => item.value === paymentRecord.status,
+                          )?.label ?? paymentRecord.statusLabel
+                        }
+                      />
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">支付单号</dt>
+                    <dd className="font-mono-ui break-all text-right text-[11px]">
+                      {paymentRecord.paymentNo}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">支付渠道</dt>
+                    <dd className="font-mono-ui">{paymentRecord.channel}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">支付金额</dt>
+                    <dd className="font-semibold tabular">{formatCurrency(paymentRecord.amount)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">支付时间</dt>
+                    <dd>{paymentRecord.paidAt ? formatDateTime(paymentRecord.paidAt) : "—"}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <div className="mt-2 rounded-lg border border-dashed border-border/70 px-3 py-4 text-center">
+                  <p className="text-sm">尚未发起支付</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    创建支付记录后会显示支付单号与渠道。
+                  </p>
+                </div>
+              )}
+              {pending && paymentRecord?.status === "PENDING" ? (
+                <Button
+                  variant="outline"
+                  className="mt-3 w-full"
+                  onClick={() => setPaymentOpen(true)}
+                >
+                  继续完成支付
+                </Button>
+              ) : null}
+            </div>
+
+            <div className="mt-4 border-t border-border/60 pt-4">
+              <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                订单信息
+              </h3>
+              <dl className="mt-2 space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-3">
-                  <dt className="shrink-0 text-muted-foreground">支付单号</dt>
+                  <dt className="shrink-0 text-muted-foreground">订单编号</dt>
                   <dd className="font-mono-ui break-all text-right text-[11px]">
-                    {paymentRecord.paymentNo}
+                    {orderData.orderNo}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">支付渠道</dt>
-                  <dd className="font-mono-ui">{paymentRecord.channel}</dd>
+                  <dt className="text-muted-foreground">下单时间</dt>
+                  <dd>{formatDateTime(orderData.createdAt)}</dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">支付金额</dt>
-                  <dd className="font-semibold tabular">{formatCurrency(paymentRecord.amount)}</dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">支付时间</dt>
-                  <dd>{paymentRecord.paidAt ? formatDateTime(paymentRecord.paidAt) : "—"}</dd>
+                  <dt className="text-muted-foreground">完成时间</dt>
+                  <dd>{formatDateTime(orderData.completedAt)}</dd>
                 </div>
               </dl>
-            ) : (
-              <div className="mt-4 rounded-lg border border-dashed border-border/70 px-3 py-4 text-center">
-                <p className="text-sm">尚未发起支付</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  创建支付记录后会显示支付单号与渠道。
-                </p>
+              <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-sm">
+                <span className="text-muted-foreground">实付金额</span>
+                <span className="text-lg font-semibold tabular">
+                  {formatCurrency(orderData.payAmount)}
+                </span>
               </div>
-            )}
-            {pending && paymentRecord?.status === "PENDING" ? (
-              <Button
-                variant="outline"
-                className="mt-3 w-full"
-                onClick={() => setPaymentOpen(true)}
-              >
-                继续完成支付
-              </Button>
-            ) : null}
-          </section>
-
-          <section className="ui-card p-5">
-            <h2 className="text-base font-semibold tracking-tight">订单信息</h2>
-            <dl className="mt-4 space-y-2.5 text-xs">
-              <div className="flex items-start justify-between gap-3">
-                <dt className="shrink-0 text-muted-foreground">订单编号</dt>
-                <dd className="font-mono-ui break-all text-right text-[11px]">
-                  {orderData.orderNo}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-muted-foreground">下单时间</dt>
-                <dd>{formatDateTime(orderData.createdAt)}</dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-muted-foreground">支付时间</dt>
-                <dd>{formatDateTime(orderData.paidAt)}</dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-muted-foreground">完成时间</dt>
-                <dd>{formatDateTime(orderData.completedAt)}</dd>
-              </div>
-            </dl>
-            <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-sm">
-              <span className="text-muted-foreground">实付金额</span>
-              <span className="text-lg font-semibold tabular">
-                {formatCurrency(orderData.payAmount)}
-              </span>
+              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                <Sparkles className="mt-0.5 h-3 w-3 shrink-0" />
+                订单状态由后台实时返回，页面在待支付、待发货与配送中会自动刷新。
+              </p>
             </div>
-            <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-              <Sparkles className="mt-0.5 h-3 w-3 shrink-0" />
-              订单状态由后台实时返回，页面在待支付、待发货与配送中会自动刷新。
-            </p>
           </section>
         </aside>
       </div>
@@ -759,6 +796,16 @@ export function OrderDetailPage() {
               <span className="text-muted-foreground">支付渠道</span>
               <span className="font-mono-ui text-xs">{payment?.channel ?? "MOCK"}</span>
             </div>
+            {orderData.paymentExpireAt ? (
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">支付剩余</span>
+                <PaymentCountdown
+                  compact
+                  expireAt={orderData.paymentExpireAt}
+                  onExpire={handlePaymentExpired}
+                />
+              </div>
+            ) : null}
             <div className="flex items-center justify-between border-t border-border/60 pt-2">
               <span className="text-muted-foreground">支付金额</span>
               <span className="font-semibold tabular">
@@ -780,7 +827,7 @@ export function OrderDetailPage() {
         title={actionDialog === "cancel" ? "取消订单？" : "申请售后"}
         description={
           actionDialog === "cancel"
-            ? "取消后库存会由后端回补，操作不可撤销。仅待支付订单可取消。"
+            ? "取消后库存会自动回补，操作不可撤销。仅待支付订单可取消。"
             : "售后申请仅支持已完成的订单。请说明遇到的问题与期望处理方式。"
         }
         size="sm"

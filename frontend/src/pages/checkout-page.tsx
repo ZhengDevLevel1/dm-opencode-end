@@ -44,6 +44,20 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { Switch } from "@/components/ui/switch";
+
+const ADDRESS_STORAGE_KEY = "flower.addressId";
+const STORE_STORAGE_KEY = "flower.storeId";
+
+function readStoredNumber(key: string): number | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    const value = raw ? Number(raw) : null;
+    return value && Number.isInteger(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 export function CheckoutPage() {
   const navigate = useNavigate();
@@ -56,7 +70,11 @@ export function CheckoutPage() {
   const hours = useMemo(() => hoursQuery.data ?? [], [hoursQuery.data]);
   const stores = useMemo(() => storesQuery.data ?? [], [storesQuery.data]);
   const [storeId, setStoreId] = useState<number | null>(null);
-  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(() =>
+    readStoredNumber(ADDRESS_STORAGE_KEY),
+  );
+  const [showAllStores, setShowAllStores] = useState(false);
+  const [showAllAddresses, setShowAllAddresses] = useState(false);
   const [addressQuery, setAddressQuery] = useState("");
   const [addressDialogOpen, setAddressDialogOpen] = useState(false);
   const [remark, setRemark] = useState("");
@@ -78,6 +96,8 @@ export function CheckoutPage() {
   const [paymentError, setPaymentError] = useState("");
   const paymentRef = useRef<PaymentVO | null>(null);
   const pendingAddressId = useRef<number | null>(null);
+  const initialStoreApplied = useRef(false);
+  const lastAddressId = useRef<number | null>(null);
 
   useEffect(() => {
     paymentRef.current = payment;
@@ -112,6 +132,7 @@ export function CheckoutPage() {
     addressList.find((address) => address.id === selectedAddressId) ?? null;
 
   useEffect(() => {
+    if (addresses.isLoading) return;
     if (pendingAddressId.current != null) {
       if (addressList.some((address) => address.id === pendingAddressId.current)) {
         setSelectedAddressId(pendingAddressId.current);
@@ -128,44 +149,65 @@ export function CheckoutPage() {
     }
     const fallback = addressList.find((address) => address.isDefault) ?? addressList[0];
     setSelectedAddressId(fallback.id);
-  }, [addressList, selectedAddressId]);
+  }, [addressList, addresses.isLoading, selectedAddressId]);
 
   useEffect(() => {
+    if (addresses.isLoading) return;
     if (stores.length === 0) {
       setStoreId(null);
       return;
     }
+
+    const addressKey = selectedAddress?.id ?? null;
     const nearestId = nearestStoreId(
       stores,
       selectedAddress?.longitude,
       selectedAddress?.latitude,
     );
-    if (nearestId != null) {
-      setStoreId(nearestId);
+    const storedId = readStoredNumber(STORE_STORAGE_KEY);
+    const storedValid = storedId != null && stores.some((store) => store.id === storedId);
+
+    if (!initialStoreApplied.current) {
+      const initialId = storedValid ? storedId : (nearestId ?? stores[0].id);
+      setStoreId(initialId);
+      initialStoreApplied.current = true;
+      lastAddressId.current = addressKey;
       return;
     }
+
+    if (lastAddressId.current !== addressKey) {
+      lastAddressId.current = addressKey;
+      if (nearestId != null) {
+        setStoreId(nearestId);
+        return;
+      }
+    }
+
     setStoreId((current) => {
       if (current && stores.some((store) => store.id === current)) return current;
-      let stored: number | null = null;
-      try {
-        const raw = sessionStorage.getItem("flower.storeId");
-        stored = raw ? Number(raw) : null;
-      } catch {
-        stored = null;
-      }
-      if (stored && stores.some((store) => store.id === stored)) return stored;
-      return stores[0].id;
+      if (storedValid) return storedId;
+      return nearestId ?? stores[0].id;
     });
-  }, [stores, selectedAddress]);
+  }, [addresses.isLoading, stores, selectedAddress]);
 
   useEffect(() => {
     if (!storeId) return;
     try {
-      sessionStorage.setItem("flower.storeId", String(storeId));
+      sessionStorage.setItem(STORE_STORAGE_KEY, String(storeId));
     } catch {
       /* storage unavailable */
     }
   }, [storeId]);
+
+  useEffect(() => {
+    if (addresses.isLoading) return;
+    try {
+      if (selectedAddressId) sessionStorage.setItem(ADDRESS_STORAGE_KEY, String(selectedAddressId));
+      else sessionStorage.removeItem(ADDRESS_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [addresses.isLoading, selectedAddressId]);
 
   const items = snapshot ?? initialItems;
   const selectedStore = stores.find((store) => store.id === storeId) ?? null;
@@ -620,16 +662,56 @@ export function CheckoutPage() {
               selectedStore &&
               typeof selectedAddress.longitude === "number" &&
               typeof selectedAddress.latitude === "number" ? (
-                <DeliveryMap
-                  className="mt-3"
-                  height={200}
-                  longitude={selectedAddress.longitude}
-                  latitude={selectedAddress.latitude}
-                  address={selectedAddress.fullAddress}
-                  storeLongitude={selectedStore.longitude}
-                  storeLatitude={selectedStore.latitude}
-                  storeAddress={selectedStore.fullAddress || selectedStore.detailAddress}
-                />
+                <div className="mt-3 space-y-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium">显示全部店铺</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          点击地图中的店铺标记切换配送门店
+                        </p>
+                      </div>
+                      <Switch
+                        id="checkout-show-all-stores"
+                        checked={showAllStores}
+                        onCheckedChange={setShowAllStores}
+                        label="显示全部店铺"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium">显示全部收货地址</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          点击地图中的地址标记切换收货地址
+                        </p>
+                      </div>
+                      <Switch
+                        id="checkout-show-all-addresses"
+                        checked={showAllAddresses}
+                        onCheckedChange={setShowAllAddresses}
+                        label="显示全部收货地址"
+                      />
+                    </div>
+                  </div>
+                  <DeliveryMap
+                    height={220}
+                    longitude={selectedAddress.longitude}
+                    latitude={selectedAddress.latitude}
+                    address={selectedAddress.fullAddress}
+                    storeLongitude={selectedStore.longitude}
+                    storeLatitude={selectedStore.latitude}
+                    storeAddress={selectedStore.fullAddress || selectedStore.detailAddress}
+                    stores={showAllStores ? stores : undefined}
+                    addresses={showAllAddresses ? addressList : undefined}
+                    selectedStoreId={storeId ?? undefined}
+                    selectedAddressId={selectedAddressId ?? undefined}
+                    onSelectStore={(id) => setStoreId(id)}
+                    onSelectAddress={(id) => {
+                      setSelectedAddressId(id);
+                      setAddressQuery("");
+                    }}
+                  />
+                </div>
               ) : null}
 
               <div className="mt-5 space-y-4 border-t border-border/60 pt-4">

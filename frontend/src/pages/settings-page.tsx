@@ -101,8 +101,8 @@ const sidebars: Array<{ value: SidebarStyleId; label: string; hint: string }> = 
 ];
 
 const navLayouts: Array<{ value: NavLayout; label: string; hint: string }> = [
-  { value: "sidebar", label: "左侧菜单", hint: "使用左侧侧栏导航，节省顶部空间" },
-  { value: "top", label: "顶部菜单", hint: "使用顶部横向菜单，释放页面宽度" },
+  { value: "sidebar", label: "左侧菜单", hint: "商城、履约与管理后台统一使用左侧菜单" },
+  { value: "top", label: "顶部菜单", hint: "商城、履约与管理后台统一使用顶部菜单" },
 ];
 
 const backgrounds: Array<{ value: BackgroundId; label: string }> = [

@@ -53,6 +53,7 @@ import com.flower.mall.support.CacheKeys;
 import com.flower.mall.support.CacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -89,6 +90,7 @@ public class OrderService {
     private final WrapColorMapper wrapColorMapper;
     private final BusinessHourService businessHourService;
     private final StoreService storeService;
+    private final OrderSettingService orderSettingService;
 
     @Transactional
     public OrderVO create(CreateOrderRequest request) {
@@ -174,6 +176,8 @@ public class OrderService {
         order.setGreetingCard(StringUtils.hasText(request.getGreetingCard())
                 ? request.getGreetingCard().trim() : null);
         order.setDeliveryAt(deliveryAt);
+        order.setPaymentExpireAt(LocalDateTime.now()
+                .plusMinutes(orderSettingService.paymentTimeoutMinutes()));
         order.setVersion(0);
         orderMapper.insert(order);
 
@@ -364,6 +368,36 @@ public class OrderService {
         evictProductCaches(items(orderId).stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(order.getUserId());
         return OrderVO.from(getRequired(orderId), items(orderId));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean cancelExpiredOrder(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null
+                || !OrderStatus.PENDING_PAYMENT.name().equals(order.getStatus())
+                || order.getPaymentExpireAt() == null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (order.getPaymentExpireAt().isAfter(now)) {
+            return false;
+        }
+        int updated = orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+                .eq(Order::getId, orderId)
+                .eq(Order::getStatus, OrderStatus.PENDING_PAYMENT.name())
+                .le(Order::getPaymentExpireAt, now)
+                .set(Order::getStatus, OrderStatus.CANCELLED.name())
+                .set(Order::getCancelReason, "支付超时，系统自动取消")
+                .set(Order::getUpdatedAt, now));
+        if (updated == 0) {
+            return false;
+        }
+        List<OrderItem> orderItems = items(orderId);
+        restoreStock(order, InventoryChangeType.ORDER_CANCEL, "支付超时自动取消，回补库存");
+        closePendingPayments(orderId);
+        evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
+        userBehaviorService.evict(order.getUserId());
+        return true;
     }
 
     @Transactional

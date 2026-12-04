@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS order_setting (
+    id TINYINT NOT NULL DEFAULT 1,
+    payment_timeout_minutes INT NOT NULL DEFAULT 30,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单业务配置表';
+
+INSERT IGNORE INTO order_setting (id, payment_timeout_minutes) VALUES (1, 30);

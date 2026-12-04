@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Flower2, PanelLeft } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ChevronDown, PanelLeft } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getWorkbenchRoute } from "@/lib/workbench-memory";
 import { preloadRoute } from "@/app/route-loaders";
@@ -21,6 +21,7 @@ import {
   workbenches,
   type WorkbenchKey,
 } from "./nav";
+import { getWorkspaceMeta } from "./workspace";
 
 export function TopNav() {
   const location = useLocation();
@@ -31,6 +32,8 @@ export function TopNav() {
 
   const pathname = location.pathname;
   const workbench = resolveWorkbench(pathname);
+  const info = getWorkspaceMeta(workbench);
+  const WorkspaceIcon = info.icon;
   const links = useMemo(
     () => workbenches.filter((item) => canSeeRole(user?.role, item.roles)),
     [user?.role],
@@ -41,6 +44,11 @@ export function TopNav() {
     if (group.auth && !user) return false;
     return true;
   });
+  const storefrontGroup =
+    workbench === "mall" ? groups.find((group) => group.label === "花礼") ?? null : null;
+  const menuGroups = storefrontGroup
+    ? groups.filter((group) => group !== storefrontGroup)
+    : groups;
 
   const targetFor = (key: WorkbenchKey, fallback: string) => {
     if (key === workbench) return fallback;
@@ -59,11 +67,29 @@ export function TopNav() {
 
   return (
     <div className="relative z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border/60 bg-background/75 px-2 backdrop-blur-md md:px-4">
-      <div className="hidden shrink-0 items-center gap-2 xl:flex">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
-          <Flower2 className="h-4 w-4" strokeWidth={1.8} />
+      <div
+        className={cn(
+          "shrink-0 items-center gap-2",
+          workbench === "mall" ? "hidden sm:flex" : "hidden xl:flex",
+        )}
+      >
+        <span
+          className="flex h-8 w-8 items-center justify-center rounded-xl"
+          style={{
+            color: "var(--workspace-accent)",
+            backgroundColor: "color-mix(in oklab, var(--workspace-accent) 12%, transparent)",
+            boxShadow:
+              "inset 0 0 0 1px color-mix(in oklab, var(--workspace-accent) 22%, transparent)",
+          }}
+        >
+          <WorkspaceIcon className="h-4 w-4" strokeWidth={1.8} />
         </span>
-        <span className="text-sm font-semibold tracking-tight">花屿</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="text-sm font-semibold tracking-tight">{info.brandTitle}</span>
+          <span className="text-[9px] text-muted-foreground">
+            {info.brandSubtitle} · {info.badge}
+          </span>
+        </span>
       </div>
 
       {links.length > 1 ? (
@@ -102,7 +128,44 @@ export function TopNav() {
         aria-label="顶部导航"
         className="scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
       >
-        {groups.map((group) => {
+        {storefrontGroup
+          ? storefrontGroup.items.map((item) => {
+              const Icon = item.icon;
+              const active = item.match ? item.match(pathname) : pathname === item.to;
+              const badge = item.badge ? counts[item.badge] : 0;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={active ? "page" : undefined}
+                  onMouseEnter={() => preloadRoute(item.to)}
+                  onFocus={() => preloadRoute(item.to)}
+                  className={cn(
+                    "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+                    active
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      active ? "text-[var(--workspace-accent)]" : "text-muted-foreground",
+                    )}
+                    strokeWidth={1.9}
+                  />
+                  <span>{item.label}</span>
+                  {badge > 0 ? (
+                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/12 px-1 text-[10px] font-semibold text-primary tabular">
+                      {badge > 99 ? "99+" : badge}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })
+          : null}
+
+        {menuGroups.map((group) => {
           const groupActive = group.items.some((item) =>
             item.match ? item.match(pathname) : pathname === item.to,
           );
@@ -142,7 +205,7 @@ export function TopNav() {
                     <Icon
                       className={cn(
                         "mt-0.5 h-4 w-4 shrink-0",
-                        active ? "text-primary" : "text-muted-foreground",
+                        active ? "text-[var(--workspace-accent)]" : "text-muted-foreground",
                       )}
                       strokeWidth={1.9}
                     />

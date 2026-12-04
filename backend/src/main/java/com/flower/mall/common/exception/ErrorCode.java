@@ -36,6 +36,7 @@ public enum ErrorCode {
     ORDER_STATE_INVALID(4002, 409, "订单状态不允许该操作"),
     ORDER_ACCESS_DENIED(4003, 403, "无权操作该订单"),
     ORDER_ITEM_NOT_FOUND(4004, 404, "订单明细不存在"),
+    ORDER_PAYMENT_EXPIRED(4005, 409, "订单已超过支付时限，已自动取消"),
 
     PAYMENT_NOT_FOUND(5001, 404, "支付记录不存在"),
     PAYMENT_STATE_INVALID(5002, 409, "支付状态不允许该操作"),

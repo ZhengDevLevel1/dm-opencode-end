@@ -48,6 +48,7 @@ public class OrderVO {
     private LocalDateTime deliveryAt;
     private String cancelReason;
     private String afterSaleReason;
+    private LocalDateTime paymentExpireAt;
     private LocalDateTime paidAt;
     private LocalDateTime completedAt;
     private LocalDateTime createdAt;
@@ -85,6 +86,7 @@ public class OrderVO {
                 .deliveryAt(order.getDeliveryAt())
                 .cancelReason(order.getCancelReason())
                 .afterSaleReason(order.getAfterSaleReason())
+                .paymentExpireAt(order.getPaymentExpireAt())
                 .paidAt(order.getPaidAt())
                 .completedAt(order.getCompletedAt())
                 .createdAt(order.getCreatedAt())

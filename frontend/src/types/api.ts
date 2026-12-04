@@ -80,6 +80,11 @@ export interface MetricDistribution {
   stockOverstock: number;
 }
 
+export interface OrderSettingVO {
+  paymentTimeoutMinutes: number;
+  updatedAt?: string;
+}
+
 export interface UserVO {
   id: number;
   username: string;
@@ -592,6 +597,7 @@ export interface OrderVO {
   deliveryAt?: string;
   cancelReason?: string;
   afterSaleReason?: string;
+  paymentExpireAt?: string;
   paidAt?: string;
   completedAt?: string;
   createdAt: string;

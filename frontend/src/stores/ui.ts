@@ -38,6 +38,21 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "flower.ui",
+      version: 3,
+      migrate: (persistedState, version) => {
+        if (version < 3) {
+          const state = (persistedState ?? {}) as {
+            navLayout?: unknown;
+            navLayouts?: Partial<Record<"mall" | "staff" | "admin", unknown>>;
+          };
+          const previousLayout = state.navLayouts?.mall ?? state.navLayout;
+          return {
+            ...state,
+            navLayout: previousLayout === "top" ? "top" : "sidebar",
+          };
+        }
+        return persistedState;
+      },
       partialize: (state) => ({
         sidebarPinned: state.sidebarPinned,
         sidebarLocked: state.sidebarLocked,

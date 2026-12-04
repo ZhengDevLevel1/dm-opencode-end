@@ -283,8 +283,38 @@ export function DeliveryMap({
             }),
           );
         }
+        const baseStoreVisible = hasStoreCoordinate && !showStoreList;
+        const baseReceiverVisible = hasCoordinate && !showAddressList;
+        const baseStoreOverlapsAddress = (item: AddressVO) =>
+          baseStoreVisible &&
+          distanceKm(
+            storeLongitude as number,
+            storeLatitude as number,
+            item.longitude as number,
+            item.latitude as number,
+          ) < 0.05;
+        const baseReceiverOverlapsStore = (store: StoreVO) =>
+          baseReceiverVisible &&
+          distanceKm(
+            longitude as number,
+            latitude as number,
+            store.longitude,
+            store.latitude,
+          ) < 0.05;
+
         locatedAddresses.forEach((item) => {
           const selected = selectedAddressId === item.id;
+          const overlapsStore =
+            baseStoreOverlapsAddress(item) ||
+            locatedStores.some(
+              (store) =>
+                distanceKm(
+                  store.longitude,
+                  store.latitude,
+                  item.longitude as number,
+                  item.latitude as number,
+                ) < 0.05,
+            );
           const marker = new amap.Marker({
             map,
             position: [item.longitude as number, item.latitude as number],
@@ -294,8 +324,9 @@ export function DeliveryMap({
               label: item.label || item.receiverName || "收货地址",
               selected,
               clickable: Boolean(onSelectAddressRef.current),
+              offsetX: overlapsStore ? 56 : 0,
             }),
-            zIndex: selected ? 150 : 130,
+            zIndex: selected ? 170 : 160,
           });
           marker.on("click", () => {
             suppressMapClick();
@@ -305,6 +336,17 @@ export function DeliveryMap({
         });
         locatedStores.forEach((store) => {
           const selected = selectedStoreId === store.id;
+          const overlapsAddress =
+            baseReceiverOverlapsStore(store) ||
+            locatedAddresses.some(
+              (item) =>
+                distanceKm(
+                  store.longitude,
+                  store.latitude,
+                  item.longitude as number,
+                  item.latitude as number,
+                ) < 0.05,
+            );
           const marker = new amap.Marker({
             map,
             position: [store.longitude, store.latitude],
@@ -314,6 +356,7 @@ export function DeliveryMap({
               label: store.name,
               selected,
               clickable: Boolean(onSelectStoreRef.current),
+              offsetX: overlapsAddress ? -56 : 0,
             }),
             zIndex: selected ? 145 : 125,
           });

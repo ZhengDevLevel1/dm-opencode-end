@@ -4,7 +4,6 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-m
 import {
   ChevronDown,
   ChevronsRight,
-  Flower2,
   Lock,
   LockOpen,
   PanelTop,
@@ -27,6 +26,7 @@ import {
   workbenches,
   type WorkbenchKey,
 } from "./nav";
+import { getWorkspaceMeta } from "./workspace";
 import { Button } from "@/components/ui/button";
 
 const COLLAPSED_GROUPS_STORAGE_KEY = "flower.sidebar.collapsed-groups";
@@ -44,12 +44,22 @@ function loadCollapsedGroups(): string[] {
   }
 }
 
-function Brand({ expanded }: { expanded: boolean }) {
+function Brand({ expanded, workspace }: { expanded: boolean; workspace: WorkbenchKey }) {
+  const info = getWorkspaceMeta(workspace);
+  const Icon = info.icon;
   return (
     <div className="flex h-16 shrink-0 items-center px-2">
       <span className="grid w-12 shrink-0 place-items-center">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
-          <Flower2 className="h-5 w-5" strokeWidth={1.8} />
+        <span
+          className="flex h-9 w-9 items-center justify-center rounded-xl"
+          style={{
+            color: "var(--workspace-accent)",
+            backgroundColor: "color-mix(in oklab, var(--workspace-accent) 12%, transparent)",
+            boxShadow:
+              "inset 0 0 0 1px color-mix(in oklab, var(--workspace-accent) 22%, transparent)",
+          }}
+        >
+          <Icon className="h-5 w-5" strokeWidth={1.8} />
         </span>
       </span>
       <div
@@ -58,11 +68,21 @@ function Brand({ expanded }: { expanded: boolean }) {
           expanded ? "opacity-100" : "opacity-0",
         )}
       >
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-sm font-semibold tracking-tight">花屿</span>
-          <span className="font-mono-ui text-[10px] text-muted-foreground">v1.0</span>
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-semibold tracking-tight">{info.brandTitle}</span>
+          <span
+            className="rounded-full px-1.5 py-0.5 text-[9px] font-medium tracking-wide"
+            style={{
+              color: "var(--workspace-accent)",
+              backgroundColor: "color-mix(in oklab, var(--workspace-accent) 10%, transparent)",
+            }}
+          >
+            {info.badge}
+          </span>
         </div>
-        <p className="truncate text-[11px] text-muted-foreground">Bloom Isle</p>
+        <p className="truncate text-[11px] text-muted-foreground">
+          {info.brandSubtitle} · {info.brandEnglish}
+        </p>
       </div>
     </div>
   );
@@ -190,9 +210,9 @@ function SidebarContent({
   const layoutKey = `sidebar-${mobile ? "mobile" : "desktop"}-${workbench}`;
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+    <div className="workspace-sidebar flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between">
-        <Brand expanded={expanded} />
+        <Brand expanded={expanded} workspace={workbench} />
         {mobile ? (
           <Button
             variant="ghost"
@@ -312,7 +332,7 @@ function SidebarContent({
                               aria-hidden
                               layoutId={`${layoutKey}-active-bar`}
                               transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                              className="absolute top-1/2 left-0 z-10 h-5 w-0.5 -translate-y-1/2 rounded-full bg-primary"
+                              className="absolute top-1/2 left-0 z-10 h-5 w-0.5 -translate-y-1/2 rounded-full bg-[var(--workspace-accent)]"
                             />
                           ) : null}
                         </>
@@ -321,7 +341,7 @@ function SidebarContent({
                         <Icon
                           className={cn(
                             "h-[18px] w-[18px] transition-colors duration-150",
-                            isActive ? "text-primary" : "",
+                            isActive ? "text-[var(--workspace-accent)]" : "",
                           )}
                           strokeWidth={1.9}
                         />
@@ -364,7 +384,12 @@ function SidebarContent({
           </motion.div>
         </AnimatePresence>
       </nav>
-      <SidebarFooter expanded={expanded} onUnlock={onUnlock} mobile={mobile} />
+      <SidebarFooter
+        expanded={expanded}
+        onUnlock={onUnlock}
+        mobile={mobile}
+        workspace={workbench}
+      />
     </div>
   );
 }
@@ -373,16 +398,19 @@ function SidebarFooter({
   expanded,
   onUnlock,
   mobile,
+  workspace,
 }: {
   expanded: boolean;
   onUnlock?: () => void;
   mobile?: boolean;
+  workspace: WorkbenchKey;
 }) {
   const pinned = useUiStore((state) => state.sidebarPinned);
   const locked = useUiStore((state) => state.sidebarLocked);
   const setPinned = useUiStore((state) => state.setSidebarPinned);
   const setLocked = useUiStore((state) => state.setSidebarLocked);
   const setNavLayout = useUiStore((state) => state.setNavLayout);
+  const info = getWorkspaceMeta(workspace);
   return (
     <div data-sidebar-footer className="shrink-0 border-t border-sidebar-border px-3 py-2.5">
       <div className="relative flex h-9 items-center">
@@ -409,7 +437,7 @@ function SidebarFooter({
         >
           <div className="min-w-0">
             <p className="truncate text-[10px] leading-tight tracking-wider text-muted-foreground uppercase">
-              Bloom Isle · 花店管理
+              {info.brandEnglish} · {info.description}
             </p>
             <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">© 2026 花屿</p>
           </div>

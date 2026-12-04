@@ -99,6 +99,7 @@ import type {
   ReviewStatus,
   MetricConfig,
   MetricDistribution,
+  OrderSettingVO,
   TagOptionVO,
   TagOverview,
   TagType,
@@ -381,6 +382,10 @@ export const adminService = {
   metricDistribution: () => api.get<MetricDistribution>("/admin/metrics/distribution"),
   updateMetricConfig: (body: Omit<MetricConfig, "updatedAt">) =>
     api.put<MetricConfig>("/admin/metrics", body),
+
+  orderSettings: () => api.get<OrderSettingVO>("/admin/order-settings"),
+  updateOrderSettings: (paymentTimeoutMinutes: number) =>
+    api.put<OrderSettingVO>("/admin/order-settings", { paymentTimeoutMinutes }),
 
   tagOverview: () => api.get<TagOverview>("/admin/tags"),
   createTag: (type: TagType, name: string) =>

@@ -11,6 +11,7 @@ import com.flower.mall.module.order.entity.Order;
 import com.flower.mall.module.order.entity.OrderItem;
 import com.flower.mall.module.order.mapper.OrderItemMapper;
 import com.flower.mall.module.order.mapper.OrderMapper;
+import com.flower.mall.module.order.service.OrderService;
 import com.flower.mall.module.payment.dto.PaymentVO;
 import com.flower.mall.module.payment.entity.PaymentRecord;
 import com.flower.mall.module.payment.mapper.PaymentRecordMapper;
@@ -37,6 +38,7 @@ public class PaymentService {
     private final CacheService cacheService;
     private final RecommendationCatalogCache catalogCache;
     private final UserBehaviorService userBehaviorService;
+    private final OrderService orderService;
 
     @Transactional
     public PaymentVO createOrGet(Long orderId) {
@@ -48,6 +50,7 @@ public class PaymentService {
             }
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "当前订单状态不能发起支付");
         }
+        assertNotExpired(order);
         PaymentRecord existing = paymentRecordMapper.selectOne(Wrappers.<PaymentRecord>lambdaQuery()
                 .eq(PaymentRecord::getOrderId, orderId)
                 .eq(PaymentRecord::getStatus, PaymentStatus.PENDING.name())
@@ -90,6 +93,7 @@ public class PaymentService {
         if (!OrderStatus.PENDING_PAYMENT.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单状态已变化，不能完成支付");
         }
+        assertNotExpired(order);
         LocalDateTime now = LocalDateTime.now();
         int paymentUpdated = paymentRecordMapper.update(null, Wrappers.<PaymentRecord>lambdaUpdate()
                 .eq(PaymentRecord::getId, payment.getId())
@@ -107,6 +111,8 @@ public class PaymentService {
         int orderUpdated = orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
                 .eq(Order::getId, order.getId())
                 .eq(Order::getStatus, OrderStatus.PENDING_PAYMENT.name())
+                .and(wrapper -> wrapper.isNull(Order::getPaymentExpireAt)
+                        .or().gt(Order::getPaymentExpireAt, now))
                 .set(Order::getStatus, OrderStatus.PAID.name())
                 .set(Order::getPaidAt, now)
                 .set(Order::getUpdatedAt, now));
@@ -133,6 +139,16 @@ public class PaymentService {
                 .orderByDesc(PaymentRecord::getId)
                 .last("LIMIT 1"));
         return payment == null ? null : PaymentVO.from(payment);
+    }
+
+    private void assertNotExpired(Order order) {
+        if (order.getPaymentExpireAt() == null) {
+            return;
+        }
+        if (!order.getPaymentExpireAt().isAfter(LocalDateTime.now())) {
+            orderService.cancelExpiredOrder(order.getId());
+            throw BusinessException.of(ErrorCode.ORDER_PAYMENT_EXPIRED);
+        }
     }
 
     private Order getOwnedOrder(Long orderId, Long userId) {

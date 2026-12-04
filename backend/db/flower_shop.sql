@@ -23,6 +23,7 @@ DROP TABLE IF EXISTS user_theme_preference;
 DROP TABLE IF EXISTS ai_knowledge_document;
 DROP TABLE IF EXISTS ai_call_log;
 DROP TABLE IF EXISTS appearance_setting;
+DROP TABLE IF EXISTS order_setting;
 DROP TABLE IF EXISTS metric_config;
 DROP TABLE IF EXISTS tag_type_setting;
 DROP TABLE IF EXISTS tag_option;
@@ -325,6 +326,7 @@ CREATE TABLE shop_order (
     delivery_at DATETIME DEFAULT NULL COMMENT '预约送达时间',
     cancel_reason VARCHAR(200) DEFAULT NULL,
     after_sale_reason VARCHAR(500) DEFAULT NULL,
+    payment_expire_at DATETIME(3) DEFAULT NULL COMMENT '支付截止时间',
     paid_at DATETIME DEFAULT NULL,
     completed_at DATETIME DEFAULT NULL,
     version INT NOT NULL DEFAULT 0,
@@ -335,6 +337,7 @@ CREATE TABLE shop_order (
     UNIQUE KEY uk_order_no (order_no),
     KEY idx_order_user_status (user_id, status),
     KEY idx_order_status_created (status, created_at),
+    KEY idx_order_status_payment_expire (status, payment_expire_at),
     KEY idx_order_store_status (store_id, status),
     CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表';
@@ -548,6 +551,13 @@ CREATE TABLE metric_config (
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='价格带与库存指标配置表';
 
+CREATE TABLE order_setting (
+    id TINYINT NOT NULL DEFAULT 1,
+    payment_timeout_minutes INT NOT NULL DEFAULT 30,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单业务配置表';
+
 CREATE TABLE user_theme_preference (
     user_id BIGINT NOT NULL,
     mode VARCHAR(20) NOT NULL DEFAULT 'system',
@@ -667,12 +677,12 @@ INSERT INTO product_spec_flower (spec_id, material_id, quantity) VALUES
 (5, 1, 6), (5, 3, 4), (5, 4, 2),
 (6, 1, 9), (6, 3, 6), (6, 4, 3);
 
-INSERT INTO shop_order (id, order_no, user_id, total_amount, pay_amount, status, receiver_name, receiver_phone, receiver_address, receiver_longitude, receiver_latitude, remark, greeting_card, delivery_at, cancel_reason, paid_at, completed_at, version, created_at) VALUES
-(1, 'FL202605010001', 3, 358.00, 358.00, 'COMPLETED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, '请在工作日下午配送', '愿每一天都有花开的好心情。', DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(2, 'FL202605020002', 4, 298.00, 298.00, 'COMPLETED', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '母亲节礼物，请附贺卡', '妈妈，节日快乐，愿您被温柔以待。', DATE_SUB(NOW(), INTERVAL 8 DAY), NULL, DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 8 DAY), 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(3, 'FL202605030003', 4, 238.00, 238.00, 'PENDING_PAYMENT', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, NULL, NULL, DATE_ADD(NOW(), INTERVAL 2 DAY), NULL, NULL, NULL, 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(4, 'FL202605040004', 3, 599.00, 599.00, 'CANCELLED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, NULL, NULL, NULL, '临时取消，改日再订', NULL, NULL, 0, DATE_SUB(NOW(), INTERVAL 15 DAY)),
-(5, 'FL202605050005', 4, 189.00, 189.00, 'PAID', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '希望18点前送达', '谢谢你一直陪在我身边。', DATE_ADD(NOW(), INTERVAL 1 DAY), NULL, DATE_SUB(NOW(), INTERVAL 2 HOUR), NULL, 0, DATE_SUB(NOW(), INTERVAL 2 HOUR));
+INSERT INTO shop_order (id, order_no, user_id, total_amount, pay_amount, status, receiver_name, receiver_phone, receiver_address, receiver_longitude, receiver_latitude, remark, greeting_card, delivery_at, cancel_reason, payment_expire_at, paid_at, completed_at, version, created_at) VALUES
+(1, 'FL202605010001', 3, 358.00, 358.00, 'COMPLETED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, '请在工作日下午配送', '愿每一天都有花开的好心情。', DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(2, 'FL202605020002', 4, 298.00, 298.00, 'COMPLETED', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '母亲节礼物，请附贺卡', '妈妈，节日快乐，愿您被温柔以待。', DATE_SUB(NOW(), INTERVAL 8 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 8 DAY), 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(3, 'FL202605030003', 4, 238.00, 238.00, 'PENDING_PAYMENT', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, NULL, NULL, DATE_ADD(NOW(), INTERVAL 2 DAY), NULL, DATE_ADD(NOW(), INTERVAL 30 MINUTE), NULL, NULL, 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(4, 'FL202605040004', 3, 599.00, 599.00, 'CANCELLED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, NULL, NULL, NULL, '临时取消，改日再订', NULL, NULL, NULL, 0, DATE_SUB(NOW(), INTERVAL 15 DAY)),
+(5, 'FL202605050005', 4, 189.00, 189.00, 'PAID', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '希望18点前送达', '谢谢你一直陪在我身边。', DATE_ADD(NOW(), INTERVAL 1 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 2 HOUR), NULL, 0, DATE_SUB(NOW(), INTERVAL 2 HOUR));
 
 INSERT INTO order_item (id, order_id, product_id, product_name, product_image, category, spec_id, spec_name, wrap_id, wrap_name, flower_summary, gift_accessories, unit_price, quantity, subtotal, reviewed) VALUES
 (1, 1, 1, '经典红玫瑰礼盒·11朵', '/images/products/rose-11.svg', '玫瑰', 1, '心动款 · 11枝', 1, '雾面米白', '红玫瑰 ×11、尤加利 ×3', '手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1', 199.00, 1, 199.00, 1),
@@ -741,6 +751,7 @@ INSERT INTO operation_log (id, user_id, username, module, operation, method, req
 
 INSERT INTO appearance_setting (id) VALUES (1);
 INSERT INTO metric_config (id) VALUES (1);
+INSERT INTO order_setting (id, payment_timeout_minutes) VALUES (1, 30);
 
 INSERT INTO store (id, name, phone, province, city, district, detail_address, formatted_address, longitude, latitude, delivery_radius_km, enabled, sort_order) VALUES
 (1, '花间集·徐汇旗舰店', '021-64381234', '上海市', '上海市', '徐汇区', '衡山路88号', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 15.00, 1, 10);

@@ -5,6 +5,7 @@ DROP TABLE IF EXISTS ai_chat_message;
 DROP TABLE IF EXISTS ai_chat_conversation;
 DROP TABLE IF EXISTS ai_call_log;
 DROP TABLE IF EXISTS ai_knowledge_document;
+DROP TABLE IF EXISTS order_setting;
 DROP TABLE IF EXISTS metric_config;
 DROP TABLE IF EXISTS tag_option;
 DROP TABLE IF EXISTS tag_type_setting;
@@ -277,6 +278,7 @@ CREATE TABLE shop_order (
     delivery_at DATETIME,
     cancel_reason VARCHAR(200),
     after_sale_reason VARCHAR(500),
+    payment_expire_at DATETIME,
     paid_at DATETIME,
     completed_at DATETIME,
     version INT NOT NULL DEFAULT 0,
@@ -464,6 +466,12 @@ CREATE TABLE metric_config (
     price_high_threshold DECIMAL(10,2) NOT NULL DEFAULT 300.00,
     stock_low_threshold INT NOT NULL DEFAULT 10,
     stock_high_threshold INT NOT NULL DEFAULT 50,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE order_setting (
+    id TINYINT PRIMARY KEY,
+    payment_timeout_minutes INT NOT NULL DEFAULT 30,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

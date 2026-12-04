@@ -468,7 +468,9 @@ export function PageTabs() {
                     <Icon
                       className={cn(
                         "h-3.5 w-3.5 shrink-0",
-                        selected ? "text-primary" : "text-muted-foreground",
+                        selected
+                          ? "text-[var(--workspace-accent)]"
+                          : "text-muted-foreground",
                       )}
                     />
                     <span className="truncate">{title}</span>

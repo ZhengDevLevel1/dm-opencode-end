@@ -66,6 +66,7 @@ export const queryKeys = {
   adminTags: ["admin", "tags"] as const,
   adminMetrics: ["admin", "metrics"] as const,
   adminMetricDistribution: ["admin", "metrics", "distribution"] as const,
+  adminOrderSettings: ["admin", "order-settings"] as const,
   adminLogs: (params: object) => ["admin", "logs", params] as const,
   adminRecommendationWeights: ["admin", "recommendation-weights"] as const,
   adminRecommendationSceneWeights: ["admin", "recommendation-scene-weights"] as const,

@@ -93,12 +93,12 @@ INSERT INTO product_spec_flower (spec_id, material_id, quantity) VALUES
 (5, 1, 6), (5, 3, 4), (5, 4, 2),
 (6, 1, 9), (6, 3, 6), (6, 4, 3);
 
-INSERT INTO shop_order (id, order_no, user_id, total_amount, pay_amount, status, receiver_name, receiver_phone, receiver_address, receiver_longitude, receiver_latitude, remark, greeting_card, delivery_at, cancel_reason, paid_at, completed_at, version, created_at) VALUES
-(1, 'FL202605010001', 3, 358.00, 358.00, 'COMPLETED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, '请在工作日下午配送', '愿每一天都有花开的好心情。', DATEADD('DAY', -3, CURRENT_TIMESTAMP), NULL, DATEADD('DAY', -5, CURRENT_TIMESTAMP), DATEADD('DAY', -3, CURRENT_TIMESTAMP), 0, DATEADD('DAY', -5, CURRENT_TIMESTAMP)),
-(2, 'FL202605020002', 4, 298.00, 298.00, 'COMPLETED', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '母亲节礼物，请附贺卡', '妈妈，节日快乐，愿您被温柔以待。', DATEADD('DAY', -8, CURRENT_TIMESTAMP), NULL, DATEADD('DAY', -10, CURRENT_TIMESTAMP), DATEADD('DAY', -8, CURRENT_TIMESTAMP), 0, DATEADD('DAY', -10, CURRENT_TIMESTAMP)),
-(3, 'FL202605030003', 4, 238.00, 238.00, 'PENDING_PAYMENT', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, NULL, NULL, DATEADD('DAY', 2, CURRENT_TIMESTAMP), NULL, NULL, NULL, 0, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
-(4, 'FL202605040004', 3, 599.00, 599.00, 'CANCELLED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, NULL, NULL, NULL, '临时取消，改日再订', NULL, NULL, 0, DATEADD('DAY', -15, CURRENT_TIMESTAMP)),
-(5, 'FL202605050005', 4, 189.00, 189.00, 'PAID', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '希望18点前送达', '谢谢你一直陪在我身边。', DATEADD('DAY', 1, CURRENT_TIMESTAMP), NULL, DATEADD('HOUR', -2, CURRENT_TIMESTAMP), NULL, 0, DATEADD('HOUR', -2, CURRENT_TIMESTAMP));
+INSERT INTO shop_order (id, order_no, user_id, total_amount, pay_amount, status, receiver_name, receiver_phone, receiver_address, receiver_longitude, receiver_latitude, remark, greeting_card, delivery_at, cancel_reason, payment_expire_at, paid_at, completed_at, version, created_at) VALUES
+(1, 'FL202605010001', 3, 358.00, 358.00, 'COMPLETED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, '请在工作日下午配送', '愿每一天都有花开的好心情。', DATEADD('DAY', -3, CURRENT_TIMESTAMP), NULL, NULL, DATEADD('DAY', -5, CURRENT_TIMESTAMP), DATEADD('DAY', -3, CURRENT_TIMESTAMP), 0, DATEADD('DAY', -5, CURRENT_TIMESTAMP)),
+(2, 'FL202605020002', 4, 298.00, 298.00, 'COMPLETED', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '母亲节礼物，请附贺卡', '妈妈，节日快乐，愿您被温柔以待。', DATEADD('DAY', -8, CURRENT_TIMESTAMP), NULL, NULL, DATEADD('DAY', -10, CURRENT_TIMESTAMP), DATEADD('DAY', -8, CURRENT_TIMESTAMP), 0, DATEADD('DAY', -10, CURRENT_TIMESTAMP)),
+(3, 'FL202605030003', 4, 238.00, 238.00, 'PENDING_PAYMENT', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, NULL, NULL, DATEADD('DAY', 2, CURRENT_TIMESTAMP), NULL, DATEADD('MINUTE', 30, CURRENT_TIMESTAMP), NULL, NULL, 0, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
+(4, 'FL202605040004', 3, 599.00, 599.00, 'CANCELLED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, NULL, NULL, NULL, '临时取消，改日再订', NULL, NULL, NULL, 0, DATEADD('DAY', -15, CURRENT_TIMESTAMP)),
+(5, 'FL202605050005', 4, 189.00, 189.00, 'PAID', '爱丽丝', '13900000004', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, '希望18点前送达', '谢谢你一直陪在我身边。', DATEADD('DAY', 1, CURRENT_TIMESTAMP), NULL, NULL, DATEADD('HOUR', -2, CURRENT_TIMESTAMP), NULL, 0, DATEADD('HOUR', -2, CURRENT_TIMESTAMP));
 
 UPDATE shop_order SET store_id = 1, store_name = '花间集·徐汇旗舰店', store_address = '上海市徐汇区衡山路88号', store_longitude = 121.4468000, store_latitude = 31.2043000, delivery_type = 'DELIVERY' WHERE id <= 5;
 
