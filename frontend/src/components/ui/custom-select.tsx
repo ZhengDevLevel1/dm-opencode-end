@@ -52,6 +52,7 @@ export interface CustomSelectProps
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  placeholderSelectable?: boolean;
   panelClassName?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
@@ -62,6 +63,7 @@ export function CustomSelect({
   value,
   onChange,
   placeholder,
+  placeholderSelectable = true,
   className,
   panelClassName,
   searchable = false,
@@ -85,7 +87,10 @@ export function CustomSelect({
   const baseOptions: readonly CustomSelectOption[] =
     placeholder === undefined
       ? options
-      : [{ value: "", label: placeholder }, ...options];
+      : [
+          { value: "", label: placeholder, disabled: !placeholderSelectable },
+          ...options,
+        ];
   const normalizedQuery = searchable ? query.trim().toLowerCase() : "";
   const allOptions = normalizedQuery
     ? baseOptions.filter((option) => option.label.toLowerCase().includes(normalizedQuery))

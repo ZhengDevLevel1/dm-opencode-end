@@ -681,6 +681,7 @@ function StoreDialog({
                         setValue("district", "", { shouldDirty: true });
                       }}
                       placeholder="请选择省份"
+                      placeholderSelectable={false}
                       searchable
                       searchPlaceholder="搜索省份"
                     />
@@ -702,6 +703,7 @@ function StoreDialog({
                         setValue("district", "", { shouldDirty: true });
                       }}
                       placeholder={province ? "请选择城市" : "请先选择省份"}
+                      placeholderSelectable={false}
                       searchable
                       searchPlaceholder="搜索城市"
                       disabled={!province}
@@ -721,6 +723,7 @@ function StoreDialog({
                       value={field.value}
                       onChange={field.onChange}
                       placeholder={city ? "请选择区县" : "请先选择城市"}
+                      placeholderSelectable={false}
                       searchable
                       searchPlaceholder="搜索区县"
                       disabled={!city}

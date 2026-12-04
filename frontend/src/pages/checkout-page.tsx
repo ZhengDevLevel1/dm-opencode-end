@@ -476,6 +476,7 @@ export function CheckoutPage() {
                         label: `${store.name} · ${store.district || store.city || store.fullAddress || ""}`,
                       }))}
                       placeholder="选择配送门店"
+                      placeholderSelectable={false}
                       className="h-8 w-full text-xs sm:w-64"
                     />
                   ) : (

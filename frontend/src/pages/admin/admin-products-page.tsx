@@ -1020,6 +1020,7 @@ function ProductEditorDialog({
                   onChange={field.onChange}
                   options={categoryOptions}
                   placeholder="请选择品类"
+                  placeholderSelectable={false}
                   aria-invalid={Boolean(errors.category)}
                 />
               )}

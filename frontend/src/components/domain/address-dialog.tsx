@@ -295,6 +295,7 @@ export function AddressDialog({ open, onOpenChange, address, onSaved }: AddressD
                         setValue("district", "", { shouldDirty: true });
                       }}
                       placeholder="请选择省份"
+                      placeholderSelectable={false}
                       searchable
                       searchPlaceholder="搜索省份"
                     />
@@ -316,6 +317,7 @@ export function AddressDialog({ open, onOpenChange, address, onSaved }: AddressD
                         setValue("district", "", { shouldDirty: true });
                       }}
                       placeholder={province ? "请选择城市" : "请先选择省份"}
+                      placeholderSelectable={false}
                       searchable
                       searchPlaceholder="搜索城市"
                       disabled={!province}
@@ -335,6 +337,7 @@ export function AddressDialog({ open, onOpenChange, address, onSaved }: AddressD
                       value={field.value}
                       onChange={field.onChange}
                       placeholder={city ? "请选择区县" : "请先选择城市"}
+                      placeholderSelectable={false}
                       searchable
                       searchPlaceholder="搜索区县"
                       disabled={!city}

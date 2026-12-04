@@ -1063,6 +1063,7 @@ function AdviceSection() {
               onChange={setScene}
               options={sceneOptions}
               placeholder={scenes.isLoading ? "加载场景中…" : "选择场景"}
+              placeholderSelectable={false}
               disabled={scenes.isLoading}
             />
           </div>

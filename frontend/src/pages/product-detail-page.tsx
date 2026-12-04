@@ -1157,6 +1157,7 @@ export function ProductDetailPage() {
                       label: `${store.name} · ${store.district || store.city || store.fullAddress || ""}`,
                     }))}
                     placeholder="选择配送门店"
+                    placeholderSelectable={false}
                     className="h-10 text-xs"
                   />
                 ) : (
@@ -1179,6 +1180,7 @@ export function ProductDetailPage() {
                       label: `${address.label || "家"} · ${address.fullAddress}`,
                     }))}
                     placeholder="选择收货地址"
+                    placeholderSelectable={false}
                     className="h-10 text-xs"
                   />
                 ) : (

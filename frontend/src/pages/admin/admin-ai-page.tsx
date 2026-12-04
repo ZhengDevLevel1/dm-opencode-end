@@ -1111,13 +1111,12 @@ function KnowledgeSection() {
                 id="knowledge-category"
                 value={form.category}
                 onChange={(value) => setForm((prev) => ({ ...prev, category: value }))}
-                options={[
-                  { value: "", label: "选择分类", disabled: true },
-                  ...KNOWLEDGE_CATEGORIES.map((category) => ({
-                    value: category,
-                    label: category,
-                  })),
-                ]}
+                options={KNOWLEDGE_CATEGORIES.map((category) => ({
+                  value: category,
+                  label: category,
+                }))}
+                placeholder="选择分类"
+                placeholderSelectable={false}
               />
             </div>
           </div>
