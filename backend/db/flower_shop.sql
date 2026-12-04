@@ -51,6 +51,7 @@ DROP TABLE IF EXISTS business_hour;
 DROP TABLE IF EXISTS wrap_color;
 DROP TABLE IF EXISTS flower_material;
 DROP TABLE IF EXISTS user_address;
+DROP TABLE IF EXISTS map_annotation;
 DROP TABLE IF EXISTS sys_user;
 DROP TABLE IF EXISTS store;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -118,6 +119,21 @@ CREATE TABLE user_address (
     KEY idx_address_user_default (user_id, is_default),
     CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户地址簿';
+
+CREATE TABLE map_annotation (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(60) NOT NULL,
+    note VARCHAR(255) DEFAULT NULL,
+    longitude DECIMAL(10,7) NOT NULL,
+    latitude DECIMAL(10,7) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_map_annotation_user_updated (user_id, updated_at),
+    CONSTRAINT fk_map_annotation_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户地图标注';
 
 CREATE TABLE product (
     id BIGINT NOT NULL AUTO_INCREMENT COMMENT '商品ID',
@@ -556,6 +572,7 @@ CREATE TABLE user_theme_preference (
     map_snap_to_landmark TINYINT NOT NULL DEFAULT 0,
     map_show_delivery_radius TINYINT NOT NULL DEFAULT 1,
     topbar_visible TINYINT NOT NULL DEFAULT 1,
+    nav_layout VARCHAR(20) NOT NULL DEFAULT 'sidebar',
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id),
     CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)

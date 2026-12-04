@@ -484,16 +484,7 @@ export function isPageTabPath(pathname: string): boolean {
 }
 
 export function getPageTabTitle(pathname: string): string {
-  const path = normalizePageTabPath(pathname);
-  const product = /^\/products\/(\d+)$/.exec(path);
-  if (product) return `花礼 #${product[1]}`;
-  const order = /^\/orders\/(\d+)$/.exec(path);
-  if (order) return `订单 #${order[1]}`;
-  const staffOrder = /^\/staff\/orders\/(\d+)$/.exec(path);
-  if (staffOrder) return `履约单 #${staffOrder[1]}`;
-  const adminOrder = /^\/admin\/orders\/(\d+)$/.exec(path);
-  if (adminOrder) return `订单 #${adminOrder[1]}`;
-  return getRouteMeta(path).title;
+  return getRouteMeta(normalizePageTabPath(pathname)).title;
 }
 
 export function getRouteMeta(pathname: string): RouteMeta {

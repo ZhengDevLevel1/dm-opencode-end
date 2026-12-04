@@ -26,6 +26,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { toast } from "@/stores/toast";
 import type { OrderVO, PaymentVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
+import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/domain/status-badge";
 import { ProductImage } from "@/components/domain/product-image";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
@@ -82,6 +83,11 @@ export function OrderDetailPage() {
   });
 
   const orderData = order.data;
+  usePageTabTitle(
+    orderData
+      ? `订单 · ${orderData.receiverName || orderData.orderNo.slice(-8)}`
+      : undefined,
+  );
   const consultContext = orderData
     ? { type: "ORDER" as const, orderId: orderData.id }
     : null;

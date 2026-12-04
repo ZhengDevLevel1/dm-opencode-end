@@ -105,5 +105,8 @@ public class ThemePreferenceService {
         if (source.getTopbarVisible() != null) {
             target.setTopbarVisible(source.getTopbarVisible());
         }
+        if (source.getNavLayout() != null) {
+            target.setNavLayout(source.getNavLayout());
+        }
     }
 }

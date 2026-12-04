@@ -64,6 +64,8 @@ import type {
   InventoryRecord,
   LoginRequest,
   LoginResponse,
+  MapAnnotationSaveRequest,
+  MapAnnotationVO,
   MapPreference,
   OperationLog,
   OperationLogQuery,
@@ -153,6 +155,13 @@ export const catalogService = {
 
 export const storeService = {
   list: () => api.get<StoreVO[]>("/stores"),
+};
+
+export const mapAnnotationService = {
+  list: () => api.get<MapAnnotationVO[]>("/map-annotations"),
+  create: (body: MapAnnotationSaveRequest) =>
+    api.post<MapAnnotationVO>("/map-annotations", body),
+  remove: (id: number) => api.delete<void>(`/map-annotations/${id}`),
 };
 
 export const dictService = {

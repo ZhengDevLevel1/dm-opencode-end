@@ -27,6 +27,7 @@ import { useAuthStore } from "@/stores/auth";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
+import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { toast } from "@/stores/toast";
 import type { FulfillmentNode, OrderStatus } from "@/types/api";
 import { OrderStatusBadge, fulfillmentNodeLabel } from "@/components/domain/status-badge";
@@ -117,6 +118,11 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   });
 
   const orderData = order.data;
+  usePageTabTitle(
+    orderData
+      ? `${admin ? "订单" : "履约"} · ${orderData.receiverName || orderData.orderNo.slice(-8)}`
+      : undefined,
+  );
   const showFulfillments = Boolean(
     orderData &&
       ["PAID", "FULFILLING", "COMPLETED", "AFTER_SALE", "REFUNDED"].includes(orderData.status),
@@ -570,6 +576,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                 storeLongitude={orderData.storeLongitude}
                 storeLatitude={orderData.storeLatitude}
                 storeAddress={orderData.storeAddress}
+                enableTools
+                enableAnnotations
                 height={230}
               />
             </div>

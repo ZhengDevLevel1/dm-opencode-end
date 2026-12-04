@@ -92,4 +92,7 @@ public class ThemePreferenceRequest {
     private Boolean sidebarLocked;
 
     private Boolean topbarVisible;
+
+    @Pattern(regexp = "sidebar|top", message = "导航布局不合法")
+    private String navLayout;
 }

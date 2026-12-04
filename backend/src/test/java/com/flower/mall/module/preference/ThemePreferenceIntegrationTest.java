@@ -54,7 +54,8 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.componentOpacity").value(0.9))
                 .andExpect(jsonPath("$.data.sidebarPinned").value(true))
                 .andExpect(jsonPath("$.data.sidebarLocked").value(false))
-                .andExpect(jsonPath("$.data.topbarVisible").value(false));
+                .andExpect(jsonPath("$.data.topbarVisible").value(false))
+                .andExpect(jsonPath("$.data.navLayout").value("top"));
 
         mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
@@ -64,7 +65,8 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.fontSize").value(15.5))
                 .andExpect(jsonPath("$.data.sidebarPinned").value(true))
                 .andExpect(jsonPath("$.data.sidebarLocked").value(false))
-                .andExpect(jsonPath("$.data.topbarVisible").value(false));
+                .andExpect(jsonPath("$.data.topbarVisible").value(false))
+                .andExpect(jsonPath("$.data.navLayout").value("top"));
 
         mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
@@ -192,6 +194,19 @@ class ThemePreferenceIntegrationTest {
     }
 
     @Test
+    void invalidNavLayoutIsRejected() throws Exception {
+        String customer = login("customer", "customer123");
+        String body = themePreferenceBody()
+                .replace("\"navLayout\": \"top\"", "\"navLayout\": \"bottom\"");
+        mockMvc.perform(put("/api/auth/preferences")
+                        .header("Authorization", bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
     void invalidFontFamilyIsRejected() throws Exception {
         String customer = login("customer", "customer123");
         mockMvc.perform(put("/api/auth/preferences")
@@ -274,7 +289,8 @@ class ThemePreferenceIntegrationTest {
                   "componentOpacity": 0.9,
                   "sidebarPinned": %s,
                   "sidebarLocked": %s,
-                  "topbarVisible": false
+                  "topbarVisible": false,
+                  "navLayout": "top"
                 }
                 """.formatted(sidebarPinned, sidebarLocked);
     }

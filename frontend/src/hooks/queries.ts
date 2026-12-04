@@ -15,6 +15,7 @@ import {
   customerService,
   dictService,
   favoriteService,
+  mapAnnotationService,
   preferenceService,
   reviewService,
   staffCustomerService,
@@ -155,11 +156,42 @@ export function useBusinessHoursQuery() {
   });
 }
 
-export function useStoresQuery() {
+export function useStoresQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.stores,
     queryFn: storeService.list,
+    enabled,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useMapAnnotationsQuery(enabled = true) {
+  const userId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: queryKeys.mapAnnotations(userId),
+    queryFn: mapAnnotationService.list,
+    enabled: enabled && Boolean(userId),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCreateMapAnnotationMutation() {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  return useMutation({
+    mutationFn: mapAnnotationService.create,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.mapAnnotations(userId) }),
+  });
+}
+
+export function useDeleteMapAnnotationMutation() {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  return useMutation({
+    mutationFn: mapAnnotationService.remove,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.mapAnnotations(userId) }),
   });
 }
 

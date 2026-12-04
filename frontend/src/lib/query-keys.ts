@@ -4,6 +4,7 @@ export const queryKeys = {
   dict: ["dict"] as const,
   me: ["auth", "me"] as const,
   mapPreference: (userId?: number) => ["auth", "preferences", "map", userId] as const,
+  mapAnnotations: (userId?: number) => ["map-annotations", userId] as const,
   authBackground: ["appearance", "auth-background"] as const,
   flowerMaterials: ["catalog", "flower-materials"] as const,
   wrapColors: ["catalog", "wrap-colors"] as const,

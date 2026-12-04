@@ -32,6 +32,7 @@ DROP TABLE IF EXISTS business_hour;
 DROP TABLE IF EXISTS wrap_color;
 DROP TABLE IF EXISTS flower_material;
 DROP TABLE IF EXISTS user_address;
+DROP TABLE IF EXISTS map_annotation;
 DROP TABLE IF EXISTS sys_user;
 DROP TABLE IF EXISTS store;
 
@@ -90,6 +91,19 @@ CREATE TABLE user_address (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted TINYINT NOT NULL DEFAULT 0,
     CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+);
+
+CREATE TABLE map_annotation (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(60) NOT NULL,
+    note VARCHAR(255),
+    longitude DECIMAL(10,7) NOT NULL,
+    latitude DECIMAL(10,7) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted TINYINT NOT NULL DEFAULT 0,
+    CONSTRAINT fk_map_annotation_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );
 
 CREATE TABLE product (
@@ -477,6 +491,7 @@ CREATE TABLE user_theme_preference (
     map_snap_to_landmark TINYINT NOT NULL DEFAULT 0,
     map_show_delivery_radius TINYINT NOT NULL DEFAULT 1,
     topbar_visible TINYINT NOT NULL DEFAULT 1,
+    nav_layout VARCHAR(20) NOT NULL DEFAULT 'sidebar',
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );

@@ -1,16 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Loader2, MapPinned } from "lucide-react";
 import {
+  coordinateOf,
   loadAMap,
   mapStyleUrl,
   resolveAccentColor,
   type AMapCircle,
   type AMapMap,
   type AMapMarker,
+  type AMapNamespace,
 } from "@/lib/amap";
 import { cn } from "@/lib/cn";
 import { useMapSnapPreference } from "@/hooks/queries";
+import { useMapToolkit } from "@/hooks/use-map-toolkit";
+import { MapAnnotationDetailDialog, MapAnnotationDraftDialog } from "@/components/domain/map-annotation-dialogs";
+import { MapToolbar } from "@/components/domain/map-toolbar";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/stores/toast";
 import { useThemeStore } from "@/stores/theme";
 import type { StoreVO } from "@/types/api";
 
@@ -75,6 +81,8 @@ export function StoreOverviewMap({
 }: StoreOverviewMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<AMapMap | null>(null);
+  const amapRef = useRef<AMapNamespace | null>(null);
+  const baseOverlaysRef = useRef<unknown[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const themeAccent = useThemeStore((state) => state.accent);
   const customAccent = useThemeStore((state) => state.customAccent);
@@ -84,6 +92,40 @@ export function StoreOverviewMap({
     setShowDeliveryRadius,
     isSaving: isSavingRadius,
   } = useMapSnapPreference();
+  const fitBaseView = useCallback(() => {
+    const map = mapRef.current;
+    const overlays = baseOverlaysRef.current;
+    if (!map || overlays.length === 0) return;
+    map.setFitView?.(overlays, false, [90, 70, 60, 60], 15);
+  }, []);
+  const {
+    annotationMode,
+    annotationCount,
+    draftCoordinate,
+    selectedAnnotation,
+    searching,
+    locating,
+    hint,
+    isCreating,
+    isDeleting,
+    setDraftCoordinate,
+    setSelectedAnnotation,
+    toggleAnnotation,
+    handleMapClick,
+    search,
+    locate,
+    resetView,
+    submitAnnotation,
+    deleteAnnotation,
+  } = useMapToolkit(mapRef, amapRef, {
+    ready: status === "ready",
+    fitView: fitBaseView,
+  });
+
+  const handleMapClickRef = useRef(handleMapClick);
+  useEffect(() => {
+    handleMapClickRef.current = handleMapClick;
+  }, [handleMapClick]);
 
   const locatedStores = useMemo(
     () =>
@@ -123,6 +165,7 @@ export function StoreOverviewMap({
     void loadAMap()
       .then((amap) => {
         if (disposed) return;
+        amapRef.current = amap;
         const first = locatedStores[0];
         map = new amap.Map(container, {
           zoom: DEFAULT_ZOOM,
@@ -165,6 +208,11 @@ export function StoreOverviewMap({
             return circle;
           });
         }
+        map.on("click", (event) => {
+          const [longitude, latitude] = coordinateOf(event.lnglat);
+          handleMapClickRef.current(longitude, latitude);
+        });
+        baseOverlaysRef.current = [...markers, ...circles];
         map.setFitView?.([...markers, ...circles], false, [90, 70, 60, 60], 15);
         observer = new ResizeObserver(() => map?.resize());
         observer.observe(container);
@@ -178,6 +226,8 @@ export function StoreOverviewMap({
     return () => {
       disposed = true;
       mapRef.current = null;
+      amapRef.current = null;
+      baseOverlaysRef.current = [];
       observer?.disconnect();
       markers.forEach((marker) => marker.setMap(null));
       circles.forEach((circle) => circle.setMap(null));
@@ -204,64 +254,102 @@ export function StoreOverviewMap({
   }
 
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-xl border border-border/60 bg-muted/20",
-        className,
-      )}
-      style={{ height }}
-      aria-label="全部门店地图"
-    >
-      <div ref={containerRef} className="h-full w-full" />
-      {status === "loading" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/80 text-xs text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          正在加载门店地图…
-        </div>
-      ) : null}
-      {status === "error" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/92 px-4 text-center">
-          <AlertCircle className="h-6 w-6 text-warning" />
-          <p className="text-sm font-medium">地图暂时不可用</p>
-          <p className="max-w-sm text-xs text-muted-foreground">
-            请检查高德地图配置，门店坐标与店铺信息仍保存在列表中。
-          </p>
-        </div>
-      ) : null}
+    <div className={cn("space-y-2", className)}>
       {status === "ready" ? (
-        <>
-          <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm">
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary" />
-              营业中
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-muted-foreground" />
-              已停用
-            </span>
-            {radiusStores.length > 0 ? (
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full border border-primary bg-primary/15" />
-                配送范围
-              </span>
-            ) : null}
-          </div>
-          <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-card/92 px-2.5 py-1 text-[11px] text-muted-foreground shadow-sm">
-            共 {locatedStores.length} 家门店
-            {missingCount > 0 ? ` · ${missingCount} 家未标注` : ""} · 拖动查看
-          </div>
-          <div className="absolute top-2.5 right-2.5 flex items-center gap-2 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] shadow-sm">
-            <span className="text-muted-foreground">配送范围</span>
-            <Switch
-              id="store-overview-radius"
-              checked={showDeliveryRadius}
-              onCheckedChange={setShowDeliveryRadius}
-              disabled={!hasRadiusStores || isSavingRadius}
-              label="显示配送范围"
-            />
-          </div>
-        </>
+        <MapToolbar
+          onSearch={search}
+          onLocate={() => void locate()}
+          onReset={resetView}
+          onToggleAnnotation={toggleAnnotation}
+          annotationMode={annotationMode}
+          annotationCount={annotationCount}
+          searching={searching}
+          locating={locating}
+          hint={hint}
+        />
       ) : null}
+      <div
+        className="relative overflow-hidden rounded-xl border border-border/60 bg-muted/20"
+        style={{ height }}
+        aria-label="全部门店地图"
+      >
+        <div
+          ref={containerRef}
+          className={cn("h-full w-full", annotationMode ? "cursor-crosshair" : undefined)}
+        />
+        {status === "loading" ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/80 text-xs text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            正在加载门店地图…
+          </div>
+        ) : null}
+        {status === "error" ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/92 px-4 text-center">
+            <AlertCircle className="h-6 w-6 text-warning" />
+            <p className="text-sm font-medium">地图暂时不可用</p>
+            <p className="max-w-sm text-xs text-muted-foreground">
+              请检查高德地图配置，门店坐标与店铺信息仍保存在列表中。
+            </p>
+          </div>
+        ) : null}
+        {status === "ready" ? (
+          <>
+            <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-primary" />
+                营业中
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-muted-foreground" />
+                已停用
+              </span>
+              {radiusStores.length > 0 ? (
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full border border-primary bg-primary/15" />
+                  配送范围
+                </span>
+              ) : null}
+            </div>
+            <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-card/92 px-2.5 py-1 text-[11px] text-muted-foreground shadow-sm">
+              共 {locatedStores.length} 家门店
+              {missingCount > 0 ? ` · ${missingCount} 家未标注` : ""} · 拖动查看
+            </div>
+            <div className="absolute top-2.5 right-2.5 flex items-center gap-2 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] shadow-sm">
+              <span className="text-muted-foreground">配送范围</span>
+              <Switch
+                id="store-overview-radius"
+                checked={showDeliveryRadius}
+                onCheckedChange={setShowDeliveryRadius}
+                disabled={!hasRadiusStores || isSavingRadius}
+                label="显示配送范围"
+              />
+            </div>
+          </>
+        ) : null}
+      </div>
+      <MapAnnotationDraftDialog
+        open={Boolean(draftCoordinate)}
+        onOpenChange={(open) => {
+          if (!open) setDraftCoordinate(null);
+        }}
+        coordinate={draftCoordinate}
+        onSubmit={submitAnnotation}
+        submitting={isCreating}
+      />
+      <MapAnnotationDetailDialog
+        annotation={selectedAnnotation}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAnnotation(null);
+        }}
+        onDelete={async (annotation) => {
+          try {
+            await deleteAnnotation(annotation);
+          } catch {
+            toast.error("删除标注失败", "请稍后重试");
+          }
+        }}
+        deleting={isDeleting}
+      />
     </div>
   );
 }

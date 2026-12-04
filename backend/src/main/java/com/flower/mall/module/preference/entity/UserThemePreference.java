@@ -60,6 +60,8 @@ public class UserThemePreference {
 
     private Boolean topbarVisible;
 
+    private String navLayout;
+
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 }

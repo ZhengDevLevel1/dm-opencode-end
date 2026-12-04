@@ -281,17 +281,35 @@ export interface ThemePreference {
   backgroundOpacity: number;
   backgroundBlur: number;
   componentOpacity: number;
-  sidebarPinned: boolean;
-  sidebarLocked: boolean;
-  topbarVisible: boolean;
-  updatedAt?: string;
-}
+    sidebarPinned: boolean;
+    sidebarLocked: boolean;
+    topbarVisible: boolean;
+    navLayout: "sidebar" | "top";
+    updatedAt?: string;
+  }
 
 export type ThemePreferenceRequest = Omit<ThemePreference, "updatedAt">;
 
 export interface MapPreference {
   snapToLandmark: boolean;
   showDeliveryRadius: boolean;
+}
+
+export interface MapAnnotationVO {
+  id: number;
+  name: string;
+  note?: string;
+  longitude: number;
+  latitude: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MapAnnotationSaveRequest {
+  name: string;
+  note?: string;
+  longitude: number;
+  latitude: number;
 }
 
 export interface FlowerMaterialVO {

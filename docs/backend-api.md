@@ -324,6 +324,9 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | PUT | `/api/addresses/{id}` | 登录 | `ApiResponse<AddressVO>` |
 | DELETE | `/api/addresses/{id}` | 登录 | `ApiResponse<Void>` |
 | PUT | `/api/addresses/{id}/default` | 登录 | `ApiResponse<AddressVO>` |
+| GET | `/api/map-annotations` | 登录 | `ApiResponse<MapAnnotationVO[]>` |
+| POST | `/api/map-annotations` | 登录 | `ApiResponse<MapAnnotationVO>` |
+| DELETE | `/api/map-annotations/{id}` | 登录 | `ApiResponse<Void>` |
 | POST | `/api/orders` | 登录 | `ApiResponse<OrderVO>` |
 | GET | `/api/orders` | 登录 | `ApiResponse<PageResult<OrderVO>>` |
 | GET | `/api/orders/{id}` | 登录 | `ApiResponse<OrderVO>` |
@@ -653,7 +656,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 
 ### 4.7 用户外观偏好
 
-外观偏好按账号保存，登录后读取、修改后自动同步；登录页背景与配色（`palette` / `accent` / `customAccent`）仍是 4.6 的全局配置。
+外观偏好按账号保存，登录后读取、修改后自动同步；导航布局、侧栏固定状态和顶部栏开关也随账号保存。登录页背景与配色（`palette` / `accent` / `customAccent`）仍是 4.6 的全局配置。
 
 `GET /api/auth/preferences`（登录）
 
@@ -682,7 +685,9 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
   "backgroundBlur": 0,
   "componentOpacity": 1,
   "sidebarPinned": true,
-  "sidebarLocked": false
+  "sidebarLocked": false,
+  "topbarVisible": true,
+  "navLayout": "sidebar"
 }
 ```
 
@@ -706,6 +711,8 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | `backgroundBlur` | 0–30 |
 | `sidebarPinned` | boolean，左侧菜单栏是否固定展开，按账号保存 |
 | `sidebarLocked` | boolean，左侧菜单栏是否固定收起（悬停不展开），与 `sidebarPinned` 互斥；按账号保存 |
+| `topbarVisible` | boolean，是否显示顶部栏，按账号保存 |
+| `navLayout` | `sidebar` / `top`，导航使用左侧菜单或顶部菜单；缺省按 `sidebar` 处理，按账号保存 |
 
 `GET /api/auth/preferences/map`（登录）
 
@@ -723,7 +730,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 - 只更新地图选点开关，不会覆盖用户的外观偏好；`snapToLandmark` 必填，缺失时返回 `400`。
 - 该开关控制地址选择器选点后是否自动跳转到最近地标。
 
-表结构：`user_theme_preference`，主键 `user_id`，外键关联 `sys_user.id`；侧栏固定字段为 `sidebar_pinned` / `sidebar_locked`，地图选点偏好字段为 `map_snap_to_landmark`。
+表结构：`user_theme_preference`，主键 `user_id`，外键关联 `sys_user.id`；侧栏固定字段为 `sidebar_pinned` / `sidebar_locked`，导航布局字段为 `nav_layout`，顶部栏开关为 `topbar_visible`，地图选点偏好字段为 `map_snap_to_landmark`。
 - 最长 500 字符；更新会记录操作日志（模块「外观管理」）。
 - 数据保存在 `appearance_setting` 表单行记录（`id=1`），首次读取或更新时自动创建。
 
@@ -760,6 +767,30 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 - 删除默认地址后，剩余地址中最近更新的一个会自动成为默认地址；历史订单快照不受影响。
 - `AddressVO.fullAddress` 由省、市（与省相同时去重）、区、详细地址拼接；没有省市区时回退到 `formattedAddress`。
 - 地址与坐标只允许当前用户访问；下单时后端会校验 `addressId` 归属并覆盖请求里的收货快照字段。
+
+### 4.9 地图标注
+
+地图标注按账号保存，供员工履约详情、管理端店铺总览和员工门店地图共享使用；每个账号只能读取和删除自己的标注。
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/map-annotations` | 登录 | 无 | `ApiResponse<MapAnnotationVO[]>` |
+| POST | `/api/map-annotations` | 登录 | `MapAnnotationSaveRequest` | `ApiResponse<MapAnnotationVO>` |
+| DELETE | `/api/map-annotations/{id}` | 登录 | 无 | `ApiResponse<Void>` |
+
+`MapAnnotationSaveRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 最长 60 |
+| `note` | string | 否 | 最长 255 |
+| `longitude` / `latitude` | number | 是 | GCJ-02 坐标；经度 -180–180，纬度 -90–90 |
+
+说明：
+
+- 列表按 `updatedAt`、`id` 倒序返回当前登录账号的标注。
+- 删除不存在或不属于当前账号的标注返回 `404/9301`；删除采用逻辑删除。
+- 标注点坐标为个人地图辅助信息，不参与订单配送范围或履约状态计算。
 
 ## 5. 商品浏览与字典
 

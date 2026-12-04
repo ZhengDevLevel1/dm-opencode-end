@@ -40,7 +40,7 @@ import {
   type ThemeMode,
 } from "@/stores/theme";
 import { useAuthStore } from "@/stores/auth";
-import { useUiStore } from "@/stores/ui";
+import { useUiStore, type NavLayout } from "@/stores/ui";
 import { appearanceService, authService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { roleLabelOf } from "@/lib/permissions";
@@ -95,9 +95,14 @@ const densities: Array<{ value: DensityId; label: string; hint: string }> = [
 ];
 
 const sidebars: Array<{ value: SidebarStyleId; label: string; hint: string }> = [
-  { value: "follow", label: "跟随主题", hint: "与画布同色系" },
-  { value: "panel", label: "独立面板", hint: "与卡片同色" },
-  { value: "accent", label: "强调色", hint: "更醒目的侧栏" },
+  { value: "follow", label: "随主题", hint: "与画布同色系" },
+  { value: "panel", label: "面板色", hint: "与卡片同色" },
+  { value: "accent", label: "强调色", hint: "强调色的侧栏" },
+];
+
+const navLayouts: Array<{ value: NavLayout; label: string; hint: string }> = [
+  { value: "sidebar", label: "左侧菜单", hint: "使用左侧侧栏导航，节省顶部空间" },
+  { value: "top", label: "顶部菜单", hint: "使用顶部横向菜单，释放页面宽度" },
 ];
 
 const backgrounds: Array<{ value: BackgroundId; label: string }> = [
@@ -147,6 +152,8 @@ export function SettingsPage() {
   const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
   const topbarVisible = useUiStore((state) => state.topbarVisible);
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
+  const navLayout = useUiStore((state) => state.navLayout);
+  const setNavLayout = useUiStore((state) => state.setNavLayout);
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState("appearance");
   const [resetOpen, setResetOpen] = useState(false);
@@ -408,7 +415,7 @@ export function SettingsPage() {
                 <SectionTitle
                   icon={SlidersHorizontal}
                   title="布局细节"
-                  description="圆角、密度、侧栏样式与界面缩放。"
+                  description="圆角、密度、侧栏样式、导航布局与界面缩放。"
                 />
                 <div className="mt-4 space-y-4">
                   <OptionRow label="圆角">
@@ -443,6 +450,18 @@ export function SettingsPage() {
                         title={sidebar.hint}
                       >
                         {sidebar.label}
+                      </Pill>
+                    ))}
+                  </OptionRow>
+                  <OptionRow label="导航布局">
+                    {navLayouts.map((layout) => (
+                      <Pill
+                        key={layout.value}
+                        active={navLayout === layout.value}
+                        onClick={() => setNavLayout(layout.value)}
+                        title={layout.hint}
+                      >
+                        {layout.label}
                       </Pill>
                     ))}
                   </OptionRow>

@@ -94,6 +94,10 @@ function revealPageTabByPath(strip: HTMLDivElement | null, path: string) {
   revealPageTab(strip, tab ?? null);
 }
 
+function pageTabTitle(tab: PageTab): string {
+  return tab.title?.trim() || getPageTabTitle(tab.path);
+}
+
 interface TabMenuState {
   path: string;
   x: number;
@@ -369,9 +373,9 @@ export function PageTabs() {
     navigate(fallback);
   };
 
-  const refreshTab = (path: string) => {
+  const refreshTab = (tab: PageTab) => {
     void queryClient.invalidateQueries();
-    toast.success("页签数据已刷新", getPageTabTitle(path));
+    toast.success("页签数据已刷新", pageTabTitle(tab));
   };
 
   const scrollTabs = (direction: -1 | 1) => {
@@ -430,7 +434,7 @@ export function PageTabs() {
             {visibleTabs.map((tab) => {
               const meta = getRouteMeta(tab.path);
               const Icon = meta.icon;
-              const title = getPageTabTitle(tab.path);
+              const title = pageTabTitle(tab);
               const selected = tab.path === pathname;
               return (
                 <div
@@ -533,7 +537,7 @@ export function PageTabs() {
             <div
               ref={menuRef}
               role="menu"
-              aria-label={`${getPageTabTitle(menuTab.path)} 页签操作`}
+              aria-label={`${pageTabTitle(menuTab)} 页签操作`}
               style={menuStyle}
               className="pop-in fixed z-50 min-w-44 rounded-lg border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl"
             >
@@ -541,7 +545,7 @@ export function PageTabs() {
                 icon={RefreshCw}
                 onClick={() => {
                   setMenu(null);
-                  refreshTab(menuTab.path);
+                  refreshTab(menuTab);
                 }}
               >
                 刷新页签数据

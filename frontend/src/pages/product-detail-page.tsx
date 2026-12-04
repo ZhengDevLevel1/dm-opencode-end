@@ -51,6 +51,7 @@ import {
   useWrapColorsQuery,
 } from "@/hooks/queries";
 import { useLoginGuard } from "@/hooks/use-login-guard";
+import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -80,6 +81,7 @@ import { ProductReviews } from "@/components/domain/product-reviews";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -267,6 +269,8 @@ export function ProductDetailPage() {
   const [deliveryTime, setDeliveryTime] = useState("");
   const [storeId, setStoreId] = useState<number | null>(null);
   const [addressId, setAddressId] = useState<number | null>(null);
+  const [showAllStores, setShowAllStores] = useState(false);
+  const [showAllAddresses, setShowAllAddresses] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
@@ -296,6 +300,7 @@ export function ProductDetailPage() {
   });
 
   const data = product.data;
+  usePageTabTitle(data?.name);
   const customCare = useMemo(() => parseCareGuide(data?.careGuide), [data?.careGuide]);
   const hasCustomCare = customCare.steps.length > 0;
   const careSections = hasCustomCare ? customCare.steps : CARE_STEPS;
@@ -1219,16 +1224,53 @@ export function ProductDetailPage() {
             selectedAddress &&
             typeof selectedAddress.longitude === "number" &&
             typeof selectedAddress.latitude === "number" ? (
-              <DeliveryMap
-                className="mt-3"
-                height={220}
-                longitude={selectedAddress.longitude}
-                latitude={selectedAddress.latitude}
-                address={selectedAddress.fullAddress}
-                storeLongitude={selectedStore.longitude}
-                storeLatitude={selectedStore.latitude}
-                storeAddress={selectedStore.fullAddress || selectedStore.detailAddress}
-              />
+              <div className="mt-3 space-y-2">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium">显示全部店铺</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        点击地图中的店铺标记切换配送门店
+                      </p>
+                    </div>
+                    <Switch
+                      id="product-show-all-stores"
+                      checked={showAllStores}
+                      onCheckedChange={setShowAllStores}
+                      label="显示全部店铺"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium">显示全部收货地址</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        点击地图中的地址标记切换收货地址
+                      </p>
+                    </div>
+                    <Switch
+                      id="product-show-all-addresses"
+                      checked={showAllAddresses}
+                      onCheckedChange={setShowAllAddresses}
+                      label="显示全部收货地址"
+                    />
+                  </div>
+                </div>
+                <DeliveryMap
+                  height={220}
+                  longitude={selectedAddress.longitude}
+                  latitude={selectedAddress.latitude}
+                  address={selectedAddress.fullAddress}
+                  storeLongitude={selectedStore.longitude}
+                  storeLatitude={selectedStore.latitude}
+                  storeAddress={selectedStore.fullAddress || selectedStore.detailAddress}
+                  stores={showAllStores ? stores : undefined}
+                  addresses={showAllAddresses ? addressList : undefined}
+                  selectedStoreId={storeId ?? undefined}
+                  selectedAddressId={addressId ?? undefined}
+                  onSelectStore={(id) => setStoreId(id)}
+                  onSelectAddress={(id) => setAddressId(id)}
+                />
+              </div>
             ) : null}
 
             {isExpress ? (

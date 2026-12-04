@@ -31,6 +31,7 @@ public class ThemePreferenceVO {
     private Boolean sidebarPinned;
     private Boolean sidebarLocked;
     private Boolean topbarVisible;
+    private String navLayout;
     private LocalDateTime updatedAt;
 
     public static ThemePreferenceVO from(UserThemePreference entity) {
@@ -55,12 +56,17 @@ public class ThemePreferenceVO {
                 .sidebarPinned(Boolean.TRUE.equals(entity.getSidebarPinned()))
                 .sidebarLocked(Boolean.TRUE.equals(entity.getSidebarLocked()))
                 .topbarVisible(entity.getTopbarVisible() == null || Boolean.TRUE.equals(entity.getTopbarVisible()))
+                .navLayout(normalizeNavLayout(entity.getNavLayout()))
                 .updatedAt(entity.getUpdatedAt())
                 .build();
     }
 
     private static String valueOr(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private static String normalizeNavLayout(String value) {
+        return "top".equalsIgnoreCase(value) ? "top" : "sidebar";
     }
 
     /** 把历史六字体值归并到当前四种系统字体。 */

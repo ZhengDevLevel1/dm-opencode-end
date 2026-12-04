@@ -4,14 +4,24 @@ import { persist } from "zustand/middleware";
 export interface PageTab {
   path: string;
   href: string;
+  title?: string;
 }
 
 interface PageTabsState {
   tabs: PageTab[];
   ensureTab: (path: string, href: string) => void;
+  setTabTitle: (path: string, title: string) => void;
   removeTabs: (paths: string[]) => void;
   reorderTabs: (paths: string[]) => void;
   clear: () => void;
+}
+
+const MAX_TAB_TITLE_LENGTH = 80;
+
+function normalizeTabTitle(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const title = value.trim().slice(0, MAX_TAB_TITLE_LENGTH);
+  return title || undefined;
 }
 
 const MAX_TABS = 24;
@@ -25,7 +35,8 @@ function isValidPageTab(value: unknown): value is PageTab {
     !tab.path.startsWith("//") &&
     typeof tab.href === "string" &&
     tab.href.startsWith("/") &&
-    !tab.href.startsWith("//")
+    !tab.href.startsWith("//") &&
+    (tab.title === undefined || typeof tab.title === "string")
   );
 }
 
@@ -46,6 +57,17 @@ export const usePageTabsStore = create<PageTabsState>()(
           }
           return {
             tabs: [...state.tabs, { path, href }].slice(-MAX_TABS),
+          };
+        }),
+      setTabTitle: (path, title) =>
+        set((state) => {
+          const nextTitle = normalizeTabTitle(title);
+          const existing = state.tabs.find((tab) => tab.path === path);
+          if (!existing || !nextTitle || existing.title === nextTitle) return state;
+          return {
+            tabs: state.tabs.map((tab) =>
+              tab.path === path ? { ...tab, title: nextTitle } : tab,
+            ),
           };
         }),
       removeTabs: (paths) => {
@@ -87,7 +109,13 @@ export const usePageTabsStore = create<PageTabsState>()(
       merge: (persistedState, currentState) => {
         const stored = (persistedState as { tabs?: unknown } | undefined)?.tabs;
         const tabs = Array.isArray(stored)
-          ? stored.filter(isValidPageTab).slice(-MAX_TABS)
+          ? stored
+              .filter(isValidPageTab)
+              .slice(-MAX_TABS)
+              .map((tab) => {
+                const title = normalizeTabTitle(tab.title);
+                return title ? { ...tab, title } : { path: tab.path, href: tab.href };
+              })
           : [];
         return { ...currentState, tabs };
       },
