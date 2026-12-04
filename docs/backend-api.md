@@ -319,6 +319,10 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/favorites` | 登录 | `ApiResponse<ProductVO[]>` |
 | POST | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
 | DELETE | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
+| GET | `/api/coupons/my` | 消费者 | `ApiResponse<CustomerCouponVO[]>` |
+| POST | `/api/customer-activity/heartbeat` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
+| POST | `/api/customer-activity/events` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
+| POST | `/api/customer-activity/end` | 消费者 | `ApiResponse<Void>` |
 | GET | `/api/addresses` | 登录 | `ApiResponse<AddressVO[]>` |
 | POST | `/api/addresses` | 登录 | `ApiResponse<AddressVO>` |
 | GET | `/api/addresses/{id}` | 登录 | `ApiResponse<AddressVO>` |
@@ -358,6 +362,12 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | POST | `/api/staff/orders/{id}/cancel` | 店员 | `ApiResponse<OrderVO>` |
 | POST | `/api/staff/orders/{id}/after-sale` | 店员 | `ApiResponse<OrderVO>` |
 | GET | `/api/staff/orders/{id}/fulfillments` | 店员 | `ApiResponse<FulfillmentVO[]>` |
+| GET | `/api/staff/coupons/options` | 店员 | `ApiResponse<CouponVO[]>` |
+| GET | `/api/staff/orders/{id}/coupons` | 店员 | `ApiResponse<CustomerCouponVO[]>` |
+| POST | `/api/staff/orders/{id}/coupons` | 店员 | `ApiResponse<CustomerCouponVO>` |
+| GET | `/api/staff/insights` | 店员 | `ApiResponse<InsightsOverviewVO>` |
+| GET | `/api/staff/insights/customers` | 店员 | `ApiResponse<PageResult<CustomerInsightVO>>` |
+| GET | `/api/staff/insights/customers/{userId}` | 店员 | `ApiResponse<CustomerInsightDetailVO>` |
 | GET | `/api/staff/products` | 店员 | `ApiResponse<PageResult<ProductVO>>` |
 | GET | `/api/staff/products/{id}` | 店员 | `ApiResponse<ProductVO>` |
 | POST | `/api/staff/products/{id}/stock` | 店员 | `ApiResponse<InventoryRecord>` |
@@ -379,6 +389,10 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | PUT | `/api/admin/products/{id}` | 管理员 | `ApiResponse<ProductVO>` |
 | PUT | `/api/admin/products/{id}/status` | 管理员 | `ApiResponse<ProductVO>` |
 | DELETE | `/api/admin/products/{id}` | 管理员 | `ApiResponse<Void>` |
+| GET | `/api/admin/coupons` | 管理员 | `ApiResponse<CouponVO[]>` |
+| POST | `/api/admin/coupons` | 管理员 | `ApiResponse<CouponVO>` |
+| PUT | `/api/admin/coupons/{id}` | 管理员 | `ApiResponse<CouponVO>` |
+| PUT | `/api/admin/coupons/{id}/status` | 管理员 | `ApiResponse<CouponVO>` |
 | GET | `/api/admin/catalog/flower-materials` | 管理员 | `ApiResponse<FlowerMaterialVO[]>` |
 | POST | `/api/admin/catalog/flower-materials` | 管理员 | `ApiResponse<FlowerMaterialVO>` |
 | PUT | `/api/admin/catalog/flower-materials/{id}` | 管理员 | `ApiResponse<FlowerMaterialVO>` |
@@ -2018,6 +2032,86 @@ SSE 事件：
 - `StoreVO` 返回 `id/name/phone/province/city/district/detailAddress/fullAddress/longitude/latitude/deliveryRadiusKm/enabled/sortOrder/createdAt/updatedAt`。
 - 店铺停用后不能再用于新订单；已下单订单不受影响。所有写操作都会记录操作日志。
 
+### 13.12 优惠券管理
+
+优惠券是**固定金额券**，一个订单最多使用一张；管理端不提供物理删除，只允许新建、编辑和启用/停用，避免已发放到用户手里的券快照被改掉。
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/admin/coupons` | 管理员 | 全部优惠券模板 |
+| POST | `/api/admin/coupons` | 管理员 | 新建模板 |
+| PUT | `/api/admin/coupons/{id}` | 管理员 | 编辑模板 |
+| PUT | `/api/admin/coupons/{id}/status?status=ENABLED\|DISABLED` | 管理员 | 启用/停用 |
+| GET | `/api/coupons/my` | 消费者 | 我的可用券 |
+| GET | `/api/staff/coupons/options` | 店员 | 可发放的启用券 |
+| GET | `/api/staff/orders/{id}/coupons` | 店员 | 该订单已发放的券 |
+| POST | `/api/staff/orders/{id}/coupons` | 店员 | 向订单买家发券 |
+
+`CouponSaveRequest`：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | ≤100 字符 |
+| `thresholdAmount` | number | 是 | 使用门槛，≥0；0 表示无门槛 |
+| `discountAmount` | number | 是 | 优惠金额，>0 |
+| `scopeType` | string | 是 | `ALL` 或 `PRODUCT` |
+| `status` | string | 是 | `ENABLED` 或 `DISABLED` |
+| `validFrom` / `validTo` | datetime | 否 | `validTo` 必须晚于 `validFrom` |
+| `productIds` | number[] | 条件 | `PRODUCT` 范围时不能为空 |
+
+`CouponIssueRequest`：`{ "couponId": 1 }`。
+
+规则：
+
+- 门槛按“可用商品小计”判断：`ALL` 看整单商品小计，`PRODUCT` 只看适用商品小计；
+- 优惠金额不能超过可用小计，`payAmount = totalAmount - discountAmount`；
+- 店员只能对 `COMPLETED` 订单发券；
+- 同一订单 + 同一券模板只能发一次，唯一键兜底，重复返回 `9407`；
+- 编辑模板不会修改已发放的 `user_coupon` 快照；
+- 订单取消、支付超时、售后退款会释放已使用的券。
+
+相关错误码：`9401` 券不存在、`9402` 券已停用、`9403` 用户券不存在、`9404` 用户券不可用、`9405` 未达门槛、`9406` 适用范围为空、`9407` 已发放。
+
+### 13.13 客户洞察
+
+客户洞察只对 `STAFF` / `ADMIN` 开放，统计范围是全部消费者，不按门店隔离。默认最近 7 天，最大 366 天；`start > end` 返回 `400`。
+
+| 方法 | 路径 | 查询参数 |
+| --- | --- | --- |
+| GET | `/api/staff/insights` | `start`、`end`（可选，ISO 日期） |
+| GET | `/api/staff/insights/customers` | `start`、`end`、`keyword`、`onlineOnly`、`page`、`size` |
+| GET | `/api/staff/insights/customers/{userId}` | `start`、`end` |
+
+`InsightsOverviewVO` 主要字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `totalCustomers` | 消费者总数 |
+| `activeCustomers` | 区间内有过在线/行为/消费的客户数 |
+| `onlineCustomers` | 当前在线客户数（心跳 90 秒内） |
+| `onlineRate` | 在线率，后端返回百分比数值 |
+| `avgOnlineMinutes` | 平均在线时长（分钟） |
+| `totalViews` / `totalClicks` | 区间内商品浏览/点击次数 |
+| `favoriteCount` / `cartItemCount` / `reviewCount` | 收藏、购物车、评价总数（全量口径） |
+| `topViewedProducts` / `topClickedProducts` | 浏览/点击 Top 商品 |
+
+`CustomerInsightVO` 包含客户基础信息、是否在线、在线分钟、最后活跃时间、浏览/点击/收藏/购物车/评价数量；详情接口额外返回浏览商品、点击商品、收藏商品、购物车商品和评价明细。
+
+### 13.14 客户在线行为
+
+前端 `activity-tracker` 只对 `CUSTOMER` 启动，每 30 秒心跳一次；超过 90 秒没有心跳视为离线。
+
+| 方法 | 路径 | 请求 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/customer-activity/heartbeat` | `{ sessionKey? }` | 创建/续期在线会话，返回新 `sessionKey` |
+| POST | `/api/customer-activity/events` | `{ sessionKey?, eventType, productId }` | `VIEW_PRODUCT` / `CLICK_PRODUCT` |
+| POST | `/api/customer-activity/end` | `{ sessionKey? }` | 主动结束会话 |
+
+- 心跳过期后旧会话会被关闭，再以新 UUID 会话继续；
+- 事件去重由前端 1.5 秒内相同 `eventType + productId` 控制；
+- 埋点失败不阻塞浏览；
+- 同一用户同一时间只保留一个有效在线会话。
+
 ## 14. 前端对接流程
 
 ### 14.1 访客浏览
@@ -2072,9 +2166,9 @@ SSE 事件：
 | 角色 | 菜单 |
 | --- | --- |
 | 访客 | 首页、商品列表、商品详情、推荐、评价浏览、登录、注册 |
-| `CUSTOMER` | 首页、商品、推荐、收藏、购物车、我的订单、支付、我的评价、售后、客服咨询 |
-| `STAFF` | 订单履约（仅本店）、订单详情、库存调整、库存记录、售后处理、客服接待 |
-| `ADMIN` | 用户管理、商品管理、店铺管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计、客服接待 |
+| `CUSTOMER` | 首页、商品、推荐、收藏、购物车、我的优惠券、我的订单、支付、我的评价、售后、客服咨询 |
+| `STAFF` | 订单履约（仅本店）、订单详情、库存调整、库存记录、优惠券发放、客户洞察、售后处理、客服接待 |
+| `ADMIN` | 用户管理、商品管理、标签管理、指标配置、店铺管理、优惠券管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计、客服接待 |
 
 ## 15. 数据结构（TypeScript 参考）
 
@@ -2974,7 +3068,7 @@ export interface ServiceContextRequest {
 ## 16. 已知边界与前端注意事项
 
 - 图片上传依赖 MinIO；未配置时上传接口返回 `503/8001`。商品历史相对地址仍可使用占位图或独立静态资源服务兜底。
-- 地址簿已支持，但订单仍会保存收货信息快照；没有优惠券、积分、真实物流、真实支付，支付只有模拟回调。
+- 地址簿已支持，但订单仍会保存收货信息快照；优惠券为固定金额、一单一券，没有积分、真实物流，支付只有模拟回调。
 - 没有订单预览接口：前端可从购物车列表计算预计金额，但最终金额以下单响应为准。
 - `RecommendationQuery.scene` 已参与场景权重、冷启动置信度、品类多样性和推荐理由；`scene=product` 还需传 `productId`，缺少时返回 `400/7003`。地点维度仍未建模。
 - 公开商品列表的 `sort=recommend` 最多扫描 `app.recommendation.catalog-scan-limit`（默认 500）条候选；带 `keyword` 时回退为普通销量排序。
