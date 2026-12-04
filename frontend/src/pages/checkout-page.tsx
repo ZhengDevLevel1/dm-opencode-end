@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   Store as StoreIcon,
+  TicketPercent,
   Truck,
   X,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import {
   useAddressesQuery,
   useBusinessHoursQuery,
   useCartQuery,
+  useMyCouponsQuery,
   useStoresQuery,
 } from "@/hooks/queries";
 import { orderService, paymentService } from "@/lib/services";
@@ -28,7 +30,7 @@ import { distanceKm, isExpressDelivery, nearestStoreId } from "@/lib/geo";
 import { formatCurrency, formatMoney } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { toast } from "@/stores/toast";
-import type { AddressVO, CartItemVO, OrderVO, PaymentVO } from "@/types/api";
+import type { AddressVO, CartItemVO, CustomerCouponVO, OrderVO, PaymentVO } from "@/types/api";
 import { AddressDialog } from "@/components/domain/address-dialog";
 import { DeliveryMap } from "@/components/domain/delivery-map";
 import { DeliveryTimePicker } from "@/components/domain/delivery-time-picker";
@@ -59,6 +61,18 @@ function readStoredNumber(key: string): number | null {
   }
 }
 
+function couponEligibleCents(
+  coupon: CustomerCouponVO,
+  subtotalCents: number,
+  productSubtotals: Map<number, number>,
+) {
+  if (coupon.scopeType === "ALL") return subtotalCents;
+  return coupon.productIds.reduce(
+    (total, productId) => total + (productSubtotals.get(productId) ?? 0),
+    0,
+  );
+}
+
 export function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -67,6 +81,7 @@ export function CheckoutPage() {
   const addresses = useAddressesQuery();
   const hoursQuery = useBusinessHoursQuery();
   const storesQuery = useStoresQuery();
+  const couponsQuery = useMyCouponsQuery();
   const hours = useMemo(() => hoursQuery.data ?? [], [hoursQuery.data]);
   const stores = useMemo(() => storesQuery.data ?? [], [storesQuery.data]);
   const [storeId, setStoreId] = useState<number | null>(null);
@@ -94,6 +109,7 @@ export function CheckoutPage() {
   const [paying, setPaying] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<OrderVO | null>(null);
   const [paymentError, setPaymentError] = useState("");
+  const [selectedCouponId, setSelectedCouponId] = useState("");
   const paymentRef = useRef<PaymentVO | null>(null);
   const pendingAddressId = useRef<number | null>(null);
   const initialStoreApplied = useRef(false);
@@ -265,14 +281,59 @@ export function CheckoutPage() {
     }
   }, [greeting]);
 
+  const productSubtotals = useMemo(() => {
+    const map = new Map<number, number>();
+    items.forEach((item) => {
+      map.set(item.productId, (map.get(item.productId) ?? 0) + Math.round(item.subtotal * 100));
+    });
+    return map;
+  }, [items]);
   const subtotalCents = items.reduce(
     (total, item) => total + Math.round(item.subtotal * 100),
     0,
   );
-  const totalCents = subtotalCents;
+  const coupons = useMemo(() => couponsQuery.data ?? [], [couponsQuery.data]);
+  const couponOptions = useMemo(
+    () =>
+      coupons.map((coupon) => {
+        const eligible = couponEligibleCents(coupon, subtotalCents, productSubtotals);
+        const threshold = Math.round(coupon.thresholdAmount * 100);
+        return {
+          value: String(coupon.id),
+          label:
+            threshold > 0
+              ? `${coupon.name} · 满${formatCurrency(coupon.thresholdAmount)}减${formatCurrency(coupon.discountAmount)}`
+              : `${coupon.name} · 立减${formatCurrency(coupon.discountAmount)}`,
+          disabled: eligible < threshold,
+        };
+      }),
+    [coupons, productSubtotals, subtotalCents],
+  );
+  const selectedCoupon =
+    coupons.find((coupon) => String(coupon.id) === selectedCouponId) ?? null;
+  const selectedEligibleCents = selectedCoupon
+    ? couponEligibleCents(selectedCoupon, subtotalCents, productSubtotals)
+    : 0;
+  const discountCents = selectedCoupon
+    ? Math.min(Math.round(selectedCoupon.discountAmount * 100), selectedEligibleCents)
+    : 0;
+  const totalCents = Math.max(0, subtotalCents - discountCents);
+
+  useEffect(() => {
+    if (!selectedCouponId) return;
+    const coupon = coupons.find((item) => String(item.id) === selectedCouponId);
+    if (
+      !coupon ||
+      couponEligibleCents(coupon, subtotalCents, productSubtotals) <
+        Math.round(coupon.thresholdAmount * 100)
+    ) {
+      setSelectedCouponId("");
+    }
+  }, [coupons, productSubtotals, selectedCouponId, subtotalCents]);
 
   const invalidateAfterOrder = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.myCoupons });
     void queryClient.invalidateQueries({ queryKey: ["orders"] });
     void queryClient.invalidateQueries({ queryKey: ["order"] });
     void queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -311,6 +372,7 @@ export function CheckoutPage() {
         cartItemIds: items.map((item) => item.id),
         addressId: selectedAddress.id,
         storeId: selectedStore?.id,
+        userCouponId: selectedCoupon?.id,
         receiverName: selectedAddress.receiverName,
         receiverPhone: selectedAddress.receiverPhone,
         receiverAddress: selectedAddress.fullAddress,
@@ -800,6 +862,41 @@ export function CheckoutPage() {
 
           <aside className="ui-card sticky top-20 p-5">
             <h2 className="text-base font-semibold tracking-tight">金额摘要</h2>
+            <div className="mt-4 rounded-xl border border-border/60 bg-muted/20 p-3">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <TicketPercent className="h-3.5 w-3.5 text-primary" />
+                  优惠券
+                </span>
+                <span className="text-muted-foreground">{coupons.length} 张可用</span>
+              </div>
+              {couponsQuery.isLoading ? (
+                <Skeleton className="h-9 w-full" />
+              ) : coupons.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  暂无可用优惠券，完成订单后店员可能为你发放。
+                </p>
+              ) : (
+                <CustomSelect
+                  className="w-full justify-between"
+                  options={couponOptions}
+                  value={selectedCouponId}
+                  onChange={setSelectedCouponId}
+                  placeholder="不使用优惠券"
+                  disabled={Boolean(createdOrder)}
+                />
+              )}
+              {selectedCoupon ? (
+                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                  {selectedCoupon.scopeType === "PRODUCT"
+                    ? `仅限：${selectedCoupon.productNames.join("、") || "指定商品"}`
+                    : "全场通用"}
+                  {selectedCoupon.validTo
+                    ? ` · ${selectedCoupon.validTo.slice(0, 10)} 前有效`
+                    : ""}
+                </p>
+              ) : null}
+            </div>
             <dl className="mt-4 space-y-2.5 text-sm">
               <div className="flex items-center justify-between">
                 <dt className="text-muted-foreground">商品小计</dt>
@@ -811,6 +908,14 @@ export function CheckoutPage() {
                   {items.reduce((total, item) => total + item.quantity, 0)} 件
                 </dd>
               </div>
+              {discountCents > 0 ? (
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">{selectedCoupon?.name ?? "优惠券"}</dt>
+                  <dd className="tabular text-success">
+                    -{formatCurrency(discountCents / 100)}
+                  </dd>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between border-t border-border/60 pt-2.5">
                 <dt className="font-medium">预计合计</dt>
                 <dd className="text-lg font-semibold tabular">
@@ -819,7 +924,7 @@ export function CheckoutPage() {
               </div>
             </dl>
             <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-              没有配送费、优惠或积分接口。最终金额以下单结果为准。
+              优惠券门槛与适用商品由服务端最终校验，下单后如有差额以订单结果为准。
             </p>
             <Button
               type="submit"

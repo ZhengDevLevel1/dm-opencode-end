@@ -1,4 +1,5 @@
 import {
+  Activity,
   BarChart3,
   Bot,
   Boxes,
@@ -20,6 +21,7 @@ import {
   Sparkles,
   Store,
   Tags,
+  TicketPercent,
   UserRound,
   UsersRound,
   WandSparkles,
@@ -194,6 +196,19 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "客户经营",
+    workbench: "staff",
+    roles: ["STAFF", "ADMIN"],
+    items: [
+      {
+        label: "客户洞察",
+        description: "在线、浏览、收藏与评价",
+        to: "/staff/insights",
+        icon: Activity,
+      },
+    ],
+  },
+  {
     label: "客服与助手",
     workbench: "staff",
     roles: ["STAFF", "ADMIN"],
@@ -275,6 +290,12 @@ export const navGroups: NavGroup[] = [
         description: "门店位置与配送半径",
         to: "/admin/stores",
         icon: Store,
+      },
+      {
+        label: "优惠券管理",
+        description: "门槛、折扣与适用范围",
+        to: "/admin/coupons",
+        icon: TicketPercent,
       },
     ],
   },
@@ -429,6 +450,11 @@ const staticMeta: Record<string, RouteMeta> = {
     description: "花材养护、制作配送与异常处理",
     icon: Bot,
   },
+  "/staff/insights": {
+    title: "客户洞察",
+    description: "在线时长、商品浏览、收藏、购物车与评价",
+    icon: Activity,
+  },
   "/admin": { title: "经营总览", description: "销售额、订单与花礼经营状况", icon: LayoutDashboard },
   "/admin/orders": {
     title: "订单总览",
@@ -450,6 +476,7 @@ const staticMeta: Record<string, RouteMeta> = {
   "/admin/metrics": { title: "指标配置", description: "调整价格带与库存分档阈值", icon: SlidersHorizontal },
   "/admin/users": { title: "用户管理", description: "账号、角色与启用状态", icon: UsersRound },
   "/admin/stores": { title: "店铺管理", description: "门店位置、营业状态与配送半径", icon: Store },
+  "/admin/coupons": { title: "优惠券管理", description: "优惠门槛、折扣金额与适用商品", icon: TicketPercent },
   "/admin/reviews": { title: "评价管理", description: "可见性、回复与评分影响", icon: MessagesSquare },
   "/admin/recommendations": { title: "推荐运营", description: "权重配置、日志与效果评估", icon: WandSparkles },
   "/admin/merchant-ai": {

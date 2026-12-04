@@ -17,6 +17,8 @@ USE flower_shop;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS customer_activity_event;
+DROP TABLE IF EXISTS customer_online_session;
 DROP TABLE IF EXISTS customer_service_message;
 DROP TABLE IF EXISTS customer_service_conversation;
 DROP TABLE IF EXISTS user_theme_preference;
@@ -37,6 +39,10 @@ DROP TABLE IF EXISTS recommendation_weight;
 DROP TABLE IF EXISTS review_image;
 DROP TABLE IF EXISTS review;
 DROP TABLE IF EXISTS fulfillment_record;
+DROP TABLE IF EXISTS user_coupon_product;
+DROP TABLE IF EXISTS user_coupon;
+DROP TABLE IF EXISTS coupon_product;
+DROP TABLE IF EXISTS coupon;
 DROP TABLE IF EXISTS payment_record;
 DROP TABLE IF EXISTS order_item;
 DROP TABLE IF EXISTS shop_order;
@@ -301,12 +307,73 @@ CREATE TABLE user_favorite (
     CONSTRAINT fk_favorite_product FOREIGN KEY (product_id) REFERENCES product (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收藏表';
 
+CREATE TABLE customer_online_session (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    session_key VARCHAR(64) NOT NULL,
+    started_at DATETIME(3) NOT NULL,
+    last_heartbeat_at DATETIME(3) NOT NULL,
+    ended_at DATETIME(3) DEFAULT NULL,
+    duration_seconds BIGINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_online_session_key (session_key),
+    KEY idx_online_session_user_time (user_id, last_heartbeat_at),
+    KEY idx_online_session_open (ended_at, last_heartbeat_at),
+    CONSTRAINT fk_online_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户在线会话表';
+
+CREATE TABLE customer_activity_event (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    session_key VARCHAR(64) DEFAULT NULL,
+    event_type VARCHAR(30) NOT NULL COMMENT 'VIEW_PRODUCT/CLICK_PRODUCT',
+    product_id BIGINT NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    KEY idx_activity_event_user_time (user_id, created_at),
+    KEY idx_activity_event_product_time (product_id, created_at),
+    KEY idx_activity_event_type_time (event_type, created_at),
+    CONSTRAINT fk_activity_event_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_activity_event_product FOREIGN KEY (product_id) REFERENCES product (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户商品行为事件表';
+
+CREATE TABLE coupon (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL COMMENT '优惠券名称',
+    threshold_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '使用门槛',
+    discount_amount DECIMAL(10,2) NOT NULL COMMENT '优惠金额',
+    scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL' COMMENT 'ALL全场/PRODUCT指定商品',
+    valid_from DATETIME DEFAULT NULL,
+    valid_to DATETIME DEFAULT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_coupon_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券模板表';
+
+CREATE TABLE coupon_product (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    coupon_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_coupon_product (coupon_id, product_id),
+    KEY idx_coupon_product_product (product_id),
+    CONSTRAINT fk_coupon_product_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
+    CONSTRAINT fk_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券适用商品表';
+
 CREATE TABLE shop_order (
     id BIGINT NOT NULL AUTO_INCREMENT,
     order_no VARCHAR(40) NOT NULL,
     user_id BIGINT NOT NULL,
     total_amount DECIMAL(10,2) NOT NULL,
+    discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '优惠金额',
     pay_amount DECIMAL(10,2) NOT NULL,
+    coupon_name VARCHAR(100) DEFAULT NULL COMMENT '优惠券名称快照',
+    user_coupon_id BIGINT DEFAULT NULL COMMENT '使用的用户优惠券ID',
     status VARCHAR(30) NOT NULL COMMENT 'PENDING_PAYMENT/PAID/FULFILLING/COMPLETED/CANCELLED/AFTER_SALE/REFUNDED',
     receiver_name VARCHAR(50) NOT NULL,
     receiver_phone VARCHAR(20) NOT NULL,
@@ -341,6 +408,45 @@ CREATE TABLE shop_order (
     KEY idx_order_store_status (store_id, status),
     CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表';
+
+CREATE TABLE user_coupon (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    coupon_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(100) NOT NULL COMMENT '名称快照',
+    threshold_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '门槛快照',
+    discount_amount DECIMAL(10,2) NOT NULL COMMENT '优惠金额快照',
+    scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL' COMMENT '范围快照',
+    valid_from DATETIME DEFAULT NULL,
+    valid_to DATETIME DEFAULT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'UNUSED' COMMENT 'UNUSED/USED',
+    source_order_id BIGINT DEFAULT NULL COMMENT '发放来源订单',
+    issued_by BIGINT DEFAULT NULL COMMENT '发放人',
+    used_order_id BIGINT DEFAULT NULL COMMENT '使用订单',
+    used_at DATETIME DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_coupon_source (user_id, source_order_id, coupon_id),
+    KEY idx_user_coupon_user_status (user_id, status),
+    KEY idx_user_coupon_used_order (used_order_id),
+    CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
+    CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_user_coupon_source_order FOREIGN KEY (source_order_id) REFERENCES shop_order (id),
+    CONSTRAINT fk_user_coupon_issued_by FOREIGN KEY (issued_by) REFERENCES sys_user (id),
+    CONSTRAINT fk_user_coupon_used_order FOREIGN KEY (used_order_id) REFERENCES shop_order (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户优惠券表';
+
+CREATE TABLE user_coupon_product (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_coupon_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_coupon_product (user_coupon_id, product_id),
+    KEY idx_user_coupon_product_product (product_id),
+    CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id),
+    CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户优惠券适用商品表';
 
 CREATE TABLE order_item (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -692,6 +798,21 @@ INSERT INTO order_item (id, order_id, product_id, product_name, product_image, c
 (5, 3, 12, '圣诞花环', '/images/products/christmas-wreath.svg', '礼盒', 0, NULL, 2, '苔藓绿', NULL, '手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1', 119.00, 2, 238.00, 0),
 (6, 4, 2, '香槟玫瑰·99朵', '/images/products/rose-99.svg', '玫瑰', 4, '经典款 · 99枝', 4, '夜墨黑', '红玫瑰 ×99、尤加利 ×12', '手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1', 599.00, 1, 599.00, 0),
 (7, 5, 7, '混搭鲜花礼盒', '/images/products/mixed-box.svg', '混合花束', 5, '日常款', 1, '雾面米白', '红玫瑰 ×6、洋桔梗 ×4、满天星 ×2', '手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1', 189.00, 1, 189.00, 0);
+
+INSERT INTO coupon (id, name, threshold_amount, discount_amount, scope_type, valid_from, valid_to, status, created_at) VALUES
+(1, '新客立减20元券', 99.00, 20.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(2, '玫瑰系列满199减30', 199.00, 30.00, 'PRODUCT', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(3, '已停用测试券', 50.00, 10.00, 'ALL', NULL, NULL, 'DISABLED', DATE_SUB(NOW(), INTERVAL 1 DAY));
+
+INSERT INTO coupon_product (coupon_id, product_id) VALUES
+(2, 1), (2, 2);
+
+INSERT INTO user_coupon (id, coupon_id, user_id, name, threshold_amount, discount_amount, scope_type, valid_from, valid_to, status, source_order_id, issued_by, created_at) VALUES
+(1, 1, 3, '新客立减20元券', 99.00, 20.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'UNUSED', 1, 2, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(2, 2, 4, '玫瑰系列满199减30', 199.00, 30.00, 'PRODUCT', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'UNUSED', 2, 2, DATE_SUB(NOW(), INTERVAL 1 DAY));
+
+INSERT INTO user_coupon_product (user_coupon_id, product_id) VALUES
+(2, 1), (2, 2);
 
 INSERT INTO payment_record (id, payment_no, order_id, order_no, user_id, amount, channel, status, paid_at, callback_at, created_at) VALUES
 (1, 'PAY202605010001', 1, 'FL202605010001', 3, 358.00, 'MOCK', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),

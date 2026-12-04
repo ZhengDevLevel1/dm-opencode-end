@@ -478,6 +478,14 @@ export function OrderDetailPage() {
                 <span>商品总额</span>
                 <span className="tabular">{formatCurrency(orderData.totalAmount)}</span>
               </div>
+              {orderData.discountAmount > 0 ? (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>优惠 · {orderData.couponName || "优惠券"}</span>
+                  <span className="tabular text-success">
+                    -{formatCurrency(orderData.discountAmount)}
+                  </span>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between">
                 <span className="font-medium">实付金额</span>
                 <span className="text-base font-semibold tabular">
@@ -750,6 +758,14 @@ export function OrderDetailPage() {
                   <dd>{formatDateTime(orderData.completedAt)}</dd>
                 </div>
               </dl>
+              {orderData.discountAmount > 0 ? (
+                <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                  <span>优惠 · {orderData.couponName || "优惠券"}</span>
+                  <span className="tabular text-success">
+                    -{formatCurrency(orderData.discountAmount)}
+                  </span>
+                </div>
+              ) : null}
               <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-sm">
                 <span className="text-muted-foreground">实付金额</span>
                 <span className="text-lg font-semibold tabular">

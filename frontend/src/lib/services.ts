@@ -30,6 +30,9 @@ import type {
   KnowledgeDocumentRequest,
 } from "@/types/api";
 import type {
+  ActivityEventRequest,
+  ActivityHeartbeatRequest,
+  ActivityHeartbeatVO,
   AddressSaveRequest,
   AddressVO,
   AdminReviewQuery,
@@ -50,7 +53,14 @@ import type {
   CartUpdateRequest,
   CategorySalesVO,
   ChangePasswordRequest,
+  CouponIssueRequest,
+  CouponSaveRequest,
+  CouponStatus,
+  CouponVO,
   CreateOrderRequest,
+  CustomerCouponVO,
+  CustomerInsightDetailVO,
+  CustomerInsightVO,
   DictOptions,
   EmailCodeLoginRequest,
   EmailCodeRequest,
@@ -60,6 +70,9 @@ import type {
   FulfillmentRequest,
   FulfillmentVO,
   ImageCategory,
+  InsightsCustomerQuery,
+  InsightsOverviewVO,
+  InsightsQuery,
   InventoryQuery,
   InventoryRecord,
   LoginRequest,
@@ -209,6 +222,19 @@ export const favoriteService = {
   remove: (productId: number) => api.delete<void>(`/favorites/${productId}`),
 };
 
+export const couponService = {
+  my: () => api.get<CustomerCouponVO[]>("/coupons/my"),
+};
+
+export const activityService = {
+  heartbeat: (body: ActivityHeartbeatRequest) =>
+    api.post<ActivityHeartbeatVO>("/customer-activity/heartbeat", body),
+  event: (body: ActivityEventRequest) =>
+    api.post<void>("/customer-activity/events", body),
+  end: (sessionKey?: string) =>
+    api.post<void>("/customer-activity/end", { sessionKey }),
+};
+
 export const orderService = {
   create: (body: CreateOrderRequest) => api.post<OrderVO>("/orders", body),
   list: (query: OrderQuery) => api.get<PageResult<OrderVO>>("/orders", { query }),
@@ -257,6 +283,17 @@ export const staffService = {
   afterSale: (id: number, body: AfterSaleHandleRequest) =>
     api.post<OrderVO>(`/staff/orders/${id}/after-sale`, body),
   fulfillments: (id: number) => api.get<FulfillmentVO[]>(`/staff/orders/${id}/fulfillments`),
+  couponOptions: () => api.get<CouponVO[]>("/staff/coupons/options"),
+  orderCoupons: (id: number) =>
+    api.get<CustomerCouponVO[]>(`/staff/orders/${id}/coupons`),
+  issueCoupon: (id: number, body: CouponIssueRequest) =>
+    api.post<CustomerCouponVO>(`/staff/orders/${id}/coupons`, body),
+  insightsOverview: (query: InsightsQuery) =>
+    api.get<InsightsOverviewVO>("/staff/insights", { query }),
+  insightCustomers: (query: InsightsCustomerQuery) =>
+    api.get<PageResult<CustomerInsightVO>>("/staff/insights/customers", { query }),
+  insightCustomer: (userId: number, query: InsightsQuery) =>
+    api.get<CustomerInsightDetailVO>(`/staff/insights/customers/${userId}`, { query }),
   adjustStock: (productId: number, body: StockAdjustRequest) =>
     api.post<InventoryRecord>(`/staff/products/${productId}/stock`, body),
   inventory: (query: InventoryQuery) =>
@@ -386,6 +423,13 @@ export const adminService = {
   orderSettings: () => api.get<OrderSettingVO>("/admin/order-settings"),
   updateOrderSettings: (paymentTimeoutMinutes: number) =>
     api.put<OrderSettingVO>("/admin/order-settings", { paymentTimeoutMinutes }),
+
+  coupons: () => api.get<CouponVO[]>("/admin/coupons"),
+  createCoupon: (body: CouponSaveRequest) => api.post<CouponVO>("/admin/coupons", body),
+  updateCoupon: (id: number, body: CouponSaveRequest) =>
+    api.put<CouponVO>(`/admin/coupons/${id}`, body),
+  setCouponStatus: (id: number, status: CouponStatus) =>
+    api.put<CouponVO>(`/admin/coupons/${id}/status`, undefined, { query: { status } }),
 
   tagOverview: () => api.get<TagOverview>("/admin/tags"),
   createTag: (type: TagType, name: string) =>

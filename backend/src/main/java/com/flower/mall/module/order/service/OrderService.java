@@ -24,6 +24,7 @@ import com.flower.mall.module.catalog.entity.WrapColor;
 import com.flower.mall.module.catalog.mapper.FlowerMaterialMapper;
 import com.flower.mall.module.catalog.mapper.WrapColorMapper;
 import com.flower.mall.module.catalog.service.BusinessHourService;
+import com.flower.mall.module.coupon.service.CouponService;
 import com.flower.mall.module.inventory.service.InventoryService;
 import com.flower.mall.module.order.dto.AfterSaleHandleRequest;
 import com.flower.mall.module.order.dto.CreateOrderRequest;
@@ -91,6 +92,7 @@ public class OrderService {
     private final BusinessHourService businessHourService;
     private final StoreService storeService;
     private final OrderSettingService orderSettingService;
+    private final CouponService couponService;
 
     @Transactional
     public OrderVO create(CreateOrderRequest request) {
@@ -114,6 +116,7 @@ public class OrderService {
         Map<Long, String> productFlowerSummaries = loadProductFlowerSummaries(products.keySet());
 
         BigDecimal total = BigDecimal.ZERO;
+        Map<Long, BigDecimal> productSubtotals = new LinkedHashMap<>();
         for (CartItem cartItem : cartItems) {
             Product product = products.get(cartItem.getProductId());
             if (product == null) {
@@ -130,9 +133,18 @@ public class OrderService {
             ProductSpec spec = resolveSpec(cartItem, specs, product);
             resolveWrap(cartItem, wraps);
             BigDecimal unitPrice = unitPrice(product, spec);
-            total = total.add(unitPrice.multiply(BigDecimal.valueOf(cartItem.getQuantity())));
+            BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getQuantity()))
+                    .setScale(2, RoundingMode.HALF_UP);
+            total = total.add(subtotal);
+            productSubtotals.merge(product.getId(), subtotal, BigDecimal::add);
         }
         total = total.setScale(2, RoundingMode.HALF_UP);
+        CouponService.CouponApplication couponApplication = couponService.resolveForOrder(
+                userId, request.getUserCouponId(), total, productSubtotals);
+        BigDecimal discountAmount = couponApplication == null
+                ? BigDecimal.ZERO : couponApplication.discountAmount();
+        BigDecimal payAmount = total.subtract(discountAmount).max(BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
         AddressVO address = request.getAddressId() == null
                 ? null
                 : addressService.resolveForOrder(userId, request.getAddressId());
@@ -156,7 +168,12 @@ public class OrderService {
         order.setOrderNo(OrderNoGenerator.nextOrderNo());
         order.setUserId(userId);
         order.setTotalAmount(total);
-        order.setPayAmount(total);
+        order.setDiscountAmount(discountAmount);
+        order.setPayAmount(payAmount);
+        if (couponApplication != null) {
+            order.setCouponName(couponApplication.userCoupon().getName());
+            order.setUserCouponId(couponApplication.userCoupon().getId());
+        }
         order.setStatus(OrderStatus.PENDING_PAYMENT.name());
         order.setReceiverName(address == null ? request.getReceiverName() : address.getReceiverName());
         order.setReceiverPhone(address == null ? request.getReceiverPhone() : address.getReceiverPhone());
@@ -180,6 +197,9 @@ public class OrderService {
                 .plusMinutes(orderSettingService.paymentTimeoutMinutes()));
         order.setVersion(0);
         orderMapper.insert(order);
+        if (couponApplication != null) {
+            couponService.markUsed(couponApplication.userCoupon().getId(), userId, order.getId());
+        }
 
         List<OrderItem> orderItems = new ArrayList<>();
         List<CartItem> sortedItems = cartItems.stream()
@@ -335,6 +355,7 @@ public class OrderService {
         }
         restoreStock(order, InventoryChangeType.ORDER_CANCEL, "取消订单回补库存");
         closePendingPayments(orderId);
+        couponService.releaseForOrder(orderId);
         evictProductCaches(items(orderId).stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(userId);
         return OrderVO.from(getRequired(orderId), items(orderId));
@@ -365,6 +386,7 @@ public class OrderService {
         } else {
             closePendingPayments(orderId);
         }
+        couponService.releaseForOrder(orderId);
         evictProductCaches(items(orderId).stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(order.getUserId());
         return OrderVO.from(getRequired(orderId), items(orderId));
@@ -395,6 +417,7 @@ public class OrderService {
         List<OrderItem> orderItems = items(orderId);
         restoreStock(order, InventoryChangeType.ORDER_CANCEL, "支付超时自动取消，回补库存");
         closePendingPayments(orderId);
+        couponService.releaseForOrder(orderId);
         evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(order.getUserId());
         return true;
@@ -447,6 +470,7 @@ public class OrderService {
         }
         if (approved) {
             refundPayments(orderId);
+            couponService.releaseForOrder(orderId);
             List<OrderItem> orderItems = items(orderId);
             restoreStock(order, InventoryChangeType.AFTER_SALE_RESTORE, "售后退款回补库存");
             decreaseSales(orderItems);

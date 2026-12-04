@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS customer_activity_event;
+DROP TABLE IF EXISTS customer_online_session;
 DROP TABLE IF EXISTS customer_service_message;
 DROP TABLE IF EXISTS customer_service_conversation;
 DROP TABLE IF EXISTS ai_prompt_tag;
@@ -18,6 +20,10 @@ DROP TABLE IF EXISTS recommendation_weight;
 DROP TABLE IF EXISTS review_image;
 DROP TABLE IF EXISTS review;
 DROP TABLE IF EXISTS fulfillment_record;
+DROP TABLE IF EXISTS user_coupon_product;
+DROP TABLE IF EXISTS user_coupon;
+DROP TABLE IF EXISTS coupon_product;
+DROP TABLE IF EXISTS coupon;
 DROP TABLE IF EXISTS payment_record;
 DROP TABLE IF EXISTS order_item;
 DROP TABLE IF EXISTS shop_order;
@@ -253,12 +259,62 @@ CREATE TABLE user_favorite (
     CONSTRAINT fk_favorite_product FOREIGN KEY (product_id) REFERENCES product (id)
 );
 
+CREATE TABLE customer_online_session (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    session_key VARCHAR(64) NOT NULL,
+    started_at DATETIME NOT NULL,
+    last_heartbeat_at DATETIME NOT NULL,
+    ended_at DATETIME,
+    duration_seconds BIGINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_online_session_key UNIQUE (session_key),
+    CONSTRAINT fk_online_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+);
+
+CREATE TABLE customer_activity_event (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    session_key VARCHAR(64),
+    event_type VARCHAR(30) NOT NULL,
+    product_id BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_activity_event_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_activity_event_product FOREIGN KEY (product_id) REFERENCES product (id)
+);
+
+CREATE TABLE coupon (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    threshold_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    discount_amount DECIMAL(10,2) NOT NULL,
+    scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL',
+    valid_from DATETIME,
+    valid_to DATETIME,
+    status VARCHAR(20) NOT NULL DEFAULT 'ENABLED',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE coupon_product (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    coupon_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    CONSTRAINT uk_coupon_product UNIQUE (coupon_id, product_id),
+    CONSTRAINT fk_coupon_product_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
+    CONSTRAINT fk_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
+);
+
 CREATE TABLE shop_order (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     order_no VARCHAR(40) NOT NULL,
     user_id BIGINT NOT NULL,
     total_amount DECIMAL(10,2) NOT NULL,
+    discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     pay_amount DECIMAL(10,2) NOT NULL,
+    coupon_name VARCHAR(100),
+    user_coupon_id BIGINT,
     status VARCHAR(30) NOT NULL,
     receiver_name VARCHAR(50) NOT NULL,
     receiver_phone VARCHAR(20) NOT NULL,
@@ -287,6 +343,40 @@ CREATE TABLE shop_order (
     deleted TINYINT NOT NULL DEFAULT 0,
     CONSTRAINT uk_order_no UNIQUE (order_no),
     CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+);
+
+CREATE TABLE user_coupon (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    coupon_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    threshold_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    discount_amount DECIMAL(10,2) NOT NULL,
+    scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL',
+    valid_from DATETIME,
+    valid_to DATETIME,
+    status VARCHAR(20) NOT NULL DEFAULT 'UNUSED',
+    source_order_id BIGINT,
+    issued_by BIGINT,
+    used_order_id BIGINT,
+    used_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_user_coupon_source UNIQUE (user_id, source_order_id, coupon_id),
+    CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
+    CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_user_coupon_source_order FOREIGN KEY (source_order_id) REFERENCES shop_order (id),
+    CONSTRAINT fk_user_coupon_issued_by FOREIGN KEY (issued_by) REFERENCES sys_user (id),
+    CONSTRAINT fk_user_coupon_used_order FOREIGN KEY (used_order_id) REFERENCES shop_order (id)
+);
+
+CREATE TABLE user_coupon_product (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_coupon_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    CONSTRAINT uk_user_coupon_product UNIQUE (user_coupon_id, product_id),
+    CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id),
+    CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
 );
 
 CREATE TABLE order_item (

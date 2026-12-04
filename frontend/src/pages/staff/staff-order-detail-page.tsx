@@ -17,6 +17,7 @@ import {
   Palette,
   Phone,
   Sprout,
+  TicketPercent,
   Truck,
   UserRound,
   XCircle,
@@ -42,6 +43,7 @@ import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Dialog } from "@/components/ui/dialog";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -109,6 +111,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   const [remark, setRemark] = useState("");
   const [trackingNo, setTrackingNo] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [couponId, setCouponId] = useState("");
   const currentUser = useAuthStore((state) => state.user);
 
   const order = useQuery({
@@ -134,6 +137,30 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     queryFn: () => staffService.fulfillments(orderId),
     enabled: validId && showFulfillments,
   });
+
+  const canIssueCoupon = orderData?.status === "COMPLETED";
+  const couponOptionsQuery = useQuery({
+    queryKey: queryKeys.staffCouponOptions,
+    queryFn: staffService.couponOptions,
+    enabled: canIssueCoupon,
+    staleTime: 5 * 60 * 1000,
+  });
+  const orderCouponsQuery = useQuery({
+    queryKey: queryKeys.staffOrderCoupons(orderId),
+    queryFn: () => staffService.orderCoupons(orderId),
+    enabled: validId && canIssueCoupon,
+  });
+  const couponOptions = useMemo(
+    () =>
+      (couponOptionsQuery.data ?? []).map((coupon) => ({
+        value: String(coupon.id),
+        label:
+          coupon.thresholdAmount > 0
+            ? `${coupon.name} · 满${formatCurrency(coupon.thresholdAmount)}减${formatCurrency(coupon.discountAmount)}`
+            : `${coupon.name} · 立减${formatCurrency(coupon.discountAmount)}`,
+      })),
+    [couponOptionsQuery.data],
+  );
 
   const acceptedBy = useMemo(
     () =>
@@ -168,6 +195,17 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     void queryClient.invalidateQueries({ queryKey: ["products"] });
     void queryClient.invalidateQueries({ queryKey: ["product"] });
   };
+
+  const issueCoupon = useMutation({
+    mutationFn: (id: number) => staffService.issueCoupon(orderId, { couponId: id }),
+    onSuccess: (coupon) => {
+      setCouponId("");
+      toast.success("优惠券已发放", `已向买家发放「${coupon.name}」。`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffOrderCoupons(orderId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myCoupons });
+    },
+    onError: (error) => toast.error("发放优惠券失败", getErrorMessage(error)),
+  });
 
   const accept = useMutation({
     mutationFn: () => staffService.accept(orderId),
@@ -806,6 +844,16 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                 <dt className="text-muted-foreground">商品总额</dt>
                 <dd className="tabular">{formatCurrency(orderData.totalAmount)}</dd>
               </div>
+              {orderData.discountAmount > 0 ? (
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">
+                    优惠 · {orderData.couponName || "优惠券"}
+                  </dt>
+                  <dd className="tabular text-success">
+                    -{formatCurrency(orderData.discountAmount)}
+                  </dd>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between">
                 <dt className="font-medium">实付金额</dt>
                 <dd className="text-sm font-semibold tabular">
@@ -814,6 +862,68 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               </div>
             </dl>
           </section>
+
+          {canIssueCoupon ? (
+            <section className="ui-card p-5">
+              <SmallSectionHeader icon={TicketPercent} title="优惠券发放" />
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                订单已完成，可向买家发放一张启用中的优惠券。同一订单同一优惠券只能发放一次。
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <CustomSelect
+                  className="min-w-0 flex-1 justify-between"
+                  options={couponOptions}
+                  value={couponId}
+                  onChange={setCouponId}
+                  placeholder={
+                    couponOptionsQuery.isLoading ? "加载优惠券…" : "选择优惠券"
+                  }
+                  placeholderSelectable={false}
+                  disabled={couponOptionsQuery.isLoading || couponOptions.length === 0}
+                />
+                <Button
+                  size="sm"
+                  disabled={!couponId}
+                  loading={issueCoupon.isPending}
+                  onClick={() => issueCoupon.mutate(Number(couponId))}
+                >
+                  发放
+                </Button>
+              </div>
+              {!couponOptionsQuery.isLoading && couponOptions.length === 0 ? (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  暂无启用中的优惠券，请先到优惠券管理中创建。
+                </p>
+              ) : null}
+              <div className="mt-3 space-y-2">
+                {orderCouponsQuery.isLoading ? (
+                  <Skeleton className="h-10 w-full" />
+                ) : (orderCouponsQuery.data ?? []).length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">本订单暂未发放优惠券。</p>
+                ) : (
+                  (orderCouponsQuery.data ?? []).map((coupon) => (
+                    <div
+                      key={coupon.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">{coupon.name}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {formatDateTime(coupon.issuedAt)}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={coupon.status === "USED" ? "secondary" : "success"}
+                        className="shrink-0"
+                      >
+                        {coupon.statusLabel}
+                      </Badge>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          ) : null}
 
           <section className="ui-card p-5">
             <SmallSectionHeader icon={Info} title="履约提示" />

@@ -25,7 +25,13 @@ public class Order {
 
     private BigDecimal totalAmount;
 
+    private BigDecimal discountAmount;
+
     private BigDecimal payAmount;
+
+    private String couponName;
+
+    private Long userCouponId;
 
     private String status;
 

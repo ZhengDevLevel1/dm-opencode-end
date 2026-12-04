@@ -1,5 +1,6 @@
 import { Flower2, Loader2, ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
+import { trackProductClick } from "@/lib/activity-tracker";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { splitTags } from "@/lib/format";
@@ -46,7 +47,11 @@ export function ProductCard({
         className,
       )}
     >
-      <Link to={`/products/${product.id}`} className="block focus-visible:outline-none">
+      <Link
+        to={`/products/${product.id}`}
+        onClick={() => trackProductClick(product.id)}
+        className="block focus-visible:outline-none"
+      >
         <ProductImage
           src={product.imageUrl}
           alt={product.name}
@@ -75,6 +80,7 @@ export function ProductCard({
         <div className="flex items-start justify-between gap-2">
           <Link
             to={`/products/${product.id}`}
+            onClick={() => trackProductClick(product.id)}
             className="line-clamp-2 text-sm font-semibold tracking-tight hover:text-primary focus-visible:outline-none"
           >
             {product.name}

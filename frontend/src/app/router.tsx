@@ -32,6 +32,7 @@ const StaffCatalogPage = lazy(routeLoaders.staffCatalog);
 const StaffStorePage = lazy(routeLoaders.staffStore);
 const StaffAiChatPage = lazy(routeLoaders.staffAi);
 const StaffServicePage = lazy(routeLoaders.staffService);
+const StaffInsightsPage = lazy(routeLoaders.staffInsights);
 const AdminDashboardPage = lazy(routeLoaders.adminDashboard);
 const AdminOrdersPage = lazy(routeLoaders.adminOrders);
 const AdminOrderDetailPage = lazy(routeLoaders.adminOrderDetail);
@@ -42,6 +43,7 @@ const AdminTagsPage = lazy(routeLoaders.adminTags);
 const AdminMetricsPage = lazy(routeLoaders.adminMetrics);
 const AdminUsersPage = lazy(routeLoaders.adminUsers);
 const AdminStoresPage = lazy(routeLoaders.adminStores);
+const AdminCouponsPage = lazy(routeLoaders.adminCoupons);
 const AdminReviewsPage = lazy(routeLoaders.adminReviews);
 const AdminRecommendationsPage = lazy(routeLoaders.adminRecommendations);
 const AdminAiPage = lazy(routeLoaders.adminAi);
@@ -209,6 +211,14 @@ export function AppRoutes() {
               </RequireRole>
             }
           />
+          <Route
+            path="staff/insights"
+            element={
+              <RequireRole roles={["STAFF", "ADMIN"]}>
+                <StaffInsightsPage />
+              </RequireRole>
+            }
+          />
 
           <Route
             path="admin"
@@ -287,6 +297,14 @@ export function AppRoutes() {
             element={
               <RequireRole roles={["ADMIN"]}>
                 <AdminStoresPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="admin/coupons"
+            element={
+              <RequireRole roles={["ADMIN"]}>
+                <AdminCouponsPage />
               </RequireRole>
             }
           />

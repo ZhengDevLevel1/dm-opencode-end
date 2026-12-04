@@ -26,7 +26,10 @@ public class OrderVO {
     private String buyerNickname;
     private String buyerPhone;
     private BigDecimal totalAmount;
+    private BigDecimal discountAmount;
     private BigDecimal payAmount;
+    private String couponName;
+    private Long userCouponId;
     private String status;
     private String statusLabel;
     private String receiverName;
@@ -64,7 +67,10 @@ public class OrderVO {
                 .orderNo(order.getOrderNo())
                 .userId(order.getUserId())
                 .totalAmount(order.getTotalAmount())
+                .discountAmount(order.getDiscountAmount())
                 .payAmount(order.getPayAmount())
+                .couponName(order.getCouponName())
+                .userCouponId(order.getUserCouponId())
                 .status(status.name())
                 .statusLabel(status.getLabel())
                 .receiverName(order.getReceiverName())

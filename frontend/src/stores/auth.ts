@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { ApiError } from "@/lib/api-client";
+import { stopCustomerActivityTracking } from "@/lib/activity-tracker";
 import { authService } from "@/lib/services";
 import {
   clearAuthStorage,
@@ -61,15 +62,17 @@ export const useAuthStore = create<AuthState>((set, get) => {
       applyLogin(await authService.loginByEmail({ email, code })),
 
     logout: async () => {
+      stopCustomerActivityTracking();
       try {
         await authService.logout();
       } catch {
-        /* 无论服务端是否成功，本地都必须清理 */
+        /* 无论服务端是否成功，本地都必须清空 */
       }
       get().clearAuth();
     },
 
     clearAuth: () => {
+      stopCustomerActivityTracking();
       clearAuthStorage();
       clearWorkbenchRoutes();
       set({ token: null, user: null, status: "anonymous" });

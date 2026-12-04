@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getShowDeliveryRadius,
   getSnapToLandmark,
@@ -12,6 +12,7 @@ import {
   appearanceService,
   cartService,
   catalogService,
+  couponService,
   customerService,
   dictService,
   favoriteService,
@@ -19,11 +20,17 @@ import {
   preferenceService,
   reviewService,
   staffCustomerService,
+  staffService,
   storeService,
 } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
-import type { AuthBackgroundVO, MapPreference } from "@/types/api";
+import type {
+  AuthBackgroundVO,
+  InsightsCustomerQuery,
+  InsightsQuery,
+  MapPreference,
+} from "@/types/api";
 
 const AUTH_BACKGROUND_CACHE_KEY = "flower.appearance.auth-background";
 const AUTH_BACKGROUND_MAX_AGE = 5 * 60 * 1000;
@@ -230,6 +237,54 @@ export function useFavoritesQuery(enabled = true) {
     queryKey: queryKeys.favorites,
     queryFn: favoriteService.list,
     enabled: enabled && authenticated,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useMyCouponsQuery(enabled = true) {
+  const authenticated = useAuthStore((state) => Boolean(state.user));
+  return useQuery({
+    queryKey: queryKeys.myCoupons,
+    queryFn: couponService.my,
+    enabled: enabled && authenticated,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useStaffInsightsOverviewQuery(
+  query: InsightsQuery,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.staffInsightsOverview(query.start, query.end),
+    queryFn: () => staffService.insightsOverview(query),
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useStaffInsightCustomersQuery(
+  query: InsightsCustomerQuery,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.staffInsightCustomers(query),
+    queryFn: () => staffService.insightCustomers(query),
+    enabled,
+    staleTime: 30 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStaffInsightCustomerQuery(
+  userId: number | null,
+  query: InsightsQuery,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.staffInsightCustomer(userId ?? 0, query.start, query.end),
+    queryFn: () => staffService.insightCustomer(userId as number, query),
+    enabled: enabled && Boolean(userId),
     staleTime: 30 * 1000,
   });
 }

@@ -65,6 +65,10 @@ export const routeLoaders = {
     import("@/pages/staff/staff-service-page").then((module) => ({
       default: module.StaffServicePage,
     })),
+  staffInsights: () =>
+    import("@/pages/staff/staff-insights-page").then((module) => ({
+      default: module.StaffInsightsPage,
+    })),
   adminDashboard: () =>
     import("@/pages/admin/admin-dashboard-page").then((module) => ({
       default: module.AdminDashboardPage,
@@ -104,6 +108,10 @@ export const routeLoaders = {
   adminStores: () =>
     import("@/pages/admin/admin-stores-page").then((module) => ({
       default: module.AdminStoresPage,
+    })),
+  adminCoupons: () =>
+    import("@/pages/admin/admin-coupons-page").then((module) => ({
+      default: module.AdminCouponsPage,
     })),
   adminReviews: () =>
     import("@/pages/admin/admin-reviews-page").then((module) => ({
@@ -148,6 +156,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/staff/store": routeLoaders.staffStore,
   "/staff/ai": routeLoaders.staffAi,
   "/staff/service": routeLoaders.staffService,
+  "/staff/insights": routeLoaders.staffInsights,
   "/admin": routeLoaders.adminDashboard,
   "/admin/orders": routeLoaders.adminOrders,
   "/admin/products": routeLoaders.adminProducts,
@@ -157,6 +166,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin/metrics": routeLoaders.adminMetrics,
   "/admin/users": routeLoaders.adminUsers,
   "/admin/stores": routeLoaders.adminStores,
+  "/admin/coupons": routeLoaders.adminCoupons,
   "/admin/reviews": routeLoaders.adminReviews,
   "/admin/recommendations": routeLoaders.adminRecommendations,
   "/admin/ai": routeLoaders.adminAi,

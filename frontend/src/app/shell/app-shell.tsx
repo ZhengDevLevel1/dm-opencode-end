@@ -3,6 +3,10 @@ import { Outlet, useLocation } from "react-router-dom";
 import { PanelTop } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { rememberWorkbenchRoute } from "@/lib/workbench-memory";
+import {
+  startCustomerActivityTracking,
+  stopCustomerActivityTracking,
+} from "@/lib/activity-tracker";
 import { useAuthStore } from "@/stores/auth";
 import { useUiStore } from "@/stores/ui";
 import { PageLoading } from "@/components/ui/page-loading";
@@ -35,6 +39,15 @@ export function AppShell() {
     if (!entry) return;
     rememberWorkbenchRoute(entry.workbench, entry.path);
   }, [location.pathname, user]);
+
+  useEffect(() => {
+    if (user?.role === "CUSTOMER") {
+      startCustomerActivityTracking(user.id);
+    } else {
+      stopCustomerActivityTracking();
+    }
+    return () => stopCustomerActivityTracking();
+  }, [user?.id, user?.role]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {

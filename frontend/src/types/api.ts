@@ -575,7 +575,10 @@ export interface OrderVO {
   buyerNickname?: string;
   buyerPhone?: string;
   totalAmount: number;
+  discountAmount: number;
   payAmount: number;
+  couponName?: string;
+  userCouponId?: number;
   status: OrderStatus;
   statusLabel: string;
   receiverName: string;
@@ -608,6 +611,7 @@ export interface CreateOrderRequest {
   cartItemIds?: number[];
   addressId?: number;
   storeId?: number;
+  userCouponId?: number;
   receiverName: string;
   receiverPhone: string;
   receiverAddress: string;
@@ -616,6 +620,170 @@ export interface CreateOrderRequest {
   greetingCard?: string;
   deliveryAt?: string;
   remark?: string;
+}
+
+export type CouponScopeType = "ALL" | "PRODUCT";
+export type CouponStatus = "ENABLED" | "DISABLED";
+export type UserCouponStatus = "UNUSED" | "USED";
+
+export interface CouponVO {
+  id: number;
+  name: string;
+  thresholdAmount: number;
+  discountAmount: number;
+  scopeType: CouponScopeType;
+  scopeTypeLabel: string;
+  status: CouponStatus;
+  statusLabel: string;
+  validFrom?: string;
+  validTo?: string;
+  productIds: number[];
+  productNames: string[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CustomerCouponVO {
+  id: number;
+  couponId: number;
+  name: string;
+  thresholdAmount: number;
+  discountAmount: number;
+  scopeType: CouponScopeType;
+  scopeTypeLabel: string;
+  status: UserCouponStatus;
+  statusLabel: string;
+  validFrom?: string;
+  validTo?: string;
+  productIds: number[];
+  productNames: string[];
+  sourceOrderId?: number;
+  issuedAt: string;
+}
+
+export interface CouponSaveRequest {
+  name: string;
+  thresholdAmount: number;
+  discountAmount: number;
+  scopeType: CouponScopeType;
+  status: CouponStatus;
+  validFrom?: string;
+  validTo?: string;
+  productIds?: number[];
+}
+
+export interface CouponIssueRequest {
+  couponId: number;
+}
+
+export type ActivityEventType = "VIEW_PRODUCT" | "CLICK_PRODUCT";
+
+export interface ActivityHeartbeatRequest {
+  sessionKey?: string;
+}
+
+export interface ActivityHeartbeatVO {
+  sessionKey: string;
+  startedAt: string;
+  onlineSeconds: number;
+  online: boolean;
+}
+
+export interface ActivityEventRequest {
+  sessionKey?: string;
+  eventType: ActivityEventType;
+  productId: number;
+}
+
+export interface InsightsQuery {
+  start?: string;
+  end?: string;
+}
+
+export interface InsightsCustomerQuery extends InsightsQuery {
+  keyword?: string;
+  onlineOnly?: boolean;
+  page?: number;
+  size?: number;
+}
+
+export interface ProductInsightVO {
+  productId: number;
+  name: string;
+  imageUrl?: string;
+  count: number;
+  lastActiveAt?: string;
+}
+
+export interface FavoriteInsightVO {
+  productId: number;
+  name: string;
+  imageUrl?: string;
+  price: number;
+  createdAt: string;
+}
+
+export interface CartInsightVO {
+  productId: number;
+  name: string;
+  imageUrl?: string;
+  price: number;
+  quantity: number;
+  createdAt: string;
+}
+
+export interface ReviewInsightVO {
+  id: number;
+  productId: number;
+  productName: string;
+  productImage?: string;
+  rating: number;
+  content: string;
+  reply?: string;
+  createdAt: string;
+}
+
+export interface CustomerInsightVO {
+  userId: number;
+  username: string;
+  nickname?: string;
+  phone?: string;
+  avatarUrl?: string;
+  status: string;
+  online: boolean;
+  onlineMinutes: number;
+  lastActiveAt?: string;
+  viewCount: number;
+  clickCount: number;
+  favoriteCount: number;
+  cartCount: number;
+  reviewCount: number;
+}
+
+export interface CustomerInsightDetailVO {
+  customer: CustomerInsightVO;
+  viewedProducts: ProductInsightVO[];
+  clickedProducts: ProductInsightVO[];
+  favoriteProducts: FavoriteInsightVO[];
+  cartItems: CartInsightVO[];
+  reviews: ReviewInsightVO[];
+}
+
+export interface InsightsOverviewVO {
+  startDate: string;
+  endDate: string;
+  totalCustomers: number;
+  activeCustomers: number;
+  onlineCustomers: number;
+  onlineRate: number;
+  avgOnlineMinutes: number;
+  totalViews: number;
+  totalClicks: number;
+  favoriteCount: number;
+  cartItemCount: number;
+  reviewCount: number;
+  topViewedProducts: ProductInsightVO[];
+  topClickedProducts: ProductInsightVO[];
 }
 
 export interface AddressVO {

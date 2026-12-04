@@ -53,6 +53,7 @@ import {
 import { useLoginGuard } from "@/hooks/use-login-guard";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
+import { trackProductView } from "@/lib/activity-tracker";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, splitTags } from "@/lib/format";
@@ -310,6 +311,11 @@ export function ProductDetailPage() {
 
   const data = product.data;
   usePageTabTitle(data?.name);
+
+  useEffect(() => {
+    if (!data?.id || previewMode) return;
+    trackProductView(data.id);
+  }, [data?.id, previewMode]);
   const customCare = useMemo(() => parseCareGuide(data?.careGuide), [data?.careGuide]);
   const hasCustomCare = customCare.steps.length > 0;
   const careSections = hasCustomCare ? customCare.steps : CARE_STEPS;

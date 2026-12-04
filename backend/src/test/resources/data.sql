@@ -111,6 +111,21 @@ INSERT INTO order_item (id, order_id, product_id, product_name, product_image, c
 (6, 4, 2, '香槟玫瑰·99朵', '/images/products/rose-99.svg', '玫瑰', 599.00, 1, 599.00, 0),
 (7, 5, 7, '混搭鲜花礼盒', '/images/products/mixed-box.svg', '混合花束', 189.00, 1, 189.00, 0);
 
+INSERT INTO coupon (id, name, threshold_amount, discount_amount, scope_type, valid_from, valid_to, status, created_at) VALUES
+(1, '新客立减20元券', 99.00, 20.00, 'ALL', DATEADD('DAY', -1, CURRENT_TIMESTAMP), DATEADD('DAY', 30, CURRENT_TIMESTAMP), 'ENABLED', DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
+(2, '玫瑰系列满199减30', 199.00, 30.00, 'PRODUCT', DATEADD('DAY', -1, CURRENT_TIMESTAMP), DATEADD('DAY', 30, CURRENT_TIMESTAMP), 'ENABLED', DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
+(3, '已停用测试券', 50.00, 10.00, 'ALL', NULL, NULL, 'DISABLED', DATEADD('DAY', -1, CURRENT_TIMESTAMP));
+
+INSERT INTO coupon_product (coupon_id, product_id) VALUES
+(2, 1), (2, 2);
+
+INSERT INTO user_coupon (id, coupon_id, user_id, name, threshold_amount, discount_amount, scope_type, valid_from, valid_to, status, source_order_id, issued_by, created_at) VALUES
+(1, 1, 3, '新客立减20元券', 99.00, 20.00, 'ALL', DATEADD('DAY', -1, CURRENT_TIMESTAMP), DATEADD('DAY', 30, CURRENT_TIMESTAMP), 'UNUSED', 1, 2, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
+(2, 2, 4, '玫瑰系列满199减30', 199.00, 30.00, 'PRODUCT', DATEADD('DAY', -1, CURRENT_TIMESTAMP), DATEADD('DAY', 30, CURRENT_TIMESTAMP), 'UNUSED', 2, 2, DATEADD('DAY', -1, CURRENT_TIMESTAMP));
+
+INSERT INTO user_coupon_product (user_coupon_id, product_id) VALUES
+(2, 1), (2, 2);
+
 INSERT INTO payment_record (id, payment_no, order_id, order_no, user_id, amount, channel, status, paid_at, callback_at, created_at) VALUES
 (1, 'PAY202605010001', 1, 'FL202605010001', 3, 358.00, 'MOCK', 'SUCCESS', DATEADD('DAY', -5, CURRENT_TIMESTAMP), DATEADD('DAY', -5, CURRENT_TIMESTAMP), DATEADD('DAY', -5, CURRENT_TIMESTAMP)),
 (2, 'PAY202605020002', 2, 'FL202605020002', 4, 298.00, 'MOCK', 'SUCCESS', DATEADD('DAY', -10, CURRENT_TIMESTAMP), DATEADD('DAY', -10, CURRENT_TIMESTAMP), DATEADD('DAY', -10, CURRENT_TIMESTAMP)),

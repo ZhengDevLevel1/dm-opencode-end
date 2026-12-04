@@ -72,6 +72,16 @@ public enum ErrorCode {
 
     MAP_ANNOTATION_NOT_FOUND(9301, 404, "地图标注不存在"),
 
+    COUPON_NOT_FOUND(9401, 404, "优惠券不存在"),
+    COUPON_DISABLED(9402, 409, "优惠券已停用"),
+    USER_COUPON_NOT_FOUND(9403, 404, "用户优惠券不存在"),
+    USER_COUPON_UNAVAILABLE(9404, 409, "优惠券不可用或已过期"),
+    COUPON_THRESHOLD_NOT_MET(9405, 409, "未达到优惠券使用门槛"),
+    COUPON_SCOPE_EMPTY(9406, 400, "优惠券商品范围不能为空"),
+    COUPON_ALREADY_ISSUED(9407, 409, "该订单已发放过此优惠券"),
+
+    ACTIVITY_EVENT_INVALID(9501, 400, "行为事件类型不合法"),
+
     AI_UNAVAILABLE(10001, 503, "AI 服务暂不可用"),
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),
     AI_BUDGET_EXCEEDED(10003, 429, "AI 今日预算已用完"),
