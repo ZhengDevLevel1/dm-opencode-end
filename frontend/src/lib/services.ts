@@ -52,9 +52,14 @@ import type {
   CartItemVO,
   CartUpdateRequest,
   CategorySalesVO,
+  AnnouncementRequest,
+  AnnouncementVO,
   ChangePasswordRequest,
+  CouponDistributionSaveRequest,
+  CouponDistributionVO,
   CouponIssueRequest,
   CouponSaveRequest,
+  CouponStatsVO,
   CouponStatus,
   CouponVO,
   CreateOrderRequest,
@@ -121,6 +126,7 @@ import type {
   ServiceContextRequest,
   ServiceConversation,
   ServiceConversationDetail,
+  ServiceMessageRequest,
   StaffCompletionVO,
   StaffOrderQuery,
   StockAdjustRequest,
@@ -224,6 +230,14 @@ export const favoriteService = {
 
 export const couponService = {
   my: () => api.get<CustomerCouponVO[]>("/coupons/my"),
+  myAll: () => api.get<CustomerCouponVO[]>("/coupons/my/all"),
+  claimable: () => api.get<CustomerCouponVO[]>("/coupons/claimable"),
+  claim: (id: number) => api.post<CustomerCouponVO>(`/coupons/${id}/claim`, undefined),
+  claimAll: () => api.post<CustomerCouponVO[]>("/coupons/claim-all", undefined),
+};
+
+export const announcementService = {
+  active: () => api.get<AnnouncementVO>("/announcements/active"),
 };
 
 export const activityService = {
@@ -288,6 +302,16 @@ export const staffService = {
     api.get<CustomerCouponVO[]>(`/staff/orders/${id}/coupons`),
   issueCoupon: (id: number, body: CouponIssueRequest) =>
     api.post<CustomerCouponVO>(`/staff/orders/${id}/coupons`, body),
+  couponDistributions: () =>
+    api.get<CouponDistributionVO[]>("/staff/coupon-distributions"),
+  createCouponDistribution: (body: CouponDistributionSaveRequest) =>
+    api.post<CouponDistributionVO>("/staff/coupon-distributions", body),
+  deleteCouponDistribution: (id: number) =>
+    api.delete<void>(`/staff/coupon-distributions/${id}`),
+  couponCustomers: (keyword?: string) =>
+    api.get<UserVO[]>("/staff/coupons/customers", {
+      query: keyword ? { keyword } : undefined,
+    }),
   insightsOverview: (query: InsightsQuery) =>
     api.get<InsightsOverviewVO>("/staff/insights", { query }),
   insightCustomers: (query: InsightsCustomerQuery) =>
@@ -315,8 +339,8 @@ export const customerService = {
   unread: () => api.get<number>("/service/unread"),
   sendContext: (body: ServiceContextRequest) =>
     api.post<ServiceConversationDetail>("/service/context", body),
-  sendMessage: (content: string) =>
-    api.post<ServiceConversationDetail>("/service/messages", { content }),
+  sendMessage: (body: ServiceMessageRequest) =>
+    api.post<ServiceConversationDetail>("/service/messages", body),
   clearConversation: () =>
     api.delete<ServiceConversationDetail>("/service/conversation"),
 };
@@ -341,10 +365,11 @@ export const staffCustomerService = {
     api.post<ServiceConversationDetail>(`/staff/service/conversations/${id}/heartbeat`, undefined),
   unlock: (id: number) =>
     api.delete<void>(`/staff/service/conversations/${id}/lock`),
-  sendMessage: (id: number, content: string) =>
-    api.post<ServiceConversationDetail>(`/staff/service/conversations/${id}/messages`, {
-      content,
-    }),
+  sendMessage: (id: number, body: ServiceMessageRequest) =>
+    api.post<ServiceConversationDetail>(
+      `/staff/service/conversations/${id}/messages`,
+      body,
+    ),
 };
 
 export const adminService = {
@@ -430,6 +455,11 @@ export const adminService = {
     api.put<CouponVO>(`/admin/coupons/${id}`, body),
   setCouponStatus: (id: number, status: CouponStatus) =>
     api.put<CouponVO>(`/admin/coupons/${id}/status`, undefined, { query: { status } }),
+  couponStats: () => api.get<CouponStatsVO>("/admin/coupons/stats"),
+
+  announcement: () => api.get<AnnouncementVO>("/admin/announcement"),
+  updateAnnouncement: (body: AnnouncementRequest) =>
+    api.put<AnnouncementVO>("/admin/announcement", body),
 
   tagOverview: () => api.get<TagOverview>("/admin/tags"),
   createTag: (type: TagType, name: string) =>

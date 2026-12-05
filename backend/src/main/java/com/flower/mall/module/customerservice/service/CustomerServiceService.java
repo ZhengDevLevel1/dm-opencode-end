@@ -12,6 +12,7 @@ import com.flower.mall.config.AppProperties;
 import com.flower.mall.module.customerservice.dto.ServiceContextRequest;
 import com.flower.mall.module.customerservice.dto.ServiceConversationDetailVO;
 import com.flower.mall.module.customerservice.dto.ServiceConversationVO;
+import com.flower.mall.module.customerservice.dto.ServiceMessageRequest;
 import com.flower.mall.module.customerservice.dto.ServiceMessageVO;
 import com.flower.mall.module.customerservice.entity.CustomerServiceConversation;
 import com.flower.mall.module.customerservice.entity.CustomerServiceMessage;
@@ -129,21 +130,23 @@ public class CustomerServiceService {
     }
 
     @Transactional
-    public ServiceConversationDetailVO sendCustomerMessage(Long userId, String content) {
+    public ServiceConversationDetailVO sendCustomerMessage(Long userId, ServiceMessageRequest request) {
         CustomerServiceConversation conversation = getOrCreate(userId);
         User user = userMapper.selectById(userId);
-        String normalized = normalizeContent(content);
+        MessagePayload payload = normalizeMessage(request.getContent(), request.getImageUrl());
         CustomerServiceMessage message = new CustomerServiceMessage();
         message.setConversationId(conversation.getId());
         message.setSenderId(userId);
         message.setSenderRole(ROLE_CUSTOMER);
         message.setSenderName(displayName(user));
         message.setMessageType(TYPE_TEXT);
-        message.setContent(normalized);
+        message.setContent(payload.content());
+        message.setImageUrl(payload.imageUrl());
         message.setCreatedAt(LocalDateTime.now());
         messageMapper.insert(message);
 
-        touchConversation(conversation.getId(), preview(TYPE_TEXT, normalized), ROLE_CUSTOMER);
+        touchConversation(conversation.getId(),
+                preview(TYPE_TEXT, payload.content(), payload.imageUrl()), ROLE_CUSTOMER);
         markCustomerRead(conversation.getId());
         return detail(conversation.getId(), userId);
     }
@@ -258,16 +261,18 @@ public class CustomerServiceService {
     }
 
     @Transactional
-    public ServiceConversationDetailVO sendStaffMessage(Long conversationId, AuthUser staff, String content) {
+    public ServiceConversationDetailVO sendStaffMessage(Long conversationId, AuthUser staff,
+                                                        ServiceMessageRequest request) {
         CustomerServiceConversation conversation = requireLockedBy(conversationId, staff.getId());
-        String normalized = normalizeContent(content);
+        MessagePayload payload = normalizeMessage(request.getContent(), request.getImageUrl());
         CustomerServiceMessage message = new CustomerServiceMessage();
         message.setConversationId(conversation.getId());
         message.setSenderId(staff.getId());
         message.setSenderRole(ROLE_STAFF);
         message.setSenderName(displayName(staff));
         message.setMessageType(TYPE_TEXT);
-        message.setContent(normalized);
+        message.setContent(payload.content());
+        message.setImageUrl(payload.imageUrl());
         message.setCreatedAt(LocalDateTime.now());
         messageMapper.insert(message);
 
@@ -277,7 +282,7 @@ public class CustomerServiceService {
                         .eq(CustomerServiceConversation::getId, conversation.getId())
                         .set(CustomerServiceConversation::getLastMessageAt, now)
                         .set(CustomerServiceConversation::getLastMessagePreview,
-                                preview(TYPE_TEXT, normalized))
+                                preview(TYPE_TEXT, payload.content(), payload.imageUrl()))
                         .set(CustomerServiceConversation::getLastSenderRole, ROLE_STAFF)
                         .set(CustomerServiceConversation::getUpdatedAt, now)
                         .set(CustomerServiceConversation::getLockedAt, now)
@@ -406,6 +411,7 @@ public class CustomerServiceService {
         vo.setSenderName(message.getSenderName());
         vo.setMessageType(message.getMessageType());
         vo.setContent(message.getContent());
+        vo.setImageUrl(message.getImageUrl());
         vo.setCreatedAt(message.getCreatedAt());
         if (StringUtils.hasText(message.getContextJson())) {
             try {
@@ -486,25 +492,38 @@ public class CustomerServiceService {
         return orderId;
     }
 
-    private String normalizeContent(String content) {
-        if (!StringUtils.hasText(content)) {
-            throw BusinessException.of(ErrorCode.BAD_REQUEST, "消息内容不能为空");
+    private MessagePayload normalizeMessage(String content, String imageUrl) {
+        String normalizedContent = content == null ? "" : content.trim();
+        String normalizedImage = StringUtils.hasText(imageUrl) ? imageUrl.trim() : null;
+        if (normalizedContent.isEmpty() && normalizedImage == null) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "消息内容或图片不能为空");
         }
-        String normalized = content.trim();
-        if (normalized.length() > 1000) {
+        if (normalizedContent.length() > 1000) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "消息内容不能超过1000字");
         }
-        return normalized;
+        if (normalizedImage != null && normalizedImage.length() > 500) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "图片地址不能超过500字");
+        }
+        return new MessagePayload(normalizedContent, normalizedImage);
     }
 
     private String preview(String type, String content) {
+        return preview(type, content, null);
+    }
+
+    private String preview(String type, String content, String imageUrl) {
         String prefix = switch (type) {
             case TYPE_PRODUCT -> "[商品] ";
             case TYPE_ORDER -> "[订单] ";
             default -> "";
         };
         String flattened = content == null ? "" : content.replaceAll("\\s+", " ").trim();
-        String value = prefix + flattened;
+        String value;
+        if (StringUtils.hasText(flattened)) {
+            value = prefix + flattened + (StringUtils.hasText(imageUrl) ? " [图片]" : "");
+        } else {
+            value = prefix + "[图片]";
+        }
         return value.length() <= 140 ? value : value.substring(0, 137) + "...";
     }
 
@@ -568,5 +587,8 @@ public class CustomerServiceService {
         } catch (Exception exception) {
             throw BusinessException.of(ErrorCode.INTERNAL_ERROR, "咨询信息生成失败");
         }
+    }
+
+    private record MessagePayload(String content, String imageUrl) {
     }
 }

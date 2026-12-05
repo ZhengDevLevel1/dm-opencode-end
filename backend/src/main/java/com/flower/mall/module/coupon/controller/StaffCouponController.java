@@ -1,20 +1,26 @@
 package com.flower.mall.module.coupon.controller;
 
 import com.flower.mall.common.api.ApiResponse;
+import com.flower.mall.module.coupon.dto.CouponDistributionSaveRequest;
+import com.flower.mall.module.coupon.dto.CouponDistributionVO;
 import com.flower.mall.module.coupon.dto.CouponIssueRequest;
 import com.flower.mall.module.coupon.dto.CouponVO;
 import com.flower.mall.module.coupon.dto.CustomerCouponVO;
+import com.flower.mall.module.coupon.service.CouponDistributionService;
 import com.flower.mall.module.coupon.service.StaffCouponService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
+import com.flower.mall.module.user.dto.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -26,6 +32,7 @@ import java.util.List;
 public class StaffCouponController {
 
     private final StaffCouponService staffCouponService;
+    private final CouponDistributionService couponDistributionService;
 
     @Operation(summary = "可发放优惠券")
     @GetMapping("/coupons/options")
@@ -45,5 +52,33 @@ public class StaffCouponController {
     public ApiResponse<CustomerCouponVO> issue(@PathVariable Long id,
                                                @Valid @RequestBody CouponIssueRequest request) {
         return ApiResponse.ok(staffCouponService.issue(id, request));
+    }
+
+    @Operation(summary = "优惠券发放记录")
+    @GetMapping("/coupon-distributions")
+    public ApiResponse<List<CouponDistributionVO>> distributions() {
+        return ApiResponse.ok(couponDistributionService.list());
+    }
+
+    @Operation(summary = "创建优惠券发放")
+    @PostMapping("/coupon-distributions")
+    @OperationLogRecord(module = "优惠券发放", operation = "创建优惠券发放")
+    public ApiResponse<CouponDistributionVO> createDistribution(
+            @Valid @RequestBody CouponDistributionSaveRequest request) {
+        return ApiResponse.ok(couponDistributionService.create(request));
+    }
+
+    @Operation(summary = "删除优惠券发放")
+    @DeleteMapping("/coupon-distributions/{id}")
+    @OperationLogRecord(module = "优惠券发放", operation = "删除优惠券发放")
+    public ApiResponse<Void> deleteDistribution(@PathVariable Long id) {
+        couponDistributionService.delete(id);
+        return ApiResponse.ok();
+    }
+
+    @Operation(summary = "搜索可发放优惠券的顾客")
+    @GetMapping("/coupons/customers")
+    public ApiResponse<List<UserVO>> customers(@RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(couponDistributionService.searchCustomers(keyword));
     }
 }

@@ -2,6 +2,7 @@ package com.flower.mall.module.coupon.controller;
 
 import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.module.coupon.dto.CouponSaveRequest;
+import com.flower.mall.module.coupon.dto.CouponStatsVO;
 import com.flower.mall.module.coupon.dto.CouponVO;
 import com.flower.mall.module.coupon.service.CouponService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
@@ -55,5 +56,11 @@ public class AdminCouponController {
     public ApiResponse<CouponVO> updateStatus(@PathVariable Long id,
                                               @RequestParam String status) {
         return ApiResponse.ok(couponService.updateStatus(id, status));
+    }
+
+    @Operation(summary = "优惠券领取与使用统计")
+    @GetMapping("/stats")
+    public ApiResponse<CouponStatsVO> stats() {
+        return ApiResponse.ok(couponService.stats());
     }
 }

@@ -14,6 +14,7 @@ public class ServiceMessageVO {
     private String senderName;
     private String messageType;
     private String content;
+    private String imageUrl;
     private JsonNode context;
     private LocalDateTime createdAt;
 }

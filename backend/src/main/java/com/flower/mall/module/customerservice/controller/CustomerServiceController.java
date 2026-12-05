@@ -55,6 +55,6 @@ public class CustomerServiceController {
     public ApiResponse<ServiceConversationDetailVO> sendMessage(
             @Valid @RequestBody ServiceMessageRequest request) {
         return ApiResponse.ok(customerServiceService.sendCustomerMessage(
-                SecurityUtils.currentUserId(), request.getContent()));
+                SecurityUtils.currentUserId(), request));
     }
 }

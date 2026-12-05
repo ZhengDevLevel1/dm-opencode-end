@@ -5,8 +5,10 @@ import lombok.Getter;
 @Getter
 public enum UserCouponStatus {
 
+    UNCLAIMED("待领取"),
     UNUSED("未使用"),
-    USED("已使用");
+    USED("已使用"),
+    EXPIRED("已过期");
 
     private final String label;
 

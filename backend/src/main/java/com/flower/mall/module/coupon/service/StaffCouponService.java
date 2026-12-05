@@ -44,6 +44,6 @@ public class StaffCouponService {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅已完成订单可以发放优惠券");
         }
         return couponService.issue(orderId, order.getUserId(), SecurityUtils.currentUserId(),
-                request.getCouponId());
+                request.getCouponId(), request.getClaimExpireMinutes());
     }
 }

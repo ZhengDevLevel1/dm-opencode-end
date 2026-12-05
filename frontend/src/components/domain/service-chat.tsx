@@ -5,6 +5,7 @@ import { ProductImage } from "@/components/domain/product-image";
 import { UserAvatar } from "@/components/domain/user-avatar";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDateTime, formatRelative, shortOrderNo } from "@/lib/format";
+import { resolveImageUrl } from "@/lib/image";
 import type { ServiceContext, ServiceMessage } from "@/types/api";
 
 interface ServiceContextCardProps {
@@ -132,6 +133,7 @@ interface ServiceMessageBubbleProps {
 
 export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleProps) {
   const mine = message.senderRole === ownRole;
+  const imageUrl = resolveImageUrl(message.imageUrl);
   return (
     <div className={cn("flex gap-2", mine ? "justify-end" : "justify-start")}>
       {!mine ? (
@@ -147,6 +149,25 @@ export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleP
           <div className="w-full min-w-[220px]">
             <ServiceContextCard context={message.context} compact />
           </div>
+        ) : null}
+        {imageUrl ? (
+          <a
+            href={imageUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              "block overflow-hidden rounded-2xl border border-border/60",
+              mine ? "rounded-br-md" : "rounded-bl-md",
+            )}
+            title="查看大图"
+          >
+            <img
+              src={imageUrl}
+              alt="聊天图片"
+              className="max-h-56 w-auto max-w-[240px] object-cover"
+              loading="lazy"
+            />
+          </a>
         ) : null}
         {message.content ? (
           <div

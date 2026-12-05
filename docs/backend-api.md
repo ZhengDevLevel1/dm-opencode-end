@@ -180,12 +180,25 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `8002` | `400` | 仅支持 JPG、PNG、WEBP、GIF 格式的图片 | 文件为空或类型不支持 |
 | `8003` | `400` | 图片大小不能超过5MB | 文件超过单图限制 |
 | `8004` | `500` | 图片上传失败，请检查 MinIO 配置 | MinIO 连接、存储桶或写入失败 |
-| `8005` | `400` | 图片分类不合法 | `category` 不是 `avatar/product/background` |
+| `8005` | `400` | 图片分类不合法 | `category` 不是 `avatar/product/background/service` |
 | `9101` | `404` | 店铺不存在 | 店铺 ID 不存在或已删除 |
 | `9102` | `409` | 店铺已停用 | 下单时选择了停用店铺 |
 | `9201` | `404` | 客服会话不存在 | 会话 ID 不存在 |
 | `9202` | `409` | 该客户正在由其他客服接待 | 其他店员持有有效接待锁 |
 | `9203` | `409` | 客服接待已失效，请重新进入会话 | 接待锁已过期或已被释放 |
+| `9301` | `404` | 地图标注不存在 | 标注不存在或不属于当前账号 |
+| `9401` | `404` | 优惠券不存在 | 券模板 ID 不存在 |
+| `9402` | `409` | 优惠券已停用 | 使用或发放停用券 |
+| `9403` | `404` | 用户优惠券不存在 | 用户券 ID 不存在 |
+| `9404` | `409` | 优惠券不可用 | 状态、有效期或范围不满足 |
+| `9405` | `400` | 未达到优惠券使用门槛 | 可用商品小计不足 |
+| `9406` | `400` | 优惠券适用范围为空 | `PRODUCT` 券未配置商品 |
+| `9407` | `409` | 该订单已发放此优惠券 | 同一订单 + 券模板重复发放 |
+| `9408` | `404` | 优惠券发放记录不存在 | 发放记录 ID 不存在 |
+| `9409` | `409` | 优惠券领取已过期 | 超过领取截止时间 |
+| `9410` | `409` | 优惠券已领取 | 重复领取 |
+| `9411` | `400` | 发放对象不能为空 | `SPECIFIED` 未选择用户 |
+| `9412` | `409` | 优惠券不可领取 | 券模板停用或发放记录失效 |
 
 参数校验失败时，`message` 可能是多个字段错误用 `; ` 拼接的文本，例如：
 
@@ -319,7 +332,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/favorites` | 登录 | `ApiResponse<ProductVO[]>` |
 | POST | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
 | DELETE | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
-| GET | `/api/coupons/my` | 消费者 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/coupons/my` | 消费者/管理员 | `ApiResponse<CustomerCouponVO[]>` |
 | POST | `/api/customer-activity/heartbeat` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
 | POST | `/api/customer-activity/events` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
 | POST | `/api/customer-activity/end` | 消费者 | `ApiResponse<Void>` |
@@ -809,6 +822,22 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 - 删除不存在或不属于当前账号的标注返回 `404/9301`；删除采用逻辑删除。
 - 标注点坐标为个人地图辅助信息，不参与订单配送范围或履约状态计算。
 
+### 4.10 首页公告
+
+公告栏为单例配置，公开读取启用状态；管理端可编辑内容并开关展示。
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/announcements/active` | 公开 | 无 | `ApiResponse<AnnouncementVO>` |
+| GET | `/api/admin/announcement` | 管理员 | 无 | `ApiResponse<AnnouncementVO>` |
+| PUT | `/api/admin/announcement` | 管理员 | `AnnouncementRequest` | `ApiResponse<AnnouncementVO>` |
+
+`AnnouncementVO`：`{ content, enabled, updatedAt }`。`AnnouncementRequest`：`{ content, enabled }`，`content` 最长 500 字符。
+
+- 首页只在 `enabled=true` 且 `content` 非空时展示公告。
+- 关闭公告不会清空内容，重新开启后继续使用原内容。
+- 未初始化公告行时返回空内容、`enabled=false`。
+
 ## 5. 商品浏览与字典
 
 ### 5.1 公开商品接口
@@ -1098,7 +1127,8 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `content` | string | 是 | 消息正文，去除首尾空白后 1–1000 字 |
+| `content` | string | 条件 | 消息正文，去除首尾空白后 1–1000 字 |
+| `imageUrl` | string | 条件 | 图片地址，最长 500；与 `content` 至少提供一个 |
 
 说明：
 
@@ -1106,8 +1136,28 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 商品上下文由后端按 `productId` 重新加载，包含 `productId/name/category/imageUrl/price/originalPrice/specName/wrapName/quantity`；订单上下文包含订单号、状态、金额、收货信息、配送信息和商品项快照。
 - 订单咨询使用订单归属校验，访问他人订单返回 `404/4001`。
 - `ServiceConversationDetailVO` 为 `{ conversation, messages }`；`conversation` 包含 `id/userId/userNickname/userUsername/userPhone/userAvatarUrl/lastMessagePreview/lastMessageAt/lastSenderRole/customerUnread/staffUnread/locked/lockedByMe/lockedByName/lockedAt/createdAt`。
-- 消息包含 `id/conversationId/senderRole/senderName/messageType/content/context/createdAt`；`context` 仅商品/订单咨询消息返回。
+- 消息包含 `id/conversationId/senderRole/senderName/messageType/content/imageUrl/context/createdAt`；`imageUrl` 为图片消息地址，`context` 仅商品/订单咨询消息返回。
 - 用户读取会话会把 `customerUnread` 清零；店员回复会增加 `customerUnread`，客户发送消息会增加 `staffUnread`。
+
+### 8.7 我的优惠券与领取
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/coupons/my` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/coupons/my/all` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>`（含待领取） |
+| GET | `/api/coupons/claimable` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| POST | `/api/coupons/{id}/claim` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO>` |
+| POST | `/api/coupons/claim-all` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+
+说明：
+
+- 领取接口的 `{id}` 是 `user_coupon` 的 ID，不是券模板 ID。
+- `my` 只返回已领取的 `UNUSED`/`USED`/`EXPIRED`；`my/all` 额外包含 `UNCLAIMED`，前端“我的优惠券”页需过滤掉待领取状态。
+- 待领取券的 `claimExpireAt` 由发放记录决定；过期后领取返回 `409/9409`。
+- 重复领取返回 `409/9410`；券模板停用或发放记录失效返回 `409/9412`。
+- 领取成功后券状态变为 `UNUSED`，并写入 `claimedAt`、`sourceType`、`distributionId`。
+- `claim-all` 返回本次领取成功的券列表；没有可领取券时返回空数组。
+- 这些接口允许 `CUSTOMER` 和 `ADMIN` 角色；店员调用返回 `403`。
 
 ## 9. 支付（模拟支付）
 
@@ -1518,8 +1568,37 @@ SSE 事件：
 - 已被其他店员锁定时 `lock` 返回 `409/9202`；其他店员或管理员仍可调用 `view` 只读查看会话和消息，但不能回复。管理员可调用 `takeover` 强制接管锁。
 - 锁过期或已被释放后继续读取/回复返回 `409/9203`。锁过期后其他店员可重新抢占。
 - 店员读取会话或只读查看都会把 `staffUnread` 清零；客户新消息会增加 `staffUnread`，店员回复会增加 `customerUnread`。
-- 店员回复会同时刷新最后消息和锁续期时间；消息内容规则与用户端一致（1–1000 字）。
+- 店员回复会同时刷新最后消息和锁续期时间；消息内容规则与用户端一致（1–1000 字或图片）。
 - 店员端使用与用户端相同的 `ServiceConversationDetailVO` 和 `ServiceMessageVO`，因此商品/订单上下文卡片可直接复用。
+
+### 12.5 优惠券发放中心
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/staff/coupons/options` | 店员/管理员 | 无 | `ApiResponse<CouponVO[]>` |
+| GET | `/api/staff/coupons/customers` | 店员/管理员 | `keyword` 可选 | `ApiResponse<UserVO[]>` |
+| GET | `/api/staff/coupon-distributions` | 店员/管理员 | 无 | `ApiResponse<CouponDistributionVO[]>` |
+| POST | `/api/staff/coupon-distributions` | 店员/管理员 | `CouponDistributionSaveRequest` | `ApiResponse<CouponDistributionVO>` |
+| DELETE | `/api/staff/coupon-distributions/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
+
+`CouponDistributionSaveRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `couponId` | number | 是 | 券模板 ID |
+| `title` | string | 否 | 发放标题，最长 100 |
+| `audienceType` | string | 是 | `ALL` 全部用户、`NEW` 新注册用户、`SPECIFIED` 指定用户 |
+| `claimExpireMinutes` | number | 是 | 领取截止时间，1–43200 分钟 |
+| `userIds` | number[] | 条件 | `SPECIFIED` 时不能为空 |
+| `remark` | string | 否 | 备注，最长 200 |
+
+说明：
+
+- 发放时为每位目标用户生成 `UNCLAIMED` 的 `user_coupon`，领取截止时间为发放时间 + `claimExpireMinutes`。
+- `ALL` 覆盖当前全部已启用的消费者与管理员；`NEW` 在顾客注册成功后自动生成待领取券；`SPECIFIED` 只发给 `userIds`（消费者或管理员）。
+- `CouponDistributionVO` 返回券快照、领取窗口、覆盖人数 `recipientCount`、已领 `claimedCount`、已用 `usedCount`。
+- 删除发放记录只移除尚未领取的券；已领取的券不受影响，并保留历史来源快照。
+- 发放与删除都会写入操作日志。
 
 ## 13. 管理员端
 
@@ -2042,7 +2121,8 @@ SSE 事件：
 | POST | `/api/admin/coupons` | 管理员 | 新建模板 |
 | PUT | `/api/admin/coupons/{id}` | 管理员 | 编辑模板 |
 | PUT | `/api/admin/coupons/{id}/status?status=ENABLED\|DISABLED` | 管理员 | 启用/停用 |
-| GET | `/api/coupons/my` | 消费者 | 我的可用券 |
+| GET | `/api/admin/coupons/stats` | 管理员 | 发放/领取/使用/过期数量与领取率/使用率 |
+| GET | `/api/coupons/my` | 消费者/管理员 | 我的可用券 |
 | GET | `/api/staff/coupons/options` | 店员 | 可发放的启用券 |
 | GET | `/api/staff/orders/{id}/coupons` | 店员 | 该订单已发放的券 |
 | POST | `/api/staff/orders/{id}/coupons` | 店员 | 向订单买家发券 |
@@ -2059,7 +2139,9 @@ SSE 事件：
 | `validFrom` / `validTo` | datetime | 否 | `validTo` 必须晚于 `validFrom` |
 | `productIds` | number[] | 条件 | `PRODUCT` 范围时不能为空 |
 
-`CouponIssueRequest`：`{ "couponId": 1 }`。
+`CouponIssueRequest`：`{ "couponId": 1, "claimExpireMinutes": 1440 }`；`claimExpireMinutes` 可选，用于订单发券后的领取截止时间。
+
+`CouponStatsVO`：`{ issuedCount, claimedCount, usedCount, expiredCount, claimRate, useRate, items[] }`；`items` 按券模板返回 `couponId/name/status/statusLabel/issuedCount/claimedCount/usedCount/expiredCount/claimRate/useRate`。`claimRate`、`useRate` 为 0–100 的百分比数值（后端已乘 100），前端直接拼接 `%` 即可。
 
 规则：
 
@@ -2068,9 +2150,10 @@ SSE 事件：
 - 店员只能对 `COMPLETED` 订单发券；
 - 同一订单 + 同一券模板只能发一次，唯一键兜底，重复返回 `9407`；
 - 编辑模板不会修改已发放的 `user_coupon` 快照；
-- 订单取消、支付超时、售后退款会释放已使用的券。
+- 订单取消、支付超时、售后退款会释放已使用的券；
+- 发放中心与订单发券共用 `user_coupon` 快照逻辑；领取、使用、过期统计包含两种来源。
 
-相关错误码：`9401` 券不存在、`9402` 券已停用、`9403` 用户券不存在、`9404` 用户券不可用、`9405` 未达门槛、`9406` 适用范围为空、`9407` 已发放。
+相关错误码：`9401` 券不存在、`9402` 券已停用、`9403` 用户券不存在、`9404` 用户券不可用、`9405` 未达门槛、`9406` 适用范围为空、`9407` 已发放、`9408` 发放记录不存在、`9409` 领取已过期、`9410` 已领取、`9411` 发放对象为空、`9412` 券不可领取。
 
 ### 13.13 客户洞察
 
@@ -2168,7 +2251,7 @@ SSE 事件：
 | 访客 | 首页、商品列表、商品详情、推荐、评价浏览、登录、注册 |
 | `CUSTOMER` | 首页、商品、推荐、收藏、购物车、我的优惠券、我的订单、支付、我的评价、售后、客服咨询 |
 | `STAFF` | 订单履约（仅本店）、订单详情、库存调整、库存记录、优惠券发放、客户洞察、售后处理、客服接待 |
-| `ADMIN` | 用户管理、商品管理、标签管理、指标配置、店铺管理、优惠券管理、评价管理、操作日志、场景权重/日志/评估/统计、经营统计、客服接待 |
+| `ADMIN` | 用户管理、商品管理、标签管理、指标配置、店铺管理、优惠券管理、我的优惠券、评价管理、操作日志、场景权重/日志/评估/统计、经营统计、客服接待 |
 
 ## 15. 数据结构（TypeScript 参考）
 

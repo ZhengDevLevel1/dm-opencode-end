@@ -19,6 +19,7 @@ public class CustomerServiceMessage {
     private String senderName;
     private String messageType;
     private String content;
+    private String imageUrl;
     private String contextJson;
     private LocalDateTime createdAt;
 }

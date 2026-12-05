@@ -8,6 +8,7 @@ import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.module.auth.dto.EmailCodeLoginRequest;
 import com.flower.mall.module.auth.dto.EmailCodeRequest;
+import com.flower.mall.module.coupon.service.CouponDistributionService;
 import com.flower.mall.module.user.dto.LoginRequest;
 import com.flower.mall.module.user.dto.LoginResponse;
 import com.flower.mall.module.user.dto.RegisterRequest;
@@ -43,6 +44,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final TokenStore tokenStore;
     private final EmailCodeService emailCodeService;
+    private final CouponDistributionService couponDistributionService;
 
     @Transactional
     public UserVO register(RegisterRequest request) {
@@ -75,6 +77,7 @@ public class AuthService {
             }
             throw BusinessException.of(ErrorCode.USERNAME_EXISTS);
         }
+        couponDistributionService.issueNewUserCoupons(user.getId());
         return UserVO.from(userMapper.selectById(user.getId()));
     }
 

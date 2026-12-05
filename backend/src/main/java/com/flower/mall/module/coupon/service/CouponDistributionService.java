@@ -1,0 +1,349 @@
+package com.flower.mall.module.coupon.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.flower.mall.common.enums.CouponScopeType;
+import com.flower.mall.common.enums.CouponStatus;
+import com.flower.mall.common.enums.DistributionAudienceType;
+import com.flower.mall.common.enums.UserCouponStatus;
+import com.flower.mall.common.enums.UserRole;
+import com.flower.mall.common.enums.UserStatus;
+import com.flower.mall.common.exception.BusinessException;
+import com.flower.mall.common.exception.ErrorCode;
+import com.flower.mall.common.util.SecurityUtils;
+import com.flower.mall.module.coupon.dto.CouponDistributionSaveRequest;
+import com.flower.mall.module.coupon.dto.CouponDistributionVO;
+import com.flower.mall.module.coupon.entity.Coupon;
+import com.flower.mall.module.coupon.entity.CouponDistribution;
+import com.flower.mall.module.coupon.entity.CouponDistributionUser;
+import com.flower.mall.module.coupon.entity.UserCoupon;
+import com.flower.mall.module.coupon.entity.UserCouponProduct;
+import com.flower.mall.module.coupon.mapper.CouponDistributionMapper;
+import com.flower.mall.module.coupon.mapper.CouponDistributionUserMapper;
+import com.flower.mall.module.coupon.mapper.CouponMapper;
+import com.flower.mall.module.coupon.mapper.UserCouponMapper;
+import com.flower.mall.module.coupon.mapper.UserCouponProductMapper;
+import com.flower.mall.module.user.dto.UserVO;
+import com.flower.mall.module.user.entity.User;
+import com.flower.mall.module.user.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CouponDistributionService {
+
+    private static final int DEFAULT_CLAIM_MINUTES = 60;
+    private static final int MAX_CLAIM_MINUTES = 43200;
+    private static final List<String> RECIPIENT_ROLES =
+            List.of(UserRole.CUSTOMER.name(), UserRole.ADMIN.name());
+
+    private final CouponDistributionMapper distributionMapper;
+    private final CouponDistributionUserMapper distributionUserMapper;
+    private final CouponMapper couponMapper;
+    private final UserCouponMapper userCouponMapper;
+    private final UserCouponProductMapper userCouponProductMapper;
+    private final UserMapper userMapper;
+    private final CouponService couponService;
+
+    public List<CouponDistributionVO> list() {
+        List<CouponDistribution> distributions = distributionMapper.selectList(
+                Wrappers.<CouponDistribution>lambdaQuery()
+                        .orderByDesc(CouponDistribution::getId));
+        if (distributions.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Coupon> coupons = couponMapper.selectBatchIds(distributions.stream()
+                        .map(CouponDistribution::getCouponId)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(Coupon::getId, Function.identity()));
+        Set<Long> creatorIds = distributions.stream()
+                .map(CouponDistribution::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, User> creators = creatorIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(creatorIds).stream()
+                        .collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, List<UserCoupon>> userCoupons = userCouponMapper.selectList(
+                        Wrappers.<UserCoupon>lambdaQuery()
+                                .isNotNull(UserCoupon::getDistributionId))
+                .stream()
+                .collect(Collectors.groupingBy(UserCoupon::getDistributionId,
+                        LinkedHashMap::new, Collectors.toList()));
+        LocalDateTime now = LocalDateTime.now();
+        List<CouponDistributionVO> result = new ArrayList<>();
+        for (CouponDistribution distribution : distributions) {
+            Coupon coupon = coupons.get(distribution.getCouponId());
+            User creator = creators.get(distribution.getCreatedBy());
+            result.add(toVO(distribution, coupon, creator,
+                    userCoupons.getOrDefault(distribution.getId(), List.of()), now));
+        }
+        return result;
+    }
+
+    @Transactional
+    public CouponDistributionVO create(CouponDistributionSaveRequest request) {
+        Coupon coupon = couponService.getRequiredCoupon(request.getCouponId());
+        LocalDateTime now = LocalDateTime.now();
+        if (!CouponStatus.ENABLED.name().equals(coupon.getStatus())) {
+            throw BusinessException.of(ErrorCode.COUPON_DISABLED);
+        }
+        if (coupon.getValidTo() != null && !coupon.getValidTo().isAfter(now)) {
+            throw BusinessException.of(ErrorCode.COUPON_DISABLED, "优惠券已过期，无法发放");
+        }
+        DistributionAudienceType audience = parseAudience(request.getAudienceType());
+        int claimMinutes = request.getClaimExpireMinutes() == null
+                ? DEFAULT_CLAIM_MINUTES : request.getClaimExpireMinutes();
+        if (claimMinutes < 1 || claimMinutes > MAX_CLAIM_MINUTES) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "领取截止时间需在1分钟到30天之间");
+        }
+        CouponDistribution distribution = new CouponDistribution();
+        distribution.setCouponId(coupon.getId());
+        distribution.setTitle(StringUtils.hasText(request.getTitle())
+                ? request.getTitle().trim() : coupon.getName());
+        distribution.setAudienceType(audience.name());
+        distribution.setClaimExpireMinutes(claimMinutes);
+        distribution.setRemark(StringUtils.hasText(request.getRemark())
+                ? request.getRemark().trim() : null);
+        distribution.setCreatedBy(SecurityUtils.currentUserId());
+        distributionMapper.insert(distribution);
+
+        List<User> recipients = resolveRecipients(audience, request.getUserIds());
+        List<UserCoupon> issued = issueForUsers(distribution, coupon, recipients, now);
+        return toVO(distributionMapper.selectById(distribution.getId()),
+                coupon, userMapper.selectById(distribution.getCreatedBy()), issued, LocalDateTime.now());
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        CouponDistribution distribution = getRequired(id);
+        List<UserCoupon> unclaimed = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getDistributionId, distribution.getId())
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name()));
+        if (!unclaimed.isEmpty()) {
+            List<Long> userCouponIds = unclaimed.stream().map(UserCoupon::getId).toList();
+            userCouponProductMapper.delete(Wrappers.<UserCouponProduct>lambdaQuery()
+                    .in(UserCouponProduct::getUserCouponId, userCouponIds));
+            userCouponMapper.deleteBatchIds(userCouponIds);
+        }
+        distributionUserMapper.delete(Wrappers.<CouponDistributionUser>lambdaQuery()
+                .eq(CouponDistributionUser::getDistributionId, id));
+        distributionMapper.deleteById(id);
+    }
+
+    @Transactional
+    public void issueNewUserCoupons(Long userId) {
+        List<CouponDistribution> distributions = distributionMapper.selectList(
+                Wrappers.<CouponDistribution>lambdaQuery()
+                        .eq(CouponDistribution::getAudienceType,
+                                DistributionAudienceType.NEW.name()));
+        if (distributions.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (CouponDistribution distribution : distributions) {
+            try {
+                Coupon coupon = couponMapper.selectById(distribution.getCouponId());
+                if (!isTemplateClaimable(coupon, now)) {
+                    continue;
+                }
+                Long existing = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
+                        .eq(UserCoupon::getUserId, userId)
+                        .eq(UserCoupon::getCouponId, distribution.getCouponId())
+                        .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name()));
+                if (existing != null && existing > 0) {
+                    continue;
+                }
+                Long recipient = distributionUserMapper.selectCount(
+                        Wrappers.<CouponDistributionUser>lambdaQuery()
+                                .eq(CouponDistributionUser::getDistributionId, distribution.getId())
+                                .eq(CouponDistributionUser::getUserId, userId));
+                if (recipient != null && recipient > 0) {
+                    continue;
+                }
+                CouponDistributionUser link = new CouponDistributionUser();
+                link.setDistributionId(distribution.getId());
+                link.setUserId(userId);
+                link.setCreatedAt(now);
+                distributionUserMapper.insert(link);
+                couponService.createIssuedCoupon(coupon, userId, null, distribution.getCreatedBy(),
+                        distribution.getId(), now.plusMinutes(distribution.getClaimExpireMinutes()),
+                        "DISTRIBUTION");
+            } catch (Exception exception) {
+                log.warn("新用户优惠券发放失败: userId={}, distributionId={}",
+                        userId, distribution.getId(), exception);
+            }
+        }
+    }
+
+    public List<UserVO> searchCustomers(String keyword) {
+        LambdaQueryWrapper<User> query = Wrappers.<User>lambdaQuery()
+                .in(User::getRole, RECIPIENT_ROLES)
+                .eq(User::getStatus, UserStatus.ENABLED.name());
+        if (StringUtils.hasText(keyword)) {
+            String value = keyword.trim();
+            query.and(wrapper -> wrapper.like(User::getUsername, value)
+                    .or().like(User::getNickname, value)
+                    .or().like(User::getPhone, value)
+                    .or().like(User::getEmail, value));
+        }
+        query.orderByDesc(User::getCreatedAt).last("LIMIT 20");
+        return userMapper.selectList(query).stream().map(UserVO::from).toList();
+    }
+
+    private List<User> resolveRecipients(DistributionAudienceType audience, List<Long> userIds) {
+        if (audience == DistributionAudienceType.NEW) {
+            return List.of();
+        }
+        if (audience == DistributionAudienceType.ALL) {
+            return userMapper.selectList(Wrappers.<User>lambdaQuery()
+                    .in(User::getRole, RECIPIENT_ROLES)
+                    .eq(User::getStatus, UserStatus.ENABLED.name()));
+        }
+        List<Long> ids = userIds == null ? List.of() : userIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            throw BusinessException.of(ErrorCode.COUPON_DISTRIBUTION_USER_EMPTY);
+        }
+        List<User> users = userMapper.selectList(Wrappers.<User>lambdaQuery()
+                .in(User::getId, ids)
+                .in(User::getRole, RECIPIENT_ROLES)
+                .eq(User::getStatus, UserStatus.ENABLED.name()));
+        if (users.size() != ids.size()) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "部分用户不存在或不可发放优惠券");
+        }
+        return users;
+    }
+
+    private List<UserCoupon> issueForUsers(CouponDistribution distribution, Coupon coupon,
+                                           List<User> recipients, LocalDateTime now) {
+        if (recipients.isEmpty()) {
+            return List.of();
+        }
+        List<Long> recipientIds = recipients.stream().map(User::getId).toList();
+        Set<Long> existing = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
+                        .eq(UserCoupon::getCouponId, coupon.getId())
+                        .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                        .in(UserCoupon::getUserId, recipientIds))
+                .stream()
+                .map(UserCoupon::getUserId)
+                .collect(Collectors.toSet());
+        LocalDateTime claimExpireAt = now.plusMinutes(distribution.getClaimExpireMinutes());
+        List<UserCoupon> issued = new ArrayList<>();
+        for (User user : recipients) {
+            if (existing.contains(user.getId())) {
+                continue;
+            }
+            CouponDistributionUser link = new CouponDistributionUser();
+            link.setDistributionId(distribution.getId());
+            link.setUserId(user.getId());
+            link.setCreatedAt(now);
+            distributionUserMapper.insert(link);
+            issued.add(couponService.createIssuedCoupon(coupon, user.getId(), null,
+                    distribution.getCreatedBy(), distribution.getId(), claimExpireAt,
+                    "DISTRIBUTION"));
+        }
+        return issued;
+    }
+
+    private CouponDistributionVO toVO(CouponDistribution distribution, Coupon coupon, User creator,
+                                      Collection<UserCoupon> userCoupons, LocalDateTime now) {
+        DistributionAudienceType audience = parseAudience(distribution.getAudienceType());
+        long claimed = userCoupons.stream()
+                .filter(userCoupon -> {
+                    UserCouponStatus status = effectiveStatus(userCoupon, now);
+                    return status == UserCouponStatus.UNUSED || status == UserCouponStatus.USED;
+                })
+                .count();
+        long used = userCoupons.stream()
+                .filter(userCoupon -> effectiveStatus(userCoupon, now) == UserCouponStatus.USED)
+                .count();
+        CouponScopeType scope = coupon == null ? CouponScopeType.ALL
+                : CouponScopeType.valueOf(coupon.getScopeType());
+        return CouponDistributionVO.builder()
+                .id(distribution.getId())
+                .couponId(distribution.getCouponId())
+                .couponName(coupon == null ? distribution.getTitle() : coupon.getName())
+                .couponScopeType(scope.name())
+                .couponScopeTypeLabel(scope.getLabel())
+                .thresholdAmount(coupon == null ? null : coupon.getThresholdAmount())
+                .discountAmount(coupon == null ? null : coupon.getDiscountAmount())
+                .validFrom(coupon == null ? null : coupon.getValidFrom())
+                .validTo(coupon == null ? null : coupon.getValidTo())
+                .title(distribution.getTitle())
+                .audienceType(audience.name())
+                .audienceTypeLabel(audience.getLabel())
+                .claimExpireMinutes(distribution.getClaimExpireMinutes())
+                .remark(distribution.getRemark())
+                .createdBy(distribution.getCreatedBy())
+                .createdByName(creator == null ? null : creator.getNickname())
+                .createdAt(distribution.getCreatedAt())
+                .recipientCount(userCoupons.size())
+                .claimedCount(claimed)
+                .usedCount(used)
+                .build();
+    }
+
+    private UserCouponStatus effectiveStatus(UserCoupon coupon, LocalDateTime now) {
+        UserCouponStatus status;
+        try {
+            status = UserCouponStatus.valueOf(coupon.getStatus());
+        } catch (IllegalArgumentException exception) {
+            return UserCouponStatus.EXPIRED;
+        }
+        if (status == UserCouponStatus.USED || status == UserCouponStatus.EXPIRED) {
+            return status;
+        }
+        if (status == UserCouponStatus.UNCLAIMED) {
+            return coupon.getClaimExpireAt() != null && !coupon.getClaimExpireAt().isAfter(now)
+                    ? UserCouponStatus.EXPIRED : UserCouponStatus.UNCLAIMED;
+        }
+        return coupon.getValidTo() != null && coupon.getValidTo().isBefore(now)
+                ? UserCouponStatus.EXPIRED : UserCouponStatus.UNUSED;
+    }
+
+    private boolean isTemplateClaimable(Coupon coupon, LocalDateTime now) {
+        return coupon != null
+                && CouponStatus.ENABLED.name().equals(coupon.getStatus())
+                && (coupon.getValidTo() == null || coupon.getValidTo().isAfter(now));
+    }
+
+    private CouponDistribution getRequired(Long id) {
+        CouponDistribution distribution = distributionMapper.selectById(id);
+        if (distribution == null) {
+            throw BusinessException.of(ErrorCode.COUPON_DISTRIBUTION_NOT_FOUND);
+        }
+        return distribution;
+    }
+
+    private DistributionAudienceType parseAudience(String audienceType) {
+        try {
+            return StringUtils.hasText(audienceType)
+                    ? DistributionAudienceType.valueOf(audienceType.trim().toUpperCase(Locale.ROOT))
+                    : DistributionAudienceType.ALL;
+        } catch (IllegalArgumentException exception) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "发放对象不合法");
+        }
+    }
+}

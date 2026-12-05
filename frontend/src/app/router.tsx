@@ -19,6 +19,7 @@ const OrdersPage = lazy(routeLoaders.orders);
 const OrderDetailPage = lazy(routeLoaders.orderDetail);
 const MessagesPage = lazy(routeLoaders.messages);
 const AddressesPage = lazy(routeLoaders.addresses);
+const CouponsPage = lazy(routeLoaders.coupons);
 const MyReviewsPage = lazy(routeLoaders.myReviews);
 const FavoritesPage = lazy(routeLoaders.favorites);
 const ProfilePage = lazy(routeLoaders.profile);
@@ -33,6 +34,7 @@ const StaffStorePage = lazy(routeLoaders.staffStore);
 const StaffAiChatPage = lazy(routeLoaders.staffAi);
 const StaffServicePage = lazy(routeLoaders.staffService);
 const StaffInsightsPage = lazy(routeLoaders.staffInsights);
+const StaffCouponsPage = lazy(routeLoaders.staffCoupons);
 const AdminDashboardPage = lazy(routeLoaders.adminDashboard);
 const AdminOrdersPage = lazy(routeLoaders.adminOrders);
 const AdminOrderDetailPage = lazy(routeLoaders.adminOrderDetail);
@@ -44,6 +46,7 @@ const AdminMetricsPage = lazy(routeLoaders.adminMetrics);
 const AdminUsersPage = lazy(routeLoaders.adminUsers);
 const AdminStoresPage = lazy(routeLoaders.adminStores);
 const AdminCouponsPage = lazy(routeLoaders.adminCoupons);
+const AdminAnnouncementPage = lazy(routeLoaders.adminAnnouncement);
 const AdminReviewsPage = lazy(routeLoaders.adminReviews);
 const AdminRecommendationsPage = lazy(routeLoaders.adminRecommendations);
 const AdminAiPage = lazy(routeLoaders.adminAi);
@@ -120,6 +123,14 @@ export function AppRoutes() {
               <RequireAuth>
                 <AddressesPage />
               </RequireAuth>
+            }
+          />
+          <Route
+            path="coupons"
+            element={
+              <RequireRole roles={["CUSTOMER", "ADMIN"]}>
+                <CouponsPage />
+              </RequireRole>
             }
           />
           <Route
@@ -219,6 +230,14 @@ export function AppRoutes() {
               </RequireRole>
             }
           />
+          <Route
+            path="staff/coupons"
+            element={
+              <RequireRole roles={["STAFF", "ADMIN"]}>
+                <StaffCouponsPage />
+              </RequireRole>
+            }
+          />
 
           <Route
             path="admin"
@@ -305,6 +324,14 @@ export function AppRoutes() {
             element={
               <RequireRole roles={["ADMIN"]}>
                 <AdminCouponsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="admin/announcement"
+            element={
+              <RequireRole roles={["ADMIN"]}>
+                <AdminAnnouncementPage />
               </RequireRole>
             }
           />

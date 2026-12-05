@@ -25,6 +25,8 @@ export const routeLoaders = {
     import("@/pages/messages-page").then((module) => ({ default: module.MessagesPage })),
   addresses: () =>
     import("@/pages/addresses-page").then((module) => ({ default: module.AddressesPage })),
+  coupons: () =>
+    import("@/pages/coupons-page").then((module) => ({ default: module.CouponsPage })),
   myReviews: () =>
     import("@/pages/my-reviews-page").then((module) => ({ default: module.MyReviewsPage })),
   favorites: () =>
@@ -68,6 +70,10 @@ export const routeLoaders = {
   staffInsights: () =>
     import("@/pages/staff/staff-insights-page").then((module) => ({
       default: module.StaffInsightsPage,
+    })),
+  staffCoupons: () =>
+    import("@/pages/staff/staff-coupons-page").then((module) => ({
+      default: module.StaffCouponsPage,
     })),
   adminDashboard: () =>
     import("@/pages/admin/admin-dashboard-page").then((module) => ({
@@ -113,6 +119,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-coupons-page").then((module) => ({
       default: module.AdminCouponsPage,
     })),
+  adminAnnouncement: () =>
+    import("@/pages/admin/admin-announcement-page").then((module) => ({
+      default: module.AdminAnnouncementPage,
+    })),
   adminReviews: () =>
     import("@/pages/admin/admin-reviews-page").then((module) => ({
       default: module.AdminReviewsPage,
@@ -146,6 +156,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/orders": routeLoaders.orders,
   "/messages": routeLoaders.messages,
   "/addresses": routeLoaders.addresses,
+  "/coupons": routeLoaders.coupons,
   "/reviews": routeLoaders.myReviews,
   "/favorites": routeLoaders.favorites,
   "/profile": routeLoaders.profile,
@@ -157,6 +168,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/staff/ai": routeLoaders.staffAi,
   "/staff/service": routeLoaders.staffService,
   "/staff/insights": routeLoaders.staffInsights,
+  "/staff/coupons": routeLoaders.staffCoupons,
   "/admin": routeLoaders.adminDashboard,
   "/admin/orders": routeLoaders.adminOrders,
   "/admin/products": routeLoaders.adminProducts,
@@ -167,6 +179,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin/users": routeLoaders.adminUsers,
   "/admin/stores": routeLoaders.adminStores,
   "/admin/coupons": routeLoaders.adminCoupons,
+  "/admin/announcement": routeLoaders.adminAnnouncement,
   "/admin/reviews": routeLoaders.adminReviews,
   "/admin/recommendations": routeLoaders.adminRecommendations,
   "/admin/ai": routeLoaders.adminAi,

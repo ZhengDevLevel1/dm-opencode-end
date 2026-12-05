@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Headset, Search, Send, ShieldCheck, UserCheck } from "lucide-react";
+import { ChatImagePicker } from "@/components/domain/chat-image-picker";
 import { ServiceMessageBubble } from "@/components/domain/service-chat";
 import { UserAvatar } from "@/components/domain/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ import { groupServiceConversations } from "@/lib/service-chat";
 import { staffCustomerService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
+import type { ServiceMessageRequest } from "@/types/api";
 
 const HEARTBEAT_INTERVAL = 60_000;
 const POLL_INTERVAL = 3000;
@@ -30,6 +32,8 @@ export function StaffServicePage() {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [lockedId, setLockedId] = useState<number | null>(null);
   const [input, setInput] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageUploading, setImageUploading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -67,6 +71,7 @@ export function StaffServicePage() {
       setActiveId(id);
       setLockedId(id);
       setInput("");
+      setImageUrl("");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.staffServiceConversationRoot,
       });
@@ -93,6 +98,7 @@ export function StaffServicePage() {
       setActiveId(id);
       setLockedId(id);
       setInput("");
+      setImageUrl("");
       toast.success("已接管会话");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.staffServiceConversationRoot,
@@ -102,11 +108,12 @@ export function StaffServicePage() {
   });
 
   const sendMutation = useMutation({
-    mutationFn: (content: string) =>
-      staffCustomerService.sendMessage(activeId as number, content),
+    mutationFn: (body: ServiceMessageRequest) =>
+      staffCustomerService.sendMessage(activeId as number, body),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.staffServiceConversation(data.conversation.id), data);
       setInput("");
+      setImageUrl("");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.staffServiceConversationRoot,
       });
@@ -162,20 +169,25 @@ export function StaffServicePage() {
     setActiveId(id);
     setLockedId(null);
     setInput("");
+    setImageUrl("");
     lockMutation.mutate(id);
   };
 
   const submit = () => {
     const content = input.trim();
     if (
-      !content ||
+      (!content && !imageUrl) ||
       activeId == null ||
       lockedId !== activeId ||
-      sendMutation.isPending
+      sendMutation.isPending ||
+      imageUploading
     ) {
       return;
     }
-    sendMutation.mutate(content);
+    sendMutation.mutate({
+      content: content || undefined,
+      imageUrl: imageUrl || undefined,
+    });
   };
 
   const detail = activeDetailQuery.data;
@@ -445,12 +457,21 @@ export function StaffServicePage() {
                     }
                   }}
                 />
+                <ChatImagePicker
+                  value={imageUrl}
+                  onChange={setImageUrl}
+                  disabled={
+                    readOnly || lockPending || activeDetailQuery.isError || lockLost
+                  }
+                  onUploadingChange={setImageUploading}
+                />
                 <Button
                   size="icon"
                   aria-label="发送回复"
                   disabled={
-                    !input.trim() ||
+                    (!input.trim() && !imageUrl) ||
                     sendMutation.isPending ||
+                    imageUploading ||
                     readOnly ||
                     lockPending ||
                     activeDetailQuery.isError ||

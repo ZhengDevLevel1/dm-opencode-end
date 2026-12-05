@@ -2,16 +2,21 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarClock,
+  CheckCircle2,
+  Clock3,
   Pencil,
+  Percent,
   Plus,
   Power,
   Search,
+  Send,
   TicketPercent,
 } from "lucide-react";
 import { adminService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDateTime, splitTags } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
+import { useDict } from "@/hooks/queries";
 import { toast } from "@/stores/toast";
 import type {
   CouponSaveRequest,
@@ -61,6 +66,26 @@ const statusOptions = [
   { value: "DISABLED", label: "停用" },
 ];
 
+interface ProductFilterState {
+  category: string;
+  flowerMeaning: string;
+  occasion: string;
+  festival: string;
+  season: string;
+}
+
+const EMPTY_PRODUCT_FILTER: ProductFilterState = {
+  category: "",
+  flowerMeaning: "",
+  occasion: "",
+  festival: "",
+  season: "",
+};
+
+function rateLabel(value?: number | null) {
+  return `${(value ?? 0).toFixed(1)}%`;
+}
+
 function toForm(coupon: CouponVO): CouponFormState {
   return {
     name: coupon.name,
@@ -81,10 +106,17 @@ export function AdminCouponsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<CouponFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState("");
+  const [productFilter, setProductFilter] =
+    useState<ProductFilterState>(EMPTY_PRODUCT_FILTER);
+  const dict = useDict().data;
 
   const couponsQuery = useQuery({
     queryKey: queryKeys.adminCoupons,
     queryFn: adminService.coupons,
+  });
+  const statsQuery = useQuery({
+    queryKey: queryKeys.adminCouponStats,
+    queryFn: adminService.couponStats,
   });
   const productsQuery = useQuery({
     queryKey: queryKeys.adminProducts({ page: 1, size: 200 }),
@@ -97,6 +129,64 @@ export function AdminCouponsPage() {
   const products = useMemo(
     () => [...(productsQuery.data?.records ?? [])].sort((a, b) => a.id - b.id),
     [productsQuery.data?.records],
+  );
+  const stats = statsQuery.data;
+  const statsByCoupon = useMemo(() => {
+    const map = new Map<number, NonNullable<typeof stats>["items"][number]>();
+    stats?.items.forEach((item) => map.set(item.couponId, item));
+    return map;
+  }, [stats]);
+  const categoryOptions = useMemo(
+    () => (dict?.categories ?? []).map((value) => ({ value, label: value })),
+    [dict?.categories],
+  );
+  const meaningOptions = useMemo(
+    () => (dict?.flowerMeanings ?? []).map((value) => ({ value, label: value })),
+    [dict?.flowerMeanings],
+  );
+  const occasionOptions = useMemo(
+    () => (dict?.occasions ?? []).map((value) => ({ value, label: value })),
+    [dict?.occasions],
+  );
+  const festivalOptions = useMemo(
+    () => (dict?.festivals ?? []).map((value) => ({ value, label: value })),
+    [dict?.festivals],
+  );
+  const seasonOptions = useMemo(
+    () =>
+      (dict?.seasons ?? []).map((season) => ({ value: season.value, label: season.label })),
+    [dict?.seasons],
+  );
+  const filteredProducts = useMemo(
+    () =>
+      products.filter((product) => {
+        if (productFilter.category && product.category !== productFilter.category) {
+          return false;
+        }
+        if (
+          productFilter.flowerMeaning &&
+          product.flowerMeaning !== productFilter.flowerMeaning
+        ) {
+          return false;
+        }
+        if (
+          productFilter.occasion &&
+          !splitTags(product.occasionTags).includes(productFilter.occasion)
+        ) {
+          return false;
+        }
+        if (
+          productFilter.festival &&
+          !splitTags(product.festivalTags).includes(productFilter.festival)
+        ) {
+          return false;
+        }
+        if (productFilter.season && product.seasonSuitability !== productFilter.season) {
+          return false;
+        }
+        return true;
+      }),
+    [products, productFilter],
   );
   const search = keyword.trim().toLowerCase();
   const filteredCoupons = useMemo(() => {
@@ -147,6 +237,7 @@ export function AdminCouponsPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setProductFilter(EMPTY_PRODUCT_FILTER);
     setFormError("");
     setDialogOpen(true);
   };
@@ -154,6 +245,7 @@ export function AdminCouponsPage() {
   const openEdit = (coupon: CouponVO) => {
     setEditing(coupon);
     setForm(toForm(coupon));
+    setProductFilter(EMPTY_PRODUCT_FILTER);
     setFormError("");
     setDialogOpen(true);
   };
@@ -221,6 +313,30 @@ export function AdminCouponsPage() {
           <Plus className="h-4 w-4" />
           新建优惠券
         </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {[
+          { label: "发放数量", value: stats?.issuedCount ?? 0, icon: Send },
+          { label: "领取数量", value: stats?.claimedCount ?? 0, icon: TicketPercent },
+          { label: "使用数量", value: stats?.usedCount ?? 0, icon: CheckCircle2 },
+          { label: "过期数量", value: stats?.expiredCount ?? 0, icon: Clock3 },
+          { label: "领取率", value: rateLabel(stats?.claimRate), icon: Percent },
+          { label: "使用率", value: rateLabel(stats?.useRate), icon: Percent },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="ui-card flex items-center gap-3 p-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">{item.label}</p>
+                <p className="truncate text-lg font-semibold tabular">{item.value}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       <div className="ui-card flex flex-wrap items-center justify-between gap-3 p-3">
@@ -312,6 +428,22 @@ export function AdminCouponsPage() {
                       }`
                     : "长期有效"}
                 </div>
+                {statsByCoupon.has(coupon.id) ? (
+                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                    <p className="text-[11px] text-muted-foreground">
+                      发放 {statsByCoupon.get(coupon.id)?.issuedCount ?? 0} · 领取{" "}
+                      {statsByCoupon.get(coupon.id)?.claimedCount ?? 0} · 使用{" "}
+                      {statsByCoupon.get(coupon.id)?.usedCount ?? 0} · 过期{" "}
+                      {statsByCoupon.get(coupon.id)?.expiredCount ?? 0}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      领取率 {rateLabel(statsByCoupon.get(coupon.id)?.claimRate)} · 使用率{" "}
+                      {rateLabel(statsByCoupon.get(coupon.id)?.useRate)}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">暂无发放记录</p>
+                )}
               </div>
               <div className="flex items-center justify-end gap-2 border-t border-border/60 px-4 py-3">
                 <Button size="sm" variant="outline" onClick={() => openEdit(coupon)}>
@@ -468,12 +600,67 @@ export function AdminCouponsPage() {
           </div>
 
           {form.scopeType === "PRODUCT" ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>适用商品</Label>
                 <span className="text-[11px] text-muted-foreground">
-                  已选 {form.productIds.length} 个
+                  共 {filteredProducts.length} 个，已选 {form.productIds.length} 个
                 </span>
+              </div>
+              <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/15 p-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                <CustomSelect
+                  className="w-full justify-between"
+                  options={categoryOptions}
+                  value={productFilter.category}
+                  placeholder="全部分类"
+                  onChange={(value) =>
+                    setProductFilter((current) => ({ ...current, category: value }))
+                  }
+                />
+                <CustomSelect
+                  className="w-full justify-between"
+                  options={meaningOptions}
+                  value={productFilter.flowerMeaning}
+                  placeholder="全部花语"
+                  onChange={(value) =>
+                    setProductFilter((current) => ({ ...current, flowerMeaning: value }))
+                  }
+                />
+                <CustomSelect
+                  className="w-full justify-between"
+                  options={occasionOptions}
+                  value={productFilter.occasion}
+                  placeholder="全部场合"
+                  onChange={(value) =>
+                    setProductFilter((current) => ({ ...current, occasion: value }))
+                  }
+                />
+                <CustomSelect
+                  className="w-full justify-between"
+                  options={festivalOptions}
+                  value={productFilter.festival}
+                  placeholder="全部节日"
+                  onChange={(value) =>
+                    setProductFilter((current) => ({ ...current, festival: value }))
+                  }
+                />
+                <CustomSelect
+                  className="w-full justify-between"
+                  options={seasonOptions}
+                  value={productFilter.season}
+                  placeholder="全部季节"
+                  onChange={(value) =>
+                    setProductFilter((current) => ({ ...current, season: value }))
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-center text-muted-foreground"
+                  onClick={() => setProductFilter(EMPTY_PRODUCT_FILTER)}
+                >
+                  重置筛选
+                </Button>
               </div>
               <div className="max-h-56 overflow-y-auto rounded-lg border border-border/60 p-2">
                 {productsQuery.isLoading ? (
@@ -488,9 +675,13 @@ export function AdminCouponsPage() {
                     description={getErrorMessage(productsQuery.error)}
                     onRetry={() => void productsQuery.refetch()}
                   />
+                ) : filteredProducts.length === 0 ? (
+                  <p className="px-2 py-4 text-center text-[11px] text-muted-foreground">
+                    没有符合筛选条件的商品，试试重置筛选。
+                  </p>
                 ) : (
                   <div className="grid gap-1 sm:grid-cols-2">
-                    {products.map((product) => (
+                    {filteredProducts.map((product) => (
                       <label
                         key={product.id}
                         className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"

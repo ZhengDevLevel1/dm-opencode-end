@@ -628,7 +628,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                 storeAddress={orderData.storeAddress}
                 enableTools
                 enableAnnotations
-                height={230}
+                height={360}
               />
             </div>
           </section>

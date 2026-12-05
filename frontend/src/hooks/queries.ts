@@ -9,6 +9,7 @@ import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import {
   addressService,
   adminService,
+  announcementService,
   appearanceService,
   cartService,
   catalogService,
@@ -247,6 +248,56 @@ export function useMyCouponsQuery(enabled = true) {
     queryKey: queryKeys.myCoupons,
     queryFn: couponService.my,
     enabled: enabled && authenticated,
+    staleTime: 30 * 1000,
+  });
+}
+
+function canClaimCoupons(role?: string | null) {
+  return role === "CUSTOMER" || role === "ADMIN";
+}
+
+export function useMyCouponsAllQuery(enabled = true) {
+  const canUseCoupons = useAuthStore((state) => canClaimCoupons(state.user?.role));
+  return useQuery({
+    queryKey: queryKeys.myCouponsAll,
+    queryFn: couponService.myAll,
+    enabled: enabled && canUseCoupons,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useClaimableCouponsQuery(enabled = true) {
+  const canUseCoupons = useAuthStore((state) => canClaimCoupons(state.user?.role));
+  return useQuery({
+    queryKey: queryKeys.claimableCoupons,
+    queryFn: couponService.claimable,
+    enabled: enabled && canUseCoupons,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useAnnouncementQuery() {
+  return useQuery({
+    queryKey: queryKeys.announcement,
+    queryFn: announcementService.active,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useStaffCouponDistributionsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.staffCouponDistributions,
+    queryFn: staffService.couponDistributions,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useStaffCouponCustomersQuery(keyword: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.staffCouponCustomers(keyword),
+    queryFn: () => staffService.couponCustomers(keyword),
+    enabled,
     staleTime: 30 * 1000,
   });
 }

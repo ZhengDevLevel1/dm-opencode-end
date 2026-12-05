@@ -8,4 +8,6 @@ public class CouponIssueRequest {
 
     @NotNull(message = "请选择要发放的优惠券")
     private Long couponId;
+
+    private Integer claimExpireMinutes;
 }

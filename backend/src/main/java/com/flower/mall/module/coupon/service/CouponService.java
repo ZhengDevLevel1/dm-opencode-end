@@ -7,6 +7,7 @@ import com.flower.mall.common.enums.UserCouponStatus;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.module.coupon.dto.CouponSaveRequest;
+import com.flower.mall.module.coupon.dto.CouponStatsVO;
 import com.flower.mall.module.coupon.dto.CouponVO;
 import com.flower.mall.module.coupon.dto.CustomerCouponVO;
 import com.flower.mall.module.coupon.entity.Coupon;
@@ -27,7 +28,9 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,8 +114,166 @@ public class CouponService {
         return toCustomerCouponVOs(coupons);
     }
 
+    public List<CustomerCouponVO> listAllForUser(Long userId) {
+        List<UserCoupon> coupons = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getUserId, userId)
+                .orderByDesc(UserCoupon::getCreatedAt)
+                .orderByDesc(UserCoupon::getId));
+        return toCustomerCouponVOs(coupons).stream()
+                .sorted(Comparator
+                        .comparingInt((CustomerCouponVO coupon) -> statusPriority(coupon.getStatus()))
+                        .thenComparing(coupon -> coupon.getValidTo() == null
+                                ? LocalDateTime.MAX : coupon.getValidTo()))
+                .toList();
+    }
+
+    public List<CustomerCouponVO> listClaimableForUser(Long userId) {
+        LocalDateTime now = LocalDateTime.now();
+        List<UserCoupon> coupons = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getUserId, userId)
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                .and(wrapper -> wrapper.isNull(UserCoupon::getClaimExpireAt)
+                        .or().gt(UserCoupon::getClaimExpireAt, now))
+                .orderByAsc(UserCoupon::getClaimExpireAt)
+                .orderByAsc(UserCoupon::getId));
+        if (coupons.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Coupon> templates = couponMapper.selectBatchIds(coupons.stream()
+                        .map(UserCoupon::getCouponId)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(Coupon::getId, Function.identity()));
+        List<UserCoupon> claimable = coupons.stream()
+                .filter(coupon -> isTemplateClaimable(templates.get(coupon.getCouponId()), now))
+                .toList();
+        return toCustomerCouponVOs(claimable);
+    }
+
     @Transactional
-    public CustomerCouponVO issue(Long orderId, Long userId, Long issuedBy, Long couponId) {
+    public CustomerCouponVO claim(Long userId, Long userCouponId) {
+        UserCoupon userCoupon = userCouponMapper.selectOne(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getId, userCouponId)
+                .eq(UserCoupon::getUserId, userId));
+        if (userCoupon == null) {
+            throw BusinessException.of(ErrorCode.USER_COUPON_NOT_FOUND);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        UserCouponStatus current = UserCouponStatus.valueOf(userCoupon.getStatus());
+        if (current == UserCouponStatus.UNUSED || current == UserCouponStatus.USED) {
+            throw BusinessException.of(ErrorCode.COUPON_ALREADY_CLAIMED);
+        }
+        if (current == UserCouponStatus.EXPIRED) {
+            throw BusinessException.of(ErrorCode.COUPON_CLAIM_EXPIRED);
+        }
+        if (userCoupon.getClaimExpireAt() != null && !userCoupon.getClaimExpireAt().isAfter(now)) {
+            markExpired(userCoupon.getId());
+            throw BusinessException.of(ErrorCode.COUPON_CLAIM_EXPIRED);
+        }
+        Coupon template = couponMapper.selectById(userCoupon.getCouponId());
+        if (!isTemplateClaimable(template, now)) {
+            throw BusinessException.of(ErrorCode.COUPON_NOT_CLAIMABLE);
+        }
+        int updated = userCouponMapper.update(null, Wrappers.<UserCoupon>lambdaUpdate()
+                .eq(UserCoupon::getId, userCouponId)
+                .eq(UserCoupon::getUserId, userId)
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                .set(UserCoupon::getStatus, UserCouponStatus.UNUSED.name())
+                .set(UserCoupon::getClaimedAt, now)
+                .set(UserCoupon::getUpdatedAt, now));
+        if (updated == 0) {
+            throw BusinessException.of(ErrorCode.COUPON_ALREADY_CLAIMED);
+        }
+        return toCustomerCouponVOs(List.of(userCouponMapper.selectById(userCouponId))).get(0);
+    }
+
+    @Transactional
+    public List<CustomerCouponVO> claimAll(Long userId) {
+        LocalDateTime now = LocalDateTime.now();
+        List<UserCoupon> coupons = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getUserId, userId)
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                .and(wrapper -> wrapper.isNull(UserCoupon::getClaimExpireAt)
+                        .or().gt(UserCoupon::getClaimExpireAt, now))
+                .orderByAsc(UserCoupon::getClaimExpireAt)
+                .orderByAsc(UserCoupon::getId));
+        List<CustomerCouponVO> claimed = new ArrayList<>();
+        for (UserCoupon coupon : coupons) {
+            try {
+                claimed.add(claim(userId, coupon.getId()));
+            } catch (BusinessException exception) {
+                if (exception.getCode() != ErrorCode.COUPON_CLAIM_EXPIRED.getCode()
+                        && exception.getCode() != ErrorCode.COUPON_NOT_CLAIMABLE.getCode()) {
+                    throw exception;
+                }
+            }
+        }
+        return claimed;
+    }
+
+    public CouponStatsVO stats() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Coupon> coupons = couponMapper.selectList(Wrappers.<Coupon>lambdaQuery()
+                .orderByDesc(Coupon::getId));
+        Map<Long, List<UserCoupon>> byCoupon = userCouponMapper.selectList(null).stream()
+                .collect(Collectors.groupingBy(UserCoupon::getCouponId));
+        List<CouponStatsVO.Item> items = new ArrayList<>();
+        long totalIssued = 0;
+        long totalClaimed = 0;
+        long totalUsed = 0;
+        long totalExpired = 0;
+        for (Coupon coupon : coupons) {
+            List<UserCoupon> userCoupons = byCoupon.getOrDefault(coupon.getId(), List.of());
+            long issued = userCoupons.size();
+            long claimed = userCoupons.stream()
+                    .filter(userCoupon -> {
+                        UserCouponStatus status = effectiveStatus(userCoupon, now);
+                        return status == UserCouponStatus.UNUSED || status == UserCouponStatus.USED;
+                    })
+                    .count();
+            long used = userCoupons.stream()
+                    .filter(userCoupon -> effectiveStatus(userCoupon, now) == UserCouponStatus.USED)
+                    .count();
+            long expired = userCoupons.stream()
+                    .filter(userCoupon -> effectiveStatus(userCoupon, now) == UserCouponStatus.EXPIRED)
+                    .count();
+            CouponStatus status = CouponStatus.valueOf(coupon.getStatus());
+            items.add(CouponStatsVO.Item.builder()
+                    .couponId(coupon.getId())
+                    .name(coupon.getName())
+                    .status(status.name())
+                    .statusLabel(status.getLabel())
+                    .issuedCount(issued)
+                    .claimedCount(claimed)
+                    .usedCount(used)
+                    .expiredCount(expired)
+                    .claimRate(percent(claimed, issued))
+                    .useRate(percent(used, issued))
+                    .build());
+            totalIssued += issued;
+            totalClaimed += claimed;
+            totalUsed += used;
+            totalExpired += expired;
+        }
+        return CouponStatsVO.builder()
+                .issuedCount(totalIssued)
+                .claimedCount(totalClaimed)
+                .usedCount(totalUsed)
+                .expiredCount(totalExpired)
+                .claimRate(percent(totalClaimed, totalIssued))
+                .useRate(percent(totalUsed, totalIssued))
+                .items(items)
+                .build();
+    }
+
+    public Coupon getRequiredCoupon(Long id) {
+        return getRequired(id);
+    }
+
+    @Transactional
+    public CustomerCouponVO issue(Long orderId, Long userId, Long issuedBy, Long couponId,
+                                  Integer claimExpireMinutes) {
         Coupon coupon = getRequired(couponId);
         if (!CouponStatus.ENABLED.name().equals(coupon.getStatus())) {
             throw BusinessException.of(ErrorCode.COUPON_DISABLED);
@@ -129,8 +290,20 @@ public class CouponService {
         if (existing != null) {
             throw BusinessException.of(ErrorCode.COUPON_ALREADY_ISSUED);
         }
-        List<Long> productIds = loadCouponProductIds(List.of(couponId))
-                .getOrDefault(couponId, List.of());
+        LocalDateTime claimExpireAt = claimExpireMinutes == null || claimExpireMinutes <= 0
+                ? null
+                : now.plusMinutes(Math.min(claimExpireMinutes, 43200));
+        UserCoupon userCoupon = createIssuedCoupon(coupon, userId, orderId, issuedBy,
+                null, claimExpireAt, "ORDER");
+        return toCustomerCouponVOs(List.of(userCouponMapper.selectById(userCoupon.getId()))).get(0);
+    }
+
+    @Transactional
+    public UserCoupon createIssuedCoupon(Coupon coupon, Long userId, Long sourceOrderId, Long issuedBy,
+                                         Long distributionId, LocalDateTime claimExpireAt,
+                                         String sourceType) {
+        List<Long> productIds = loadCouponProductIds(List.of(coupon.getId()))
+                .getOrDefault(coupon.getId(), List.of());
         if (CouponScopeType.PRODUCT.name().equals(coupon.getScopeType()) && productIds.isEmpty()) {
             throw BusinessException.of(ErrorCode.COUPON_SCOPE_EMPTY, "优惠券未配置可用商品，无法发放");
         }
@@ -143,8 +316,12 @@ public class CouponService {
         userCoupon.setScopeType(coupon.getScopeType());
         userCoupon.setValidFrom(coupon.getValidFrom());
         userCoupon.setValidTo(coupon.getValidTo());
-        userCoupon.setStatus(UserCouponStatus.UNUSED.name());
-        userCoupon.setSourceOrderId(orderId);
+        userCoupon.setClaimExpireAt(claimExpireAt);
+        userCoupon.setSourceType(sourceType);
+        userCoupon.setDistributionId(distributionId);
+        userCoupon.setStatus(claimExpireAt == null
+                ? UserCouponStatus.UNUSED.name() : UserCouponStatus.UNCLAIMED.name());
+        userCoupon.setSourceOrderId(sourceOrderId);
         userCoupon.setIssuedBy(issuedBy);
         userCouponMapper.insert(userCoupon);
         for (Long productId : productIds) {
@@ -153,7 +330,7 @@ public class CouponService {
             link.setProductId(productId);
             userCouponProductMapper.insert(link);
         }
-        return toCustomerCouponVOs(List.of(userCouponMapper.selectById(userCoupon.getId()))).get(0);
+        return userCoupon;
     }
 
     public CouponApplication resolveForOrder(Long userId, Long userCouponId, BigDecimal total,
@@ -247,10 +424,11 @@ public class CouponService {
                 coupons.stream().map(UserCoupon::getId).toList());
         Map<Long, Product> products = loadProducts(productIds.values().stream()
                 .flatMap(Collection::stream).toList());
+        LocalDateTime now = LocalDateTime.now();
         return coupons.stream()
                 .map(coupon -> {
                     CouponScopeType scope = CouponScopeType.valueOf(coupon.getScopeType());
-                    UserCouponStatus status = UserCouponStatus.valueOf(coupon.getStatus());
+                    UserCouponStatus status = effectiveStatus(coupon, now);
                     List<Long> ids = productIds.getOrDefault(coupon.getId(), List.of());
                     return CustomerCouponVO.builder()
                             .id(coupon.getId())
@@ -264,6 +442,11 @@ public class CouponService {
                             .statusLabel(status.getLabel())
                             .validFrom(coupon.getValidFrom())
                             .validTo(coupon.getValidTo())
+                            .claimExpireAt(coupon.getClaimExpireAt())
+                            .claimedAt(coupon.getClaimedAt())
+                            .sourceType(coupon.getSourceType())
+                            .distributionId(coupon.getDistributionId())
+                            .claimable(status == UserCouponStatus.UNCLAIMED)
                             .productIds(ids)
                             .productNames(ids.stream()
                                     .map(products::get)
@@ -418,6 +601,63 @@ public class CouponService {
         } catch (IllegalArgumentException | NullPointerException ex) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "优惠券状态不合法");
         }
+    }
+
+    private boolean isTemplateClaimable(Coupon coupon, LocalDateTime now) {
+        return coupon != null
+                && CouponStatus.ENABLED.name().equals(coupon.getStatus())
+                && (coupon.getValidTo() == null || coupon.getValidTo().isAfter(now));
+    }
+
+    private void markExpired(Long userCouponId) {
+        userCouponMapper.update(null, Wrappers.<UserCoupon>lambdaUpdate()
+                .eq(UserCoupon::getId, userCouponId)
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                .set(UserCoupon::getStatus, UserCouponStatus.EXPIRED.name())
+                .set(UserCoupon::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    private UserCouponStatus effectiveStatus(UserCoupon coupon, LocalDateTime now) {
+        UserCouponStatus status;
+        try {
+            status = UserCouponStatus.valueOf(coupon.getStatus());
+        } catch (IllegalArgumentException exception) {
+            return UserCouponStatus.EXPIRED;
+        }
+        if (status == UserCouponStatus.USED) {
+            return UserCouponStatus.USED;
+        }
+        if (status == UserCouponStatus.EXPIRED) {
+            return UserCouponStatus.EXPIRED;
+        }
+        if (status == UserCouponStatus.UNCLAIMED) {
+            if (coupon.getClaimExpireAt() != null && !coupon.getClaimExpireAt().isAfter(now)) {
+                return UserCouponStatus.EXPIRED;
+            }
+            return UserCouponStatus.UNCLAIMED;
+        }
+        if (coupon.getValidTo() != null && coupon.getValidTo().isBefore(now)) {
+            return UserCouponStatus.EXPIRED;
+        }
+        return UserCouponStatus.UNUSED;
+    }
+
+    private int statusPriority(String status) {
+        return switch (status) {
+            case "UNCLAIMED" -> 0;
+            case "UNUSED" -> 1;
+            case "USED" -> 2;
+            default -> 3;
+        };
+    }
+
+    private BigDecimal percent(long part, long total) {
+        if (total <= 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.valueOf(part)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
     }
 
     public record CouponApplication(UserCoupon userCoupon, BigDecimal discountAmount) {

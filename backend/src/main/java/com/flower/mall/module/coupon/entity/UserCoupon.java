@@ -33,6 +33,14 @@ public class UserCoupon {
 
     private LocalDateTime validTo;
 
+    private LocalDateTime claimExpireAt;
+
+    private LocalDateTime claimedAt;
+
+    private String sourceType;
+
+    private Long distributionId;
+
     private String status;
 
     private Long sourceOrderId;

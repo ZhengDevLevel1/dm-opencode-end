@@ -22,8 +22,11 @@ DROP TABLE IF EXISTS review;
 DROP TABLE IF EXISTS fulfillment_record;
 DROP TABLE IF EXISTS user_coupon_product;
 DROP TABLE IF EXISTS user_coupon;
+DROP TABLE IF EXISTS coupon_distribution_user;
+DROP TABLE IF EXISTS coupon_distribution;
 DROP TABLE IF EXISTS coupon_product;
 DROP TABLE IF EXISTS coupon;
+DROP TABLE IF EXISTS announcement;
 DROP TABLE IF EXISTS payment_record;
 DROP TABLE IF EXISTS order_item;
 DROP TABLE IF EXISTS shop_order;
@@ -355,6 +358,10 @@ CREATE TABLE user_coupon (
     scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL',
     valid_from DATETIME,
     valid_to DATETIME,
+    claim_expire_at DATETIME,
+    claimed_at DATETIME,
+    source_type VARCHAR(20),
+    distribution_id BIGINT,
     status VARCHAR(20) NOT NULL DEFAULT 'UNUSED',
     source_order_id BIGINT,
     issued_by BIGINT,
@@ -363,6 +370,7 @@ CREATE TABLE user_coupon (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_user_coupon_source UNIQUE (user_id, source_order_id, coupon_id),
+    CONSTRAINT uk_user_coupon_distribution UNIQUE (distribution_id, user_id),
     CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
     CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
     CONSTRAINT fk_user_coupon_source_order FOREIGN KEY (source_order_id) REFERENCES shop_order (id),
@@ -377,6 +385,30 @@ CREATE TABLE user_coupon_product (
     CONSTRAINT uk_user_coupon_product UNIQUE (user_coupon_id, product_id),
     CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id),
     CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
+);
+
+CREATE TABLE coupon_distribution (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    coupon_id BIGINT NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    audience_type VARCHAR(20) NOT NULL DEFAULT 'ALL',
+    claim_expire_minutes INT NOT NULL DEFAULT 60,
+    remark VARCHAR(200),
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_coupon_distribution_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
+    CONSTRAINT fk_coupon_distribution_creator FOREIGN KEY (created_by) REFERENCES sys_user (id)
+);
+
+CREATE TABLE coupon_distribution_user (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    distribution_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_coupon_distribution_user UNIQUE (distribution_id, user_id),
+    CONSTRAINT fk_coupon_distribution_user_distribution FOREIGN KEY (distribution_id) REFERENCES coupon_distribution (id),
+    CONSTRAINT fk_coupon_distribution_user_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );
 
 CREATE TABLE order_item (
@@ -514,6 +546,14 @@ CREATE TABLE operation_log (
     ip VARCHAR(64),
     duration_ms BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE announcement (
+    id BIGINT PRIMARY KEY,
+    content VARCHAR(500),
+    enabled TINYINT NOT NULL DEFAULT 1,
+    updated_by BIGINT,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE appearance_setting (
@@ -698,6 +738,7 @@ CREATE TABLE customer_service_message (
     sender_name VARCHAR(60) NOT NULL,
     message_type VARCHAR(20) NOT NULL DEFAULT 'TEXT',
     content CLOB NOT NULL,
+    image_url VARCHAR(500),
     context_json CLOB,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

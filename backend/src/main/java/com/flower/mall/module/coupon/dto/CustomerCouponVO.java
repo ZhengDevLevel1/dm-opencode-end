@@ -22,6 +22,11 @@ public class CustomerCouponVO {
     private String statusLabel;
     private LocalDateTime validFrom;
     private LocalDateTime validTo;
+    private LocalDateTime claimExpireAt;
+    private LocalDateTime claimedAt;
+    private String sourceType;
+    private Long distributionId;
+    private boolean claimable;
     private List<Long> productIds;
     private List<String> productNames;
     private Long sourceOrderId;

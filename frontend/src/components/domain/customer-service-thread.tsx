@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowDown, ArrowUp, Headset, Send, Trash2 } from "lucide-react";
+import { ChatImagePicker } from "@/components/domain/chat-image-picker";
 import { ServiceMessageBubble } from "@/components/domain/service-chat";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -13,7 +14,11 @@ import { queryKeys } from "@/lib/query-keys";
 import { customerService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
-import type { ServiceContextRequest, ServiceConversationDetail } from "@/types/api";
+import type {
+  ServiceContextRequest,
+  ServiceConversationDetail,
+  ServiceMessageRequest,
+} from "@/types/api";
 
 interface CustomerServiceThreadProps {
   context?: ServiceContextRequest | null;
@@ -39,6 +44,8 @@ export function CustomerServiceThread({
   const userId = useAuthStore((state) => state.user?.id);
   const queryClient = useQueryClient();
   const [input, setInput] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageUploading, setImageUploading] = useState(false);
   const [contextSettled, setContextSettled] = useState(!context);
   const [contextError, setContextError] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
@@ -69,10 +76,11 @@ export function CustomerServiceThread({
   });
 
   const sendMutation = useMutation({
-    mutationFn: (content: string) => customerService.sendMessage(content),
+    mutationFn: (body: ServiceMessageRequest) => customerService.sendMessage(body),
     onSuccess: (data: ServiceConversationDetail) => {
       queryClient.setQueryData(queryKeys.serviceConversation(userId), data);
       setInput("");
+      setImageUrl("");
     },
     onError: (error) => toast.error("发送失败", getErrorMessage(error)),
   });
@@ -156,8 +164,13 @@ export function CustomerServiceThread({
 
   const submit = () => {
     const content = input.trim();
-    if (!content || sendMutation.isPending || contextPending) return;
-    sendMutation.mutate(content);
+    if ((!content && !imageUrl) || sendMutation.isPending || contextPending || imageUploading) {
+      return;
+    }
+    sendMutation.mutate({
+      content: content || undefined,
+      imageUrl: imageUrl || undefined,
+    });
   };
 
   return (
@@ -260,10 +273,21 @@ export function CustomerServiceThread({
               }
             }}
           />
+          <ChatImagePicker
+            value={imageUrl}
+            onChange={setImageUrl}
+            disabled={contextPending || sendMutation.isPending}
+            onUploadingChange={setImageUploading}
+          />
           <Button
             size="icon"
             aria-label="发送消息"
-            disabled={!input.trim() || sendMutation.isPending || contextPending}
+            disabled={
+              (!input.trim() && !imageUrl) ||
+              sendMutation.isPending ||
+              contextPending ||
+              imageUploading
+            }
             onClick={submit}
           >
             <Send className="h-4 w-4" />

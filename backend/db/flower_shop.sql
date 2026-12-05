@@ -24,6 +24,7 @@ DROP TABLE IF EXISTS customer_service_conversation;
 DROP TABLE IF EXISTS user_theme_preference;
 DROP TABLE IF EXISTS ai_knowledge_document;
 DROP TABLE IF EXISTS ai_call_log;
+DROP TABLE IF EXISTS announcement;
 DROP TABLE IF EXISTS appearance_setting;
 DROP TABLE IF EXISTS order_setting;
 DROP TABLE IF EXISTS metric_config;
@@ -41,6 +42,8 @@ DROP TABLE IF EXISTS review;
 DROP TABLE IF EXISTS fulfillment_record;
 DROP TABLE IF EXISTS user_coupon_product;
 DROP TABLE IF EXISTS user_coupon;
+DROP TABLE IF EXISTS coupon_distribution_user;
+DROP TABLE IF EXISTS coupon_distribution;
 DROP TABLE IF EXISTS coupon_product;
 DROP TABLE IF EXISTS coupon;
 DROP TABLE IF EXISTS payment_record;
@@ -419,7 +422,11 @@ CREATE TABLE user_coupon (
     scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL' COMMENT '范围快照',
     valid_from DATETIME DEFAULT NULL,
     valid_to DATETIME DEFAULT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'UNUSED' COMMENT 'UNUSED/USED',
+    claim_expire_at DATETIME DEFAULT NULL COMMENT '待领取券的领取截止时间',
+    claimed_at DATETIME DEFAULT NULL COMMENT '领取时间',
+    source_type VARCHAR(20) DEFAULT NULL COMMENT 'ORDER/DISTRIBUTION',
+    distribution_id BIGINT DEFAULT NULL COMMENT '优惠券发放记录ID',
+    status VARCHAR(20) NOT NULL DEFAULT 'UNUSED' COMMENT 'UNCLAIMED/UNUSED/USED/EXPIRED',
     source_order_id BIGINT DEFAULT NULL COMMENT '发放来源订单',
     issued_by BIGINT DEFAULT NULL COMMENT '发放人',
     used_order_id BIGINT DEFAULT NULL COMMENT '使用订单',
@@ -428,7 +435,10 @@ CREATE TABLE user_coupon (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_coupon_source (user_id, source_order_id, coupon_id),
+    UNIQUE KEY uk_user_coupon_distribution (distribution_id, user_id),
     KEY idx_user_coupon_user_status (user_id, status),
+    KEY idx_user_coupon_claim_expire (status, claim_expire_at),
+    KEY idx_user_coupon_distribution (distribution_id),
     KEY idx_user_coupon_used_order (used_order_id),
     CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
     CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
@@ -447,6 +457,35 @@ CREATE TABLE user_coupon_product (
     CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id),
     CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户优惠券适用商品表';
+
+CREATE TABLE coupon_distribution (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    coupon_id BIGINT NOT NULL,
+    title VARCHAR(100) NOT NULL COMMENT '发放标题',
+    audience_type VARCHAR(20) NOT NULL DEFAULT 'ALL' COMMENT 'ALL/NEW/SPECIFIED',
+    claim_expire_minutes INT NOT NULL DEFAULT 60 COMMENT '领取截止时间（分钟）',
+    remark VARCHAR(200) DEFAULT NULL,
+    created_by BIGINT DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_coupon_distribution_audience (audience_type),
+    KEY idx_coupon_distribution_coupon (coupon_id),
+    CONSTRAINT fk_coupon_distribution_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
+    CONSTRAINT fk_coupon_distribution_creator FOREIGN KEY (created_by) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券发放记录表';
+
+CREATE TABLE coupon_distribution_user (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    distribution_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_coupon_distribution_user (distribution_id, user_id),
+    KEY idx_coupon_distribution_user_user (user_id),
+    CONSTRAINT fk_coupon_distribution_user_distribution FOREIGN KEY (distribution_id) REFERENCES coupon_distribution (id),
+    CONSTRAINT fk_coupon_distribution_user_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券发放对象表';
 
 CREATE TABLE order_item (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -625,6 +664,15 @@ CREATE TABLE appearance_setting (
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='外观设置表';
 
+CREATE TABLE announcement (
+    id BIGINT NOT NULL,
+    content VARCHAR(500) DEFAULT NULL COMMENT '公告内容',
+    enabled TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用',
+    updated_by BIGINT DEFAULT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='首页公告栏设置表';
+
 CREATE TABLE tag_option (
     id BIGINT NOT NULL AUTO_INCREMENT,
     tag_type VARCHAR(20) NOT NULL,
@@ -802,7 +850,9 @@ INSERT INTO order_item (id, order_id, product_id, product_name, product_image, c
 INSERT INTO coupon (id, name, threshold_amount, discount_amount, scope_type, valid_from, valid_to, status, created_at) VALUES
 (1, '新客立减20元券', 99.00, 20.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
 (2, '玫瑰系列满199减30', 199.00, 30.00, 'PRODUCT', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(3, '已停用测试券', 50.00, 10.00, 'ALL', NULL, NULL, 'DISABLED', DATE_SUB(NOW(), INTERVAL 1 DAY));
+(3, '已停用测试券', 50.00, 10.00, 'ALL', NULL, NULL, 'DISABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(4, '每日专享满129减15', 129.00, 15.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5, '节日限定满299减50', 299.00, 50.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY));
 
 INSERT INTO coupon_product (coupon_id, product_id) VALUES
 (2, 1), (2, 2);
@@ -813,6 +863,18 @@ INSERT INTO user_coupon (id, coupon_id, user_id, name, threshold_amount, discoun
 
 INSERT INTO user_coupon_product (user_coupon_id, product_id) VALUES
 (2, 1), (2, 2);
+
+INSERT INTO coupon_distribution (id, coupon_id, title, audience_type, claim_expire_minutes, remark, created_by, created_at) VALUES
+(1, 1, '新人见面礼', 'ALL', 1440, '首页限时领取，领取后可在有效期内使用', 1, DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(2, 4, '新客每日专享', 'NEW', 60, '新注册用户自动获得领取资格', 1, DATE_SUB(NOW(), INTERVAL 1 HOUR));
+
+INSERT INTO coupon_distribution_user (distribution_id, user_id) VALUES
+(1, 3), (1, 4), (1, 5);
+
+INSERT INTO user_coupon (id, coupon_id, user_id, name, threshold_amount, discount_amount, scope_type, valid_from, valid_to, claim_expire_at, source_type, distribution_id, status, created_at) VALUES
+(3, 1, 3, '新客立减20元券', 99.00, 20.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 1 DAY), 'DISTRIBUTION', 1, 'UNCLAIMED', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(4, 1, 4, '新客立减20元券', 99.00, 20.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 1 DAY), 'DISTRIBUTION', 1, 'UNCLAIMED', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(5, 1, 5, '新客立减20元券', 99.00, 20.00, 'ALL', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 1 DAY), 'DISTRIBUTION', 1, 'UNCLAIMED', DATE_SUB(NOW(), INTERVAL 1 HOUR));
 
 INSERT INTO payment_record (id, payment_no, order_id, order_no, user_id, amount, channel, status, paid_at, callback_at, created_at) VALUES
 (1, 'PAY202605010001', 1, 'FL202605010001', 3, 358.00, 'MOCK', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
@@ -871,6 +933,8 @@ INSERT INTO operation_log (id, user_id, username, module, operation, method, req
 (2, 2, 'staff', '履约管理', '订单接单', 'StaffOrderController.accept', '/api/staff/orders/1/accept', 'POST', NULL, 1, NULL, '127.0.0.1', 31, DATE_SUB(NOW(), INTERVAL 5 DAY));
 
 INSERT INTO appearance_setting (id) VALUES (1);
+INSERT INTO announcement (id, content, enabled) VALUES
+(1, '花间集鲜花商城 · 今日下单满 199 元免配送费，会员生日月专享花礼折扣。', 1);
 INSERT INTO metric_config (id) VALUES (1);
 INSERT INTO order_setting (id, payment_timeout_minutes) VALUES (1, 30);
 
@@ -1003,6 +1067,7 @@ CREATE TABLE customer_service_message (
     sender_name VARCHAR(60) NOT NULL,
     message_type VARCHAR(20) NOT NULL DEFAULT 'TEXT',
     content TEXT NOT NULL,
+    image_url VARCHAR(500) DEFAULT NULL COMMENT '图片消息地址',
     context_json TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

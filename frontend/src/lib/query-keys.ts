@@ -18,6 +18,9 @@ export const queryKeys = {
   addresses: ["addresses"] as const,
   favorites: ["favorites"] as const,
   myCoupons: ["coupons", "my"] as const,
+  myCouponsAll: ["coupons", "my", "all"] as const,
+  claimableCoupons: ["coupons", "claimable"] as const,
+  announcement: ["announcement", "active"] as const,
   orders: (params: object) => ["orders", params] as const,
   order: (id: number) => ["order", id] as const,
   fulfillments: (orderId: number) => ["fulfillments", "my", orderId] as const,
@@ -30,6 +33,9 @@ export const queryKeys = {
   staffOrder: (id: number) => ["staff", "order", id] as const,
   staffFulfillments: (orderId: number) => ["staff", "fulfillments", orderId] as const,
   staffCouponOptions: ["staff", "coupons", "options"] as const,
+  staffCouponDistributions: ["staff", "coupon-distributions"] as const,
+  staffCouponCustomers: (keyword?: string) =>
+    ["staff", "coupons", "customers", keyword ?? ""] as const,
   staffOrderCoupons: (orderId: number) => ["staff", "orders", orderId, "coupons"] as const,
   staffInsightsOverview: (start = "", end = "") =>
     ["staff", "insights", "overview", start, end] as const,
@@ -66,6 +72,8 @@ export const queryKeys = {
   adminProducts: (params: object) => ["admin", "products", params] as const,
   adminProduct: (id: number) => ["admin", "product", id] as const,
   adminCoupons: ["admin", "coupons"] as const,
+  adminCouponStats: ["admin", "coupons", "stats"] as const,
+  adminAnnouncement: ["admin", "announcement"] as const,
   adminFlowerMaterials: ["admin", "catalog", "flower-materials"] as const,
   adminWrapColors: ["admin", "catalog", "wrap-colors"] as const,
   adminBusinessHours: ["admin", "catalog", "business-hours"] as const,

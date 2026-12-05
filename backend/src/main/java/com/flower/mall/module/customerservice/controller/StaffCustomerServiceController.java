@@ -92,6 +92,6 @@ public class StaffCustomerServiceController {
             @Valid @RequestBody ServiceMessageRequest request) {
         AuthUser staff = SecurityUtils.currentUser();
         return ApiResponse.ok(customerServiceService.sendStaffMessage(
-                id, staff, request.getContent()));
+                id, staff, request));
     }
 }

@@ -6,6 +6,7 @@ import {
   Flower2,
   Gift,
   Leaf,
+  Megaphone,
   PackageCheck,
   Sparkles,
   Sprout,
@@ -17,11 +18,12 @@ import {
   productService,
   recommendationService,
 } from "@/lib/services";
-import { useDict, useFavoritesQuery } from "@/hooks/queries";
+import { useAnnouncementQuery, useDict, useFavoritesQuery } from "@/hooks/queries";
 import { useLoginGuard } from "@/hooks/use-login-guard";
 import { getErrorMessage } from "@/lib/api-client";
 import { OCCASION_TAG_OPTIONS } from "@/lib/product-tags";
 import { toast } from "@/stores/toast";
+import { CouponClaimSection } from "@/components/domain/coupon-claim-section";
 import { ProductCard } from "@/components/domain/product-card";
 import { RecommendationCard } from "@/components/domain/recommendation-card";
 import { SectionHeading } from "@/components/domain/section-heading";
@@ -52,6 +54,7 @@ export function HomePage() {
   const { isLoggedIn, requireLogin } = useLoginGuard();
   const dict = useDict();
   const favorites = useFavoritesQuery();
+  const announcement = useAnnouncementQuery();
   const [favPendingId, setFavPendingId] = useState<number | null>(null);
   const [addingId, setAddingId] = useState<number | null>(null);
 
@@ -156,6 +159,13 @@ export function HomePage() {
 
   return (
     <div className="space-y-10 md:space-y-12">
+      {announcement.data?.enabled && announcement.data.content ? (
+        <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/[0.055] px-4 py-3 text-xs leading-relaxed text-foreground/85">
+          <Megaphone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          <p className="min-w-0 flex-1 whitespace-pre-wrap">{announcement.data.content}</p>
+        </div>
+      ) : null}
+
       <section className="relative overflow-hidden rounded-2xl border border-border/60 bg-card px-5 py-6 shadow-[var(--shadow-card)] md:px-8 md:py-8">
         <div
           className="pointer-events-none absolute inset-0"
@@ -240,6 +250,8 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      <CouponClaimSection />
 
       <section>
         <SectionHeading

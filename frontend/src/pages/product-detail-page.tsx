@@ -82,6 +82,7 @@ import { ProductReviews } from "@/components/domain/product-reviews";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
@@ -284,6 +285,7 @@ export function ProductDetailPage() {
   const heroRef = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<"privacy" | "terms" | null>(null);
   const [mainFrame, setMainFrame] = useState<{ left: number; width: number } | null>(null);
 
   const product = useQuery({
@@ -2005,9 +2007,21 @@ export function ProductDetailPage() {
         <div className="mt-9 flex flex-col items-center justify-between gap-2 border-t border-border/60 pt-5 text-[10px] text-muted-foreground sm:flex-row">
           <p>© 2026 Bloom Isle 花艺工作室 · 让花替你说出口</p>
           <p className="flex items-center gap-3">
-            <span>隐私说明</span>
+            <button
+              type="button"
+              className="transition-colors hover:text-primary"
+              onClick={() => setLegalDoc("privacy")}
+            >
+              隐私说明
+            </button>
             <span className="h-3 w-px bg-border" />
-            <span>服务条款</span>
+            <button
+              type="button"
+              className="transition-colors hover:text-primary"
+              onClick={() => setLegalDoc("terms")}
+            >
+              服务条款
+            </button>
             <span className="h-3 w-px bg-border" />
             <span className="font-display tracking-[0.2em]">MADE WITH BLOOM</span>
           </p>
@@ -2112,6 +2126,78 @@ export function ProductDetailPage() {
             document.body,
           )
         : null}
+      <Dialog
+        open={legalDoc !== null}
+        onOpenChange={(open) => {
+          if (!open) setLegalDoc(null);
+        }}
+        title={legalDoc === "terms" ? "服务条款" : "隐私说明"}
+        description="Bloom Isle 花艺工作室"
+        size="lg"
+      >
+        {legalDoc === "terms" ? (
+          <div className="space-y-4 text-xs leading-relaxed text-muted-foreground">
+            <p>
+              欢迎使用 Bloom Isle 花艺工作室的线上服务。下单前请确认花礼规格、配送时间与收货信息，提交订单即表示您同意以下条款。
+            </p>
+            <div>
+              <p className="font-medium text-foreground">一、订单与支付</p>
+              <p className="mt-1">
+                订单创建后请在页面提示的支付时限内完成支付，超时订单将自动取消并释放库存。商品金额、优惠券抵扣与配送费用以结算页展示为准。
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-foreground">二、制作与配送</p>
+              <p className="mt-1">
+                鲜花属于手工制作商品，花材会因季节与供应情况做同价值替换，整体风格与主花材保持一致。配送时间以营业时间与运力确认为准，超出配送半径的订单将转为快递配送。
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-foreground">三、售后说明</p>
+              <p className="mt-1">
+                已完成的订单可在规定时间内申请售后。鲜花为易损耗商品，如出现明显品质问题，请保留照片并通过客服咨询提交，我们会尽快核实处理。
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-foreground">四、账户与内容</p>
+              <p className="mt-1">
+                请妥善保管账户信息，不得利用本服务发布违法、侵权或虚假内容。评价与咨询内容需真实客观，我们有权对违规内容进行处理。
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4 text-xs leading-relaxed text-muted-foreground">
+            <p>
+              Bloom Isle 重视您的个人信息保护，仅在提供花礼销售、配送与售后服务所必需的范围内收集和使用信息。
+            </p>
+            <div>
+              <p className="font-medium text-foreground">收集范围</p>
+              <p className="mt-1">
+                我们可能收集账号信息、收货人姓名与电话、收货地址、订单记录、评价内容及客服沟通记录，用于订单履约、售后处理与服务改进。
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-foreground">使用与共享</p>
+              <p className="mt-1">
+                收货信息仅用于本次配送与必要的售后联系，不会用于无关营销。除法律法规要求或完成配送所必需外，我们不会向第三方出售或公开您的个人信息。
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-foreground">存储与安全</p>
+              <p className="mt-1">
+                我们采取访问控制与加密传输等措施保护数据安全，并在业务所需的最短期限内保留相关信息。您可以随时在个人中心查看和更新资料。
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-foreground">联系我们</p>
+              <p className="mt-1">
+                如对隐私说明有疑问，可通过商品详情页的客服咨询入口联系我们，我们会在工作时间内回复。
+              </p>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
       <CustomerServiceChat
         open={consultOpen}
         onOpenChange={setConsultOpen}

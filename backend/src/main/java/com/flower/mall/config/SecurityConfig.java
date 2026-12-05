@@ -60,7 +60,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**", "/swagger-ui.html", "/favicon.ico", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/recommendations/**",
                                 "/api/reviews/products/**", "/api/dict/**", "/api/appearance/**",
-                                "/api/catalog/**", "/api/stores/**").permitAll()
+                                "/api/announcements/**", "/api/catalog/**", "/api/stores/**").permitAll()
                         .requestMatchers("/api/ai/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")

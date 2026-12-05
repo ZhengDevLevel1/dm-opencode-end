@@ -143,7 +143,13 @@ export interface UpdateProfileRequest {
   avatarUrl?: string;
 }
 
-export type ImageCategory = "avatar" | "product" | "background" | "review" | "flower";
+export type ImageCategory =
+  | "avatar"
+  | "product"
+  | "background"
+  | "review"
+  | "flower"
+  | "service";
 
 export interface FileUploadVO {
   url: string;
@@ -624,7 +630,7 @@ export interface CreateOrderRequest {
 
 export type CouponScopeType = "ALL" | "PRODUCT";
 export type CouponStatus = "ENABLED" | "DISABLED";
-export type UserCouponStatus = "UNUSED" | "USED";
+export type UserCouponStatus = "UNCLAIMED" | "UNUSED" | "USED" | "EXPIRED";
 
 export interface CouponVO {
   id: number;
@@ -655,6 +661,11 @@ export interface CustomerCouponVO {
   statusLabel: string;
   validFrom?: string;
   validTo?: string;
+  claimExpireAt?: string;
+  claimedAt?: string;
+  sourceType?: string;
+  distributionId?: number;
+  claimable?: boolean;
   productIds: number[];
   productNames: string[];
   sourceOrderId?: number;
@@ -674,6 +685,75 @@ export interface CouponSaveRequest {
 
 export interface CouponIssueRequest {
   couponId: number;
+  claimExpireMinutes?: number;
+}
+
+export type CouponDistributionAudience = "ALL" | "NEW" | "SPECIFIED";
+
+export interface CouponDistributionSaveRequest {
+  couponId: number;
+  title?: string;
+  audienceType: CouponDistributionAudience;
+  claimExpireMinutes: number;
+  userIds?: number[];
+  remark?: string;
+}
+
+export interface CouponDistributionVO {
+  id: number;
+  couponId: number;
+  couponName: string;
+  couponScopeType: CouponScopeType;
+  couponScopeTypeLabel: string;
+  thresholdAmount?: number;
+  discountAmount?: number;
+  validFrom?: string;
+  validTo?: string;
+  title?: string;
+  audienceType: CouponDistributionAudience;
+  audienceTypeLabel: string;
+  claimExpireMinutes: number;
+  remark?: string;
+  createdBy?: number;
+  createdByName?: string;
+  createdAt: string;
+  recipientCount: number;
+  claimedCount: number;
+  usedCount: number;
+}
+
+export interface CouponStatsItem {
+  couponId: number;
+  name: string;
+  status: CouponStatus;
+  statusLabel: string;
+  issuedCount: number;
+  claimedCount: number;
+  usedCount: number;
+  expiredCount: number;
+  claimRate: number;
+  useRate: number;
+}
+
+export interface CouponStatsVO {
+  issuedCount: number;
+  claimedCount: number;
+  usedCount: number;
+  expiredCount: number;
+  claimRate: number;
+  useRate: number;
+  items: CouponStatsItem[];
+}
+
+export interface AnnouncementVO {
+  content: string;
+  enabled: boolean;
+  updatedAt?: string;
+}
+
+export interface AnnouncementRequest {
+  content: string;
+  enabled: boolean;
 }
 
 export type ActivityEventType = "VIEW_PRODUCT" | "CLICK_PRODUCT";
@@ -1590,8 +1670,14 @@ export interface ServiceMessage {
   senderName: string;
   messageType: "TEXT" | ServiceContextType;
   content: string;
+  imageUrl?: string;
   context?: ServiceContext;
   createdAt: string;
+}
+
+export interface ServiceMessageRequest {
+  content?: string;
+  imageUrl?: string;
 }
 
 export interface ServiceConversationDetail {
