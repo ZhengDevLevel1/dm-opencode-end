@@ -74,10 +74,10 @@ public class AdminRecommendationController {
         return ApiResponse.ok(recommendationService.pageLogs(page, size, userId, keyword, start, end));
     }
 
-    @Operation(summary = "三类典型用户画像推荐效果评估")
+    @Operation(summary = "四场景 × 五画像推荐效果评估")
     @GetMapping("/evaluation")
     public ApiResponse<RecommendationEvaluationVO> evaluation() {
-        return ApiResponse.ok(recommendationService.evaluatePersonas());
+        return ApiResponse.ok(recommendationService.evaluateScenes());
     }
 
     @Operation(summary = "近30天推荐覆盖率统计")

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import {
   Activity,
   BarChart3,
+  Info,
   Layers,
   RefreshCw,
   RotateCcw,
@@ -46,6 +48,15 @@ import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/tabl
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const LOG_PAGE_SIZE = 10;
+
+const chartTooltipStyle = {
+  background: "var(--popover)",
+  border: "1px solid var(--border)",
+  borderRadius: 10,
+  fontSize: 12,
+  color: "var(--popover-foreground)",
+  boxShadow: "0 8px 24px rgb(15 23 42 / 0.08)",
+};
 
 const defaultWeights: RecommendationWeightRequest = {
   contentWeight: 0.4,
@@ -684,6 +695,7 @@ function WeightsSection() {
 }
 
 function EvaluationSection() {
+  const [selectedScene, setSelectedScene] = useState<RecommendationScene>("home");
   const evaluation = useQuery({
     queryKey: queryKeys.adminRecommendationEvaluation,
     queryFn: adminService.evaluation,
@@ -710,16 +722,18 @@ function EvaluationSection() {
   }
 
   const evalData = evaluation.data;
+  const scenes = evalData?.scenes ?? [];
+  const activeScene = scenes.find((scene) => scene.scene === selectedScene) ?? scenes[0];
 
   return (
     <div className="space-y-4">
       <section className="ui-card p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold tracking-tight">五类画像离线评估</h2>
+            <h2 className="text-sm font-semibold tracking-tight">四场景 × 五画像离线评估</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              覆盖全部 {formatNumber(evalData?.totalProducts)} 件商品，整体覆盖率{" "}
-              {formatPercent(evalData?.overallCoverage)}。
+              共 {formatNumber(evalData?.totalProducts)} 件在售商品；每个场景使用当前保存的场景权重，
+              评估同一组五类画像。
             </p>
           </div>
           <Button
@@ -733,58 +747,161 @@ function EvaluationSection() {
           </Button>
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {(evalData?.personas ?? []).map((persona) => (
-            <article
-              key={persona.name}
-              className="rounded-lg border border-border/60 p-3.5 transition-colors hover:bg-muted/25"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-semibold">{persona.name}</h3>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {persona.description}
-                  </p>
-                </div>
-                <Badge variant={persona.coldStart ? "warning" : "secondary"}>
-                  {persona.coldStart ? "冷启动" : "常规"}
-                </Badge>
-              </div>
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-md bg-muted/50 px-2 py-1.5">
-                  <dt className="text-[10px] text-muted-foreground">Top-10 命中</dt>
-                  <dd className="mt-0.5 text-xs font-medium tabular">
-                    {persona.hitRate === 1 ? "命中" : "未命中"}
-                  </dd>
-                </div>
-                <div className="rounded-md bg-muted/50 px-2 py-1.5">
-                  <dt className="text-[10px] text-muted-foreground">相关商品</dt>
-                  <dd className="mt-0.5 text-xs font-medium tabular">
-                    {formatNumber(persona.relevantCount)} / {formatNumber(persona.itemCount)}
-                  </dd>
-                </div>
-                <div className="rounded-md bg-muted/50 px-2 py-1.5">
-                  <dt className="text-[10px] text-muted-foreground">覆盖率</dt>
-                  <dd className="mt-0.5 text-xs font-medium tabular">
-                    {formatPercent(persona.coverage)}
-                  </dd>
-                </div>
-              </dl>
-              <div className="mt-3">
-                <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>Precision@10</span>
-                  <span className="tabular">{formatPercent(persona.precisionAt10)}</span>
-                </div>
-                <Progress value={persona.precisionAt10 * 100} />
-              </div>
-              {persona.sampleReason ? (
-                <p className="mt-2.5 line-clamp-2 rounded-md bg-muted/40 px-2 py-1.5 text-[10px] text-muted-foreground">
-                  示例理由：{persona.sampleReason}
-                </p>
-              ) : null}
-            </article>
-          ))}
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-[10px] leading-relaxed text-muted-foreground">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          <dl className="grid flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt className="font-medium text-foreground">命中率</dt>
+            <dd>前10个推荐中至少有一个相关商品即命中；当前每个画像只有1个案例，所以画像命中率为 0% 或 100%，场景命中率是5个画像命中率的平均值。</dd>
+            <dt className="font-medium text-foreground">精确率</dt>
+            <dd>前10个推荐中相关商品数 / 实际推荐商品数，越高说明推荐越准。</dd>
+            <dt className="font-medium text-foreground">召回率</dt>
+            <dd>前10个推荐中相关商品数 / 全站在售相关商品数，越高说明相关商品找得越全。</dd>
+            <dt className="font-medium text-foreground">覆盖率</dt>
+            <dd>该场景五画像前10推荐并集 / 在售商品数；仅表示推荐广度，需与精确率/召回率一起看。</dd>
+          </dl>
         </div>
+
+        {scenes.length > 0 ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {scenes.map((scene) => {
+              const active = activeScene?.scene === scene.scene;
+              return (
+                <button
+                  key={scene.scene}
+                  type="button"
+                  onClick={() => setSelectedScene(scene.scene)}
+                  className={cn(
+                    "rounded-lg border p-3.5 text-left transition-colors",
+                    active
+                      ? "border-primary bg-primary/5 shadow-sm"
+                      : "border-border/60 hover:bg-muted/25",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold">{scene.sceneLabel}</h3>
+                      <p className="mt-0.5 line-clamp-2 text-[10px] text-muted-foreground">
+                        {sceneDescriptions[scene.scene] ?? scene.scene}
+                      </p>
+                    </div>
+                    {scene.seedRequired ? (
+                      <Badge variant="outline">种子</Badge>
+                    ) : null}
+                  </div>
+                  <dl className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">精确率</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatPercent(scene.precisionAt10)}
+                      </dd>
+                    </div>
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">召回率</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatPercent(scene.recallAt10)}
+                      </dd>
+                    </div>
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">覆盖</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatPercent(scene.coverage)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="mt-2 text-[10px] text-muted-foreground">
+                    {formatNumber(scene.cases)} 个案例 · 命中率 {formatPercent(scene.hitRate)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState title="暂无可评估场景" description="请检查推荐配置后重试。" />
+        )}
+
+        {activeScene ? (
+          <>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+              <span className="font-medium text-foreground">{activeScene.sceneLabel}</span>
+              <span>内容 {formatPercent(activeScene.weights.contentWeight)}</span>
+              <span>热度 {formatPercent(activeScene.weights.popularityWeight)}</span>
+              <span>节日 {formatPercent(activeScene.weights.festivalWeight)}</span>
+              <span>评分 {formatPercent(activeScene.weights.ratingWeight)}</span>
+              <span>
+                每类上限{" "}
+                {activeScene.maxPerCategory === 0 ? "不限" : activeScene.maxPerCategory}
+              </span>
+              {activeScene.seedRequired ? (
+                <span>每个画像使用首个相关商品作为种子，无匹配时回退首个在售商品</span>
+              ) : null}
+            </div>
+
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {activeScene.personas.map((persona) => (
+                <article
+                  key={`${activeScene.scene}-${persona.name}`}
+                  className="rounded-lg border border-border/60 p-3.5 transition-colors hover:bg-muted/25"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold">{persona.name}</h3>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {persona.description} · {formatNumber(persona.cases)} 个案例
+                      </p>
+                    </div>
+                    <Badge variant={persona.coldStart ? "warning" : "secondary"}>
+                      {persona.coldStart ? "冷启动" : "常规"}
+                    </Badge>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">命中率</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatPercent(persona.hitRate)}
+                      </dd>
+                    </div>
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">相关商品</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatNumber(persona.relevantCount)} / {formatNumber(persona.itemCount)}
+                      </dd>
+                    </div>
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">精确率</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatPercent(persona.precisionAt10)}
+                      </dd>
+                    </div>
+                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                      <dt className="text-[9px] text-muted-foreground">召回率</dt>
+                      <dd className="mt-0.5 text-[11px] font-medium tabular">
+                        {formatPercent(persona.recallAt10)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
+                      <span>前10精确率</span>
+                      <span className="tabular">{formatPercent(persona.precisionAt10)}</span>
+                    </div>
+                    <Progress value={persona.precisionAt10 * 100} />
+                  </div>
+                  {persona.seedProductId ? (
+                    <p className="mt-2.5 text-[10px] text-muted-foreground">
+                      种子商品：<SeedProductName id={persona.seedProductId} />
+                    </p>
+                  ) : null}
+                  {persona.sampleReason ? (
+                    <p className="mt-2.5 line-clamp-2 rounded-md bg-muted/40 px-2 py-1.5 text-[10px] text-muted-foreground">
+                      示例理由：{persona.sampleReason}
+                    </p>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </>
+        ) : null}
+
         <p className="mt-3 text-[10px] text-muted-foreground">
           评估生成于 {formatDateTime(evalData?.generatedAt)}
         </p>
@@ -824,6 +941,17 @@ function StatsSection() {
   }
 
   const statsData = stats.data;
+  const onSaleCount = statsData?.onSaleProducts ?? 0;
+  const coveredCount = Math.min(
+    onSaleCount,
+    Math.round((statsData?.coverage ?? 0) * onSaleCount),
+  );
+  const uncoveredCount = Math.max(onSaleCount - coveredCount, 0);
+  const coverageSlices = [
+    { name: "已覆盖", value: coveredCount, color: "var(--primary)" },
+    { name: "未覆盖", value: uncoveredCount, color: "var(--muted)" },
+  ];
+  const coveragePieData = coverageSlices.filter((slice) => slice.value > 0);
 
   return (
     <div className="space-y-4">
@@ -832,7 +960,7 @@ function StatsSection() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">推荐覆盖率</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              近 30 天窗口；匿名请求计入总请求，但不计入去重用户。
+              近 30 天窗口；匿名请求计入总请求，但不计入去重用户；覆盖率仅统计在售商品。
             </p>
           </div>
           <Button
@@ -872,6 +1000,72 @@ function StatsSection() {
             value={formatNumber(statsData?.onSaleProducts)}
           />
         </div>
+
+        <div className="mt-4 grid gap-4 rounded-xl border border-border/60 bg-muted/20 p-4 md:grid-cols-[220px_1fr] md:items-center">
+          <div className="relative mx-auto h-48 w-full max-w-[220px]">
+            {onSaleCount > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={coveragePieData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={54}
+                    outerRadius={82}
+                    startAngle={90}
+                    endAngle={-270}
+                    paddingAngle={2}
+                    stroke="var(--card)"
+                    strokeWidth={2}
+                  >
+                    {coveragePieData.map((slice) => (
+                      <Cell key={slice.name} fill={slice.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={chartTooltipStyle}
+                    formatter={(value: number, name: string) => [
+                      `${formatNumber(value)} 件`,
+                      name,
+                    ]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : null}
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-semibold tabular">
+                {formatPercent(statsData?.coverage)}
+              </span>
+              <span className="text-[10px] text-muted-foreground">在售商品覆盖率</span>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold">在售商品覆盖分布</h3>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              近 30 天被推荐过的在售商品与尚未被推荐的商品数量。
+            </p>
+            <div className="mt-3 space-y-2">
+              {coverageSlices.map((slice) => (
+                <div
+                  key={slice.name}
+                  className="flex items-center gap-2 rounded-lg bg-card/60 px-3 py-2"
+                >
+                  <span
+                    aria-hidden
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: slice.color }}
+                  />
+                  <span className="text-[11px]">{slice.name}</span>
+                  <span className="ml-auto text-[11px] text-muted-foreground tabular">
+                    {formatNumber(slice.value)} 件 ·{" "}
+                    {formatPercent(onSaleCount > 0 ? slice.value / onSaleCount : 0)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="ui-card p-4">
@@ -893,15 +1087,29 @@ function StatsSection() {
   );
 }
 
-function RecommendedProductChip({ id, compact = false }: { id: string; compact?: boolean }) {
-  const productId = Number(id);
-  const query = useQuery({
-    queryKey: queryKeys.adminProduct(productId),
-    queryFn: () => adminService.product(productId),
-    enabled: Number.isInteger(productId) && productId > 0,
+function useAdminProduct(id: number) {
+  return useQuery({
+    queryKey: queryKeys.adminProduct(id),
+    queryFn: () => adminService.product(id),
+    enabled: Number.isInteger(id) && id > 0,
     retry: false,
     staleTime: 60_000,
   });
+}
+
+function SeedProductName({ id }: { id: number }) {
+  const query = useAdminProduct(id);
+  const label = query.data?.name ?? `商品 #${id}`;
+  return (
+    <span className="font-medium text-foreground" title={`商品 #${id}`}>
+      {label}
+    </span>
+  );
+}
+
+function RecommendedProductChip({ id, compact = false }: { id: string; compact?: boolean }) {
+  const productId = Number(id);
+  const query = useAdminProduct(productId);
   const label = query.data?.name ?? `商品 #${id}`;
   const to = query.data?.name
     ? `/admin/products?keyword=${encodeURIComponent(query.data.name)}`

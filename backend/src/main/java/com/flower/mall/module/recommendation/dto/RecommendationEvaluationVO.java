@@ -16,8 +16,25 @@ public class RecommendationEvaluationVO {
 
     private LocalDateTime generatedAt;
     private int totalProducts;
-    private double overallCoverage;
-    private List<PersonaResult> personas;
+    private List<SceneResult> scenes;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SceneResult {
+        private String scene;
+        private String sceneLabel;
+        private int maxPerCategory;
+        private boolean seedRequired;
+        private int cases;
+        private double hitRate;
+        private double precisionAt10;
+        private double recallAt10;
+        private double coverage;
+        private RecommendationWeightsVO weights;
+        private List<PersonaResult> personas;
+    }
 
     @Data
     @Builder
@@ -27,11 +44,13 @@ public class RecommendationEvaluationVO {
         private String name;
         private String description;
         private boolean coldStart;
+        private int cases;
         private int itemCount;
         private int relevantCount;
         private double hitRate;
         private double precisionAt10;
-        private double coverage;
+        private double recallAt10;
+        private Long seedProductId;
         private String sampleReason;
     }
 }

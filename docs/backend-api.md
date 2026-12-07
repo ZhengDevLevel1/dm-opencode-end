@@ -1844,7 +1844,7 @@ SSE 事件：
 
 推荐日志中的 `weightsJson`、`detailJson` 是 JSON 字符串，前端如果需要结构化展示需要先 `JSON.parse`。`productIds` 是逗号分隔的字符串，例如 `"1,6,8,13"`。
 
-推荐评估固定包含 5 类画像：
+推荐评估按四个可配置场景分别执行，每个场景固定包含 5 类画像：
 
 1. 新用户冷启动
 2. 玫瑰高频买家
@@ -1852,22 +1852,27 @@ SSE 事件：
 4. 价格敏感型用户
 5. 夏季时令偏好用户
 
+场景为 `home`（首页推荐）、`catalog`（全部花礼）、`recommendations`（智能推荐）、`product`（商品详情），顺序固定。`garden` 是旧版入口，不参与评估，沿用 `home` 权重。每个场景使用当前保存的场景权重；场景停用时使用全局兜底权重。`product` 场景为每个画像选择第一个匹配其相关商品的在售商品作为种子，没有匹配时回退到第一个在售商品。
+
 评估字段：
 
-- `hitRate`：Top-10 是否至少命中一个相关商品，返回 `0` 或 `1`。
-- `precisionAt10`：Top-10 中相关商品比例。
-- `coverage`：该画像推荐商品去重后占全部在售商品比例。
-- `overallCoverage`：五类画像推荐商品并集覆盖率。
-- `relevantCount`：Top-10 中相关商品数量。
+- `cases`：该场景或该画像的评估案例数；当前每个画像每个场景 1 个案例。
+- `hitRate`：有命中的案例数 / 总案例数。
+- `precisionAt10`：相关推荐数 / 推荐总数。
+- `recallAt10`：相关推荐数 / `cases × 该画像相关商品总数`。
+- `coverage`：该场景所有画像推荐商品并集 / 在售商品数；只表示推荐广度，不是准确率。
+- `weights`：该场景实际生效的四项权重。
+- `relevantCount`：推荐结果中的相关商品数量。
+- `seedProductId`：仅 `product` 场景返回的种子商品 ID。
 - `sampleReason`：第一条推荐理由。
 
 推荐覆盖率统计为近 30 天窗口：
 
 - `totalRequests`：推荐请求数，匿名请求也计入。
 - `distinctUsers`：去重登录用户数，匿名请求（`userId` 为空）不计入。
-- `distinctRecommendedProducts`：被推荐过的不同商品数。
+- `distinctRecommendedProducts`：被推荐过的不同商品数，包含已下架或已删除的商品。
 - `onSaleProducts`：当前在售商品数。
-- `coverage`：去重推荐商品数 / 在售商品数，保留 4 位小数。
+- `coverage`：推荐记录中在售商品去重数 / 在售商品数，保留 4 位小数；不计入已下架或未知商品。
 - `topRecommendedProductIds`：推荐次数最多的 5 个商品 ID 字符串数组。
 
 ### 13.6 经营统计
@@ -2905,19 +2910,34 @@ export interface PersonaResult {
   name: string;
   description: string;
   coldStart: boolean;
+  cases: number;
   itemCount: number;
   relevantCount: number;
   hitRate: number;
   precisionAt10: number;
-  coverage: number;
+  recallAt10: number;
+  seedProductId?: number | null;
   sampleReason?: string;
+}
+
+export interface RecommendationSceneEvaluation {
+  scene: RecommendationScene;
+  sceneLabel: string;
+  maxPerCategory: number;
+  seedRequired: boolean;
+  cases: number;
+  hitRate: number;
+  precisionAt10: number;
+  recallAt10: number;
+  coverage: number;
+  weights: RecommendationWeightsVO;
+  personas: PersonaResult[];
 }
 
 export interface RecommendationEvaluationVO {
   generatedAt: string;
   totalProducts: number;
-  overallCoverage: number;
-  personas: PersonaResult[];
+  scenes: RecommendationSceneEvaluation[];
 }
 
 export interface RecommendationStatsVO {

@@ -1198,19 +1198,34 @@ export interface PersonaResult {
   name: string;
   description: string;
   coldStart: boolean;
+  cases: number;
   itemCount: number;
   relevantCount: number;
   hitRate: number;
   precisionAt10: number;
-  coverage: number;
+  recallAt10: number;
+  seedProductId?: number | null;
   sampleReason?: string;
+}
+
+export interface RecommendationSceneEvaluation {
+  scene: RecommendationScene;
+  sceneLabel: string;
+  maxPerCategory: number;
+  seedRequired: boolean;
+  cases: number;
+  hitRate: number;
+  precisionAt10: number;
+  recallAt10: number;
+  coverage: number;
+  weights: RecommendationWeightsVO;
+  personas: PersonaResult[];
 }
 
 export interface RecommendationEvaluationVO {
   generatedAt: string;
   totalProducts: number;
-  overallCoverage: number;
-  personas: PersonaResult[];
+  scenes: RecommendationSceneEvaluation[];
 }
 
 export interface RecommendationStatsVO {

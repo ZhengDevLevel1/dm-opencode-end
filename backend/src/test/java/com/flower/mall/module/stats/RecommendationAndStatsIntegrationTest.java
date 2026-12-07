@@ -126,6 +126,12 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.weights.contentWeight").value(0.320));
 
+        mockMvc.perform(get("/api/admin/recommendations/evaluation")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.scenes[0].scene").value("home"))
+                .andExpect(jsonPath("$.data.scenes[0].weights.contentWeight").value(0.320));
+
         mockMvc.perform(put("/api/admin/recommendations/scene-weights")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -275,20 +281,46 @@ class RecommendationAndStatsIntegrationTest {
         MvcResult evaluationResult = mockMvc.perform(get("/api/admin/recommendations/evaluation")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.personas.length()").value(5))
+                .andExpect(jsonPath("$.data.scenes.length()").value(4))
+                .andExpect(jsonPath("$.data.scenes[0].scene").value("home"))
+                .andExpect(jsonPath("$.data.scenes[1].scene").value("catalog"))
+                .andExpect(jsonPath("$.data.scenes[2].scene").value("recommendations"))
+                .andExpect(jsonPath("$.data.scenes[3].scene").value("product"))
+                .andExpect(jsonPath("$.data.scenes[0].personas.length()").value(5))
+                .andExpect(jsonPath("$.data.scenes[0].personas[0].name").value("新用户冷启动"))
+                .andExpect(jsonPath("$.data.scenes[0].personas[4].name").value("夏季时令偏好用户"))
                 .andExpect(jsonPath("$.data.totalProducts").value(15))
-                .andExpect(jsonPath("$.data.personas[0].name").value("新用户冷启动"))
-                .andExpect(jsonPath("$.data.personas[4].name").value("夏季时令偏好用户"))
                 .andReturn();
         JsonNode evaluation = objectMapper.readTree(
                 evaluationResult.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .path("data");
-        assertThat(evaluation.path("overallCoverage").asDouble()).isBetween(0.0, 1.0);
-        for (JsonNode persona : evaluation.path("personas")) {
-            assertThat(persona.path("hitRate").asDouble()).isBetween(0.0, 1.0);
-            assertThat(persona.path("precisionAt10").asDouble()).isBetween(0.0, 1.0);
-            assertThat(persona.path("coverage").asDouble()).isBetween(0.0, 1.0);
-            assertThat(persona.path("relevantCount").asInt()).isGreaterThanOrEqualTo(0);
+        assertThat(evaluation.path("scenes")).hasSize(4);
+        for (JsonNode scene : evaluation.path("scenes")) {
+            assertThat(scene.path("cases").asInt()).isEqualTo(5);
+            assertThat(scene.path("hitRate").asDouble()).isBetween(0.0, 1.0);
+            assertThat(scene.path("precisionAt10").asDouble()).isBetween(0.0, 1.0);
+            assertThat(scene.path("recallAt10").asDouble()).isBetween(0.0, 1.0);
+            assertThat(scene.path("coverage").asDouble()).isBetween(0.0, 1.0);
+            assertThat(scene.path("weights").path("contentWeight").asDouble()).isBetween(0.0, 1.0);
+            assertThat(scene.path("personas")).hasSize(5);
+            for (JsonNode persona : scene.path("personas")) {
+                assertThat(persona.path("cases").asInt()).isEqualTo(1);
+                assertThat(persona.path("hitRate").asDouble()).isBetween(0.0, 1.0);
+                assertThat(persona.path("precisionAt10").asDouble()).isBetween(0.0, 1.0);
+                assertThat(persona.path("recallAt10").asDouble()).isBetween(0.0, 1.0);
+                assertThat(persona.path("relevantCount").asInt()).isGreaterThanOrEqualTo(0);
+            }
+        }
+        assertThat(evaluation.path("scenes").get(0).path("weights").path("contentWeight").asDouble())
+                .isEqualTo(0.300);
+        assertThat(evaluation.path("scenes").get(1).path("weights").path("contentWeight").asDouble())
+                .isEqualTo(0.250);
+        assertThat(evaluation.path("scenes").get(2).path("weights").path("contentWeight").asDouble())
+                .isEqualTo(0.460);
+        assertThat(evaluation.path("scenes").get(3).path("weights").path("contentWeight").asDouble())
+                .isEqualTo(0.550);
+        for (JsonNode persona : evaluation.path("scenes").get(3).path("personas")) {
+            assertThat(persona.path("seedProductId").isNumber()).isTrue();
         }
 
         mockMvc.perform(get("/api/admin/recommendations/stats")
@@ -296,6 +328,29 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.onSaleProducts").value(15))
                 .andExpect(jsonPath("$.data.totalRequests").isNumber());
+    }
+
+    @Test
+    void recommendationStatsCoverageIgnoresOffShelfAndUnknownProducts() throws Exception {
+        jdbcTemplate.update("""
+                        INSERT INTO recommendation_log
+                            (user_id, scene, festival, season, cold_start, weights_json, product_ids, detail_json)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """, 3, "home", "日常", "SPRING", 1, "{}",
+                "15,900,901,902,903,904,905,906,907,908,909", "[]");
+
+        String token = login("admin", "admin123");
+        MvcResult result = mockMvc.perform(get("/api/admin/recommendations/stats")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.onSaleProducts").value(15))
+                .andReturn();
+        JsonNode stats = objectMapper.readTree(
+                        result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data");
+        assertThat(stats.path("distinctRecommendedProducts").asInt())
+                .isGreaterThan(stats.path("onSaleProducts").asInt());
+        assertThat(stats.path("coverage").asDouble()).isBetween(0.0, 1.0);
     }
 
     @Test

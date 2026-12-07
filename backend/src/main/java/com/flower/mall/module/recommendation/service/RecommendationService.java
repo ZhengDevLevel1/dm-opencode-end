@@ -341,9 +341,17 @@ public class RecommendationService {
                 }
             }
         }
-        long onSaleCount = productMapper.selectCount(Wrappers.<Product>lambdaQuery()
-                .eq(Product::getStatus, ProductStatus.ON_SALE.name()));
-        double coverage = onSaleCount == 0 ? 0 : round4(productFrequency.size() * 1.0 / onSaleCount);
+        Set<String> onSaleProductIds = productMapper.selectList(Wrappers.<Product>lambdaQuery()
+                .select(Product::getId)
+                .eq(Product::getStatus, ProductStatus.ON_SALE.name()))
+                .stream()
+                .map(product -> String.valueOf(product.getId()))
+                .collect(Collectors.toSet());
+        long onSaleCount = onSaleProductIds.size();
+        long recommendedOnSaleCount = productFrequency.keySet().stream()
+                .filter(onSaleProductIds::contains)
+                .count();
+        double coverage = onSaleCount == 0 ? 0 : round4(recommendedOnSaleCount * 1.0 / onSaleCount);
         List<String> topProducts = productFrequency.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
                 .limit(5)
@@ -359,31 +367,47 @@ public class RecommendationService {
                 .build();
     }
 
-    public RecommendationEvaluationVO evaluatePersonas() {
+    public RecommendationEvaluationVO evaluateScenes() {
         List<RecommendationCandidate> products = catalogCache.onSaleProducts().stream()
                 .map(this::toCandidate)
                 .toList();
         RecommendationEngine.PreparedDocuments documents =
                 engine.prepareDocuments(products, UserBehaviorData.empty());
         int candidateLimit = properties.getRecommendation().getCandidateLimit();
+        List<PersonaDefinition> personas = buildPersonas(products);
 
-        List<PersonaDefinition> personas = List.of(
+        List<RecommendationEvaluationVO.SceneResult> scenes = new ArrayList<>();
+        for (RecommendationScene scene : RecommendationScene.CONFIGURABLE) {
+            scenes.add(evaluateScene(scene, products, documents, personas, candidateLimit));
+        }
+        return RecommendationEvaluationVO.builder()
+                .generatedAt(LocalDateTime.now())
+                .totalProducts(products.size())
+                .scenes(scenes)
+                .build();
+    }
+
+    private List<PersonaDefinition> buildPersonas(List<RecommendationCandidate> products) {
+        return List.of(
                 new PersonaDefinition("新用户冷启动",
                         "无历史行为，按当前节日与季节降级推荐",
                         UserBehaviorData.empty(),
-                        RecommendationContext.of(SeasonSuitability.SPRING, "母亲节", "home"),
+                        SeasonSuitability.SPRING,
+                        "母亲节",
                         product -> product.getFestivalTags().contains("母亲节")
                                 || product.getCategory().contains("康乃馨")),
                 new PersonaDefinition("玫瑰高频买家",
                         "近30天多次购买玫瑰，偏好情人节与生日场景",
                         roseBuyerBehavior(products),
-                        RecommendationContext.of(SeasonSuitability.SPRING, "情人节", "home"),
+                        SeasonSuitability.SPRING,
+                        "情人节",
                         product -> product.getCategory().contains("玫瑰")
                                 || product.getFestivalTags().contains("情人节")),
                 new PersonaDefinition("节日礼品偏好用户",
                         "收藏康乃馨与百合，历史评分较高",
                         festivalGiftBehavior(products),
-                        RecommendationContext.of(SeasonSuitability.SPRING, "母亲节", "home"),
+                        SeasonSuitability.SPRING,
+                        "母亲节",
                         product -> product.getFestivalTags().contains("母亲节")
                                 || product.getFestivalTags().contains("教师节")
                                 || product.getCategory().contains("康乃馨")
@@ -391,53 +415,98 @@ public class RecommendationService {
                 new PersonaDefinition("价格敏感型用户",
                         "偏好150元以内的高性价比花礼，关注日常与办公场景",
                         budgetBuyerBehavior(products),
-                        RecommendationContext.of(SeasonSuitability.SUMMER, null, "home"),
+                        SeasonSuitability.SUMMER,
+                        null,
                         product -> product.getPrice().compareTo(BigDecimal.valueOf(150)) <= 0),
                 new PersonaDefinition("夏季时令偏好用户",
                         "偏好夏季与四季通用花材，重视应季新鲜度",
                         seasonalBuyerBehavior(products),
-                        RecommendationContext.of(SeasonSuitability.SUMMER, null, "garden"),
+                        SeasonSuitability.SUMMER,
+                        null,
                         product -> product.getSeason() == SeasonSuitability.SUMMER
                                 || product.getSeason() == SeasonSuitability.ALL));
+    }
 
-        Set<Long> allRecommended = new LinkedHashSet<>();
-        List<RecommendationEvaluationVO.PersonaResult> results = new ArrayList<>();
+    private RecommendationEvaluationVO.SceneResult evaluateScene(
+            RecommendationScene scene,
+            List<RecommendationCandidate> products,
+            RecommendationEngine.PreparedDocuments documents,
+            List<PersonaDefinition> personas,
+            int candidateLimit) {
+        RecommendationWeights weights = sceneWeights(scene);
+        List<RecommendationEvaluationVO.PersonaResult> personaResults = new ArrayList<>();
+        Set<Long> recommendedIds = new LinkedHashSet<>();
         for (PersonaDefinition persona : personas) {
+            Long seedProductId = scene.seedRequired() ? selectSeedProductId(products, persona) : null;
+            RecommendationContext context = RecommendationContext.of(
+                    persona.season(), persona.festival(), scene, seedProductId);
             RecommendationResult result = engine.recommendWithDocuments(documents, products, persona.behavior(),
-                    persona.context(), sceneWeights(persona.context().scene()), candidateLimit, 10);
+                    context, weights, candidateLimit, 10);
             List<ScoredProduct> items = result.items();
-            int evaluatedCount = Math.min(items.size(), 10);
-            long hits = items.stream()
-                    .limit(10)
+            int itemCount = items.size();
+            int relevantCount = (int) items.stream()
                     .filter(item -> persona.relevance().test(item.product()))
                     .count();
-            double hitRate = hits > 0 ? 1.0 : 0.0;
-            double precisionAt10 = evaluatedCount == 0 ? 0 : round4(hits * 1.0 / evaluatedCount);
-            Set<Long> recommendedIds = items.stream()
+            int relevantCatalogCount = (int) products.stream()
+                    .filter(persona.relevance())
+                    .count();
+            double hitRate = relevantCount > 0 ? 1.0 : 0.0;
+            double precisionAt10 = itemCount == 0 ? 0 : round4(relevantCount * 1.0 / itemCount);
+            double recallAt10 = relevantCatalogCount == 0 ? 0
+                    : round4(relevantCount * 1.0 / relevantCatalogCount);
+            items.stream()
                     .map(item -> item.product().getId())
-                    .collect(Collectors.toCollection(LinkedHashSet::new));
-            allRecommended.addAll(recommendedIds);
-            double coverage = products.isEmpty() ? 0 : round4(recommendedIds.size() * 1.0 / products.size());
-            results.add(RecommendationEvaluationVO.PersonaResult.builder()
+                    .forEach(recommendedIds::add);
+            personaResults.add(RecommendationEvaluationVO.PersonaResult.builder()
                     .name(persona.name())
                     .description(persona.description())
                     .coldStart(result.coldStart())
-                    .itemCount(items.size())
-                    .relevantCount((int) hits)
+                    .cases(1)
+                    .itemCount(itemCount)
+                    .relevantCount(relevantCount)
                     .hitRate(hitRate)
                     .precisionAt10(precisionAt10)
-                    .coverage(coverage)
+                    .recallAt10(recallAt10)
+                    .seedProductId(seedProductId)
                     .sampleReason(items.isEmpty() ? null : items.get(0).reason())
                     .build());
         }
-        double overallCoverage = products.isEmpty() ? 0
-                : round4(allRecommended.size() * 1.0 / products.size());
-        return RecommendationEvaluationVO.builder()
-                .generatedAt(LocalDateTime.now())
-                .totalProducts(products.size())
-                .overallCoverage(overallCoverage)
-                .personas(results)
+        double hitRate = round4(personaResults.stream()
+                .mapToDouble(RecommendationEvaluationVO.PersonaResult::getHitRate)
+                .average().orElse(0));
+        double precisionAt10 = round4(personaResults.stream()
+                .mapToDouble(RecommendationEvaluationVO.PersonaResult::getPrecisionAt10)
+                .average().orElse(0));
+        double recallAt10 = round4(personaResults.stream()
+                .mapToDouble(RecommendationEvaluationVO.PersonaResult::getRecallAt10)
+                .average().orElse(0));
+        double coverage = products.isEmpty() ? 0 : round4(recommendedIds.size() * 1.0 / products.size());
+        return RecommendationEvaluationVO.SceneResult.builder()
+                .scene(scene.code())
+                .sceneLabel(scene.label())
+                .maxPerCategory(scene.maxPerCategory())
+                .seedRequired(scene.seedRequired())
+                .cases(personaResults.stream()
+                        .mapToInt(RecommendationEvaluationVO.PersonaResult::getCases)
+                        .sum())
+                .hitRate(hitRate)
+                .precisionAt10(precisionAt10)
+                .recallAt10(recallAt10)
+                .coverage(coverage)
+                .weights(RecommendationWeightsVO.from(weights))
+                .personas(personaResults)
                 .build();
+    }
+
+    private Long selectSeedProductId(List<RecommendationCandidate> products, PersonaDefinition persona) {
+        if (products.isEmpty()) {
+            return null;
+        }
+        return products.stream()
+                .filter(persona.relevance())
+                .map(RecommendationCandidate::getId)
+                .findFirst()
+                .orElse(products.get(0).getId());
     }
 
     private UserBehaviorData roseBuyerBehavior(List<RecommendationCandidate> products) {
@@ -657,7 +726,7 @@ public class RecommendationService {
     }
 
     private record PersonaDefinition(String name, String description, UserBehaviorData behavior,
-                                     RecommendationContext context,
+                                     SeasonSuitability season, String festival,
                                      Predicate<RecommendationCandidate> relevance) {
     }
 }
