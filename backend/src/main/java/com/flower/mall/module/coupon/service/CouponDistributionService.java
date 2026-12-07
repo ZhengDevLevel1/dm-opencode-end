@@ -32,9 +32,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -107,7 +109,7 @@ public class CouponDistributionService {
         if (!CouponStatus.ENABLED.name().equals(coupon.getStatus())) {
             throw BusinessException.of(ErrorCode.COUPON_DISABLED);
         }
-        if (coupon.getValidTo() != null && !coupon.getValidTo().isAfter(now)) {
+        if (!couponService.isAvailableForIssue(coupon)) {
             throw BusinessException.of(ErrorCode.COUPON_DISABLED, "优惠券已过期，无法发放");
         }
         DistributionAudienceType audience = parseAudience(request.getAudienceType());
@@ -116,12 +118,24 @@ public class CouponDistributionService {
         if (claimMinutes < 1 || claimMinutes > MAX_CLAIM_MINUTES) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "领取截止时间需在1分钟到30天之间");
         }
+        int quantity = request.getQuantity() == null ? 1 : request.getQuantity();
+        long maxQuantity = couponService.maxDistributionQuantity();
+        if (quantity < 1 || quantity > maxQuantity) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST,
+                    "发放总数量需在1到1亿张之间");
+        }
+        LocalDateTime templateValidTo = couponService.templateValidTo(coupon);
+        if (templateValidTo != null && now.plusMinutes(claimMinutes).isAfter(templateValidTo)) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST,
+                    "领取截止时间不能晚于优惠券有效期");
+        }
         CouponDistribution distribution = new CouponDistribution();
         distribution.setCouponId(coupon.getId());
         distribution.setTitle(StringUtils.hasText(request.getTitle())
                 ? request.getTitle().trim() : coupon.getName());
         distribution.setAudienceType(audience.name());
         distribution.setClaimExpireMinutes(claimMinutes);
+        distribution.setQuantity(quantity);
         distribution.setRemark(StringUtils.hasText(request.getRemark())
                 ? request.getRemark().trim() : null);
         distribution.setCreatedBy(SecurityUtils.currentUserId());
@@ -159,11 +173,15 @@ public class CouponDistributionService {
         if (distributions.isEmpty()) {
             return;
         }
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            return;
+        }
         LocalDateTime now = LocalDateTime.now();
         for (CouponDistribution distribution : distributions) {
             try {
                 Coupon coupon = couponMapper.selectById(distribution.getCouponId());
-                if (!isTemplateClaimable(coupon, now)) {
+                if (!couponService.isAvailableForIssue(coupon)) {
                     continue;
                 }
                 Long existing = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
@@ -180,14 +198,24 @@ public class CouponDistributionService {
                 if (recipient != null && recipient > 0) {
                     continue;
                 }
+                int quantity = distribution.getQuantity() == null
+                        ? 1 : Math.max(1, distribution.getQuantity());
+                Long claimedCount = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
+                        .eq(UserCoupon::getDistributionId, distribution.getId())
+                        .in(UserCoupon::getStatus,
+                                UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
+                if (claimedCount != null && claimedCount >= quantity) {
+                    continue;
+                }
+                couponService.createIssuedCoupon(coupon, user, null,
+                        distribution.getCreatedBy(), distribution.getId(),
+                        now.plusMinutes(distribution.getClaimExpireMinutes()),
+                        "DISTRIBUTION", 1);
                 CouponDistributionUser link = new CouponDistributionUser();
                 link.setDistributionId(distribution.getId());
                 link.setUserId(userId);
                 link.setCreatedAt(now);
                 distributionUserMapper.insert(link);
-                couponService.createIssuedCoupon(coupon, userId, null, distribution.getCreatedBy(),
-                        distribution.getId(), now.plusMinutes(distribution.getClaimExpireMinutes()),
-                        "DISTRIBUTION");
             } catch (Exception exception) {
                 log.warn("新用户优惠券发放失败: userId={}, distributionId={}",
                         userId, distribution.getId(), exception);
@@ -255,20 +283,23 @@ public class CouponDistributionService {
             if (existing.contains(user.getId())) {
                 continue;
             }
+            issued.add(couponService.createIssuedCoupon(coupon, user, null,
+                    distribution.getCreatedBy(), distribution.getId(), claimExpireAt,
+                    "DISTRIBUTION", 1));
             CouponDistributionUser link = new CouponDistributionUser();
             link.setDistributionId(distribution.getId());
             link.setUserId(user.getId());
             link.setCreatedAt(now);
             distributionUserMapper.insert(link);
-            issued.add(couponService.createIssuedCoupon(coupon, user.getId(), null,
-                    distribution.getCreatedBy(), distribution.getId(), claimExpireAt,
-                    "DISTRIBUTION"));
         }
         return issued;
     }
 
     private CouponDistributionVO toVO(CouponDistribution distribution, Coupon coupon, User creator,
                                       Collection<UserCoupon> userCoupons, LocalDateTime now) {
+        UserCoupon snapshot = userCoupons.stream()
+                .min(Comparator.comparing(UserCoupon::getId))
+                .orElse(null);
         DistributionAudienceType audience = parseAudience(distribution.getAudienceType());
         long claimed = userCoupons.stream()
                 .filter(userCoupon -> {
@@ -279,27 +310,52 @@ public class CouponDistributionService {
         long used = userCoupons.stream()
                 .filter(userCoupon -> effectiveStatus(userCoupon, now) == UserCouponStatus.USED)
                 .count();
-        CouponScopeType scope = coupon == null ? CouponScopeType.ALL
-                : CouponScopeType.valueOf(coupon.getScopeType());
+        CouponScopeType scope = snapshot == null
+                ? (coupon == null ? CouponScopeType.ALL
+                        : CouponScopeType.valueOf(coupon.getScopeType()))
+                : CouponScopeType.valueOf(snapshot.getScopeType());
+        String couponName = snapshot == null
+                ? (coupon == null ? distribution.getTitle() : coupon.getName())
+                : snapshot.getName();
+        BigDecimal thresholdAmount = snapshot == null
+                ? (coupon == null ? null : coupon.getThresholdAmount())
+                : snapshot.getThresholdAmount();
+        BigDecimal discountAmount = snapshot == null
+                ? (coupon == null ? null : coupon.getDiscountAmount())
+                : snapshot.getDiscountAmount();
+        LocalDateTime validFrom = snapshot == null
+                ? (coupon == null ? null : coupon.getValidFrom())
+                : snapshot.getValidFrom();
+        LocalDateTime validTo = snapshot == null
+                ? (coupon == null ? null : coupon.getValidTo())
+                : snapshot.getValidTo();
+        int quantity = distribution.getQuantity() == null
+                ? 1 : Math.max(1, distribution.getQuantity());
+        long issued = quantity;
         return CouponDistributionVO.builder()
                 .id(distribution.getId())
                 .couponId(distribution.getCouponId())
-                .couponName(coupon == null ? distribution.getTitle() : coupon.getName())
+                .couponName(couponName)
                 .couponScopeType(scope.name())
                 .couponScopeTypeLabel(scope.getLabel())
-                .thresholdAmount(coupon == null ? null : coupon.getThresholdAmount())
-                .discountAmount(coupon == null ? null : coupon.getDiscountAmount())
-                .validFrom(coupon == null ? null : coupon.getValidFrom())
-                .validTo(coupon == null ? null : coupon.getValidTo())
+                .thresholdAmount(thresholdAmount)
+                .discountAmount(discountAmount)
+                .validFrom(validFrom)
+                .validTo(validTo)
                 .title(distribution.getTitle())
                 .audienceType(audience.name())
                 .audienceTypeLabel(audience.getLabel())
                 .claimExpireMinutes(distribution.getClaimExpireMinutes())
+                .quantity(distribution.getQuantity())
                 .remark(distribution.getRemark())
                 .createdBy(distribution.getCreatedBy())
                 .createdByName(creator == null ? null : creator.getNickname())
                 .createdAt(distribution.getCreatedAt())
-                .recipientCount(userCoupons.size())
+                .recipientCount(userCoupons.stream()
+                        .map(UserCoupon::getUserId)
+                        .distinct()
+                        .count())
+                .issuedCount(issued)
                 .claimedCount(claimed)
                 .usedCount(used)
                 .build();
@@ -321,12 +377,6 @@ public class CouponDistributionService {
         }
         return coupon.getValidTo() != null && coupon.getValidTo().isBefore(now)
                 ? UserCouponStatus.EXPIRED : UserCouponStatus.UNUSED;
-    }
-
-    private boolean isTemplateClaimable(Coupon coupon, LocalDateTime now) {
-        return coupon != null
-                && CouponStatus.ENABLED.name().equals(coupon.getStatus())
-                && (coupon.getValidTo() == null || coupon.getValidTo().isAfter(now));
     }
 
     private CouponDistribution getRequired(Long id) {

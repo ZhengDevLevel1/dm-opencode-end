@@ -1,11 +1,21 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, TicketPercent } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Clock,
+  Ticket,
+  TicketPercent,
+  Zap,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useClaimableCouponsQuery } from "@/hooks/queries";
+import { EmptyState } from "@/components/ui/empty-state";
+import { CouponTicketCard } from "@/components/domain/coupon-ticket-card";
+import { useClaimableCouponsQuery, useMyCouponsAllQuery } from "@/hooks/queries";
 import { getErrorMessage } from "@/lib/api-client";
+import { pad2 } from "@/lib/business-hours";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
@@ -16,9 +26,13 @@ import type { CustomerCouponVO } from "@/types/api";
 
 interface CouponClaimSectionProps {
   className?: string;
+  showHeading?: boolean;
 }
 
-export function CouponClaimSection({ className }: CouponClaimSectionProps) {
+export function CouponClaimSection({
+  className,
+  showHeading = true,
+}: CouponClaimSectionProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const canClaimCoupons = useAuthStore((state) => {
@@ -26,8 +40,15 @@ export function CouponClaimSection({ className }: CouponClaimSectionProps) {
     return role === "CUSTOMER" || role === "ADMIN";
   });
   const claimableQuery = useClaimableCouponsQuery();
+  const myCouponsQuery = useMyCouponsAllQuery(canClaimCoupons);
   const [claimed, setClaimed] = useState<CustomerCouponVO[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.claimableCoupons });
@@ -56,98 +77,210 @@ export function CouponClaimSection({ className }: CouponClaimSectionProps) {
       }
       setClaimed(coupons);
       setDialogOpen(true);
-      toast.success("一键领取成功", `已领取 ${coupons.length} 张优惠券。`);
+      toast.success("一键领取成功", `共领取 ${coupons.length} 张优惠券。`);
     },
     onError: (error) => toast.error("领取失败", getErrorMessage(error)),
   });
 
-  const coupons = claimableQuery.data ?? [];
-  if (!canClaimCoupons || claimableQuery.isLoading || coupons.length === 0) return null;
+  const coupons = useMemo(() => claimableQuery.data ?? [], [claimableQuery.data]);
+  const myCoupons = useMemo(() => myCouponsQuery.data ?? [], [myCouponsQuery.data]);
+  const myCouponCount = useMemo(
+    () => myCoupons.filter((coupon) => coupon.status === "UNUSED").length,
+    [myCoupons],
+  );
+  const ownedCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    myCoupons.forEach((coupon) => {
+      counts.set(coupon.couponId, (counts.get(coupon.couponId) ?? 0) + 1);
+    });
+    return counts;
+  }, [myCoupons]);
+  const displayItems = useMemo(() => {
+    const recentClaimed = myCoupons
+      .filter((coupon) => {
+        if (coupon.status === "UNCLAIMED" || !coupon.claimedAt) return false;
+        const claimedTime = new Date(coupon.claimedAt).getTime();
+        return Number.isFinite(claimedTime) && now - claimedTime <= 60 * 60 * 1000;
+      })
+      .sort(
+        (left, right) =>
+          new Date(right.claimedAt ?? 0).getTime() -
+          new Date(left.claimedAt ?? 0).getTime(),
+      );
+    const claimableItems = coupons.map((coupon) => ({ coupon, claimed: false }));
+    const claimedItems = recentClaimed.map((coupon) => ({ coupon, claimed: true }));
+    const progressOf = (coupon: CustomerCouponVO) => {
+      const total = Math.max(0, coupon.totalQuantity);
+      if (total === 0) return 0;
+      const remaining = Math.max(0, Math.min(total, coupon.remainingQuantity));
+      return (total - remaining) / total;
+    };
+    return [...claimableItems, ...claimedItems].sort(
+      (left, right) =>
+        Number(left.claimed) - Number(right.claimed) ||
+        progressOf(right.coupon) - progressOf(left.coupon) ||
+        right.coupon.id - left.coupon.id,
+    );
+  }, [coupons, myCoupons, now]);
+  const rowCount = displayItems.length > 3 ? 2 : 1;
+  const layoutItems = useMemo(() => {
+    const items: Array<(typeof displayItems)[number] | null> = [];
+    const columnsPerPage = 3;
+    const pageSize = rowCount * columnsPerPage;
+    for (let start = 0; start < displayItems.length; start += pageSize) {
+      const page = displayItems.slice(start, start + pageSize);
+      const columns = Math.min(columnsPerPage, page.length);
+      for (let column = 0; column < columns; column += 1) {
+        for (let row = 0; row < rowCount; row += 1) {
+          items.push(page[row * columnsPerPage + column] ?? null);
+        }
+      }
+    }
+    return items;
+  }, [displayItems, rowCount]);
+  const featuredClaimableId = displayItems.find((item) => !item.claimed)?.coupon.id;
+  const deadline = useMemo(() => {
+    const times = coupons
+      .map((coupon) =>
+        coupon.claimExpireAt ? new Date(coupon.claimExpireAt).getTime() : null,
+      )
+      .filter((time): time is number => time !== null && Number.isFinite(time));
+    return times.length > 0 ? new Date(Math.min(...times)).toISOString() : undefined;
+  }, [coupons]);
+
+  useEffect(() => {
+    if (!deadline) return;
+    let timer = 0;
+    const refreshAtExpiry = () => {
+      const remaining = new Date(deadline).getTime() - Date.now();
+      if (remaining <= 0) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.claimableCoupons });
+        return;
+      }
+      timer = window.setTimeout(
+        refreshAtExpiry,
+        Math.min(remaining + 1000, 2_147_483_647),
+      );
+    };
+    refreshAtExpiry();
+    return () => window.clearTimeout(timer);
+  }, [deadline, queryClient]);
+
+  if (!canClaimCoupons) {
+    return null;
+  }
 
   return (
-    <section
-      className={cn(
-        "overflow-hidden rounded-2xl border border-primary/25 bg-primary/[0.045]",
-        className,
-      )}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/15 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <TicketPercent className="h-4 w-4" />
-          </span>
+    <section id="coupon-center" className={cn("scroll-mt-24", className)}>
+      {showHeading ? (
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold">待领取优惠券</p>
-            <p className="text-[11px] text-muted-foreground">
-              共 {coupons.length} 张可领取，领取后可在结算时使用。
+            <span className="inline-flex items-center gap-2 rounded-full bg-flower-rose/10 px-3 py-1 text-[11px] font-semibold tracking-widest text-flower-rose">
+              <Ticket className="h-3.5 w-3.5" />
+              COUPON CENTER
+            </span>
+            <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              领券中心
+            </h2>
+            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              领取后自动存入「我的优惠券」，结算时满足门槛即可抵扣。
             </p>
           </div>
+          <Countdown target={deadline} />
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-            onClick={() => navigate("/coupons")}
-          >
-            我的优惠券
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            size="sm"
-            loading={claimAllMutation.isPending}
-            disabled={claimMutation.isPending}
-            onClick={() => claimAllMutation.mutate()}
-          >
-            <Check className="h-3.5 w-3.5" />
-            一键领取
-          </Button>
-        </div>
-      </div>
-      <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">
-        {coupons.map((coupon) => (
-          <article
-            key={coupon.id}
-            className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="shrink-0 text-center">
-                <p className="text-lg font-semibold tabular text-flower-rose">
-                  {formatCurrency(coupon.discountAmount)}
-                </p>
-                <p className="text-[10px] text-muted-foreground">
-                  {coupon.thresholdAmount > 0
-                    ? `满 ${formatCurrency(coupon.thresholdAmount)} 可用`
-                    : "无门槛"}
-                </p>
-              </div>
-              <div className="min-w-0 border-l border-dashed border-border pl-3">
-                <p className="truncate text-xs font-medium">{coupon.name}</p>
-                <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                  {coupon.scopeType === "PRODUCT"
-                    ? coupon.productNames.join("、") || "指定商品"
-                    : "全场通用"}
-                  {coupon.claimExpireAt
-                    ? ` · ${formatDateTime(coupon.claimExpireAt)} 前领取`
-                    : ""}
-                </p>
-              </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-flower-rose/10 text-flower-rose">
+              <TicketPercent className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">优惠券领取</p>
+              <p className="text-[11px] text-muted-foreground">
+                {coupons.length > 0 ? `共 ${coupons.length} 张可领取` : "暂无可以领取的优惠券"}
+              </p>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="shrink-0"
-              loading={
-                claimMutation.isPending && claimMutation.variables === coupon.id
-              }
-              disabled={claimAllMutation.isPending}
-              onClick={() => claimMutation.mutate(coupon.id)}
-            >
-              领取
-            </Button>
-          </article>
-        ))}
+          </div>
+          <Countdown target={deadline} />
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card/80 p-3 shadow-sm backdrop-blur">
+        <Button
+          className="rounded-xl bg-gradient-to-r from-flower-rose to-flower-lilac text-white hover:brightness-105"
+          loading={claimAllMutation.isPending}
+          disabled={claimMutation.isPending || coupons.length === 0}
+          onClick={() => claimAllMutation.mutate()}
+        >
+          <Zap className="h-4 w-4" />
+          一键领取所有券
+        </Button>
+        <Button variant="outline" className="rounded-xl" onClick={() => navigate("/coupons")}>
+          <BadgeCheck className="h-4 w-4 text-flower-rose" />
+          我的优惠券
+          <span className="rounded-full bg-flower-rose px-2 py-0.5 text-[11px] font-bold text-white">
+            {myCouponCount}
+          </span>
+        </Button>
+        <span className="ml-auto hidden text-[11px] text-muted-foreground sm:inline">
+          领取后自动存入「我的优惠券」 · 先到先得
+        </span>
       </div>
+
+      {claimableQuery.isLoading && coupons.length === 0 ? (
+        <div className="mt-5 h-52 animate-pulse rounded-2xl bg-muted/40" />
+      ) : displayItems.length === 0 ? (
+        <EmptyState
+          bare
+          className="mt-5"
+          icon={TicketPercent}
+          title="暂无可领取的优惠券"
+          description="商家发放的券会在这里展示；已经领取的券可前往「我的优惠券」查看。"
+        />
+      ) : (
+        <div className="mt-5 -mx-3 overflow-x-auto px-3 pb-3">
+          <div
+            className={cn(
+              "grid grid-flow-col gap-4 auto-cols-[100%] md:auto-cols-[calc((100%_-_1rem)/2)] xl:auto-cols-[calc((100%_-_2rem)/3)]",
+              rowCount === 1 ? "grid-rows-1" : "grid-rows-2",
+            )}
+          >
+            {layoutItems.map((entry, index) =>
+              entry ? (
+                <CouponTicketCard
+                  key={`${entry.claimed ? "claimed" : "claimable"}-${entry.coupon.id}`}
+                  coupon={entry.coupon}
+                  state={entry.claimed ? "unused" : "claimable"}
+                  featured={!entry.claimed && entry.coupon.id === featuredClaimableId}
+                  perUserLimit={
+                    entry.coupon.sourceType === "DISTRIBUTION"
+                      ? 1
+                      : Math.max(1, ownedCounts.get(entry.coupon.couponId) ?? 1)
+                  }
+                  actionLoading={
+                    !entry.claimed &&
+                    claimMutation.isPending &&
+                    claimMutation.variables === entry.coupon.id
+                  }
+                  actionDisabled={!entry.claimed && claimAllMutation.isPending}
+                  onAction={
+                    entry.claimed
+                      ? () => navigate("/products")
+                      : () => claimMutation.mutate(entry.coupon.id)
+                  }
+                  className="h-full"
+                />
+              ) : (
+                <div
+                  key={`empty-${index}`}
+                  aria-hidden
+                  className="pointer-events-none"
+                />
+              ),
+            )}
+          </div>
+        </div>
+      )}
 
       <Dialog
         open={dialogOpen}
@@ -173,7 +306,7 @@ export function CouponClaimSection({ className }: CouponClaimSectionProps) {
               className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-3"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-flower-rose/10 text-flower-rose">
                   <TicketPercent className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
@@ -181,7 +314,7 @@ export function CouponClaimSection({ className }: CouponClaimSectionProps) {
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {coupon.thresholdAmount > 0
                       ? `满 ${formatCurrency(coupon.thresholdAmount)} 减 ${formatCurrency(coupon.discountAmount)}`
-                      : `立减 ${formatCurrency(coupon.discountAmount)}`}
+                      : `无门槛减 ${formatCurrency(coupon.discountAmount)}`}
                     {coupon.validTo ? ` · 有效期至 ${formatDateTime(coupon.validTo)}` : ""}
                   </p>
                 </div>
@@ -194,5 +327,59 @@ export function CouponClaimSection({ className }: CouponClaimSectionProps) {
         </div>
       </Dialog>
     </section>
+  );
+}
+
+function Countdown({ target }: { target?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!target) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [target]);
+
+  const remain = target ? Math.max(0, new Date(target).getTime() - now) : 0;
+  if (!target || remain <= 0) return null;
+
+  const totalSeconds = Math.floor(remain / 1000);
+  const units = [
+    { value: Math.floor(totalSeconds / 86400), label: "天", show: totalSeconds >= 86400 },
+    { value: Math.floor((totalSeconds % 86400) / 3600), label: "时", show: true },
+    { value: Math.floor((totalSeconds % 3600) / 60), label: "分", show: true },
+    { value: totalSeconds % 60, label: "秒", show: true },
+  ].filter((unit) => unit.show);
+
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/80 px-4 py-3 shadow-sm backdrop-blur">
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-flower-rose">
+        <Clock className="h-4 w-4" />
+        限时领取
+      </span>
+      <div className="flex items-center gap-1.5">
+        {units.map((unit, index) => (
+          <span key={unit.label} className="flex items-center gap-1.5">
+            <span className="flex min-w-9 flex-col items-center rounded-lg bg-foreground px-1.5 py-1 text-background">
+              <span className="font-display text-base leading-none font-semibold tabular-nums">
+                {pad2(unit.value)}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "text-xs text-muted-foreground",
+                index === units.length - 1 && "hidden",
+              )}
+            >
+              {unit.label}
+            </span>
+          </span>
+        ))}
+      </div>
+      <span className="hidden text-[11px] leading-tight text-muted-foreground sm:block">
+        尽快领取
+        <br />
+        过时不可补领
+      </span>
+    </div>
   );
 }

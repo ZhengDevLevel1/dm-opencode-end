@@ -95,4 +95,12 @@ public class ThemePreferenceRequest {
 
     @Pattern(regexp = "sidebar|top", message = "导航布局不合法")
     private String navLayout;
+
+    private Boolean couponAdminOverviewChart;
+
+    private Boolean couponAdminVisualStats;
+
+    private Boolean couponStaffOverview;
+
+    private Boolean couponStaffCardChart;
 }

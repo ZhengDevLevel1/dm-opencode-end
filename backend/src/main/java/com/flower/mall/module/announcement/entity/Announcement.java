@@ -13,12 +13,26 @@ import java.time.LocalDateTime;
 @TableName("announcement")
 public class Announcement {
 
-    @TableId(type = IdType.INPUT)
+    @TableId(type = IdType.AUTO)
     private Long id;
+
+    private String title;
+
+    private String summary;
 
     private String content;
 
+    private String category;
+
+    private Boolean pinned;
+
+    private Boolean hot;
+
     private Boolean enabled;
+
+    private Integer viewCount;
+
+    private LocalDateTime publishedAt;
 
     private Long updatedBy;
 

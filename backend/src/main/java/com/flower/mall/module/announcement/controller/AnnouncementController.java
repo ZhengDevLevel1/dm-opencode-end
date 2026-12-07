@@ -7,8 +7,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @Tag(name = "首页公告")
 @RestController
@@ -18,9 +22,15 @@ public class AnnouncementController {
 
     private final AnnouncementService announcementService;
 
-    @Operation(summary = "获取首页公告")
-    @GetMapping("/active")
-    public ApiResponse<AnnouncementVO> active() {
-        return ApiResponse.ok(announcementService.get());
+    @Operation(summary = "获取首页公告列表")
+    @GetMapping
+    public ApiResponse<List<AnnouncementVO>> list() {
+        return ApiResponse.ok(announcementService.listActive());
+    }
+
+    @Operation(summary = "公告浏览量 +1")
+    @PostMapping("/{id}/view")
+    public ApiResponse<Integer> view(@PathVariable Long id) {
+        return ApiResponse.ok(announcementService.incrementView(id));
     }
 }

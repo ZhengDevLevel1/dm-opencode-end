@@ -6,7 +6,6 @@ import {
   FileSearch,
   RotateCcw,
   ScrollText,
-  Search,
   XCircle,
 } from "lucide-react";
 import { adminService } from "@/lib/services";
@@ -23,6 +22,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -105,12 +105,11 @@ export function AdminLogsPage() {
             <Label htmlFor="log-username" className="sr-only">
               用户名
             </Label>
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               id="log-username"
               value={draft.username}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, username: event.target.value }))
+              onChange={(value) =>
+                setDraft((current) => ({ ...current, username: value }))
               }
               placeholder="用户名模糊匹配"
               className="h-9 pl-8 text-xs"

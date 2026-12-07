@@ -1045,6 +1045,39 @@ html.reduce-motion::view-transition-new(root) {
   animation: none !important;
 }
 
+/* coupon ticket shine */
+.coupon-shine {
+  animation: coupon-shine 3.6s ease-in-out infinite;
+}
+
+@keyframes coupon-shine {
+  0% {
+    transform: translateX(0) skewX(-18deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  45%,
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.notice-paper {
+  background-image:
+    radial-gradient(circle at 14% 22%, rgb(255 255 255 / 0.55) 0, transparent 38%),
+    radial-gradient(circle at 82% 12%, rgb(255 255 255 / 0.35) 0, transparent 34%),
+    radial-gradient(circle at 58% 88%, rgb(255 255 255 / 0.22) 0, transparent 42%),
+    linear-gradient(
+      105deg,
+      color-mix(in oklab, var(--flower-rose) 38%, white),
+      color-mix(in oklab, var(--flower-rose) 22%, white) 55%,
+      color-mix(in oklab, var(--flower-amber) 28%, white)
+    );
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -1297,6 +1330,11 @@ html.reduce-motion .stem-rise {
   animation: none !important;
 }
 
+html.reduce-motion .coupon-shine {
+  animation: none !important;
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stem-line {
     animation: none !important;
@@ -1313,4 +1351,19 @@ html.reduce-motion .stem-rise {
   .stem-rise {
     animation: none !important;
   }
+  .coupon-shine {
+    animation: none !important;
+    opacity: 0;
+  }
+}
+
+.recharts-pie,
+.recharts-pie:focus,
+.recharts-pie:focus-visible,
+.recharts-pie-sector,
+.recharts-pie-sector:focus,
+.recharts-pie-sector:focus-visible,
+.recharts-sector:focus,
+.recharts-sector:focus-visible {
+  outline: none;
 }

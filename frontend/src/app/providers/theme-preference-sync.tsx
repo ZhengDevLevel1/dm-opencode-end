@@ -37,6 +37,10 @@ function toPayload(state: ThemeState): ThemePayload {
     sidebarLocked: useUiStore.getState().sidebarLocked,
     topbarVisible: useUiStore.getState().topbarVisible,
     navLayout: useUiStore.getState().navLayout,
+    couponAdminOverviewChart: useUiStore.getState().couponAdminOverviewChart,
+    couponAdminVisualStats: useUiStore.getState().couponAdminVisualStats,
+    couponStaffOverview: useUiStore.getState().couponStaffOverview,
+    couponStaffCardChart: useUiStore.getState().couponStaffCardChart,
   };
 }
 
@@ -63,6 +67,10 @@ function normalize(preference: ThemePreference): ThemePayload {
     sidebarLocked: preference.sidebarLocked ?? false,
     topbarVisible: preference.topbarVisible ?? true,
     navLayout: preference.navLayout === "top" ? "top" : "sidebar",
+    couponAdminOverviewChart: preference.couponAdminOverviewChart ?? true,
+    couponAdminVisualStats: preference.couponAdminVisualStats ?? true,
+    couponStaffOverview: preference.couponStaffOverview ?? false,
+    couponStaffCardChart: preference.couponStaffCardChart ?? false,
   };
 }
 
@@ -71,7 +79,17 @@ function serialize(payload: ThemePayload): string {
 }
 
 function applyPayload(payload: ThemePayload) {
-  const { sidebarPinned, sidebarLocked, topbarVisible, navLayout, ...theme } = payload;
+  const {
+    sidebarPinned,
+    sidebarLocked,
+    topbarVisible,
+    navLayout,
+    couponAdminOverviewChart,
+    couponAdminVisualStats,
+    couponStaffOverview,
+    couponStaffCardChart,
+    ...theme
+  } = payload;
   useThemeStore.setState({
     ...theme,
     fontSize: theme.fontSize ?? DEFAULT_FONT_SIZE,
@@ -81,6 +99,10 @@ function applyPayload(payload: ThemePayload) {
     sidebarLocked: sidebarLocked && !sidebarPinned,
     topbarVisible,
     navLayout: navLayout === "top" ? "top" : "sidebar",
+    couponAdminOverviewChart: couponAdminOverviewChart ?? true,
+    couponAdminVisualStats: couponAdminVisualStats ?? true,
+    couponStaffOverview: couponStaffOverview ?? false,
+    couponStaffCardChart: couponStaffCardChart ?? false,
   });
 }
 

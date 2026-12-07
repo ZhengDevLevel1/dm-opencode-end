@@ -28,7 +28,9 @@ public class StaffCouponService {
         LocalDateTime now = LocalDateTime.now();
         return couponService.listAll().stream()
                 .filter(coupon -> CouponStatus.ENABLED.name().equals(coupon.getStatus()))
-                .filter(coupon -> coupon.getValidTo() == null || coupon.getValidTo().isAfter(now))
+                .filter(coupon -> "REGISTRATION".equals(coupon.getValidityType())
+                        || coupon.getEffectiveValidTo() == null
+                        || coupon.getEffectiveValidTo().isAfter(now))
                 .toList();
     }
 
@@ -37,13 +39,21 @@ public class StaffCouponService {
         return couponService.listIssuedForOrder(orderId);
     }
 
+    public long maxDistributionQuantity() {
+        return couponService.maxDistributionQuantity();
+    }
+
+    public long maxOrderIssueQuantity() {
+        return couponService.maxOrderIssueQuantity();
+    }
+
     @Transactional
-    public CustomerCouponVO issue(Long orderId, CouponIssueRequest request) {
+    public List<CustomerCouponVO> issue(Long orderId, CouponIssueRequest request) {
         OrderVO order = orderService.detailForStaff(orderId);
         if (!OrderStatus.COMPLETED.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅已完成订单可以发放优惠券");
         }
         return couponService.issue(orderId, order.getUserId(), SecurityUtils.currentUserId(),
-                request.getCouponId(), request.getClaimExpireMinutes());
+                request.getCouponId(), request.getQuantity(), request.getClaimExpireMinutes());
     }
 }

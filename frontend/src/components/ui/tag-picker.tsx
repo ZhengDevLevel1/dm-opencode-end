@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 
 const PANEL_GAP = 6;
 const PANEL_MIN_WIDTH = 320;
@@ -335,8 +336,9 @@ export function TagPicker({
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="搜索标签"
                     aria-label="搜索标签"
-                    className="h-8 w-full rounded-md border border-border bg-background/70 pr-2.5 pl-8 text-xs outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+                    className="h-8 w-full rounded-md border border-border bg-background/70 pr-8 pl-8 text-xs outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
                   />
+                  {query ? <SearchClearButton onClick={() => setQuery("")} /> : null}
                 </div>
               </div>
 

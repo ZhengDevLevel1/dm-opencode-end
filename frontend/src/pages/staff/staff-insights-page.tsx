@@ -9,7 +9,6 @@ import {
   MousePointerClick,
   Radio,
   RefreshCw,
-  Search,
   ShoppingBag,
   Star,
   UsersRound,
@@ -37,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Input } from "@/components/ui/input";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -123,7 +122,7 @@ function DetailList({
       {count === 0 ? (
         <p className="py-3 text-center text-[11px] text-muted-foreground">{empty}</p>
       ) : (
-        children
+        <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">{children}</div>
       )}
     </section>
   );
@@ -480,13 +479,12 @@ export function StaffInsightsPage() {
       <section className="ui-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-3">
           <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               className="pl-8"
               placeholder="搜索昵称、账号或手机号"
               value={keyword}
-              onChange={(event) => {
-                setKeyword(event.target.value);
+              onChange={(value) => {
+                setKeyword(value);
                 setPage(1);
               }}
             />

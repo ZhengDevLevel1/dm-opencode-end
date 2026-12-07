@@ -1094,7 +1094,7 @@ function LogsSection() {
                   <TH>季节 / 节日</TH>
                   <TH>冷启动</TH>
                   <TH>推荐商品</TH>
-                  <TH className="text-right">详情</TH>
+                  <TH className="pr-5 text-right">详情</TH>
                 </TR>
               </THead>
               <TBody>

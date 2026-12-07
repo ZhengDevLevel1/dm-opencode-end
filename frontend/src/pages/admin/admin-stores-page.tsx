@@ -805,16 +805,11 @@ function StoreDialog({
             </div>
           </div>
           <div className="flex gap-2">
-            <Input
+            <ListSearch
               id="store-search"
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void handleSearch();
-                }
-              }}
+              onChange={setSearchQuery}
+              onSubmit={() => void handleSearch()}
               placeholder="搜索地点，例如：上海市徐汇区衡山路88号"
             />
             <Button

@@ -1,6 +1,8 @@
 package com.flower.mall.module.coupon.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -28,6 +30,15 @@ public class CouponSaveRequest {
 
     @Pattern(regexp = "ENABLED|DISABLED", message = "优惠券状态不合法")
     private String status;
+
+    @Pattern(regexp = "FIXED|REGISTRATION|FESTIVAL", message = "有效期类型不合法")
+    private String validityType;
+
+    private Long festivalId;
+
+    @Min(value = 1, message = "注册后有效天数至少为1天")
+    @Max(value = 3650, message = "注册后有效天数不能超过3650天")
+    private Integer registrationValidDays;
 
     private LocalDateTime validFrom;
 

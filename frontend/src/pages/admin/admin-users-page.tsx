@@ -9,7 +9,6 @@ import {
   MoreHorizontal,
   Pencil,
   RotateCcw,
-  Search,
   UserPlus,
   UsersRound,
 } from "lucide-react";
@@ -41,6 +40,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -184,11 +184,10 @@ export function AdminUsersPage() {
             <Label htmlFor="admin-user-keyword" className="sr-only">
               搜索用户
             </Label>
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               id="admin-user-keyword"
               value={draftKeyword}
-              onChange={(event) => setDraftKeyword(event.target.value)}
+              onChange={setDraftKeyword}
               placeholder="搜索用户名、昵称或手机号"
               className="h-9 pl-8 text-xs"
             />

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { LocateFixed, MapPinPlus, RotateCcw, Search } from "lucide-react";
+import { LocateFixed, MapPinPlus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ListSearch } from "@/components/ui/list-search";
 
 interface MapToolbarProps {
   onSearch: (query: string) => void | Promise<void>;
@@ -42,10 +42,9 @@ export function MapToolbar({
       <div className="flex flex-wrap items-center gap-2">
         <form onSubmit={submit} className="flex min-w-[240px] flex-1 items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={setQuery}
               placeholder="搜索地点、门店或收货地址"
               className="h-9 pl-8 text-xs"
               disabled={disabled}

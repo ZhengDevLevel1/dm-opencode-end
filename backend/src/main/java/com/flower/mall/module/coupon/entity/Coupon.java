@@ -27,6 +27,12 @@ public class Coupon {
 
     private String status;
 
+    private String validityType;
+
+    private Long festivalId;
+
+    private Integer registrationValidDays;
+
     private LocalDateTime validFrom;
 
     private LocalDateTime validTo;

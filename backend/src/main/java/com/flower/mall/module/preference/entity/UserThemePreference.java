@@ -62,6 +62,14 @@ public class UserThemePreference {
 
     private String navLayout;
 
+    private Boolean couponAdminOverviewChart;
+
+    private Boolean couponAdminVisualStats;
+
+    private Boolean couponStaffOverview;
+
+    private Boolean couponStaffCardChart;
+
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 }

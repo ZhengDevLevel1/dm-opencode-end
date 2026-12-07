@@ -26,6 +26,7 @@ DROP TABLE IF EXISTS coupon_distribution_user;
 DROP TABLE IF EXISTS coupon_distribution;
 DROP TABLE IF EXISTS coupon_product;
 DROP TABLE IF EXISTS coupon;
+DROP TABLE IF EXISTS coupon_festival;
 DROP TABLE IF EXISTS announcement;
 DROP TABLE IF EXISTS payment_record;
 DROP TABLE IF EXISTS order_item;
@@ -287,17 +288,32 @@ CREATE TABLE customer_activity_event (
     CONSTRAINT fk_activity_event_product FOREIGN KEY (product_id) REFERENCES product (id)
 );
 
+CREATE TABLE coupon_festival (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL,
+    start_month INT NOT NULL,
+    start_day INT NOT NULL,
+    end_month INT NOT NULL,
+    end_day INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE coupon (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     threshold_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     discount_amount DECIMAL(10,2) NOT NULL,
     scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL',
+    validity_type VARCHAR(20) NOT NULL DEFAULT 'FIXED',
+    festival_id BIGINT,
+    registration_valid_days INT,
     valid_from DATETIME,
     valid_to DATETIME,
     status VARCHAR(20) NOT NULL DEFAULT 'ENABLED',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_coupon_festival FOREIGN KEY (festival_id) REFERENCES coupon_festival (id)
 );
 
 CREATE TABLE coupon_product (
@@ -362,6 +378,7 @@ CREATE TABLE user_coupon (
     claimed_at DATETIME,
     source_type VARCHAR(20),
     distribution_id BIGINT,
+    issue_seq INT NOT NULL DEFAULT 1,
     status VARCHAR(20) NOT NULL DEFAULT 'UNUSED',
     source_order_id BIGINT,
     issued_by BIGINT,
@@ -369,8 +386,8 @@ CREATE TABLE user_coupon (
     used_at DATETIME,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uk_user_coupon_source UNIQUE (user_id, source_order_id, coupon_id),
-    CONSTRAINT uk_user_coupon_distribution UNIQUE (distribution_id, user_id),
+    CONSTRAINT uk_user_coupon_source UNIQUE (user_id, source_order_id, coupon_id, issue_seq),
+    CONSTRAINT uk_user_coupon_distribution UNIQUE (distribution_id, user_id, issue_seq),
     CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
     CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
     CONSTRAINT fk_user_coupon_source_order FOREIGN KEY (source_order_id) REFERENCES shop_order (id),
@@ -393,6 +410,7 @@ CREATE TABLE coupon_distribution (
     title VARCHAR(100) NOT NULL,
     audience_type VARCHAR(20) NOT NULL DEFAULT 'ALL',
     claim_expire_minutes INT NOT NULL DEFAULT 60,
+    quantity INT NOT NULL DEFAULT 1,
     remark VARCHAR(200),
     created_by BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -549,9 +567,16 @@ CREATE TABLE operation_log (
 );
 
 CREATE TABLE announcement (
-    id BIGINT PRIMARY KEY,
-    content VARCHAR(500),
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(120) NOT NULL,
+    summary VARCHAR(255),
+    content VARCHAR(2000),
+    category VARCHAR(20) NOT NULL DEFAULT 'store',
+    pinned TINYINT NOT NULL DEFAULT 0,
+    hot TINYINT NOT NULL DEFAULT 0,
     enabled TINYINT NOT NULL DEFAULT 1,
+    view_count INT NOT NULL DEFAULT 0,
+    published_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by BIGINT,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -630,6 +655,10 @@ CREATE TABLE user_theme_preference (
     map_show_delivery_radius TINYINT NOT NULL DEFAULT 1,
     topbar_visible TINYINT NOT NULL DEFAULT 1,
     nav_layout VARCHAR(20) NOT NULL DEFAULT 'sidebar',
+    coupon_admin_overview_chart TINYINT NOT NULL DEFAULT 1,
+    coupon_admin_visual_stats TINYINT NOT NULL DEFAULT 1,
+    coupon_staff_overview TINYINT NOT NULL DEFAULT 0,
+    coupon_staff_card_chart TINYINT NOT NULL DEFAULT 0,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );

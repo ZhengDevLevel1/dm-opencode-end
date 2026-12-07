@@ -32,6 +32,10 @@ public class ThemePreferenceVO {
     private Boolean sidebarLocked;
     private Boolean topbarVisible;
     private String navLayout;
+    private Boolean couponAdminOverviewChart;
+    private Boolean couponAdminVisualStats;
+    private Boolean couponStaffOverview;
+    private Boolean couponStaffCardChart;
     private LocalDateTime updatedAt;
 
     public static ThemePreferenceVO from(UserThemePreference entity) {
@@ -57,6 +61,12 @@ public class ThemePreferenceVO {
                 .sidebarLocked(Boolean.TRUE.equals(entity.getSidebarLocked()))
                 .topbarVisible(entity.getTopbarVisible() == null || Boolean.TRUE.equals(entity.getTopbarVisible()))
                 .navLayout(normalizeNavLayout(entity.getNavLayout()))
+                .couponAdminOverviewChart(entity.getCouponAdminOverviewChart() == null
+                        || Boolean.TRUE.equals(entity.getCouponAdminOverviewChart()))
+                .couponAdminVisualStats(entity.getCouponAdminVisualStats() == null
+                        || Boolean.TRUE.equals(entity.getCouponAdminVisualStats()))
+                .couponStaffOverview(Boolean.TRUE.equals(entity.getCouponStaffOverview()))
+                .couponStaffCardChart(Boolean.TRUE.equals(entity.getCouponStaffCardChart()))
                 .updatedAt(entity.getUpdatedAt())
                 .build();
     }

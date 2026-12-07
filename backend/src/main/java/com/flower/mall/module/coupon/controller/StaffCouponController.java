@@ -4,6 +4,7 @@ import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.module.coupon.dto.CouponDistributionSaveRequest;
 import com.flower.mall.module.coupon.dto.CouponDistributionVO;
 import com.flower.mall.module.coupon.dto.CouponIssueRequest;
+import com.flower.mall.module.coupon.dto.CouponQuantityLimitVO;
 import com.flower.mall.module.coupon.dto.CouponVO;
 import com.flower.mall.module.coupon.dto.CustomerCouponVO;
 import com.flower.mall.module.coupon.service.CouponDistributionService;
@@ -40,6 +41,15 @@ public class StaffCouponController {
         return ApiResponse.ok(staffCouponService.options());
     }
 
+    @Operation(summary = "优惠券发放数量上限（1亿）")
+    @GetMapping("/coupons/quantity-limit")
+    public ApiResponse<CouponQuantityLimitVO> quantityLimit() {
+        CouponQuantityLimitVO limit = new CouponQuantityLimitVO();
+        limit.setMaxQuantity(staffCouponService.maxDistributionQuantity());
+        limit.setMaxOrderIssueQuantity(staffCouponService.maxOrderIssueQuantity());
+        return ApiResponse.ok(limit);
+    }
+
     @Operation(summary = "查询订单已发放优惠券")
     @GetMapping("/orders/{id}/coupons")
     public ApiResponse<List<CustomerCouponVO>> issued(@PathVariable Long id) {
@@ -49,8 +59,9 @@ public class StaffCouponController {
     @Operation(summary = "向订单客户发放优惠券")
     @PostMapping("/orders/{id}/coupons")
     @OperationLogRecord(module = "履约", operation = "发放优惠券")
-    public ApiResponse<CustomerCouponVO> issue(@PathVariable Long id,
-                                               @Valid @RequestBody CouponIssueRequest request) {
+    public ApiResponse<List<CustomerCouponVO>> issue(
+            @PathVariable Long id,
+            @Valid @RequestBody CouponIssueRequest request) {
         return ApiResponse.ok(staffCouponService.issue(id, request));
     }
 

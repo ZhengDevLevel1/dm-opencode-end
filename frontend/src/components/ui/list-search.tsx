@@ -1,6 +1,7 @@
 import { forwardRef, type InputHTMLAttributes } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import { cn } from "@/lib/cn";
 
 interface ListSearchProps
@@ -31,9 +32,9 @@ export const ListSearch = forwardRef<HTMLInputElement, ListSearchProps>(
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
+            if (event.key === "Enter" && onSubmit && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              onSubmit?.();
+              onSubmit();
             }
             if (event.key === "Escape" && value) {
               event.preventDefault();
@@ -43,16 +44,7 @@ export const ListSearch = forwardRef<HTMLInputElement, ListSearchProps>(
           className={cn("pl-10", value && "pr-10", className)}
           {...props}
         />
-        {value ? (
-          <button
-            type="button"
-            aria-label="清空搜索"
-            onClick={clear}
-            className="absolute top-1/2 right-2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        ) : null}
+        {value ? <SearchClearButton onClick={clear} /> : null}
       </div>
     );
   },

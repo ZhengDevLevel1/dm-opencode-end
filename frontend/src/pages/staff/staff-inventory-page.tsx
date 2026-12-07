@@ -55,6 +55,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -682,11 +683,10 @@ export function StaffInventoryPage() {
           <div className="space-y-1.5">
             <Label htmlFor="adjust-product-search">搜索商品</Label>
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
+              <ListSearch
                 id="adjust-product-search"
                 value={productKeyword}
-                onChange={(event) => setProductKeyword(event.target.value)}
+                onChange={setProductKeyword}
                 placeholder="输入花名、花语、场景或节日搜索"
                 className="pl-8"
                 autoComplete="off"
@@ -1018,14 +1018,10 @@ function InventoryCardsSection({
               <Label htmlFor="inventory-card-keyword" className="sr-only">
                 搜索商品
               </Label>
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
+              <ListSearch
                 id="inventory-card-keyword"
                 value={draftKeyword}
-                onChange={(event) => onDraftKeywordChange(event.target.value)}
+                onChange={onDraftKeywordChange}
                 placeholder="搜索花名、花语、场景或节日"
                 className="pl-10"
               />

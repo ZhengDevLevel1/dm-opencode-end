@@ -1,16 +1,37 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  CalendarClock,
-  Gift,
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  Info,
+  Layers,
+  PieChart as PieChartIcon,
   Plus,
   Search,
+  Send,
+  Sparkles,
   TicketPercent,
   Trash2,
+  TrendingUp,
   UsersRound,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart as RechartsPieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
+import { ChartSelectionPicker, CHART_SELECTION_LIMIT } from "@/components/domain/chart-selection-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
@@ -18,18 +39,24 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListSearch } from "@/components/ui/list-search";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useStaffCouponCustomersQuery } from "@/hooks/queries";
+import { useStaffCouponCustomersQuery, useCouponQuantityLimitQuery } from "@/hooks/queries";
+import { useClientPagination } from "@/hooks/use-client-pagination";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
+import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys } from "@/lib/query-keys";
 import { staffService } from "@/lib/services";
 import { toast } from "@/stores/toast";
+import { useUiStore } from "@/stores/ui";
 import type {
   CouponDistributionAudience,
   CouponDistributionSaveRequest,
   CouponDistributionVO,
+  CouponVO,
 } from "@/types/api";
 
 const audienceOptions = [
@@ -38,23 +65,75 @@ const audienceOptions = [
   { value: "SPECIFIED", label: "指定用户" },
 ];
 
-const claimMinutesOptions = [
-  { value: "30", label: "30 分钟内领取" },
-  { value: "60", label: "1 小时内领取" },
-  { value: "180", label: "3 小时内领取" },
-  { value: "360", label: "6 小时内领取" },
-  { value: "720", label: "12 小时内领取" },
-  { value: "1440", label: "24 小时内领取" },
-  { value: "4320", label: "3 天内领取" },
-  { value: "10080", label: "7 天内领取" },
-  { value: "43200", label: "30 天内领取" },
+const CUSTOM_CLAIM_VALUE = "custom";
+const MAX_CLAIM_MINUTES = 43_200;
+
+function formatClaimWindow(minutes: number) {
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const remainingMinutes = minutes % 60;
+  return formatCustomClaimTimer(days, hours, remainingMinutes);
+}
+
+function formatCustomClaimTimer(days: number, hours: number, minutes: number) {
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} 天`);
+  if (hours > 0) parts.push(`${hours} 小时`);
+  if (minutes > 0) parts.push(`${minutes} 分钟`);
+  return parts.join(" ") || "0 分钟";
+}
+
+function customClaimMinutes(days: string, hours: string, minutes: string) {
+  const total =
+    Number(days || 0) * 1440 +
+    Number(hours || 0) * 60 +
+    Number(minutes || 0);
+  return Number.isFinite(total) ? total : Number.NaN;
+}
+
+const claimMinutePresets = [
+  { value: 30, label: "30 分钟内领取" },
+  { value: 60, label: "1 小时内领取" },
+  { value: 180, label: "3 小时内领取" },
+  { value: 360, label: "6 小时内领取" },
+  { value: 720, label: "12 小时内领取" },
+  { value: 1440, label: "24 小时内领取" },
+  { value: 4320, label: "3 天内领取" },
+  { value: 10080, label: "7 天内领取" },
+  { value: 43200, label: "30 天内领取" },
 ];
+
+function claimOptionsFor(coupon?: CouponVO) {
+  const limit = coupon?.effectiveValidTo
+    ? new Date(coupon.effectiveValidTo).getTime()
+    : null;
+  const now = Date.now();
+  return claimMinutePresets
+    .filter((option) => limit == null || now + option.value * 60_000 <= limit)
+    .map((option) => ({ value: String(option.value), label: option.label }));
+}
+
+function claimExpiryLabel(coupon: CouponVO) {
+  if (coupon.validityType === "REGISTRATION") {
+    return `注册后 ${coupon.registrationValidDays ?? 30} 天内有效`;
+  }
+  if (coupon.validityType === "FESTIVAL") {
+    return coupon.festivalName ? `${coupon.festivalName}节日期间有效` : "节日期间有效";
+  }
+  return coupon.effectiveValidTo
+    ? `有效期至 ${formatDateTime(coupon.effectiveValidTo)}`
+    : "长期有效";
+}
 
 interface DistributionFormState {
   couponId: string;
   title: string;
   audienceType: CouponDistributionAudience;
   claimExpireMinutes: string;
+  customClaimDays: string;
+  customClaimHours: string;
+  customClaimMinutes: string;
+  quantity: string;
   remark: string;
   userIds: number[];
 }
@@ -63,10 +142,316 @@ const EMPTY_FORM: DistributionFormState = {
   couponId: "",
   title: "",
   audienceType: "ALL",
-  claimExpireMinutes: "1440",
+  claimExpireMinutes: CUSTOM_CLAIM_VALUE,
+  customClaimDays: "1",
+  customClaimHours: "0",
+  customClaimMinutes: "0",
+  quantity: "1",
   remark: "",
   userIds: [],
 };
+
+const chartTooltipStyle = {
+  borderRadius: 12,
+  border: "1px solid var(--border)",
+  background: "var(--popover)",
+  color: "var(--popover-foreground)",
+  boxShadow: "0 12px 30px -12px rgba(15, 23, 42, 0.28)",
+  fontSize: 12,
+};
+
+const statToneStyles = {
+  blue: {
+    blob: "bg-sky-500",
+    icon: "bg-sky-500/10 text-sky-500",
+  },
+  emerald: {
+    blob: "bg-emerald-500",
+    icon: "bg-emerald-500/10 text-emerald-500",
+  },
+  amber: {
+    blob: "bg-amber-500",
+    icon: "bg-amber-500/10 text-amber-500",
+  },
+  violet: {
+    blob: "bg-violet-500",
+    icon: "bg-violet-500/10 text-violet-500",
+  },
+} as const;
+
+function audienceBadgeClass(audience: CouponDistributionAudience) {
+  if (audience === "NEW") {
+    return "bg-emerald-500/10 text-emerald-600 ring-emerald-500/15 dark:text-emerald-300";
+  }
+  if (audience === "SPECIFIED") {
+    return "bg-violet-500/10 text-violet-600 ring-violet-500/15 dark:text-violet-300";
+  }
+  return "bg-primary/10 text-primary ring-primary/15";
+}
+
+function SummaryStatCard({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: number;
+  tone: keyof typeof statToneStyles;
+}) {
+  const toneStyle = statToneStyles[tone];
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+      <div
+        className={`absolute -top-8 -right-8 h-24 w-24 rounded-full ${toneStyle.blob} opacity-[0.08] blur-2xl transition-all duration-500 group-hover:scale-150 group-hover:opacity-[0.14]`}
+      />
+      <div className="relative flex items-center gap-4">
+        <span
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm ${toneStyle.icon}`}
+        >
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-muted-foreground">{label}</p>
+          <p className="mt-0.5 text-2xl font-bold tracking-tight tabular">
+            {formatNumber(value)}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DistributionCard({
+  distribution,
+  showChart,
+  onDelete,
+}: {
+  distribution: CouponDistributionVO;
+  showChart: boolean;
+  onDelete: (distribution: CouponDistributionVO) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const visualStats = [
+    {
+      label: "覆盖",
+      value: distribution.recipientCount,
+      dot: "bg-blue-500",
+      text: "text-blue-500",
+      bar: "from-blue-400 to-blue-500",
+      track: "bg-blue-50 dark:bg-blue-400/10",
+    },
+    {
+      label: "已发",
+      value: distribution.issuedCount,
+      dot: "bg-amber-500",
+      text: "text-amber-500",
+      bar: "from-amber-400 to-amber-500",
+      track: "bg-amber-50 dark:bg-amber-400/10",
+    },
+    {
+      label: "已领",
+      value: distribution.claimedCount,
+      dot: "bg-emerald-500",
+      text: "text-emerald-500",
+      bar: "from-emerald-400 to-emerald-500",
+      track: "bg-emerald-50 dark:bg-emerald-400/10",
+    },
+    {
+      label: "已用",
+      value: distribution.usedCount,
+      dot: "bg-purple-500",
+      text: "text-purple-500",
+      bar: "from-purple-400 to-purple-500",
+      track: "bg-purple-50 dark:bg-purple-400/10",
+    },
+  ];
+  const cardTotal = Math.max(
+    1,
+    distribution.recipientCount +
+      distribution.issuedCount +
+      distribution.claimedCount +
+      distribution.usedCount,
+  );
+  const statItems = [
+    {
+      label: "覆盖用户",
+      value: distribution.recipientCount,
+      icon: <UsersRound className="h-3 w-3" />,
+      color: "bg-blue-500/10 text-blue-500",
+    },
+    {
+      label: "已发",
+      value: distribution.issuedCount,
+      icon: <Send className="h-3 w-3" />,
+      color: "bg-amber-500/10 text-amber-500",
+    },
+    {
+      label: "已领",
+      value: distribution.claimedCount,
+      icon: <CheckCircle2 className="h-3 w-3" />,
+      color: "bg-emerald-500/10 text-emerald-500",
+    },
+    {
+      label: "已用",
+      value: distribution.usedCount,
+      icon: <TicketPercent className="h-3 w-3" />,
+      color: "bg-purple-500/10 text-purple-500",
+    },
+  ];
+
+  return (
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10">
+      <div className="h-1 w-full bg-gradient-to-r from-primary via-cyan-400 to-teal-400" />
+      <div className="flex flex-1 flex-col p-5">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-cyan-400/10 text-primary">
+              <TicketPercent className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-[15px] leading-tight font-semibold">
+                {distribution.title ?? distribution.couponName}
+              </h3>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {distribution.couponName} · {distribution.couponScopeTypeLabel}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${audienceBadgeClass(distribution.audienceType)}`}
+          >
+            {distribution.audienceTypeLabel}
+          </span>
+        </div>
+
+        <div className="mb-4 flex items-end justify-between gap-3 border-b border-dashed border-border/60 pb-4">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-0.5">
+              <span className="text-sm font-medium text-flower-rose">¥</span>
+              <span className="bg-gradient-to-r from-flower-rose to-pink-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent tabular">
+                {Number(distribution.discountAmount ?? 0).toFixed(2)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {distribution.thresholdAmount && distribution.thresholdAmount > 0
+                ? `满 ${formatCurrency(distribution.thresholdAmount)} 可用`
+                : "无门槛"}
+            </p>
+          </div>
+          <div className="shrink-0 space-y-1 text-right text-[11px] text-muted-foreground">
+            <p>领取窗口 {formatClaimWindow(distribution.claimExpireMinutes)}</p>
+            <p>总量 {distribution.quantity ?? 1} 张 · 每人限领 1 张</p>
+            <p>创建人 {distribution.createdByName ?? "店员"}</p>
+          </div>
+        </div>
+
+        <div className="mb-4">
+          {showChart ? (
+            <div className="overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-muted/40 to-muted/20 p-3.5">
+              <div className="space-y-2.5">
+                {visualStats.map((stat, index) => {
+                  const percentage =
+                    cardTotal > 0 ? (stat.value / cardTotal) * 100 : 0;
+                  const displayPct =
+                    stat.value > 0 ? Math.max(percentage, 12) : 0;
+                  return (
+                    <div key={stat.label} className="flex items-center gap-2.5">
+                      <div className="flex w-10 shrink-0 items-center gap-1.5">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${stat.dot}`} />
+                        <span className={`text-[11px] font-medium ${stat.text}`}>
+                          {stat.label}
+                        </span>
+                      </div>
+                      <div
+                        className={`relative h-6 flex-1 overflow-hidden rounded-lg ${stat.track}`}
+                      >
+                        <motion.div
+                          initial={reduceMotion ? false : { width: 0 }}
+                          animate={{ width: `${displayPct}%` }}
+                          transition={
+                            reduceMotion
+                              ? { duration: 0 }
+                              : {
+                                  duration: 0.5,
+                                  delay: index * 0.08,
+                                  ease: "easeOut",
+                                }
+                          }
+                          className={`absolute inset-y-0 left-0 rounded-lg bg-gradient-to-r ${stat.bar}`}
+                        />
+                        <span
+                          className={`absolute inset-y-0 flex items-center text-[11px] font-bold ${
+                            displayPct > 25 ? "left-2 text-white" : "text-foreground"
+                          }`}
+                          style={
+                            displayPct > 25
+                              ? undefined
+                              : { left: `calc(${displayPct}% + 6px)` }
+                          }
+                        >
+                          {formatNumber(stat.value)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid h-32 grid-cols-4 gap-2">
+              {statItems.map((stat) => (
+                <div
+                  key={stat.label}
+                  className="flex flex-col items-center justify-center rounded-xl bg-muted/40 px-1 py-2.5 transition-colors hover:bg-muted/60"
+                >
+                  <span
+                    className={`mb-1 flex h-6 w-6 items-center justify-center rounded-lg ${stat.color}`}
+                  >
+                    {stat.icon}
+                  </span>
+                  <span className="text-lg font-bold tabular">
+                    {formatNumber(stat.value)}
+                  </span>
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    {stat.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-auto pt-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3.5 w-3.5" />
+            <span>{formatDateTime(distribution.createdAt)} 发放</span>
+          </div>
+          {distribution.remark ? (
+            <div className="mt-3 rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 dark:border-amber-400/20 dark:bg-amber-400/10">
+              <p className="line-clamp-2 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                <span className="font-medium">备注：</span>
+                {distribution.remark}
+              </p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end border-t border-border/60 px-5 py-3">
+        <button
+          type="button"
+          onClick={() => onDelete(distribution)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          删除发放
+        </button>
+      </div>
+    </article>
+  );
+}
 
 export function StaffCouponsPage() {
   const queryClient = useQueryClient();
@@ -74,6 +459,13 @@ export function StaffCouponsPage() {
   const [form, setForm] = useState<DistributionFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState("");
   const [customerKeyword, setCustomerKeyword] = useState("");
+  const [distributionKeyword, setDistributionKeyword] = useState("");
+  const showOverview = useUiStore((state) => state.couponStaffOverview);
+  const setShowOverview = useUiStore((state) => state.setCouponStaffOverview);
+  const showCardChart = useUiStore((state) => state.couponStaffCardChart);
+  const setShowCardChart = useUiStore((state) => state.setCouponStaffCardChart);
+  const reduceMotion = useReducedMotion();
+  const [chartSelection, setChartSelection] = useState<number[] | null>(null);
   const [deleting, setDeleting] = useState<CouponDistributionVO | null>(null);
   const deferredKeyword = useDeferredValue(customerKeyword.trim());
 
@@ -91,17 +483,65 @@ export function StaffCouponsPage() {
     deferredKeyword || undefined,
     dialogOpen && form.audienceType === "SPECIFIED",
   );
+  const quantityLimitQuery = useCouponQuantityLimitQuery(dialogOpen);
+  const maxQuantity = quantityLimitQuery.data?.maxQuantity;
+  const maxQuantityLabel =
+    maxQuantity != null
+      ? maxQuantity >= 100_000_000
+        ? "1亿"
+        : maxQuantity.toLocaleString("zh-CN")
+      : null;
 
   const distributions = useMemo(
     () => distributionsQuery.data ?? [],
     [distributionsQuery.data],
   );
+  const defaultChartIds = useMemo(
+    () =>
+      distributions.slice(0, CHART_SELECTION_LIMIT).map((item) => item.id),
+    [distributions],
+  );
+  const chartSelectedIds = useMemo(() => {
+    const available = new Set(distributions.map((item) => item.id));
+    return (chartSelection ?? defaultChartIds)
+      .filter((id) => available.has(id))
+      .slice(0, CHART_SELECTION_LIMIT);
+  }, [chartSelection, defaultChartIds, distributions]);
+  const toggleChartDistribution = (id: number) => {
+    setChartSelection((current) => {
+      const base =
+        current ?? distributions.slice(0, CHART_SELECTION_LIMIT).map((item) => item.id);
+      if (base.includes(id)) return base.filter((item) => item !== id);
+      if (base.length >= CHART_SELECTION_LIMIT) return base;
+      return [...base, id];
+    });
+  };
+  const filteredDistributions = useMemo(() => {
+    const query = distributionKeyword.trim().toLowerCase();
+    if (!query) return distributions;
+    return distributions.filter((distribution) =>
+      [
+        distribution.title,
+        distribution.couponName,
+        distribution.couponScopeTypeLabel,
+        distribution.audienceTypeLabel,
+        distribution.createdByName,
+        distribution.remark,
+      ].some((value) => value?.toLowerCase().includes(query)),
+    );
+  }, [distributions, distributionKeyword]);
+  const { page, pages, total, pageSize, records, setPage, setPageSize, resetPage } =
+    useClientPagination(filteredDistributions, 6);
+
+  useEffect(() => {
+    resetPage();
+  }, [distributionKeyword, resetPage]);
   const coupons = useMemo(() => couponsQuery.data ?? [], [couponsQuery.data]);
   const couponOptions = useMemo(
     () =>
       coupons.map((coupon) => ({
         value: String(coupon.id),
-        label: `${coupon.name} · ${
+        label: `${coupon.name} · ${coupon.validityTypeLabel} · ${
           coupon.thresholdAmount > 0
             ? `满${formatCurrency(coupon.thresholdAmount)}减${formatCurrency(coupon.discountAmount)}`
             : `立减${formatCurrency(coupon.discountAmount)}`
@@ -121,7 +561,87 @@ export function StaffCouponsPage() {
       ),
     [distributions],
   );
+  const summaryData = useMemo(
+    () => [
+      { name: "已使用", value: totals.used, color: "#a855f7" },
+      { name: "已领取", value: totals.claimed, color: "#10b981" },
+      { name: "覆盖用户", value: totals.recipients, color: "#3b82f6" },
+    ],
+    [totals],
+  );
+  const summaryTotal = summaryData.reduce((sum, item) => sum + item.value, 0);
+  const chartDistributions = useMemo(
+    () =>
+      distributions
+        .filter((distribution) => chartSelectedIds.includes(distribution.id))
+        .map((distribution) => {
+          const label = distribution.title ?? distribution.couponName;
+          return {
+            name: label,
+            recipients: distribution.recipientCount,
+            issued: distribution.issuedCount,
+            claimed: distribution.claimedCount,
+            used: distribution.usedCount,
+          };
+        }),
+    [chartSelectedIds, distributions],
+  );
   const selectedCoupon = coupons.find((coupon) => String(coupon.id) === form.couponId);
+  const claimOptions = useMemo(
+    () => [
+      ...claimOptionsFor(selectedCoupon),
+      { value: CUSTOM_CLAIM_VALUE, label: "自定义时间（天 / 小时 / 分钟）" },
+    ],
+    [selectedCoupon],
+  );
+  const customClaimPreview = formatCustomClaimTimer(
+    Number(form.customClaimDays) || 0,
+    Number(form.customClaimHours) || 0,
+    Number(form.customClaimMinutes) || 0,
+  );
+
+  const selectCoupon = (couponId: string) => {
+    const coupon = coupons.find((item) => String(item.id) === couponId);
+    const options = claimOptionsFor(coupon);
+    setForm((current) => ({
+      ...current,
+      couponId,
+      claimExpireMinutes:
+        current.claimExpireMinutes === CUSTOM_CLAIM_VALUE
+          ? CUSTOM_CLAIM_VALUE
+          : options.find((option) => option.value === current.claimExpireMinutes)?.value ??
+            options[options.length - 1]?.value ??
+            "30",
+    }));
+  };
+
+  const changeClaimExpire = (value: string) => {
+    if (value !== CUSTOM_CLAIM_VALUE) {
+      setForm((current) => ({ ...current, claimExpireMinutes: value }));
+      return;
+    }
+    setForm((current) => {
+      const existingCustom = customClaimMinutes(
+        current.customClaimDays,
+        current.customClaimHours,
+        current.customClaimMinutes,
+      );
+      const presetMinutes = Number(current.claimExpireMinutes);
+      const seed =
+        existingCustom > 0
+          ? existingCustom
+          : Number.isFinite(presetMinutes) && presetMinutes > 0
+            ? presetMinutes
+            : 1440;
+      return {
+        ...current,
+        claimExpireMinutes: CUSTOM_CLAIM_VALUE,
+        customClaimDays: String(Math.floor(seed / 1440)),
+        customClaimHours: String(Math.floor((seed % 1440) / 60)),
+        customClaimMinutes: String(Math.floor(seed % 60)),
+      };
+    });
+  };
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.staffCouponDistributions });
@@ -171,13 +691,61 @@ export function StaffCouponsPage() {
 
   const submit = () => {
     const couponId = Number(form.couponId);
-    const claimExpireMinutes = Number(form.claimExpireMinutes);
+    const quantity = Number(form.quantity);
+    const isCustomClaim = form.claimExpireMinutes === CUSTOM_CLAIM_VALUE;
+    const customDays = Number(form.customClaimDays || 0);
+    const customHours = Number(form.customClaimHours || 0);
+    const customMinutes = Number(form.customClaimMinutes || 0);
+    const claimExpireMinutes = isCustomClaim
+      ? customDays * 1440 + customHours * 60 + customMinutes
+      : Number(form.claimExpireMinutes);
     if (!Number.isFinite(couponId) || couponId <= 0) {
       setFormError("请选择要发放的优惠券");
       return;
     }
-    if (!Number.isFinite(claimExpireMinutes) || claimExpireMinutes < 1) {
+    if (isCustomClaim) {
+      if (
+        ![customDays, customHours, customMinutes].every(Number.isInteger) ||
+        customDays < 0 ||
+        customDays > 30 ||
+        customHours < 0 ||
+        customHours > 23 ||
+        customMinutes < 0 ||
+        customMinutes > 59
+      ) {
+        setFormError("请填写有效的领取截止时间（天、小时、分钟）");
+        return;
+      }
+      if (claimExpireMinutes < 1) {
+        setFormError("领取截止时间至少为 1 分钟");
+        return;
+      }
+      if (claimExpireMinutes > MAX_CLAIM_MINUTES) {
+        setFormError("领取截止时间不能超过 30 天");
+        return;
+      }
+    } else if (!Number.isFinite(claimExpireMinutes) || claimExpireMinutes < 1) {
       setFormError("请选择领取截止时间");
+      return;
+    }
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      (maxQuantity != null && quantity > maxQuantity)
+    ) {
+      setFormError(
+        maxQuantityLabel != null
+          ? `发放总数量需在 1 到 ${maxQuantityLabel}张之间`
+          : "发放总数量需为大于 0 的整数",
+      );
+      return;
+    }
+    if (
+      selectedCoupon?.effectiveValidTo &&
+      Date.now() + claimExpireMinutes * 60_000 >
+        new Date(selectedCoupon.effectiveValidTo).getTime()
+    ) {
+      setFormError("领取截止时间不能晚于优惠券有效期");
       return;
     }
     if (form.audienceType === "SPECIFIED" && form.userIds.length === 0) {
@@ -190,46 +758,295 @@ export function StaffCouponsPage() {
       title: form.title.trim() || undefined,
       audienceType: form.audienceType,
       claimExpireMinutes,
+      quantity,
       userIds: form.audienceType === "SPECIFIED" ? form.userIds : undefined,
       remark: form.remark.trim() || undefined,
     });
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">优惠券发放</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            发放每日、节日或周年庆优惠券，也可以定向发给新注册用户和指定用户。
-          </p>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-500 text-primary-foreground shadow-lg shadow-primary/25">
+            <TicketPercent className="h-6 w-6" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">优惠券发放</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              发放每日、节日或周年庆优惠券，也可以定向发给新注册用户和指定用户。
+            </p>
+          </div>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          新建发放
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowOverview(!showOverview)}
+            aria-pressed={showOverview}
+            className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-2xl px-5 text-sm font-semibold shadow-sm transition-all duration-300 ${
+              showOverview
+                ? "bg-card text-primary shadow-primary/10"
+                : "bg-muted/60 text-muted-foreground hover:bg-card hover:text-foreground"
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" />
+            <span>数据概览</span>
+          </button>
+          <Button
+            onClick={openCreate}
+            className="h-12 rounded-2xl bg-gradient-to-r from-primary to-cyan-500 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+          >
+            <Plus className="h-4 w-4" />
+            新建发放
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { label: "发放批次", value: distributions.length, icon: Gift },
-          { label: "覆盖用户", value: totals.recipients, icon: UsersRound },
-          { label: "已领取", value: totals.claimed, icon: TicketPercent },
-          { label: "已使用", value: totals.used, icon: TicketPercent },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <div key={item.label} className="ui-card flex items-center gap-3 p-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Icon className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                <p className="text-lg font-semibold tabular">{item.value}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SummaryStatCard
+          icon={<Layers className="h-5 w-5" />}
+          label="发放批次"
+          value={distributions.length}
+          tone="blue"
+        />
+        <SummaryStatCard
+          icon={<UsersRound className="h-5 w-5" />}
+          label="覆盖用户"
+          value={totals.recipients}
+          tone="emerald"
+        />
+        <SummaryStatCard
+          icon={<CheckCircle2 className="h-5 w-5" />}
+          label="已领取"
+          value={totals.claimed}
+          tone="amber"
+        />
+        <SummaryStatCard
+          icon={<TrendingUp className="h-5 w-5" />}
+          label="已使用"
+          value={totals.used}
+          tone="violet"
+        />
+      </div>
+
+      <AnimatePresence initial={false}>
+        {showOverview ? (
+          <motion.div
+            key="staff-coupon-overview"
+            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="overflow-hidden"
+          >
+            <div className="grid gap-6 lg:grid-cols-3">
+          <div className="rounded-3xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm sm:p-6 lg:col-span-2">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight">发放趋势分析</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    最多选择 6 个发放记录对比
+                  </p>
+                </div>
               </div>
+              <ChartSelectionPicker
+                title="统计发放记录"
+                triggerLabel="选择统计的发放记录"
+                searchPlaceholder="搜索发放名称或优惠券"
+                searchAriaLabel="搜索发放记录"
+                emptyLabel="没有匹配的发放记录"
+                options={distributions.map((distribution) => ({
+                  id: distribution.id,
+                  label: distribution.title ?? distribution.couponName,
+                  description: `${distribution.couponName} · 已发 ${formatNumber(distribution.issuedCount)} 张`,
+                }))}
+                selectedIds={chartSelectedIds}
+                onToggle={toggleChartDistribution}
+                onReset={() => setChartSelection(null)}
+              />
             </div>
-          );
-        })}
+            {chartDistributions.length === 0 ? (
+              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                {distributions.length === 0
+                  ? "暂无发放数据"
+                  : "请选择要统计的发放记录"}
+              </div>
+            ) : (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={chartDistributions}
+                    margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="var(--border)"
+                    />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      interval={0}
+                      tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                      tickFormatter={(value: string) =>
+                        value.length > 8 ? `${value.slice(0, 8)}...` : value
+                      }
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      width={40}
+                      allowDecimals={false}
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                    />
+                    <Tooltip
+                      contentStyle={chartTooltipStyle}
+                      cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+                      labelStyle={{
+                        color: "var(--popover-foreground)",
+                        fontWeight: 600,
+                        whiteSpace: "normal",
+                        wordBreak: "break-word",
+                      }}
+                      wrapperStyle={{ maxWidth: 320, whiteSpace: "normal" }}
+                      formatter={(value: number, name: string) => [
+                        `${formatNumber(value)} ${name === "覆盖用户" ? "人" : "张"}`,
+                        name,
+                      ]}
+                    />
+                    <Legend
+                      wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
+                      iconType="circle"
+                      iconSize={8}
+                    />
+                    <Bar
+                      dataKey="recipients"
+                      name="覆盖用户"
+                      fill="#3b82f6"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={32}
+                    />
+                    <Bar
+                      dataKey="issued"
+                      name="已发"
+                      fill="#f59e0b"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={32}
+                    />
+                    <Bar
+                      dataKey="claimed"
+                      name="已领"
+                      fill="#10b981"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={32}
+                    />
+                    <Bar
+                      dataKey="used"
+                      name="已用"
+                      fill="#a855f7"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={32}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-3xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm sm:p-6">
+            <div className="mb-5 flex items-center gap-2">
+              <PieChartIcon className="h-5 w-5 text-violet-500" />
+              <h2 className="text-lg font-bold tracking-tight">用户覆盖比例</h2>
+            </div>
+            {summaryTotal === 0 ? (
+              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                暂无统计数据
+              </div>
+            ) : (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RechartsPieChart>
+                    <Pie
+                      data={summaryData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={82}
+                      paddingAngle={8}
+                      dataKey="value"
+                      nameKey="name"
+                    >
+                      {summaryData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={chartTooltipStyle}
+                      formatter={(value: number, name: string) => [
+                        `${formatNumber(value)} 人`,
+                        name,
+                      ]}
+                    />
+                    <Legend
+                      verticalAlign="bottom"
+                      height={36}
+                      iconType="circle"
+                      iconSize={8}
+                      wrapperStyle={{ fontSize: 11 }}
+                    />
+                  </RechartsPieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full sm:w-1/3">
+          <ListSearch
+            value={distributionKeyword}
+            onChange={setDistributionKeyword}
+            placeholder="搜索发放名称、优惠券或创建人"
+            aria-label="搜索优惠券发放记录"
+            className="h-12 rounded-2xl border-border/60 bg-card/80 pl-11 text-sm shadow-sm"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-card/80 px-4 py-2.5 shadow-sm">
+            <span className="text-xs font-medium whitespace-nowrap text-muted-foreground select-none">
+              {showCardChart ? "图表模式" : "数字模式"}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showCardChart}
+              aria-label="切换数字模式与图表模式"
+              onClick={() => setShowCardChart(!showCardChart)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-300 ${
+                showCardChart ? "bg-primary" : "bg-muted"
+              }`}
+            >
+              <span
+                className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-md transition-transform duration-300 ${
+                  showCardChart ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+          <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+            共 {filteredDistributions.length} 个发放记录
+          </span>
+        </div>
       </div>
 
       {distributionsQuery.isLoading ? (
@@ -256,85 +1073,38 @@ export function StaffCouponsPage() {
             </Button>
           }
         />
+      ) : filteredDistributions.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title="没有匹配的发放记录"
+          description={`没有找到与“${distributionKeyword.trim()}”相关的发放记录。`}
+          action={
+            <Button variant="outline" size="sm" onClick={() => setDistributionKeyword("")}>
+              清空搜索
+            </Button>
+          }
+        />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {distributions.map((distribution) => (
-            <article key={distribution.id} className="ui-card overflow-hidden">
-              <div className="flex items-start justify-between gap-3 border-b border-border/60 bg-muted/20 px-4 py-3">
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <TicketPercent className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
-                      {distribution.title ?? distribution.couponName}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {distribution.couponName} · {distribution.couponScopeTypeLabel}
-                    </p>
-                  </div>
-                </div>
-                <Badge
-                  variant={distribution.audienceType === "NEW" ? "success" : "outline"}
-                  className="shrink-0"
-                >
-                  {distribution.audienceTypeLabel}
-                </Badge>
-              </div>
-              <div className="space-y-3 px-4 py-4">
-                <div className="flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-2xl font-semibold tabular text-flower-rose">
-                      {formatCurrency(distribution.discountAmount)}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {distribution.thresholdAmount && distribution.thresholdAmount > 0
-                        ? `满 ${formatCurrency(distribution.thresholdAmount)} 可用`
-                        : "无门槛"}
-                    </p>
-                  </div>
-                  <div className="text-right text-[11px] text-muted-foreground">
-                    <p>领取窗口 {distribution.claimExpireMinutes} 分钟</p>
-                    <p className="mt-0.5">创建人 {distribution.createdByName ?? "店员"}</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-center">
-                  <div>
-                    <p className="text-sm font-semibold tabular">{distribution.recipientCount}</p>
-                    <p className="text-[10px] text-muted-foreground">覆盖</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold tabular">{distribution.claimedCount}</p>
-                    <p className="text-[10px] text-muted-foreground">已领</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold tabular">{distribution.usedCount}</p>
-                    <p className="text-[10px] text-muted-foreground">已用</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
-                  <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{formatDateTime(distribution.createdAt)} 发放</span>
-                </div>
-                {distribution.remark ? (
-                  <p className="line-clamp-2 text-[11px] text-muted-foreground">
-                    备注：{distribution.remark}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex items-center justify-end gap-2 border-t border-border/60 px-4 py-3">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={() => setDeleting(distribution)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  删除发放
-                </Button>
-              </div>
-            </article>
-          ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {records.map((distribution) => (
+              <DistributionCard
+                key={distribution.id}
+                distribution={distribution}
+                showChart={showCardChart}
+                onDelete={setDeleting}
+              />
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pages={pages}
+            total={total}
+            pageSize={pageSize}
+            pageSizeOptions={PAGE_SIZE_OPTIONS.coupon}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       )}
 
@@ -346,116 +1116,294 @@ export function StaffCouponsPage() {
           if (!open) setFormError("");
         }}
         title="新建优惠券发放"
-        description="用户领取后优惠券进入「未使用」，未在领取截止前领取的优惠券会自动过期。"
+        description="发放数量为所有用户共享的总库存，每人限领 1 张，领完即止；未在领取截止前领取的优惠券会自动过期。"
+        icon={
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-500 text-primary-foreground shadow-lg shadow-primary/25">
+            <Sparkles className="h-5 w-5" />
+          </span>
+        }
         size="lg"
+        className="max-w-3xl rounded-3xl sm:rounded-3xl"
+        headerClassName="items-center bg-gradient-to-r from-primary/[0.07] via-transparent to-cyan-500/[0.06] px-6 py-5 [&_h2]:text-xl [&_h2]:font-bold [&_p]:mt-1 [&_p]:text-sm"
+        contentClassName="space-y-6 px-6 py-6"
+        footerClassName="justify-between gap-3 border-border/60 bg-muted/20 px-6 py-4"
         footer={
           <>
-            <Button
-              variant="outline"
-              onClick={() => setDialogOpen(false)}
-              disabled={createMutation.isPending}
-            >
-              取消
-            </Button>
-            <Button onClick={submit} loading={createMutation.isPending}>
-              确认发放
-            </Button>
+            <p className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+              <Info className="h-3.5 w-3.5" />
+              发放后用户可在首页领取
+            </p>
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                className="h-11 rounded-xl px-5"
+                onClick={() => setDialogOpen(false)}
+                disabled={createMutation.isPending}
+              >
+                取消
+              </Button>
+              <Button
+                className="h-11 rounded-xl bg-gradient-to-r from-primary to-cyan-500 px-6 font-semibold text-primary-foreground shadow-lg shadow-primary/20"
+                onClick={submit}
+                loading={createMutation.isPending}
+              >
+                确认发放
+              </Button>
+            </div>
           </>
         }
       >
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>优惠券</Label>
-              <CustomSelect
-                className="w-full justify-between"
-                options={couponOptions}
-                value={form.couponId}
-                placeholder="请选择要发放的优惠券"
-                placeholderSelectable={false}
-                searchable
-                searchPlaceholder="搜索优惠券"
-                onChange={(value) =>
-                  setForm((current) => ({ ...current, couponId: value }))
-                }
-              />
-              {selectedCoupon ? (
-                <p className="text-[11px] text-muted-foreground">
-                  {selectedCoupon.scopeType === "PRODUCT"
-                    ? `适用商品：${selectedCoupon.productNames.join("、") || "指定商品"}`
-                    : "全场通用"}
-                  {selectedCoupon.validTo
-                    ? ` · 有效期至 ${formatDateTime(selectedCoupon.validTo)}`
-                    : ""}
-                </p>
-              ) : null}
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="distribution-title">发放标题（可选）</Label>
-              <Input
-                id="distribution-title"
-                value={form.title}
-                maxLength={100}
-                placeholder="例如：周年庆专享券"
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, title: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>发放人群</Label>
-              <CustomSelect
-                className="w-full justify-between"
-                options={audienceOptions}
-                value={form.audienceType}
-                placeholderSelectable={false}
-                onChange={(value) =>
-                  setForm((current) => ({
-                    ...current,
-                    audienceType: value as CouponDistributionAudience,
-                    userIds: value === "SPECIFIED" ? current.userIds : [],
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>领取截止</Label>
-              <CustomSelect
-                className="w-full justify-between"
-                options={claimMinutesOptions}
-                value={form.claimExpireMinutes}
-                placeholderSelectable={false}
-                onChange={(value) =>
-                  setForm((current) => ({ ...current, claimExpireMinutes: value }))
-                }
-              />
+        <div className="space-y-6">
+          <div className="flex items-start gap-3 rounded-2xl border border-primary/15 bg-primary/[0.04] p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">发放后自动进入用户待领取列表</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                选择优惠券并设置领取窗口，用户领取后可在有效期内使用。
+              </p>
             </div>
           </div>
 
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              <h3 className="text-sm font-semibold">优惠券信息</h3>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-xs font-medium text-muted-foreground">优惠券</Label>
+                <CustomSelect
+                  className="h-11 w-full justify-between rounded-xl"
+                  options={couponOptions}
+                  value={form.couponId}
+                  placeholder="请选择要发放的优惠券"
+                  placeholderSelectable={false}
+                  searchable
+                  searchPlaceholder="搜索优惠券"
+                  onChange={selectCoupon}
+                />
+                {selectedCoupon ? (
+                  <div className="rounded-xl border border-border/60 bg-muted/25 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                    {selectedCoupon.scopeType === "PRODUCT"
+                      ? `适用商品：${selectedCoupon.productNames.join("、") || "指定商品"}`
+                      : "全场通用"}
+                    {" · "}
+                    {claimExpiryLabel(selectedCoupon)}
+                  </div>
+                ) : null}
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label
+                  htmlFor="distribution-title"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  发放标题（可选）
+                </Label>
+                <Input
+                  id="distribution-title"
+                  className="h-11 rounded-xl"
+                  value={form.title}
+                  maxLength={100}
+                  placeholder="例如：周年庆专享券"
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, title: event.target.value }))
+                  }
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              <h3 className="text-sm font-semibold">发放设置</h3>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  发放人群
+                </Label>
+                <CustomSelect
+                  className="h-11 w-full justify-between rounded-xl"
+                  options={audienceOptions}
+                  value={form.audienceType}
+                  placeholderSelectable={false}
+                  onChange={(value) =>
+                    setForm((current) => ({
+                      ...current,
+                      audienceType: value as CouponDistributionAudience,
+                      userIds: value === "SPECIFIED" ? current.userIds : [],
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="distribution-quantity"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  发放总数量
+                </Label>
+                <Input
+                  id="distribution-quantity"
+                  className="h-11 rounded-xl"
+                  type="number"
+                  min={1}
+                  max={maxQuantity ?? undefined}
+                  value={form.quantity}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, quantity: event.target.value }))
+                  }
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  {maxQuantityLabel != null
+                    ? `所有用户共享该库存，每人限领 1 张，领完即止；上限为 ${maxQuantityLabel}张。`
+                    : "所有用户共享该库存，每人限领 1 张，领完即止；上限为 1亿张。"}
+                </p>
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  领取截止
+                </Label>
+                <CustomSelect
+                  className="h-11 w-full justify-between rounded-xl"
+                  options={claimOptions}
+                  value={form.claimExpireMinutes}
+                  placeholder={
+                    selectedCoupon ? "请选择领取截止时间" : "请先选择优惠券"
+                  }
+                  placeholderSelectable={false}
+                  disabled={!selectedCoupon}
+                  onChange={changeClaimExpire}
+                />
+                {selectedCoupon ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    只会列出不超过该券有效期的领取时间。
+                  </p>
+                ) : null}
+                {form.claimExpireMinutes === CUSTOM_CLAIM_VALUE ? (
+                  <div className="mt-1 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card to-cyan-500/[0.04] p-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-primary" />
+                        <span className="text-xs font-semibold">自定义领取窗口</span>
+                      </div>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">
+                        {customClaimPreview}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="claim-custom-days"
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          天
+                        </Label>
+                        <Input
+                          id="claim-custom-days"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={30}
+                          step={1}
+                          className="h-10 rounded-lg text-center tabular"
+                          value={form.customClaimDays}
+                          onChange={(event) =>
+                            setForm((current) => ({
+                              ...current,
+                              customClaimDays: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="claim-custom-hours"
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          小时
+                        </Label>
+                        <Input
+                          id="claim-custom-hours"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={23}
+                          step={1}
+                          className="h-10 rounded-lg text-center tabular"
+                          value={form.customClaimHours}
+                          onChange={(event) =>
+                            setForm((current) => ({
+                              ...current,
+                              customClaimHours: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="claim-custom-minutes"
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          分钟
+                        </Label>
+                        <Input
+                          id="claim-custom-minutes"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={59}
+                          step={1}
+                          className="h-10 rounded-lg text-center tabular"
+                          value={form.customClaimMinutes}
+                          onChange={(event) =>
+                            setForm((current) => ({
+                              ...current,
+                              customClaimMinutes: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      合计 {customClaimPreview}，最长 30 天。
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
           {form.audienceType === "NEW" ? (
-            <p className="rounded-lg border border-primary/25 bg-primary/[0.055] px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-              新注册用户注册成功后会自动获得这张待领取优惠券，需在领取截止时间内领取。
-            </p>
+            <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/[0.04] px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>
+                新注册用户注册成功后会自动获得 1 张待领取优惠券，需在领取截止时间内领取，库存领完即止。
+              </span>
+            </div>
           ) : null}
 
           {form.audienceType === "SPECIFIED" ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>选择用户</Label>
-                <span className="text-[11px] text-muted-foreground">
+            <section className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-primary" />
+                <h3 className="text-sm font-semibold">定向用户</h3>
+                <span className="ml-auto text-[11px] text-muted-foreground">
                   已选 {form.userIds.length} 位
                 </span>
               </div>
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  className="pl-8"
+                <ListSearch
+                  className="h-11 rounded-xl pl-8"
                   value={customerKeyword}
                   placeholder="搜索用户名、昵称、手机号或邮箱"
-                  onChange={(event) => setCustomerKeyword(event.target.value)}
+                  onChange={setCustomerKeyword}
                 />
               </div>
-              <div className="max-h-48 overflow-y-auto rounded-lg border border-border/60 p-2">
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-border/60 p-2">
                 {customersQuery.isLoading ? (
                   <div className="space-y-2 p-1">
                     <Skeleton className="h-8 w-full" />
@@ -477,7 +1425,7 @@ export function StaffCouponsPage() {
                     {customersQuery.data?.map((customer) => (
                       <label
                         key={customer.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-muted/50"
                       >
                         <input
                           type="checkbox"
@@ -496,13 +1444,18 @@ export function StaffCouponsPage() {
                   </div>
                 )}
               </div>
-            </div>
+            </section>
           ) : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="distribution-remark">备注（可选）</Label>
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              <h3 className="text-sm font-semibold">备注信息</h3>
+            </div>
             <Textarea
               id="distribution-remark"
+              aria-label="备注（可选）"
+              className="min-h-[76px] rounded-xl"
               rows={2}
               value={form.remark}
               maxLength={200}
@@ -511,10 +1464,10 @@ export function StaffCouponsPage() {
                 setForm((current) => ({ ...current, remark: event.target.value }))
               }
             />
-          </div>
+          </section>
 
           {formError ? (
-            <p className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-xs text-destructive">
+            <p className="rounded-xl border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-xs text-destructive">
               {formError}
             </p>
           ) : null}

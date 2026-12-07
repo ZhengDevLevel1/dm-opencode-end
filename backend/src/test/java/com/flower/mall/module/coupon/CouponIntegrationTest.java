@@ -80,7 +80,7 @@ class CouponIntegrationTest {
                         .content("""
                                 {"name":"玫瑰满100减15","thresholdAmount":100,"discountAmount":15,
                                  "scopeType":"PRODUCT","productIds":[1,16],
-                                 "validFrom":"2026-01-01T00:00:00","validTo":"2027-01-01T00:00:00"}
+                                 "validFrom":"2099-01-01T00:00:00","validTo":"2099-02-01T00:00:00"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("玫瑰满100减15"))
@@ -130,8 +130,8 @@ class CouponIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"时间倒置","thresholdAmount":10,"discountAmount":5,
-                                 "scopeType":"ALL","validFrom":"2027-01-01T00:00:00",
-                                 "validTo":"2026-01-01T00:00:00"}
+                                 "scopeType":"ALL","validFrom":"2099-02-01T00:00:00",
+                                 "validTo":"2099-01-01T00:00:00"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
@@ -277,6 +277,46 @@ class CouponIntegrationTest {
     }
 
     @Test
+    void orderCouponQuantityIsCappedAtOneHundredMillion() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        MvcResult created = mockMvc.perform(post("/api/admin/coupons")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"履约上限券","thresholdAmount":0,"discountAmount":6,
+                                 "scopeType":"ALL"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        long couponId = read(created).path("data").path("id").asLong();
+
+        mockMvc.perform(get("/api/staff/coupons/quantity-limit")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxQuantity").value(100000000))
+                .andExpect(jsonPath("$.data.maxOrderIssueQuantity").value(100000000));
+
+        mockMvc.perform(post("/api/staff/orders/1/coupons")
+                        .header("Authorization", bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"couponId":%d,"quantity":100000001}
+                                """.formatted(couponId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/staff/orders/1/coupons")
+                        .header("Authorization", bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"couponId":%d,"quantity":8}
+                                """.formatted(couponId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(8));
+    }
+
+    @Test
     void staffCanIssueCouponForCompletedOrderOnly() throws Exception {
         String adminToken = login("admin", "admin123");
         String staffToken = login("staff", "staff123");
@@ -303,12 +343,13 @@ class CouponIntegrationTest {
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"couponId":%d}
-                                """.formatted(couponId)))
+                                 {"couponId":%d,"quantity":2}
+                                 """.formatted(couponId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.name").value("售后关怀券"))
-                .andExpect(jsonPath("$.data.discountAmount").value(10.00))
-                .andExpect(jsonPath("$.data.sourceOrderId").value(1));
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].name").value("售后关怀券"))
+                .andExpect(jsonPath("$.data[0].discountAmount").value(10.00))
+                .andExpect(jsonPath("$.data[0].sourceOrderId").value(1));
 
         mockMvc.perform(post("/api/staff/orders/1/coupons")
                         .header("Authorization", bearer(staffToken))

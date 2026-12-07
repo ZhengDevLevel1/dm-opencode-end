@@ -377,7 +377,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/staff/orders/{id}/fulfillments` | 店员 | `ApiResponse<FulfillmentVO[]>` |
 | GET | `/api/staff/coupons/options` | 店员 | `ApiResponse<CouponVO[]>` |
 | GET | `/api/staff/orders/{id}/coupons` | 店员 | `ApiResponse<CustomerCouponVO[]>` |
-| POST | `/api/staff/orders/{id}/coupons` | 店员 | `ApiResponse<CustomerCouponVO>` |
+| POST | `/api/staff/orders/{id}/coupons` | 店员 | `ApiResponse<CustomerCouponVO[]>`（按发放数量返回） |
 | GET | `/api/staff/insights` | 店员 | `ApiResponse<InsightsOverviewVO>` |
 | GET | `/api/staff/insights/customers` | 店员 | `ApiResponse<PageResult<CustomerInsightVO>>` |
 | GET | `/api/staff/insights/customers/{userId}` | 店员 | `ApiResponse<CustomerInsightDetailVO>` |
@@ -717,7 +717,11 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
   "sidebarPinned": true,
   "sidebarLocked": false,
   "topbarVisible": true,
-  "navLayout": "sidebar"
+  "navLayout": "sidebar",
+  "couponAdminOverviewChart": true,
+  "couponAdminVisualStats": true,
+  "couponStaffOverview": false,
+  "couponStaffCardChart": false
 }
 ```
 
@@ -743,6 +747,10 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | `sidebarLocked` | boolean，左侧菜单栏是否固定收起（悬停不展开），与 `sidebarPinned` 互斥；按账号保存 |
 | `topbarVisible` | boolean，是否显示顶部栏，按账号保存 |
 | `navLayout` | `sidebar` / `top`，导航使用左侧菜单或顶部菜单；缺省按 `sidebar` 处理，按账号保存 |
+| `couponAdminOverviewChart` | boolean，优惠券管理页是否展开数据概览图；缺省 `true`，按账号保存 |
+| `couponAdminVisualStats` | boolean，优惠券管理页卡片是否使用图表模式；缺省 `true`，按账号保存 |
+| `couponStaffOverview` | boolean，优惠券发放页是否展开数据概览；缺省 `false`，按账号保存 |
+| `couponStaffCardChart` | boolean，优惠券发放页卡片是否使用图表模式；缺省 `false`，按账号保存 |
 
 `GET /api/auth/preferences/map`（登录）
 
@@ -824,19 +832,27 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 
 ### 4.10 首页公告
 
-公告栏为单例配置，公开读取启用状态；管理端可编辑内容并开关展示。
+公告栏支持多条公告：公开列表按置顶、发布时间倒序返回启用公告；管理端可新建、编辑、删除公告并控制展示状态。
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/announcements/active` | 公开 | 无 | `ApiResponse<AnnouncementVO>` |
-| GET | `/api/admin/announcement` | 管理员 | 无 | `ApiResponse<AnnouncementVO>` |
-| PUT | `/api/admin/announcement` | 管理员 | `AnnouncementRequest` | `ApiResponse<AnnouncementVO>` |
+| GET | `/api/announcements` | 公开 | 无 | `ApiResponse<AnnouncementVO[]>` |
+| POST | `/api/announcements/{id}/view` | 公开 | 无 | `ApiResponse<number>`（自增后的浏览量） |
+| GET | `/api/admin/announcements` | 管理员 | 无 | `ApiResponse<AnnouncementVO[]>` |
+| POST | `/api/admin/announcements` | 管理员 | `AnnouncementRequest` | `ApiResponse<AnnouncementVO>` |
+| PUT | `/api/admin/announcements/{id}` | 管理员 | `AnnouncementRequest` | `ApiResponse<AnnouncementVO>` |
+| DELETE | `/api/admin/announcements/{id}` | 管理员 | 无 | `ApiResponse<void>` |
 
-`AnnouncementVO`：`{ content, enabled, updatedAt }`。`AnnouncementRequest`：`{ content, enabled }`，`content` 最长 500 字符。
+`AnnouncementVO`：`{ id, title, summary, content, category, pinned, hot, enabled, views, publishedAt, updatedAt }`。
 
-- 首页只在 `enabled=true` 且 `content` 非空时展示公告。
-- 关闭公告不会清空内容，重新开启后继续使用原内容。
-- 未初始化公告行时返回空内容、`enabled=false`。
+`AnnouncementRequest`：`{ title, summary, content, category, pinned, hot, enabled, publishedAt }`。
+
+- `title` 必填，最长 120 字符；`content` 必填，最长 2000 字符；`summary` 最长 255 字符。
+- `category` 取值：`activity`（活动）、`new`（上新）、`delivery`（配送）、`store`（门店）、`holiday`（节日）。
+- `pinned=true` 的公告展示为首页顶部置顶横幅；`hot=true` 用于列表 HOT 标记。
+- `publishedAt` 为空时新建取当前时间、更新保留原发布时间。
+- 公开列表只返回 `enabled=true` 的公告，按 `pinned`、`publishedAt` 倒序排列；调用浏览量接口时公告不存在或已停用返回 `404`。
+- 首页公告栏在公开列表为空时整块隐藏；访客打开详情时浏览量 `+1`。
 
 ## 5. 商品浏览与字典
 
@@ -1154,8 +1170,10 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 领取接口的 `{id}` 是 `user_coupon` 的 ID，不是券模板 ID。
 - `my` 只返回已领取的 `UNUSED`/`USED`/`EXPIRED`；`my/all` 额外包含 `UNCLAIMED`，前端“我的优惠券”页需过滤掉待领取状态。
 - 待领取券的 `claimExpireAt` 由发放记录决定；过期后领取返回 `409/9409`。
-- 重复领取返回 `409/9410`；券模板停用或发放记录失效返回 `409/9412`。
+- 重复领取返回 `409/9410`；券模板停用或发放记录失效返回 `409/9412`；发放库存已领完返回 `409/9413`。
 - 领取成功后券状态变为 `UNUSED`，并写入 `claimedAt`、`sourceType`、`distributionId`。
+- `CustomerCouponVO` 含 `totalQuantity`（发放总库存）与 `remainingQuantity`（剩余可领数量）；`my`/`my/all` 中已领取的发放券显示领取后的剩余库存。
+- `claimable` 对同一券模板只返回一张待领取券（优先最早到期/最早生成），同一券的多个发放批次不会在领取中心重复展示；当前展示的券领取、过期或批次失效后，其他批次才可能重新出现。
 - `claim-all` 返回本次领取成功的券列表；没有可领取券时返回空数组。
 - 这些接口允许 `CUSTOMER` 和 `ADMIN` 角色；店员调用返回 `403`。
 
@@ -1576,6 +1594,7 @@ SSE 事件：
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
 | GET | `/api/staff/coupons/options` | 店员/管理员 | 无 | `ApiResponse<CouponVO[]>` |
+| GET | `/api/staff/coupons/quantity-limit` | 店员/管理员 | 无 | `ApiResponse<CouponQuantityLimitVO>` |
 | GET | `/api/staff/coupons/customers` | 店员/管理员 | `keyword` 可选 | `ApiResponse<UserVO[]>` |
 | GET | `/api/staff/coupon-distributions` | 店员/管理员 | 无 | `ApiResponse<CouponDistributionVO[]>` |
 | POST | `/api/staff/coupon-distributions` | 店员/管理员 | `CouponDistributionSaveRequest` | `ApiResponse<CouponDistributionVO>` |
@@ -1589,14 +1608,19 @@ SSE 事件：
 | `title` | string | 否 | 发放标题，最长 100 |
 | `audienceType` | string | 是 | `ALL` 全部用户、`NEW` 新注册用户、`SPECIFIED` 指定用户 |
 | `claimExpireMinutes` | number | 是 | 领取截止时间，1–43200 分钟 |
+| `quantity` | number | 否 | 发放总数量（所有目标用户共享库存），1 到 1 亿，默认 1 |
 | `userIds` | number[] | 条件 | `SPECIFIED` 时不能为空 |
 | `remark` | string | 否 | 备注，最长 200 |
 
 说明：
 
-- 发放时为每位目标用户生成 `UNCLAIMED` 的 `user_coupon`，领取截止时间为发放时间 + `claimExpireMinutes`。
-- `ALL` 覆盖当前全部已启用的消费者与管理员；`NEW` 在顾客注册成功后自动生成待领取券；`SPECIFIED` 只发给 `userIds`（消费者或管理员）。
-- `CouponDistributionVO` 返回券快照、领取窗口、覆盖人数 `recipientCount`、已领 `claimedCount`、已用 `usedCount`。
+- `CouponQuantityLimitVO` 返回 `{ "maxQuantity": 100000000, "maxOrderIssueQuantity": 100000000 }`：`maxQuantity` 为发放中心的批次总数量上限（1 亿张），`maxOrderIssueQuantity` 为订单履约发券的单次数量上限（1 亿张）。
+- `quantity` 是该批次所有用户共享的总库存，不是每人数量；每位目标用户只生成 1 张待领取券，每人限领 1 次，领取后剩余库存按 `quantity - 已领数量` 计算，已领数量达到 `quantity` 后其他用户无法领取。
+- 发放中心的 `quantity` 和订单履约发券的 `quantity` 都不能超过 1 亿；超出返回 `400`。
+- 领取截止时间为发放时间 + `claimExpireMinutes`；超过库存的领取返回 `409/9413`。
+- 领取截止时间不能晚于券的实际有效期；固定时间券和节日券会按实际 `effectiveValidTo` 校验，超出返回 `400`。
+- `ALL` 覆盖当前全部已启用的消费者与管理员；`NEW` 在顾客注册成功后自动生成 1 张待领取券；`SPECIFIED` 只发给 `userIds`（消费者或管理员）。
+- `CouponDistributionVO` 返回券快照、领取窗口、总库存 `quantity`、覆盖人数 `recipientCount`、发放总量 `issuedCount`（等于批次 `quantity`）、已领 `claimedCount`、已用 `usedCount`；券面字段 `couponName/thresholdAmount/discountAmount/couponScopeType/validFrom/validTo` 取该发放记录最早一张 `user_coupon` 的发放时快照，没有用户券时回退当前模板，再回退发放标题/`ALL`/`null`，因此编辑券模板不会改变已发放记录的展示。
 - 删除发放记录只移除尚未领取的券；已领取的券不受影响，并保留历史来源快照。
 - 发放与删除都会写入操作日志。
 
@@ -2122,8 +2146,13 @@ SSE 事件：
 | PUT | `/api/admin/coupons/{id}` | 管理员 | 编辑模板 |
 | PUT | `/api/admin/coupons/{id}/status?status=ENABLED\|DISABLED` | 管理员 | 启用/停用 |
 | GET | `/api/admin/coupons/stats` | 管理员 | 发放/领取/使用/过期数量与领取率/使用率 |
+| GET | `/api/admin/coupon-festivals` | 管理员 | 年度节日列表 |
+| POST | `/api/admin/coupon-festivals` | 管理员 | 新建节日 |
+| PUT | `/api/admin/coupon-festivals/{id}` | 管理员 | 编辑节日 |
+| DELETE | `/api/admin/coupon-festivals/{id}` | 管理员 | 删除节日（被优惠券引用时返回 `400`） |
 | GET | `/api/coupons/my` | 消费者/管理员 | 我的可用券 |
 | GET | `/api/staff/coupons/options` | 店员 | 可发放的启用券 |
+| GET | `/api/staff/coupons/quantity-limit` | 店员 | 发放数量上限（发放中心与订单发券均为 1 亿） |
 | GET | `/api/staff/orders/{id}/coupons` | 店员 | 该订单已发放的券 |
 | POST | `/api/staff/orders/{id}/coupons` | 店员 | 向订单买家发券 |
 
@@ -2136,10 +2165,15 @@ SSE 事件：
 | `discountAmount` | number | 是 | 优惠金额，>0 |
 | `scopeType` | string | 是 | `ALL` 或 `PRODUCT` |
 | `status` | string | 是 | `ENABLED` 或 `DISABLED` |
-| `validFrom` / `validTo` | datetime | 否 | `validTo` 必须晚于 `validFrom` |
+| `validityType` | string | 否 | `FIXED` 固定时间（默认）、`REGISTRATION` 注册后、`FESTIVAL` 特定节日 |
+| `validFrom` / `validTo` | datetime | 条件 | `FIXED` 时使用；新建或修改日期时要求开始时间至少晚于当前 1 小时、结束时间至少晚于开始时间 30 分钟；两者都为空表示长期有效 |
+| `festivalId` | number | 条件 | `FESTIVAL` 时必填，引用 `coupon_festival` |
+| `registrationValidDays` | number | 条件 | `REGISTRATION` 时使用，1–3650 天，默认 30 |
 | `productIds` | number[] | 条件 | `PRODUCT` 范围时不能为空 |
 
-`CouponIssueRequest`：`{ "couponId": 1, "claimExpireMinutes": 1440 }`；`claimExpireMinutes` 可选，用于订单发券后的领取截止时间。
+`CouponFestivalSaveRequest`：`{ "name": "春节", "startMonth": 1, "startDay": 20, "endMonth": 2, "endDay": 10 }`。节日按每年固定月日循环，开始/结束支持跨年；`CouponVO` 会返回当前或下一次生效区间的 `effectiveValidFrom`/`effectiveValidTo`。
+
+`CouponIssueRequest`：`{ "couponId": 1, "quantity": 2, "claimExpireMinutes": 1440 }`；`quantity` 为本次发放数量（1 到 100000000，默认 1），`claimExpireMinutes` 可选，用于订单发券后的领取截止时间，且不能超过券的实际有效期。
 
 `CouponStatsVO`：`{ issuedCount, claimedCount, usedCount, expiredCount, claimRate, useRate, items[] }`；`items` 按券模板返回 `couponId/name/status/statusLabel/issuedCount/claimedCount/usedCount/expiredCount/claimRate/useRate`。`claimRate`、`useRate` 为 0–100 的百分比数值（后端已乘 100），前端直接拼接 `%` 即可。
 
@@ -2148,8 +2182,9 @@ SSE 事件：
 - 门槛按“可用商品小计”判断：`ALL` 看整单商品小计，`PRODUCT` 只看适用商品小计；
 - 优惠金额不能超过可用小计，`payAmount = totalAmount - discountAmount`；
 - 店员只能对 `COMPLETED` 订单发券；
-- 同一订单 + 同一券模板只能发一次，唯一键兜底，重复返回 `9407`；
-- 编辑模板不会修改已发放的 `user_coupon` 快照；
+- 店员发券支持 `quantity`，一次生成多张 `user_coupon`（`issueSeq` 1..N）；同一订单 + 同一券模板只能发放一次，唯一键兜底，重复返回 `9407`；
+- `REGISTRATION` 券从用户注册时间起算，`FESTIVAL` 券按年度节日的当前/下一次区间生效；两者都在发放时按实际用户计算有效期；
+- 编辑模板不会修改已发放的 `user_coupon` 快照，发放记录接口返回的券面字段同样固定为发放时快照；待领取券在领取时仍会校验当前模板的启用状态和有效期；
 - 订单取消、支付超时、售后退款会释放已使用的券；
 - 发放中心与订单发券共用 `user_coupon` 快照逻辑；领取、使用、过期统计包含两种来源。
 

@@ -62,12 +62,14 @@ class CouponClaimIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"couponId":%d,"title":"每日福利","audienceType":"SPECIFIED",
-                                 "claimExpireMinutes":60,"userIds":[3]}
+                                 "claimExpireMinutes":60,"quantity":2,"userIds":[3,4]}
                                 """.formatted(couponId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.audienceType").value("SPECIFIED"))
                 .andExpect(jsonPath("$.data.audienceTypeLabel").value("指定用户"))
-                .andExpect(jsonPath("$.data.recipientCount").value(1))
+                .andExpect(jsonPath("$.data.recipientCount").value(2))
+                .andExpect(jsonPath("$.data.issuedCount").value(2))
+                .andExpect(jsonPath("$.data.quantity").value(2))
                 .andExpect(jsonPath("$.data.claimedCount").value(0))
                 .andReturn();
         long distributionId = read(created).path("data").path("id").asLong();
@@ -108,7 +110,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode statsItem = findByLong(read(stats).path("data").path("items"), "couponId", couponId);
-        assertThat(statsItem.path("issuedCount").asLong()).isEqualTo(1);
+        assertThat(statsItem.path("issuedCount").asLong()).isEqualTo(2);
         assertThat(statsItem.path("claimedCount").asLong()).isEqualTo(1);
 
         mockMvc.perform(delete("/api/staff/coupon-distributions/" + distributionId)
@@ -119,6 +121,142 @@ class CouponClaimIntegrationTest {
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty());
+    }
+
+    @Test
+    void duplicateDistributionOfSameCouponAppearsOnceWhileUnclaimed() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        String customerToken = login("customer", "customer123");
+        long couponId = createCoupon(adminToken, "同类发放去重券", 0, 7);
+
+        createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+
+        MvcResult firstClaimable = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode firstCoupon = findByLong(read(firstClaimable).path("data"),
+                "couponId", couponId);
+        long firstUserCouponId = firstCoupon.path("id").asLong();
+
+        createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+
+        MvcResult secondClaimable = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode claimable = read(secondClaimable).path("data");
+        long sameCouponCount = 0;
+        for (JsonNode node : claimable) {
+            if (node.path("couponId").asLong() == couponId) {
+                sameCouponCount++;
+            }
+        }
+        assertThat(sameCouponCount).isEqualTo(1);
+        assertThat(findByLong(claimable, "couponId", couponId).path("id").asLong())
+                .isEqualTo(firstUserCouponId);
+    }
+
+    @Test
+    void couponDistributionQuantityIsCappedAtOneHundredMillion() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        String customerToken = login("customer", "customer123");
+        long couponId = createCoupon(adminToken, "发放上限券", 0, 2);
+
+        mockMvc.perform(get("/api/staff/coupons/quantity-limit")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxQuantity").value(100000000))
+                .andExpect(jsonPath("$.data.maxOrderIssueQuantity").value(100000000));
+
+        mockMvc.perform(post("/api/staff/coupon-distributions")
+                        .header("Authorization", bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"couponId":%d,"title":"超量发放","audienceType":"ALL",
+                                 "claimExpireMinutes":60,"quantity":100000001}
+                                """.formatted(couponId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/staff/coupon-distributions")
+                        .header("Authorization", bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"couponId":%d,"title":"上限发放","audienceType":"ALL",
+                                 "claimExpireMinutes":60,"quantity":100000000}
+                                """.formatted(couponId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.quantity").value(100000000))
+                .andExpect(jsonPath("$.data.issuedCount").value(100000000));
+
+        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode customerCoupon = findByLong(read(claimable).path("data"), "couponId", couponId);
+        assertThat(customerCoupon.path("totalQuantity").asLong()).isEqualTo(100000000L);
+        assertThat(customerCoupon.path("remainingQuantity").asLong()).isEqualTo(100000000L);
+    }
+
+    @Test
+    void sharedDistributionStockStopsAfterQuantityReached() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        String customerToken = login("customer", "customer123");
+        String aliceToken = login("alice", "alice123");
+        long couponId = createCoupon(adminToken, "库存共享券", 0, 4);
+
+        MvcResult created = createDistribution(staffToken, couponId, "SPECIFIED",
+                List.of(3L, 4L), 60);
+        long distributionId = read(created).path("data").path("id").asLong();
+        assertThat(read(created).path("data").path("quantity").asInt()).isEqualTo(1);
+        assertThat(read(created).path("data").path("recipientCount").asLong()).isEqualTo(2);
+        assertThat(read(created).path("data").path("issuedCount").asLong()).isEqualTo(1);
+
+        MvcResult customerClaimable = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode customerCoupon = findByLong(read(customerClaimable).path("data"),
+                "couponId", couponId);
+        assertThat(customerCoupon.path("totalQuantity").asLong()).isEqualTo(1);
+        assertThat(customerCoupon.path("remainingQuantity").asLong()).isEqualTo(1);
+
+        MvcResult aliceClaimable = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(aliceToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode aliceCoupon = findByLong(read(aliceClaimable).path("data"),
+                "couponId", couponId);
+        long aliceUserCouponId = aliceCoupon.path("id").asLong();
+        assertThat(aliceCoupon.path("totalQuantity").asLong()).isEqualTo(1);
+        assertThat(aliceCoupon.path("remainingQuantity").asLong()).isEqualTo(1);
+
+        mockMvc.perform(post("/api/coupons/" + customerCoupon.path("id").asLong() + "/claim")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("UNUSED"));
+
+        mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(aliceToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isEmpty());
+
+        mockMvc.perform(post("/api/coupons/" + aliceUserCouponId + "/claim")
+                        .header("Authorization", bearer(aliceToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(9413));
+
+        MvcResult distributions = mockMvc.perform(get("/api/staff/coupon-distributions")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode distribution = findByLong(read(distributions).path("data"),
+                "id", distributionId);
+        assertThat(distribution.path("claimedCount").asLong()).isEqualTo(1);
     }
 
     @Test
@@ -161,6 +299,14 @@ class CouponClaimIntegrationTest {
         createDistribution(staffToken, firstCoupon, "SPECIFIED", List.of(3L), 60);
         createDistribution(staffToken, secondCoupon, "SPECIFIED", List.of(3L), 60);
 
+        MvcResult pendingCoupons = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode pendingFirst = findByLong(read(pendingCoupons).path("data"), "couponId", firstCoupon);
+        assertThat(pendingFirst.path("totalQuantity").asLong()).isEqualTo(1);
+        assertThat(pendingFirst.path("remainingQuantity").asLong()).isEqualTo(1);
+
         mockMvc.perform(post("/api/coupons/claim-all")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
@@ -176,8 +322,10 @@ class CouponClaimIntegrationTest {
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertThat(findByLong(read(myCoupons).path("data"), "couponId", firstCoupon)
-                .path("status").asText()).isEqualTo("UNUSED");
+        JsonNode claimedFirst = findByLong(read(myCoupons).path("data"), "couponId", firstCoupon);
+        assertThat(claimedFirst.path("status").asText()).isEqualTo("UNUSED");
+        assertThat(claimedFirst.path("totalQuantity").asLong()).isEqualTo(1);
+        assertThat(claimedFirst.path("remainingQuantity").asLong()).isZero();
         assertThat(findByLong(read(myCoupons).path("data"), "couponId", secondCoupon)
                 .path("status").asText()).isEqualTo("UNUSED");
     }
@@ -229,8 +377,20 @@ class CouponClaimIntegrationTest {
         String adminToken = login("admin", "admin123");
         String staffToken = login("staff", "staff123");
         String customerToken = login("customer", "customer123");
-        long couponId = createCoupon(adminToken, "快照原券", 100, 10);
-        createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+        MvcResult couponCreated = mockMvc.perform(post("/api/admin/coupons")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"快照原券","thresholdAmount":100,"discountAmount":10,
+                                 "scopeType":"ALL","validFrom":"2099-03-01T00:00:00",
+                                 "validTo":"2099-03-31T00:00:00"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        long couponId = read(couponCreated).path("data").path("id").asLong();
+        MvcResult distributionCreated = createDistribution(
+                staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+        long distributionId = read(distributionCreated).path("data").path("id").asLong();
 
         MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
@@ -246,7 +406,8 @@ class CouponClaimIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"快照改名券","thresholdAmount":200,"discountAmount":20,
-                                 "scopeType":"ALL","status":"ENABLED"}
+                                 "scopeType":"ALL","status":"ENABLED",
+                                 "validFrom":"2099-04-01T00:00:00","validTo":"2099-04-30T00:00:00"}
                                 """))
                 .andExpect(status().isOk());
 
@@ -260,6 +421,24 @@ class CouponClaimIntegrationTest {
                 .isEqualByComparingTo("100.00");
         assertThat(snapshot.path("discountAmount").decimalValue())
                 .isEqualByComparingTo("10.00");
+        assertThat(snapshot.path("validFrom").asText()).startsWith("2099-03-01T00:00:00");
+        assertThat(snapshot.path("validTo").asText()).startsWith("2099-03-31T00:00:00");
+
+        MvcResult distributions = mockMvc.perform(get("/api/staff/coupon-distributions")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode distribution = findByLong(read(distributions).path("data"),
+                "id", distributionId);
+        assertThat(distribution.path("couponName").asText()).isEqualTo("快照原券");
+        assertThat(distribution.path("thresholdAmount").decimalValue())
+                .isEqualByComparingTo("100.00");
+        assertThat(distribution.path("discountAmount").decimalValue())
+                .isEqualByComparingTo("10.00");
+        assertThat(distribution.path("validFrom").asText())
+                .startsWith("2099-03-01T00:00:00");
+        assertThat(distribution.path("validTo").asText())
+                .startsWith("2099-03-31T00:00:00");
     }
 
     @Test
@@ -302,48 +481,75 @@ class CouponClaimIntegrationTest {
     }
 
     @Test
-    void announcementIsPublicAndAdminManaged() throws Exception {
+    void announcementBoardIsPublicAndAdminManaged() throws Exception {
         String adminToken = login("admin", "admin123");
         String customerToken = login("customer", "customer123");
 
-        mockMvc.perform(get("/api/announcements/active"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.enabled").value(true));
-
-        mockMvc.perform(put("/api/admin/announcement")
+        MvcResult created = mockMvc.perform(post("/api/admin/announcements")
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content":"测试公告：满199免配送费","enabled":true}
+                                {"title":"测试公告：满199免配送费","summary":"测试摘要",
+                                 "content":"测试公告正文\\n第二段","category":"delivery",
+                                 "pinned":true,"hot":false,"enabled":true}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content").value("测试公告：满199免配送费"));
+                .andExpect(jsonPath("$.data.title").value("测试公告：满199免配送费"))
+                .andExpect(jsonPath("$.data.category").value("delivery"))
+                .andExpect(jsonPath("$.data.pinned").value(true))
+                .andExpect(jsonPath("$.data.views").value(0))
+                .andReturn();
+        long announcementId = read(created).path("data").path("id").asLong();
 
-        mockMvc.perform(get("/api/announcements/active"))
+        mockMvc.perform(get("/api/announcements"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content").value("测试公告：满199免配送费"))
-                .andExpect(jsonPath("$.data.enabled").value(true));
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(announcementId))
+                .andExpect(jsonPath("$.data[0].title").value("测试公告：满199免配送费"))
+                .andExpect(jsonPath("$.data[0].content").value("测试公告正文\n第二段"))
+                .andExpect(jsonPath("$.data[0].enabled").value(true));
 
-        mockMvc.perform(put("/api/admin/announcement")
+        mockMvc.perform(post("/api/announcements/" + announcementId + "/view"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(1));
+
+        mockMvc.perform(put("/api/admin/announcements/" + announcementId)
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"enabled":false}
+                                {"title":"测试公告（已更新）","summary":"更新摘要",
+                                 "content":"更新后的公告正文","category":"store",
+                                 "pinned":false,"hot":true,"enabled":false}
                                 """))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("测试公告（已更新）"))
                 .andExpect(jsonPath("$.data.enabled").value(false));
 
-        mockMvc.perform(get("/api/announcements/active"))
+        mockMvc.perform(get("/api/announcements"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.enabled").value(false));
+                .andExpect(jsonPath("$.data.length()").value(0));
 
-        mockMvc.perform(put("/api/admin/announcement")
+        mockMvc.perform(post("/api/admin/announcements")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content":"越权公告","enabled":true}
+                                {"title":"越权公告","content":"越权正文","category":"store",
+                                 "pinned":false,"hot":false,"enabled":true}
                                 """))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/announcements")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"非法分类公告","content":"正文","category":"unknown",
+                                 "pinned":false,"hot":false,"enabled":true}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(delete("/api/admin/announcements/" + announcementId)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk());
     }
 
     @Test

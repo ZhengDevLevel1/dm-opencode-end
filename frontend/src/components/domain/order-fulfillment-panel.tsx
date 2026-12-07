@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Search, SlidersHorizontal, X } from "lucide-react";
+import { ClipboardList, SlidersHorizontal, X } from "lucide-react";
 import { staffService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
@@ -13,7 +13,7 @@ import { OrderStatusBadge } from "@/components/domain/status-badge";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -185,11 +185,10 @@ export function OrderFulfillmentPanel({
           }}
         >
           <div className="relative min-w-52 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               id="order-filter-keyword"
               value={keywordDraft}
-              onChange={(event) => setKeywordDraft(event.target.value)}
+              onChange={setKeywordDraft}
               placeholder="订单号、买家、收货人、电话或商品"
               className="pl-8"
               aria-label="搜索订单"

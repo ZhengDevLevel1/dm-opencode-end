@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Search,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -59,6 +58,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -331,14 +331,10 @@ export function AdminProductsPage() {
               <Label htmlFor="admin-product-keyword" className="sr-only">
                 搜索商品
               </Label>
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
+              <ListSearch
                 id="admin-product-keyword"
                 value={draftKeyword}
-                onChange={(event) => setDraftKeyword(event.target.value)}
+                onChange={setDraftKeyword}
                 placeholder="搜索名称、花语、场景或节日标签"
                 className="pl-10"
                 aria-label="搜索商品"

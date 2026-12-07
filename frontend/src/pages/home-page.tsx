@@ -6,10 +6,10 @@ import {
   Flower2,
   Gift,
   Leaf,
-  Megaphone,
   PackageCheck,
   Sparkles,
-  Sprout,
+  TicketPercent,
+  Truck,
 } from "lucide-react";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import {
@@ -18,18 +18,28 @@ import {
   productService,
   recommendationService,
 } from "@/lib/services";
-import { useAnnouncementQuery, useDict, useFavoritesQuery } from "@/hooks/queries";
+import {
+  useAnnouncementsQuery,
+  useBusinessHoursQuery,
+  useClaimableCouponsQuery,
+  useDict,
+  useFavoritesQuery,
+  useMyCouponsQuery,
+} from "@/hooks/queries";
 import { useLoginGuard } from "@/hooks/use-login-guard";
 import { getErrorMessage } from "@/lib/api-client";
+import { businessHourFor, timeToMinutes } from "@/lib/business-hours";
+import { cn } from "@/lib/cn";
 import { OCCASION_TAG_OPTIONS } from "@/lib/product-tags";
+import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
+import { AnnouncementBoard } from "@/components/domain/announcement-board";
 import { CouponClaimSection } from "@/components/domain/coupon-claim-section";
+import { FlowerClock } from "@/components/domain/flower-clock";
 import { ProductCard } from "@/components/domain/product-card";
 import { RecommendationCard } from "@/components/domain/recommendation-card";
 import { SectionHeading } from "@/components/domain/section-heading";
 import { ProductImage } from "@/components/domain/product-image";
-import { Price } from "@/components/domain/price";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   ProductGridSkeleton,
@@ -54,7 +64,14 @@ export function HomePage() {
   const { isLoggedIn, requireLogin } = useLoginGuard();
   const dict = useDict();
   const favorites = useFavoritesQuery();
-  const announcement = useAnnouncementQuery();
+  const announcements = useAnnouncementsQuery();
+  const businessHours = useBusinessHoursQuery();
+  const claimableCoupons = useClaimableCouponsQuery();
+  const canClaimCoupons = useAuthStore((state) => {
+    const role = state.user?.role;
+    return role === "CUSTOMER" || role === "ADMIN";
+  });
+  const myCoupons = useMyCouponsQuery(canClaimCoupons);
   const [favPendingId, setFavPendingId] = useState<number | null>(null);
   const [addingId, setAddingId] = useState<number | null>(null);
 
@@ -156,100 +173,267 @@ export function HomePage() {
     dict.data?.homeOccasions ?? (dict.data?.occasions ?? OCCASION_TAG_OPTIONS).slice(0, 6);
   const recData = recommendations.data;
   const coldStart = recData?.coldStart ?? !isLoggedIn;
+  const topCoupon = claimableCoupons.data?.[0];
+  const savedAmount = (myCoupons.data ?? []).reduce(
+    (sum, coupon) => sum + (coupon.status === "UNUSED" ? coupon.discountAmount : 0),
+    0,
+  );
+  const now = new Date();
+  const todayBusinessHour = businessHours.data
+    ? businessHourFor(now, businessHours.data)
+    : null;
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const openNow = Boolean(
+    todayBusinessHour?.enabled &&
+      minutesNow >= timeToMinutes(todayBusinessHour.openTime) &&
+      minutesNow <= timeToMinutes(todayBusinessHour.closeTime),
+  );
+  const statusLabel = !todayBusinessHour
+    ? "营业时间加载中"
+    : !todayBusinessHour.enabled
+      ? "今日休息"
+      : openNow
+        ? `营业中 · ${todayBusinessHour.closeTime} 打烊`
+        : minutesNow < timeToMinutes(todayBusinessHour.openTime)
+          ? `未营业 · ${todayBusinessHour.openTime} 开门`
+          : `已打烊 · 明日 ${todayBusinessHour.openTime} 开门`;
+  const storeFacts: Array<[string, string]> = [
+    [
+      "今日营业",
+      todayBusinessHour?.enabled
+        ? `${todayBusinessHour.openTime} - ${todayBusinessHour.closeTime}`
+        : "休息",
+    ],
+    ["同城极送", "3 小时达"],
+    ["服务方式", "现扎现送"],
+    ["今日花材", heroRec?.name ?? "当季鲜花"],
+  ];
+  const scrollToCoupons = () => {
+    const target = document.getElementById("coupon-center");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    navigate("/coupons");
+  };
+  const scrollToRecommendations = () => {
+    document
+      .getElementById("for-you")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="space-y-10 md:space-y-12">
-      {announcement.data?.enabled && announcement.data.content ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/[0.055] px-4 py-3 text-xs leading-relaxed text-foreground/85">
-          <Megaphone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-          <p className="min-w-0 flex-1 whitespace-pre-wrap">{announcement.data.content}</p>
-        </div>
-      ) : null}
+      <section className="relative pb-4">
+        <div className="pointer-events-none absolute -top-8 -left-24 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
+        <div className="pointer-events-none absolute top-36 right-0 h-80 w-80 rounded-full bg-flower-amber/10 blur-3xl" />
 
-      <section className="relative overflow-hidden rounded-2xl border border-border/60 bg-card px-5 py-6 shadow-[var(--shadow-card)] md:px-8 md:py-8">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(52rem 24rem at 105% -20%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 62%), radial-gradient(36rem 20rem at -5% 120%, color-mix(in oklab, var(--flower-rose) 10%, transparent), transparent 62%)",
-          }}
-          aria-hidden
-        />
-        <div className="relative z-[1] grid gap-7 lg:grid-cols-[1.35fr_1fr] lg:items-center">
+        <div className="relative grid items-center gap-10 pb-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
           <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.14em] text-primary uppercase">
-              <Sprout className="h-3 w-3" />
-              {recData?.seasonLabel ?? "当季"} · {recData?.festival ?? "花礼推荐"}
-            </p>
-            <h1 className="mt-4 max-w-xl text-[26px] leading-tight font-semibold tracking-tight text-balance md:text-[32px]">
-              把今天的花，送给在意的人。
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/80 px-3.5 py-1.5 text-xs font-medium text-primary shadow-[var(--shadow-card)] backdrop-blur">
+              <Truck className="h-3.5 w-3.5" />
+              同城 3 小时送达 · 当季鲜花每日到店
+            </span>
+
+            <h1 className="mt-5 max-w-xl font-display text-4xl leading-[1.15] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+              把今天的花，
+              <span className="relative mx-1 inline-block text-primary">
+                送给在意的人
+                <svg
+                  viewBox="0 0 120 10"
+                  className="absolute -bottom-1 left-0 h-2.5 w-full text-primary/30"
+                  preserveAspectRatio="none"
+                  aria-hidden
+                >
+                  <path
+                    d="M2 6c30-4 60 4 116-2"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
             </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              当季花材、手工包装，按场景与节日挑选。下单后可以看见花艺师接单、备花与配送的每一步。
+
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+              花屿是一家开在城市里的花艺工作室。每日从产地直采，冷链直达门店；花艺师现场手作，附手写卡片，让每一束花都带着温度出发。
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button onClick={() => navigate("/products")}>
-                挑选花礼
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button
+                size="lg"
+                className="rounded-full px-6"
+                onClick={scrollToRecommendations}
+              >
+                逛逛本周花单
                 <ArrowRight className="h-4 w-4" />
               </Button>
-              <Button variant="outline" onClick={() => navigate("/recommendations")}>
-                <Sparkles className="h-4 w-4" />
-                看智能推荐
-              </Button>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-1.5">
-              {occasions.map((occasion) => (
-                <Link
-                  key={occasion}
-                  to={`/products?occasion=${encodeURIComponent(occasion)}`}
-                  className="rounded-full border border-border/70 bg-card/70 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              {!isLoggedIn || canClaimCoupons ? (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="rounded-full border-primary/30 bg-card/80 px-6 text-primary hover:border-primary/60 hover:bg-primary/5"
+                  onClick={scrollToCoupons}
                 >
-                  {occasion}
-                </Link>
-              ))}
+                  <TicketPercent className="h-4 w-4" />
+                  领取新人优惠券
+                </Button>
+              ) : (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="rounded-full border-primary/30 bg-card/80 px-6 text-primary hover:border-primary/60 hover:bg-primary/5"
+                  onClick={() => navigate("/recommendations")}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  看智能推荐
+                </Button>
+              )}
             </div>
+
           </div>
 
-          <div className="ui-card overflow-hidden">
-            {recommendations.isLoading ? (
-              <div className="p-3">
-                <Skeleton className="aspect-[16/9] w-full" />
-                <Skeleton className="mt-3 h-4 w-2/3" />
-                <Skeleton className="mt-2 h-3 w-1/2" />
-              </div>
-            ) : heroRec ? (
-              <Link to={`/products/${heroRec.productId}`} className="group block">
-                <ProductImage
-                  src={heroRec.imageUrl}
-                  alt={heroRec.name}
-                  seed={heroRec.name}
-                  className="aspect-[16/9] w-full"
-                  overlay={
-                    <Badge variant="overlay" className="absolute top-3 left-3 text-[10px]">
-                      当季花礼
-                    </Badge>
-                  }
-                />
-                <div className="p-4">
-                  <p className="text-sm font-semibold tracking-tight group-hover:text-primary">
-                    {heroRec.name}
-                  </p>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{heroRec.reason}</p>
-                  <div className="mt-3 flex items-center justify-between">
-                    <Price amount={heroRec.price} originalAmount={heroRec.originalPrice} size="sm" />
-                    <span className="text-[11px] text-primary">查看详情 →</span>
-                  </div>
+          <div className="relative">
+            <div className="relative overflow-hidden rounded-[2rem] border border-border/60 shadow-[var(--shadow-card)]">
+              {recommendations.isLoading ? (
+                <Skeleton className="h-[20rem] w-full sm:h-[24rem] lg:h-[28rem]" />
+              ) : heroRec ? (
+                <Link to={`/products/${heroRec.productId}`} className="group block">
+                  <ProductImage
+                    src={heroRec.imageUrl}
+                    alt={heroRec.name}
+                    seed={heroRec.name}
+                    className="h-[20rem] w-full sm:h-[24rem] lg:h-[28rem]"
+                    overlay={
+                      <>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                        <div className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-card/85 px-3 py-1.5 text-[11px] font-semibold text-success shadow-sm backdrop-blur">
+                          <Leaf className="h-3.5 w-3.5" />
+                          今日到货 · {heroRec.name}
+                        </div>
+                      </>
+                    }
+                  />
+                </Link>
+              ) : (
+                <div className="image-fallback flex h-[20rem] flex-col items-center justify-center gap-2 p-4 text-center sm:h-[24rem] lg:h-[28rem]">
+                  <Flower2 className="h-9 w-9 text-foreground/25" />
+                  <p className="text-xs text-muted-foreground">当季花礼正在准备中</p>
                 </div>
-              </Link>
-            ) : (
-              <div className="image-fallback flex aspect-[16/9] flex-col items-center justify-center gap-2 p-4 text-center">
-                <Flower2 className="h-9 w-9 text-foreground/25" />
-                <p className="text-xs text-muted-foreground">当季花礼正在准备中</p>
-              </div>
-            )}
+              )}
+            </div>
+
+            {!isLoggedIn || canClaimCoupons ? (
+              <button
+                type="button"
+                onClick={scrollToCoupons}
+                className="absolute -bottom-16 -left-2 flex w-60 rotate-[-4deg] items-center gap-3 rounded-2xl border border-flower-rose/25 bg-card/95 p-3.5 text-left shadow-[var(--shadow-card)] backdrop-blur transition hover:rotate-0 hover:shadow-lg sm:-left-6"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-flower-rose to-flower-lilac font-display text-sm font-bold text-white">
+                  {topCoupon ? `¥${topCoupon.discountAmount}` : "券"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold">
+                    {topCoupon?.name ?? "新人专享优惠券"}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                    {savedAmount > 0
+                      ? `卡包已可省 ¥${savedAmount}`
+                      : topCoupon
+                        ? `${
+                            topCoupon.thresholdAmount > 0
+                              ? `满 ¥${topCoupon.thresholdAmount} 可用`
+                              : "无门槛"
+                          } · 限时领取`
+                        : "登录后领取"}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-flower-rose px-2.5 py-1 text-[10px] font-bold text-white">
+                  领取
+                </span>
+              </button>
+            ) : null}
+
+            <FlowerClock businessHours={businessHours.data} />
           </div>
         </div>
       </section>
+
+      {announcements.data?.length ? (
+        <section id="notice-board" className="scroll-mt-24">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+            <AnnouncementBoard notices={announcements.data} />
+
+            <aside className="flex flex-col gap-4">
+              <div className="rounded-3xl border border-border/60 bg-card/90 p-5 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold tracking-widest text-muted-foreground">
+                    今日营业状态
+                  </p>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                      openNow
+                        ? "bg-success/15 text-success"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    <span className="relative flex h-1.5 w-1.5">
+                      {openNow ? (
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
+                      ) : null}
+                      <span
+                        className={cn(
+                          "relative inline-flex h-1.5 w-1.5 rounded-full",
+                          openNow ? "bg-success" : "bg-muted-foreground/60",
+                        )}
+                      />
+                    </span>
+                    {statusLabel}
+                  </span>
+                </div>
+                <dl className="mt-4 space-y-2.5 text-sm">
+                  {storeFacts.map(([label, value]) => (
+                    <div key={label} className="flex items-baseline justify-between gap-3">
+                      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                      <dd className="max-w-[11rem] truncate text-right font-display text-base font-semibold">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-5 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+                <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                  <span className="font-semibold text-primary">小贴士：</span>
+                  领取的优惠券会自动同步到「我的优惠券」，结算时勾选即可抵扣。
+                </p>
+              </div>
+
+              <Link
+                to={heroRec ? `/products/${heroRec.productId}` : "/products"}
+                className="relative flex-1 overflow-hidden rounded-3xl border border-border/60 shadow-[var(--shadow-card)]"
+              >
+                <ProductImage
+                  src={heroRec?.imageUrl}
+                  alt={heroRec?.name ?? "门店当日鲜花"}
+                  seed={heroRec?.name ?? "今日鲜花"}
+                  className="h-full min-h-44 w-full"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                <div className="absolute bottom-0 left-0 p-4 text-white">
+                  <p className="text-[10px] tracking-[0.3em] text-white/70 uppercase">
+                    Today&apos;s fresh
+                  </p>
+                  <p className="font-display text-lg font-semibold">
+                    今日现扎 · {heroRec?.name ?? "当季花材"}
+                  </p>
+                </div>
+              </Link>
+            </aside>
+          </div>
+        </section>
+      ) : null}
 
       <CouponClaimSection />
 
@@ -306,7 +490,7 @@ export function HomePage() {
         )}
       </section>
 
-      <section>
+      <section id="for-you" className="scroll-mt-24">
         <SectionHeading
           eyebrow={coldStart ? "Cold start picks" : "For you"}
           title="为今天挑的推荐"

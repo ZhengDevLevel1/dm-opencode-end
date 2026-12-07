@@ -14,10 +14,15 @@ interface DialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  icon?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
+  headerClassName?: string;
+  contentClassName?: string;
+  footerClassName?: string;
+  topAccentClassName?: string;
 }
 
 const sizeClass = {
@@ -37,10 +42,15 @@ export function Dialog({
   onOpenChange,
   title,
   description,
+  icon,
   children,
   footer,
   size = "md",
   className,
+  headerClassName,
+  contentClassName,
+  footerClassName,
+  topAccentClassName,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
@@ -118,16 +128,30 @@ export function Dialog({
           className,
         )}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold tracking-tight">
-              {title}
-            </h2>
-            {description ? (
-              <p id={descriptionId} className="mt-1 text-xs text-muted-foreground">
-                {description}
-              </p>
-            ) : null}
+        {topAccentClassName ? (
+          <div
+            className={cn("h-1 w-full shrink-0", topAccentClassName)}
+            aria-hidden
+          />
+        ) : null}
+        <header
+          className={cn(
+            "flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4",
+            headerClassName,
+          )}
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            {icon ? <div className="shrink-0">{icon}</div> : null}
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-base font-semibold tracking-tight">
+                {title}
+              </h2>
+              {description ? (
+                <p id={descriptionId} className="mt-1 text-xs text-muted-foreground">
+                  {description}
+                </p>
+              ) : null}
+            </div>
           </div>
           <Button
             variant="ghost"
@@ -138,9 +162,18 @@ export function Dialog({
             <X className="h-4 w-4" />
           </Button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div
+          className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", contentClassName)}
+        >
+          {children}
+        </div>
         {footer ? (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3.5">
+          <footer
+            className={cn(
+              "flex flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3.5",
+              footerClassName,
+            )}
+          >
             {footer}
           </footer>
         ) : null}

@@ -57,7 +57,10 @@ import type {
   ChangePasswordRequest,
   CouponDistributionSaveRequest,
   CouponDistributionVO,
+  CouponFestivalSaveRequest,
+  CouponFestivalVO,
   CouponIssueRequest,
+  CouponQuantityLimitVO,
   CouponSaveRequest,
   CouponStatsVO,
   CouponStatus,
@@ -237,7 +240,8 @@ export const couponService = {
 };
 
 export const announcementService = {
-  active: () => api.get<AnnouncementVO>("/announcements/active"),
+  list: () => api.get<AnnouncementVO[]>("/announcements"),
+  view: (id: number) => api.post<number>(`/announcements/${id}/view`, undefined),
 };
 
 export const activityService = {
@@ -298,10 +302,12 @@ export const staffService = {
     api.post<OrderVO>(`/staff/orders/${id}/after-sale`, body),
   fulfillments: (id: number) => api.get<FulfillmentVO[]>(`/staff/orders/${id}/fulfillments`),
   couponOptions: () => api.get<CouponVO[]>("/staff/coupons/options"),
+  couponQuantityLimit: () =>
+    api.get<CouponQuantityLimitVO>("/staff/coupons/quantity-limit"),
   orderCoupons: (id: number) =>
     api.get<CustomerCouponVO[]>(`/staff/orders/${id}/coupons`),
   issueCoupon: (id: number, body: CouponIssueRequest) =>
-    api.post<CustomerCouponVO>(`/staff/orders/${id}/coupons`, body),
+    api.post<CustomerCouponVO[]>(`/staff/orders/${id}/coupons`, body),
   couponDistributions: () =>
     api.get<CouponDistributionVO[]>("/staff/coupon-distributions"),
   createCouponDistribution: (body: CouponDistributionSaveRequest) =>
@@ -456,10 +462,21 @@ export const adminService = {
   setCouponStatus: (id: number, status: CouponStatus) =>
     api.put<CouponVO>(`/admin/coupons/${id}/status`, undefined, { query: { status } }),
   couponStats: () => api.get<CouponStatsVO>("/admin/coupons/stats"),
+  couponFestivals: () => api.get<CouponFestivalVO[]>("/admin/coupon-festivals"),
+  createCouponFestival: (body: CouponFestivalSaveRequest) =>
+    api.post<CouponFestivalVO>("/admin/coupon-festivals", body),
+  updateCouponFestival: (id: number, body: CouponFestivalSaveRequest) =>
+    api.put<CouponFestivalVO>(`/admin/coupon-festivals/${id}`, body),
+  deleteCouponFestival: (id: number) =>
+    api.delete<void>(`/admin/coupon-festivals/${id}`),
 
-  announcement: () => api.get<AnnouncementVO>("/admin/announcement"),
-  updateAnnouncement: (body: AnnouncementRequest) =>
-    api.put<AnnouncementVO>("/admin/announcement", body),
+  announcements: () => api.get<AnnouncementVO[]>("/admin/announcements"),
+  createAnnouncement: (body: AnnouncementRequest) =>
+    api.post<AnnouncementVO>("/admin/announcements", body),
+  updateAnnouncement: (id: number, body: AnnouncementRequest) =>
+    api.put<AnnouncementVO>(`/admin/announcements/${id}`, body),
+  deleteAnnouncement: (id: number) =>
+    api.delete<void>(`/admin/announcements/${id}`),
 
   tagOverview: () => api.get<TagOverview>("/admin/tags"),
   createTag: (type: TagType, name: string) =>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Headset, Search, Send, ShieldCheck, UserCheck } from "lucide-react";
+import { Eye, Headset, Send, ShieldCheck, UserCheck } from "lucide-react";
 import { ChatImagePicker } from "@/components/domain/chat-image-picker";
 import { ServiceMessageBubble } from "@/components/domain/service-chat";
 import { UserAvatar } from "@/components/domain/user-avatar";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Input } from "@/components/ui/input";
+import { ListSearch } from "@/components/ui/list-search";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useStaffServiceConversationsQuery } from "@/hooks/queries";
@@ -216,10 +216,9 @@ export function StaffServicePage() {
             </Badge>
           </div>
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
+              onChange={setKeyword}
               placeholder="搜索客户、手机号或消息"
               className="h-9 pl-9"
             />

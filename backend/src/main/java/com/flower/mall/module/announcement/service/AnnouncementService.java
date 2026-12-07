@@ -1,57 +1,111 @@
 package com.flower.mall.module.announcement.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.flower.mall.common.exception.BusinessException;
+import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.announcement.dto.AnnouncementRequest;
 import com.flower.mall.module.announcement.dto.AnnouncementVO;
 import com.flower.mall.module.announcement.entity.Announcement;
 import com.flower.mall.module.announcement.mapper.AnnouncementMapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class AnnouncementService {
 
-    private static final long SETTING_ID = 1L;
-
     private final AnnouncementMapper announcementMapper;
 
-    public AnnouncementVO get() {
-        return AnnouncementVO.from(getOrCreate());
+    public List<AnnouncementVO> listActive() {
+        return announcementMapper.selectList(Wrappers.<Announcement>lambdaQuery()
+                        .eq(Announcement::getEnabled, true)
+                        .orderByDesc(Announcement::getViewCount)
+                        .orderByDesc(Announcement::getPublishedAt)
+                        .orderByDesc(Announcement::getId))
+                .stream()
+                .map(AnnouncementVO::from)
+                .toList();
+    }
+
+    public List<AnnouncementVO> listAll() {
+        return announcementMapper.selectList(Wrappers.<Announcement>lambdaQuery()
+                        .orderByDesc(Announcement::getPinned)
+                        .orderByDesc(Announcement::getPublishedAt)
+                        .orderByDesc(Announcement::getId))
+                .stream()
+                .map(AnnouncementVO::from)
+                .toList();
     }
 
     @Transactional
-    public AnnouncementVO update(AnnouncementRequest request) {
-        Announcement announcement = getOrCreate();
-        if (request.getContent() != null) {
-            announcement.setContent(StringUtils.hasText(request.getContent())
-                    ? request.getContent().trim() : null);
+    public int incrementView(Long id) {
+        Announcement announcement = announcementMapper.selectById(id);
+        if (announcement == null || !Boolean.TRUE.equals(announcement.getEnabled())) {
+            throw BusinessException.of(ErrorCode.NOT_FOUND, "公告不存在");
         }
-        if (request.getEnabled() != null) {
-            announcement.setEnabled(request.getEnabled());
-        }
+        announcementMapper.update(null, Wrappers.<Announcement>lambdaUpdate()
+                .eq(Announcement::getId, id)
+                .eq(Announcement::getEnabled, true)
+                .setSql("view_count = view_count + 1"));
+        Announcement updated = announcementMapper.selectById(id);
+        return updated == null || updated.getViewCount() == null ? 0 : updated.getViewCount();
+    }
+
+    @Transactional
+    public AnnouncementVO create(AnnouncementRequest request) {
+        Announcement announcement = new Announcement();
+        apply(announcement, request);
+        announcement.setViewCount(0);
+        announcement.setUpdatedBy(SecurityUtils.currentUserId());
+        announcementMapper.insert(announcement);
+        return AnnouncementVO.from(announcementMapper.selectById(announcement.getId()));
+    }
+
+    @Transactional
+    public AnnouncementVO update(Long id, AnnouncementRequest request) {
+        Announcement announcement = getRequired(id);
+        apply(announcement, request);
         announcement.setUpdatedBy(SecurityUtils.currentUserId());
         announcement.setUpdatedAt(null);
         announcementMapper.updateById(announcement);
-        return AnnouncementVO.from(announcementMapper.selectById(SETTING_ID));
+        return AnnouncementVO.from(announcementMapper.selectById(id));
     }
 
-    private Announcement getOrCreate() {
-        Announcement announcement = announcementMapper.selectById(SETTING_ID);
-        if (announcement != null) {
-            return announcement;
+    @Transactional
+    public void delete(Long id) {
+        getRequired(id);
+        announcementMapper.deleteById(id);
+    }
+
+    private Announcement getRequired(Long id) {
+        Announcement announcement = announcementMapper.selectById(id);
+        if (announcement == null) {
+            throw BusinessException.of(ErrorCode.NOT_FOUND, "公告不存在");
         }
-        Announcement created = new Announcement();
-        created.setId(SETTING_ID);
-        created.setEnabled(true);
-        try {
-            announcementMapper.insert(created);
-        } catch (DuplicateKeyException ignored) {
-            // Another request created the singleton row first.
+        return announcement;
+    }
+
+    private void apply(Announcement announcement, AnnouncementRequest request) {
+        announcement.setTitle(request.getTitle().trim());
+        announcement.setSummary(StringUtils.hasText(request.getSummary())
+                ? request.getSummary().trim() : null);
+        announcement.setContent(request.getContent().trim());
+        announcement.setCategory(request.getCategory());
+        announcement.setPinned(Boolean.TRUE.equals(request.getPinned()));
+        announcement.setHot(Boolean.TRUE.equals(request.getHot()));
+        announcement.setEnabled(request.getEnabled() == null || request.getEnabled());
+        LocalDateTime publishedAt = request.getPublishedAt();
+        if (publishedAt == null && announcement.getPublishedAt() == null) {
+            publishedAt = LocalDateTime.now();
         }
-        return announcementMapper.selectById(SETTING_ID);
+        if (publishedAt != null) {
+            announcement.setPublishedAt(publishedAt);
+        }
     }
 }

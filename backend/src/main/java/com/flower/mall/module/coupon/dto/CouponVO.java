@@ -19,8 +19,15 @@ public class CouponVO {
     private String scopeTypeLabel;
     private String status;
     private String statusLabel;
+    private String validityType;
+    private String validityTypeLabel;
+    private Long festivalId;
+    private String festivalName;
+    private Integer registrationValidDays;
     private LocalDateTime validFrom;
     private LocalDateTime validTo;
+    private LocalDateTime effectiveValidFrom;
+    private LocalDateTime effectiveValidTo;
     private List<Long> productIds;
     private List<String> productNames;
     private LocalDateTime createdAt;

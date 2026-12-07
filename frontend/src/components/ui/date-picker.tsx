@@ -1,12 +1,16 @@
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
@@ -14,8 +18,20 @@ import { cn } from "@/lib/cn";
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const PANEL_WIDTH = 288;
-const PANEL_HEIGHT = 380;
+const PANEL_HEIGHT = 360;
+const PANEL_GAP = 8;
 const VIEWPORT_PADDING = 12;
+
+type PanelPlacement = "top" | "bottom";
+
+interface PanelPosition {
+  left: number;
+  width: number;
+  maxHeight: number;
+  placement: PanelPlacement;
+  top?: number;
+  bottom?: number;
+}
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -23,6 +39,10 @@ function pad(value: number): string {
 
 function formatDateValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function formatMonthDayValue(date: Date): string {
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
 function parseDateValue(value: string): Date | null {
@@ -93,12 +113,14 @@ export interface DatePickerProps
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  monthDayOnly?: boolean;
 }
 
 export function DatePicker({
   value,
   onChange,
   placeholder = "选择日期",
+  monthDayOnly = false,
   className,
   disabled,
   id,
@@ -107,10 +129,10 @@ export function DatePicker({
   const selectedDate = parseDateValue(value);
   const [isOpen, setIsOpen] = useState(false);
   const [viewDate, setViewDate] = useState(() => startOfMonth(selectedDate ?? new Date()));
-  const [panelAlign, setPanelAlign] = useState<"start" | "end">("start");
-  const [panelVertical, setPanelVertical] = useState<"top" | "bottom">("bottom");
+  const [panelPosition, setPanelPosition] = useState<PanelPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocusRef = useRef<string | null>(null);
   const panelId = useId();
@@ -120,15 +142,66 @@ export function DatePicker({
   const todayKey = formatDateValue(today);
   const selectedKey = selectedDate ? formatDateValue(selectedDate) : "";
   const days = useMemo(() => buildCalendarDays(viewDate), [viewDate]);
-  const monthLabel = `${viewDate.getFullYear()}年${viewDate.getMonth() + 1}月`;
+  const monthLabel = monthDayOnly
+    ? `${viewDate.getMonth() + 1}月`
+    : `${viewDate.getFullYear()}年${viewDate.getMonth() + 1}月`;
+
+  const updatePanelPosition = useCallback((measuredHeight?: number) => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const panelHeight =
+      measuredHeight ?? panelRef.current?.offsetHeight ?? PANEL_HEIGHT;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const width = Math.min(PANEL_WIDTH, viewportWidth - VIEWPORT_PADDING * 2);
+    let left = rect.left;
+    if (left + width > viewportWidth - VIEWPORT_PADDING) {
+      left = rect.right - width;
+    }
+    left = Math.max(VIEWPORT_PADDING, Math.min(left, viewportWidth - width - VIEWPORT_PADDING));
+
+    const spaceBelow =
+      viewportHeight - rect.bottom - PANEL_GAP - VIEWPORT_PADDING;
+    const spaceAbove = rect.top - PANEL_GAP - VIEWPORT_PADDING;
+    const placement: PanelPlacement =
+      spaceBelow >= panelHeight || spaceBelow >= spaceAbove ? "bottom" : "top";
+    const available = Math.max(
+      0,
+      placement === "bottom" ? spaceBelow : spaceAbove,
+    );
+    const maxHeight = Math.max(180, Math.min(panelHeight, available));
+
+    setPanelPosition(
+      placement === "bottom"
+        ? {
+            left,
+            width,
+            maxHeight,
+            placement,
+            top: rect.bottom + PANEL_GAP,
+          }
+        : {
+            left,
+            width,
+            maxHeight,
+            placement,
+            bottom: viewportHeight - rect.top + PANEL_GAP,
+          },
+    );
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-        pendingFocusRef.current = null;
+      const target = event.target as Node;
+      if (
+        rootRef.current?.contains(target) ||
+        panelRef.current?.contains(target)
+      ) {
+        return;
       }
+      setIsOpen(false);
+      pendingFocusRef.current = null;
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -137,13 +210,28 @@ export function DatePicker({
         triggerRef.current?.focus();
       }
     };
+    const handleResize = () => updatePanelPosition();
+    const handleScroll = (event: Event) => {
+      if (panelRef.current?.contains(event.target as Node)) return;
+      updatePanelPosition();
+    };
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePanelPosition]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const height = panelRef.current?.offsetHeight;
+    if (height) updatePanelPosition(height);
+  }, [isOpen, updatePanelPosition]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -156,22 +244,11 @@ export function DatePicker({
     }
   }, [isOpen, viewDate]);
 
-  const updatePlacement = () => {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const spaceRight = window.innerWidth - rect.left - VIEWPORT_PADDING;
-    const spaceLeft = rect.right - VIEWPORT_PADDING;
-    setPanelAlign(spaceRight >= PANEL_WIDTH || spaceRight >= spaceLeft ? "start" : "end");
-    const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_PADDING;
-    const spaceAbove = rect.top - VIEWPORT_PADDING;
-    setPanelVertical(spaceBelow >= PANEL_HEIGHT || spaceBelow >= spaceAbove ? "bottom" : "top");
-  };
-
   const openPanel = () => {
     const baseDate = selectedDate ?? new Date();
     setViewDate(startOfMonth(baseDate));
     pendingFocusRef.current = formatDateValue(baseDate);
-    updatePlacement();
+    updatePanelPosition();
     setIsOpen(true);
   };
 
@@ -238,6 +315,17 @@ export function DatePicker({
     focusDate(nextDate);
   };
 
+  const panelStyle: CSSProperties | undefined = panelPosition
+    ? {
+        left: panelPosition.left,
+        width: panelPosition.width,
+        maxHeight: panelPosition.maxHeight,
+        ...(panelPosition.placement === "bottom"
+          ? { top: panelPosition.top }
+          : { bottom: panelPosition.bottom }),
+      }
+    : undefined;
+
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -260,35 +348,45 @@ export function DatePicker({
         {...buttonProps}
       >
         <span className={cn("min-w-0 truncate", !selectedDate && "text-muted-foreground")}>
-          {selectedDate ? formatDateValue(selectedDate) : placeholder}
+          {selectedDate
+            ? monthDayOnly
+              ? formatMonthDayValue(selectedDate)
+              : formatDateValue(selectedDate)
+            : placeholder}
         </span>
         <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
 
-      {isOpen ? (
-        <motion.div
-          id={panelId}
-          role="dialog"
-          aria-label="选择日期"
-          initial={
-            reduceMotion
-              ? false
-              : { opacity: 0, y: panelVertical === "bottom" ? -6 : 6, scale: 0.98 }
-          }
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={
-            reduceMotion
-              ? { duration: 0 }
-              : { type: "spring", stiffness: 520, damping: 34, mass: 0.7 }
-          }
-          className={cn(
-            "absolute z-50 max-h-[calc(100vh-1.5rem)] w-[18rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-border/70 bg-popover p-3 text-popover-foreground shadow-xl",
-            panelVertical === "bottom"
-              ? "top-full mt-2 origin-top"
-              : "bottom-full mb-2 origin-bottom",
-            panelAlign === "start" ? "left-0" : "right-0",
-          )}
-        >
+      {isOpen && panelPosition
+        ? createPortal(
+            <motion.div
+              ref={panelRef}
+              id={panelId}
+              role="dialog"
+              aria-label="选择日期"
+              style={panelStyle}
+              initial={
+                reduceMotion
+                  ? false
+                  : {
+                      opacity: 0,
+                      y: panelPosition.placement === "bottom" ? -6 : 6,
+                      scale: 0.98,
+                    }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 520, damping: 34, mass: 0.7 }
+              }
+              className={cn(
+                "fixed z-[70] overflow-y-auto overscroll-contain rounded-xl border border-border/70 bg-popover p-3 text-popover-foreground shadow-xl",
+                panelPosition.placement === "bottom"
+                  ? "origin-top"
+                  : "origin-bottom",
+              )}
+            >
           <div className="flex items-center justify-between gap-2 pb-2">
             <span className="text-sm font-semibold tracking-tight">{monthLabel}</span>
             <div className="flex items-center gap-1">
@@ -323,7 +421,10 @@ export function DatePicker({
             {days.map(({ date, inCurrentMonth }) => {
               const key = formatDateValue(date);
               const isSelected = key === selectedKey;
-              const isToday = key === todayKey;
+              const isToday = monthDayOnly
+                ? date.getMonth() === today.getMonth() &&
+                  date.getDate() === today.getDate()
+                : key === todayKey;
               return (
                 <button
                   key={key}
@@ -332,7 +433,11 @@ export function DatePicker({
                     else dayRefs.current.delete(key);
                   }}
                   type="button"
-                  aria-label={`${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`}
+                  aria-label={
+                    monthDayOnly
+                      ? formatMonthDayValue(date)
+                      : `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+                  }
                   aria-pressed={isSelected}
                   aria-current={isToday ? "date" : undefined}
                   onClick={() => chooseDate(date)}
@@ -375,8 +480,10 @@ export function DatePicker({
               今天
             </button>
           </div>
-        </motion.div>
-      ) : null}
+            </motion.div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

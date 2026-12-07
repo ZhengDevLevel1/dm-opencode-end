@@ -24,6 +24,8 @@ public class CouponDistribution {
 
     private Integer claimExpireMinutes;
 
+    private Integer quantity;
+
     private String remark;
 
     private Long createdBy;

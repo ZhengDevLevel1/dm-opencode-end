@@ -13,6 +13,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
 import { Input } from "@/components/ui/input";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 
 const PANEL_GAP = 6;
 const PANEL_MIN_WIDTH = 160;
@@ -406,8 +407,11 @@ export function CustomSelect({
                       aria-controls={listboxId}
                       autoComplete="off"
                       spellCheck={false}
-                      className="h-9 pl-8"
+                      className="h-9 pr-8 pl-8"
                     />
+                    {query ? (
+                      <SearchClearButton onClick={() => handleSearchChange("")} />
+                    ) : null}
                   </div>
                 </div>
               ) : null}

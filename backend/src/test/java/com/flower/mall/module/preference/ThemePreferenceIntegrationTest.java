@@ -55,7 +55,11 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.sidebarPinned").value(true))
                 .andExpect(jsonPath("$.data.sidebarLocked").value(false))
                 .andExpect(jsonPath("$.data.topbarVisible").value(false))
-                .andExpect(jsonPath("$.data.navLayout").value("top"));
+                .andExpect(jsonPath("$.data.navLayout").value("top"))
+                .andExpect(jsonPath("$.data.couponAdminOverviewChart").value(false))
+                .andExpect(jsonPath("$.data.couponAdminVisualStats").value(false))
+                .andExpect(jsonPath("$.data.couponStaffOverview").value(true))
+                .andExpect(jsonPath("$.data.couponStaffCardChart").value(true));
 
         mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
@@ -66,7 +70,11 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.sidebarPinned").value(true))
                 .andExpect(jsonPath("$.data.sidebarLocked").value(false))
                 .andExpect(jsonPath("$.data.topbarVisible").value(false))
-                .andExpect(jsonPath("$.data.navLayout").value("top"));
+                .andExpect(jsonPath("$.data.navLayout").value("top"))
+                .andExpect(jsonPath("$.data.couponAdminOverviewChart").value(false))
+                .andExpect(jsonPath("$.data.couponAdminVisualStats").value(false))
+                .andExpect(jsonPath("$.data.couponStaffOverview").value(true))
+                .andExpect(jsonPath("$.data.couponStaffCardChart").value(true));
 
         mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
@@ -290,7 +298,11 @@ class ThemePreferenceIntegrationTest {
                   "sidebarPinned": %s,
                   "sidebarLocked": %s,
                   "topbarVisible": false,
-                  "navLayout": "top"
+                  "navLayout": "top",
+                  "couponAdminOverviewChart": false,
+                  "couponAdminVisualStats": false,
+                  "couponStaffOverview": true,
+                  "couponStaffCardChart": true
                 }
                 """.formatted(sidebarPinned, sidebarLocked);
     }

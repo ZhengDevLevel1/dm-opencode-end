@@ -8,7 +8,6 @@ import {
   MessageSquareText,
   MoreHorizontal,
   RotateCcw,
-  Search,
 } from "lucide-react";
 import { adminService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
@@ -32,8 +31,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -130,11 +129,10 @@ export function AdminReviewsPage() {
             <Label htmlFor="admin-review-keyword" className="sr-only">
               搜索评价
             </Label>
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <ListSearch
               id="admin-review-keyword"
               value={draftKeyword}
-              onChange={(event) => setDraftKeyword(event.target.value)}
+              onChange={setDraftKeyword}
               placeholder="搜索花名、花语、场景、节日或用户昵称"
               className="h-9 pl-8 text-xs"
             />

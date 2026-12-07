@@ -46,6 +46,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { ListSearch } from "@/components/ui/list-search";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -923,10 +924,10 @@ function KnowledgeSection() {
               <Label htmlFor="knowledge-keyword" className="sr-only">
                 搜索知识库
               </Label>
-              <Input
+              <ListSearch
                 id="knowledge-keyword"
                 value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                onChange={setKeyword}
                 placeholder="搜索标题、分类或内容"
                 className="h-9 text-xs"
               />

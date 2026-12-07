@@ -8,12 +8,20 @@ interface UiState {
   sidebarLocked: boolean;
   topbarVisible: boolean;
   navLayout: NavLayout;
+  couponAdminOverviewChart: boolean;
+  couponAdminVisualStats: boolean;
+  couponStaffOverview: boolean;
+  couponStaffCardChart: boolean;
   mobileNavOpen: boolean;
   commandOpen: boolean;
   setSidebarPinned: (value: boolean) => void;
   setSidebarLocked: (value: boolean) => void;
   setTopbarVisible: (value: boolean) => void;
   setNavLayout: (value: NavLayout) => void;
+  setCouponAdminOverviewChart: (value: boolean) => void;
+  setCouponAdminVisualStats: (value: boolean) => void;
+  setCouponStaffOverview: (value: boolean) => void;
+  setCouponStaffCardChart: (value: boolean) => void;
   setMobileNavOpen: (value: boolean) => void;
   setCommandOpen: (value: boolean) => void;
 }
@@ -25,6 +33,10 @@ export const useUiStore = create<UiState>()(
       sidebarLocked: false,
       topbarVisible: true,
       navLayout: "sidebar",
+      couponAdminOverviewChart: true,
+      couponAdminVisualStats: true,
+      couponStaffOverview: false,
+      couponStaffCardChart: false,
       mobileNavOpen: false,
       commandOpen: false,
       setSidebarPinned: (value) =>
@@ -33,6 +45,10 @@ export const useUiStore = create<UiState>()(
         set(value ? { sidebarLocked: true, sidebarPinned: false } : { sidebarLocked: false }),
       setTopbarVisible: (value) => set({ topbarVisible: value }),
       setNavLayout: (value) => set({ navLayout: value }),
+      setCouponAdminOverviewChart: (value) => set({ couponAdminOverviewChart: value }),
+      setCouponAdminVisualStats: (value) => set({ couponAdminVisualStats: value }),
+      setCouponStaffOverview: (value) => set({ couponStaffOverview: value }),
+      setCouponStaffCardChart: (value) => set({ couponStaffCardChart: value }),
       setMobileNavOpen: (value) => set({ mobileNavOpen: value }),
       setCommandOpen: (value) => set({ commandOpen: value }),
     }),
@@ -58,6 +74,10 @@ export const useUiStore = create<UiState>()(
         sidebarLocked: state.sidebarLocked,
         topbarVisible: state.topbarVisible,
         navLayout: state.navLayout,
+        couponAdminOverviewChart: state.couponAdminOverviewChart,
+        couponAdminVisualStats: state.couponAdminVisualStats,
+        couponStaffOverview: state.couponStaffOverview,
+        couponStaffCardChart: state.couponStaffCardChart,
       }),
     },
   ),

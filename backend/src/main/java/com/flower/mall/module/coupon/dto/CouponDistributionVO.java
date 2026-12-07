@@ -23,11 +23,13 @@ public class CouponDistributionVO {
     private String audienceType;
     private String audienceTypeLabel;
     private Integer claimExpireMinutes;
+    private Integer quantity;
     private String remark;
     private Long createdBy;
     private String createdByName;
     private LocalDateTime createdAt;
     private long recipientCount;
+    private long issuedCount;
     private long claimedCount;
     private long usedCount;
 }

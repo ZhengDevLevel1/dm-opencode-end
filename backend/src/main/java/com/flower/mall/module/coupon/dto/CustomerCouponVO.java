@@ -27,6 +27,8 @@ public class CustomerCouponVO {
     private String sourceType;
     private Long distributionId;
     private boolean claimable;
+    private long totalQuantity;
+    private long remainingQuantity;
     private List<Long> productIds;
     private List<String> productNames;
     private Long sourceOrderId;

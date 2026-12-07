@@ -29,6 +29,7 @@ import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
+import { useCouponQuantityLimitQuery } from "@/hooks/queries";
 import { toast } from "@/stores/toast";
 import type { FulfillmentNode, OrderStatus } from "@/types/api";
 import { OrderStatusBadge, fulfillmentNodeLabel } from "@/components/domain/status-badge";
@@ -112,6 +113,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   const [trackingNo, setTrackingNo] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [couponId, setCouponId] = useState("");
+  const [couponQuantity, setCouponQuantity] = useState("1");
+  const [couponClaimMinutes, setCouponClaimMinutes] = useState("0");
   const currentUser = useAuthStore((state) => state.user);
 
   const order = useQuery({
@@ -145,6 +148,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     enabled: canIssueCoupon,
     staleTime: 5 * 60 * 1000,
   });
+  const quantityLimitQuery = useCouponQuantityLimitQuery(canIssueCoupon);
+  const maxCouponQuantity = quantityLimitQuery.data?.maxOrderIssueQuantity;
   const orderCouponsQuery = useQuery({
     queryKey: queryKeys.staffOrderCoupons(orderId),
     queryFn: () => staffService.orderCoupons(orderId),
@@ -161,6 +166,35 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
       })),
     [couponOptionsQuery.data],
   );
+  const selectedCoupon = useMemo(
+    () => (couponOptionsQuery.data ?? []).find((coupon) => String(coupon.id) === couponId),
+    [couponOptionsQuery.data, couponId],
+  );
+  const couponClaimOptions = useMemo(() => {
+    const base = [{ value: "0", label: "立即生效，无需领取" }];
+    const preset = [30, 60, 180, 360, 720, 1440, 4320, 10080, 43200];
+    const labels: Record<number, string> = {
+      30: "30 分钟内领取",
+      60: "1 小时内领取",
+      180: "3 小时内领取",
+      360: "6 小时内领取",
+      720: "12 小时内领取",
+      1440: "24 小时内领取",
+      4320: "3 天内领取",
+      10080: "7 天内领取",
+      43200: "30 天内领取",
+    };
+    const limit = selectedCoupon?.effectiveValidTo
+      ? new Date(selectedCoupon.effectiveValidTo).getTime()
+      : null;
+    const now = Date.now();
+    return [
+      ...base,
+      ...preset
+        .filter((minutes) => limit == null || now + minutes * 60_000 <= limit)
+        .map((minutes) => ({ value: String(minutes), label: labels[minutes] })),
+    ];
+  }, [selectedCoupon]);
 
   const acceptedBy = useMemo(
     () =>
@@ -197,10 +231,21 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   };
 
   const issueCoupon = useMutation({
-    mutationFn: (id: number) => staffService.issueCoupon(orderId, { couponId: id }),
-    onSuccess: (coupon) => {
+    mutationFn: () =>
+      staffService.issueCoupon(orderId, {
+        couponId: Number(couponId),
+        quantity: Number(couponQuantity),
+        claimExpireMinutes:
+          couponClaimMinutes === "0" ? undefined : Number(couponClaimMinutes),
+      }),
+    onSuccess: (coupons) => {
       setCouponId("");
-      toast.success("优惠券已发放", `已向买家发放「${coupon.name}」。`);
+      setCouponQuantity("1");
+      setCouponClaimMinutes("0");
+      toast.success(
+        "优惠券已发放",
+        `已向买家发放 ${coupons.length} 张「${coupons[0]?.name ?? "优惠券"}」。`,
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.staffOrderCoupons(orderId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myCoupons });
     },
@@ -867,25 +912,67 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
             <section className="ui-card p-5">
               <SmallSectionHeader icon={TicketPercent} title="优惠券发放" />
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                订单已完成，可向买家发放一张启用中的优惠券。同一订单同一优惠券只能发放一次。
+                订单已完成，可按数量向买家发放启用中的优惠券，数量上限为 1 亿张。同一订单同一优惠券只能发放一次。
               </p>
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3 space-y-2">
                 <CustomSelect
-                  className="min-w-0 flex-1 justify-between"
+                  className="w-full justify-between"
                   options={couponOptions}
                   value={couponId}
-                  onChange={setCouponId}
+                  onChange={(value) => {
+                    setCouponId(value);
+                    setCouponClaimMinutes("0");
+                  }}
                   placeholder={
                     couponOptionsQuery.isLoading ? "加载优惠券…" : "选择优惠券"
                   }
                   placeholderSelectable={false}
                   disabled={couponOptionsQuery.isLoading || couponOptions.length === 0}
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">发放数量</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={maxCouponQuantity ?? undefined}
+                      value={couponQuantity}
+                      onChange={(event) => setCouponQuantity(event.target.value)}
+                    />
+                    {maxCouponQuantity != null ? (
+                      <p className="text-[10px] text-muted-foreground">
+                        上限{" "}
+                        {maxCouponQuantity >= 100_000_000
+                          ? "1亿"
+                          : maxCouponQuantity.toLocaleString("zh-CN")}
+                        张
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">领取截止</Label>
+                    <CustomSelect
+                      className="w-full justify-between"
+                      options={couponClaimOptions}
+                      value={couponClaimMinutes}
+                      placeholderSelectable={false}
+                      disabled={!selectedCoupon}
+                      onChange={setCouponClaimMinutes}
+                    />
+                  </div>
+                </div>
                 <Button
                   size="sm"
-                  disabled={!couponId}
+                  className="w-full"
+                  disabled={
+                    !couponId ||
+                    !Number.isInteger(Number(couponQuantity)) ||
+                    Number(couponQuantity) < 1 ||
+                    (maxCouponQuantity != null &&
+                      Number(couponQuantity) > maxCouponQuantity)
+                  }
                   loading={issueCoupon.isPending}
-                  onClick={() => issueCoupon.mutate(Number(couponId))}
+                  onClick={() => issueCoupon.mutate()}
                 >
                   发放
                 </Button>

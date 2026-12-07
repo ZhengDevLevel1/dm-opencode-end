@@ -13,6 +13,7 @@ import {
   Search,
   ShoppingBag,
   UsersRound,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useUiStore } from "@/stores/ui";
@@ -339,6 +340,20 @@ export function CommandMenu() {
             aria-label="搜索关键词"
             className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
+          {query ? (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
           {loading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
           <kbd className="hidden rounded border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:block">
             Esc

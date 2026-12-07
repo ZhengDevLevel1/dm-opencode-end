@@ -84,6 +84,7 @@ public enum ErrorCode {
     COUPON_ALREADY_CLAIMED(9410, 409, "优惠券已领取"),
     COUPON_DISTRIBUTION_USER_EMPTY(9411, 400, "请选择发放用户"),
     COUPON_NOT_CLAIMABLE(9412, 409, "优惠券暂不可领取"),
+    COUPON_STOCK_EXHAUSTED(9413, 409, "优惠券已领完"),
 
     ACTIVITY_EVENT_INVALID(9501, 400, "行为事件类型不合法"),
 

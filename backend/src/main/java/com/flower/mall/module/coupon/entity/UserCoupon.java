@@ -41,6 +41,8 @@ public class UserCoupon {
 
     private Long distributionId;
 
+    private Integer issueSeq;
+
     private String status;
 
     private Long sourceOrderId;

@@ -33,6 +33,30 @@ export function formatRelative(value?: string | null): string {
   return `${formatDistanceToNowStrict(date, { locale: zhCN, addSuffix: true })}`;
 }
 
+export function formatMonthDayTime(value?: string | null): string {
+  const date = toDate(value);
+  return date ? format(date, "M月d日 HH:mm") : "—";
+}
+
+export function formatNoticeRelative(value?: string | null): string {
+  const date = toDate(value);
+  if (!date) return "—";
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (minutes < 60) return `${Math.max(1, minutes)} 分钟前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小时前`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} 天前`;
+  return format(date, "M月d日");
+}
+
+export function formatCompactCount(value?: number | null): string {
+  const count = value ?? 0;
+  if (count >= 10000) return `${(count / 10000).toFixed(1)}w`;
+  if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
+  return `${count}`;
+}
+
 const currencyFormatter = new Intl.NumberFormat("zh-CN", {
   style: "currency",
   currency: "CNY",

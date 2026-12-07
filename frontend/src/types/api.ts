@@ -296,6 +296,10 @@ export interface ThemePreference {
     sidebarLocked: boolean;
     topbarVisible: boolean;
     navLayout: "sidebar" | "top";
+    couponAdminOverviewChart: boolean;
+    couponAdminVisualStats: boolean;
+    couponStaffOverview: boolean;
+    couponStaffCardChart: boolean;
     updatedAt?: string;
   }
 
@@ -630,6 +634,7 @@ export interface CreateOrderRequest {
 
 export type CouponScopeType = "ALL" | "PRODUCT";
 export type CouponStatus = "ENABLED" | "DISABLED";
+export type CouponValidityType = "FIXED" | "REGISTRATION" | "FESTIVAL";
 export type UserCouponStatus = "UNCLAIMED" | "UNUSED" | "USED" | "EXPIRED";
 
 export interface CouponVO {
@@ -641,8 +646,15 @@ export interface CouponVO {
   scopeTypeLabel: string;
   status: CouponStatus;
   statusLabel: string;
+  validityType: CouponValidityType;
+  validityTypeLabel: string;
+  festivalId?: number;
+  festivalName?: string;
+  registrationValidDays?: number;
   validFrom?: string;
   validTo?: string;
+  effectiveValidFrom?: string;
+  effectiveValidTo?: string;
   productIds: number[];
   productNames: string[];
   createdAt: string;
@@ -666,6 +678,8 @@ export interface CustomerCouponVO {
   sourceType?: string;
   distributionId?: number;
   claimable?: boolean;
+  totalQuantity: number;
+  remainingQuantity: number;
   productIds: number[];
   productNames: string[];
   sourceOrderId?: number;
@@ -678,13 +692,32 @@ export interface CouponSaveRequest {
   discountAmount: number;
   scopeType: CouponScopeType;
   status: CouponStatus;
+  validityType: CouponValidityType;
+  festivalId?: number;
+  registrationValidDays?: number;
   validFrom?: string;
   validTo?: string;
   productIds?: number[];
 }
 
+export interface CouponFestivalSaveRequest {
+  name: string;
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+}
+
+export interface CouponFestivalVO extends CouponFestivalSaveRequest {
+  id: number;
+  dateRangeLabel: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface CouponIssueRequest {
   couponId: number;
+  quantity?: number;
   claimExpireMinutes?: number;
 }
 
@@ -695,6 +728,7 @@ export interface CouponDistributionSaveRequest {
   title?: string;
   audienceType: CouponDistributionAudience;
   claimExpireMinutes: number;
+  quantity?: number;
   userIds?: number[];
   remark?: string;
 }
@@ -713,13 +747,20 @@ export interface CouponDistributionVO {
   audienceType: CouponDistributionAudience;
   audienceTypeLabel: string;
   claimExpireMinutes: number;
+  quantity: number;
   remark?: string;
   createdBy?: number;
   createdByName?: string;
   createdAt: string;
   recipientCount: number;
+  issuedCount: number;
   claimedCount: number;
   usedCount: number;
+}
+
+export interface CouponQuantityLimitVO {
+  maxQuantity: number;
+  maxOrderIssueQuantity: number;
 }
 
 export interface CouponStatsItem {
@@ -745,15 +786,36 @@ export interface CouponStatsVO {
   items: CouponStatsItem[];
 }
 
+export type AnnouncementCategory =
+  | "activity"
+  | "new"
+  | "delivery"
+  | "store"
+  | "holiday";
+
 export interface AnnouncementVO {
+  id: number;
+  title: string;
+  summary?: string | null;
   content: string;
+  category: AnnouncementCategory;
+  pinned: boolean;
+  hot: boolean;
   enabled: boolean;
+  views: number;
+  publishedAt?: string;
   updatedAt?: string;
 }
 
 export interface AnnouncementRequest {
+  title: string;
+  summary?: string;
   content: string;
+  category: AnnouncementCategory;
+  pinned: boolean;
+  hot: boolean;
   enabled: boolean;
+  publishedAt?: string;
 }
 
 export type ActivityEventType = "VIEW_PRODUCT" | "CLICK_PRODUCT";

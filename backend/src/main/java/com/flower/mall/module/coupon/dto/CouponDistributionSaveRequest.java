@@ -23,6 +23,9 @@ public class CouponDistributionSaveRequest {
     @Max(value = 43200, message = "领取截止时间不能超过30天")
     private Integer claimExpireMinutes;
 
+    @Min(value = 1, message = "发放总数量至少为1张")
+    private Integer quantity;
+
     private List<Long> userIds;
 
     @Size(max = 200, message = "备注不能超过200字")

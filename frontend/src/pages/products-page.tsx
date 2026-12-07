@@ -17,6 +17,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ListSearch } from "@/components/ui/list-search";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Pagination } from "@/components/ui/pagination";
 import { Badge } from "@/components/ui/badge";
@@ -229,16 +230,10 @@ export function ProductsPage() {
         {/* 第一行：主搜索区（移动端纵向堆叠，桌面端一行） */}
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
           <div className="relative w-full sm:flex-1">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
+            <ListSearch
               value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") submitSearch();
-              }}
+              onChange={setSearchInput}
+              onSubmit={submitSearch}
               placeholder="搜索花名、花语、场景或节日"
               className="pl-10"
               aria-label="搜索花礼"

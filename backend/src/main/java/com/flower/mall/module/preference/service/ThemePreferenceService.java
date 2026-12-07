@@ -108,5 +108,17 @@ public class ThemePreferenceService {
         if (source.getNavLayout() != null) {
             target.setNavLayout(source.getNavLayout());
         }
+        if (source.getCouponAdminOverviewChart() != null) {
+            target.setCouponAdminOverviewChart(source.getCouponAdminOverviewChart());
+        }
+        if (source.getCouponAdminVisualStats() != null) {
+            target.setCouponAdminVisualStats(source.getCouponAdminVisualStats());
+        }
+        if (source.getCouponStaffOverview() != null) {
+            target.setCouponStaffOverview(source.getCouponStaffOverview());
+        }
+        if (source.getCouponStaffCardChart() != null) {
+            target.setCouponStaffCardChart(source.getCouponStaffCardChart());
+        }
     }
 }

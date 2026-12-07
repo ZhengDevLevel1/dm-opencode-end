@@ -276,11 +276,20 @@ export function useClaimableCouponsQuery(enabled = true) {
   });
 }
 
-export function useAnnouncementQuery() {
+export function useAnnouncementsQuery() {
   return useQuery({
-    queryKey: queryKeys.announcement,
-    queryFn: announcementService.active,
+    queryKey: queryKeys.announcements,
+    queryFn: announcementService.list,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useAdminCouponFestivalsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminCouponFestivals,
+    queryFn: adminService.couponFestivals,
+    enabled,
+    staleTime: 60 * 1000,
   });
 }
 
@@ -288,6 +297,15 @@ export function useStaffCouponDistributionsQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.staffCouponDistributions,
     queryFn: staffService.couponDistributions,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCouponQuantityLimitQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.staffCouponQuantityLimit,
+    queryFn: staffService.couponQuantityLimit,
     enabled,
     staleTime: 30 * 1000,
   });
