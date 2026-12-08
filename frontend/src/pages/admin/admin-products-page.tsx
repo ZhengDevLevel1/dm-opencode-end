@@ -64,6 +64,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 import { TagPicker } from "@/components/ui/tag-picker";
 import {
   FESTIVAL_TAG_OPTIONS,
@@ -534,17 +535,18 @@ export function AdminProductsPage({ mode = "admin" }: { mode?: "admin" | "staff"
         </form>
       </div>
 
-      <div className="ui-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <TableCard
+        storageKey="admin-products"
+        leading={
+          <>
             <PackagePlus className="h-3.5 w-3.5" />
             共 {formatNumber(query.data?.total)} 件商品
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            不选择状态时同时包含已上架与已下架商品
-          </p>
-        </div>
-
+          </>
+        }
+        description="不选择状态时同时包含已上架与已下架商品"
+        onRefresh={() => query.refetch()}
+        refreshing={query.isFetching}
+      >
         {query.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -740,7 +742,7 @@ export function AdminProductsPage({ mode = "admin" }: { mode?: "admin" | "staff"
             />
           </div>
         ) : null}
-      </div>
+      </TableCard>
 
       <ProductEditorDialog
         open={editor.open}

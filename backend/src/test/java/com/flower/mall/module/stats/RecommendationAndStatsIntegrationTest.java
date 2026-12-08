@@ -197,6 +197,7 @@ class RecommendationAndStatsIntegrationTest {
         }
         assertThat(home).isNotNull();
         assertThat(home.path("updatedAt").asText()).isNotBlank().doesNotStartWith("2000");
+        assertThat(home.path("updatedByName").asText()).isEqualTo("系统管理员");
     }
 
     @Test
@@ -251,7 +252,8 @@ class RecommendationAndStatsIntegrationTest {
                                  "festivalWeight":0.2,"ratingWeight":0.1}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.contentWeight").value(0.5));
+                .andExpect(jsonPath("$.data.contentWeight").value(0.5))
+                .andExpect(jsonPath("$.data.updatedByName").value("系统管理员"));
 
         mockMvc.perform(put("/api/admin/recommendations/weights")
                         .header("Authorization", "Bearer " + token)
@@ -309,6 +311,21 @@ class RecommendationAndStatsIntegrationTest {
                 assertThat(persona.path("precisionAt10").asDouble()).isBetween(0.0, 1.0);
                 assertThat(persona.path("recallAt10").asDouble()).isBetween(0.0, 1.0);
                 assertThat(persona.path("relevantCount").asInt()).isGreaterThanOrEqualTo(0);
+                JsonNode recommendedProducts = persona.path("recommendedProducts");
+                assertThat(recommendedProducts).hasSize(persona.path("itemCount").asInt());
+                int relevantProducts = 0;
+                boolean seenIrrelevant = false;
+                for (JsonNode product : recommendedProducts) {
+                    assertThat(product.path("id").asLong()).isPositive();
+                    assertThat(product.path("name").asText()).isNotBlank();
+                    if (product.path("relevant").asBoolean()) {
+                        assertThat(seenIrrelevant).isFalse();
+                        relevantProducts++;
+                    } else {
+                        seenIrrelevant = true;
+                    }
+                }
+                assertThat(relevantProducts).isEqualTo(persona.path("relevantCount").asInt());
             }
         }
         assertThat(evaluation.path("scenes").get(0).path("weights").path("contentWeight").asDouble())

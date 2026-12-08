@@ -1822,7 +1822,7 @@ SSE 事件：
 | `scenes[].ratingWeight` | number | 是 | 0-1 |
 | `scenes[].enabled` | boolean | 否 | 默认 `true`；为 `false` 时该场景回退到全局权重 |
 
-每个场景单独校验四项之和，规则与全局权重一致。批量保存只更新请求中出现的场景，返回全部可配置场景的当前生效值；场景行缺失时读取接口展示全局兜底权重。`RecommendationSceneWeightVO` 额外返回 `sceneLabel`、`maxPerCategory`、`seedRequired`、`enabled`、`updatedBy`、`updatedAt`。默认场景权重：
+每个场景单独校验四项之和，规则与全局权重一致。批量保存只更新请求中出现的场景，返回全部可配置场景的当前生效值；场景行缺失时读取接口展示全局兜底权重。`RecommendationSceneWeightVO` 额外返回 `sceneLabel`、`maxPerCategory`、`seedRequired`、`enabled`、`updatedBy`、`updatedByName`、`updatedAt`；`updatedByName` 为操作人昵称（缺失时回退用户名）。默认场景权重：
 
 | 场景 | content | popularity | festival | rating |
 | --- | --- | --- | --- | --- |
@@ -2823,6 +2823,7 @@ export interface RecommendationWeightsVO {
   festivalWeight: number;
   ratingWeight: number;
   updatedBy?: number;
+  updatedByName?: string;
   updatedAt?: string;
 }
 
@@ -2849,6 +2850,7 @@ export interface RecommendationSceneWeightVO extends RecommendationWeightRequest
   seedRequired: boolean;
   enabled: boolean;
   updatedBy?: number;
+  updatedByName?: string;
   updatedAt?: string;
 }
 
@@ -2918,6 +2920,13 @@ export interface PersonaResult {
   recallAt10: number;
   seedProductId?: number | null;
   sampleReason?: string;
+  recommendedProducts: PersonaRecommendedProduct[];
+}
+
+export interface PersonaRecommendedProduct {
+  id: number;
+  name: string;
+  relevant: boolean;
 }
 
 export interface RecommendationSceneEvaluation {

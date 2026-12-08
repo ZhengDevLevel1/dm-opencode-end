@@ -45,6 +45,7 @@ import { RangeSlider } from "@/components/ui/range-slider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const LOG_PAGE_SIZE = 10;
@@ -94,6 +95,11 @@ const weightFields: Array<{
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+function updatedByLabel(name?: string, userId?: number): string {
+  if (name) return name;
+  return userId ? `#${userId}` : "—";
 }
 
 const sceneDescriptions: Record<RecommendationScene, string> = {
@@ -439,7 +445,9 @@ function SceneWeightsSection() {
               {scene.updatedAt ? (
                 <p className="mt-2 text-[10px] text-muted-foreground">
                   最近更新 {formatDateTime(scene.updatedAt)}
-                  {scene.updatedBy ? ` · 操作人 #${scene.updatedBy}` : ""}
+                  {scene.updatedBy
+                    ? ` · 操作人 ${updatedByLabel(scene.updatedByName, scene.updatedBy)}`
+                    : ""}
                 </p>
               ) : null}
             </article>
@@ -675,7 +683,9 @@ function WeightsSection() {
             <dl className="mt-2 space-y-2 text-[11px]">
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">操作人</dt>
-                <dd>{weightsQuery.data.updatedBy ? `#${weightsQuery.data.updatedBy}` : "—"}</dd>
+                <dd>
+                  {updatedByLabel(weightsQuery.data.updatedByName, weightsQuery.data.updatedBy)}
+                </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">更新时间</dt>
@@ -837,67 +847,103 @@ function EvaluationSection() {
             </div>
 
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              {activeScene.personas.map((persona) => (
-                <article
-                  key={`${activeScene.scene}-${persona.name}`}
-                  className="rounded-lg border border-border/60 p-3.5 transition-colors hover:bg-muted/25"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-xs font-semibold">{persona.name}</h3>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {persona.description} · {formatNumber(persona.cases)} 个案例
+              {activeScene.personas.map((persona) => {
+                const recommendedProducts = [...(persona.recommendedProducts ?? [])].sort(
+                  (a, b) => Number(b.relevant) - Number(a.relevant),
+                );
+                return (
+                  <article
+                    key={`${activeScene.scene}-${persona.name}`}
+                    className="rounded-lg border border-border/60 p-3.5 transition-colors hover:bg-muted/25"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-semibold">{persona.name}</h3>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {persona.description} · {formatNumber(persona.cases)} 个案例
+                        </p>
+                      </div>
+                      <Badge variant={persona.coldStart ? "warning" : "secondary"}>
+                        {persona.coldStart ? "冷启动" : "常规"}
+                      </Badge>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+                      <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                        <dt className="text-[9px] text-muted-foreground">命中率</dt>
+                        <dd className="mt-0.5 text-[11px] font-medium tabular">
+                          {formatPercent(persona.hitRate)}
+                        </dd>
+                      </div>
+                      <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                        <dt className="text-[9px] text-muted-foreground">相关商品</dt>
+                        <dd className="mt-0.5 text-[11px] font-medium tabular">
+                          {formatNumber(persona.relevantCount)} / {formatNumber(persona.itemCount)}
+                        </dd>
+                      </div>
+                      <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                        <dt className="text-[9px] text-muted-foreground">精确率</dt>
+                        <dd className="mt-0.5 text-[11px] font-medium tabular">
+                          {formatPercent(persona.precisionAt10)}
+                        </dd>
+                      </div>
+                      <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
+                        <dt className="text-[9px] text-muted-foreground">召回率</dt>
+                        <dd className="mt-0.5 text-[11px] font-medium tabular">
+                          {formatPercent(persona.recallAt10)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="mt-3">
+                      <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>前10精确率</span>
+                        <span className="tabular">{formatPercent(persona.precisionAt10)}</span>
+                      </div>
+                      <Progress value={persona.precisionAt10 * 100} />
+                    </div>
+                    {persona.seedProductId ? (
+                      <p className="mt-2.5 text-[10px] text-muted-foreground">
+                        种子商品：<SeedProductName id={persona.seedProductId} />
                       </p>
+                    ) : null}
+                    {persona.sampleReason ? (
+                      <p className="mt-2.5 line-clamp-2 rounded-md bg-muted/40 px-2 py-1.5 text-[10px] text-muted-foreground">
+                        示例理由：{persona.sampleReason}
+                      </p>
+                    ) : null}
+                    <div className="mt-2.5 border-t border-border/60 pt-2">
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                        <span>推荐商品</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                          相关优先
+                        </span>
+                      </div>
+                      {recommendedProducts.length > 0 ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {recommendedProducts.map((product) => (
+                            <span
+                              key={`${persona.name}-${product.id}`}
+                              data-evaluation-product
+                              data-relevant={product.relevant ? "true" : "false"}
+                              title={product.relevant ? `相关商品：${product.name}` : product.name}
+                              className={cn(
+                                "max-w-full truncate rounded-full border px-2 py-0.5 text-[10px]",
+                                product.relevant
+                                  ? "border-primary/40 bg-primary/10 font-medium text-primary"
+                                  : "border-border/60 bg-background/60 text-muted-foreground",
+                              )}
+                            >
+                              {product.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 text-[10px] text-muted-foreground">暂无推荐商品</p>
+                      )}
                     </div>
-                    <Badge variant={persona.coldStart ? "warning" : "secondary"}>
-                      {persona.coldStart ? "冷启动" : "常规"}
-                    </Badge>
-                  </div>
-                  <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center">
-                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
-                      <dt className="text-[9px] text-muted-foreground">命中率</dt>
-                      <dd className="mt-0.5 text-[11px] font-medium tabular">
-                        {formatPercent(persona.hitRate)}
-                      </dd>
-                    </div>
-                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
-                      <dt className="text-[9px] text-muted-foreground">相关商品</dt>
-                      <dd className="mt-0.5 text-[11px] font-medium tabular">
-                        {formatNumber(persona.relevantCount)} / {formatNumber(persona.itemCount)}
-                      </dd>
-                    </div>
-                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
-                      <dt className="text-[9px] text-muted-foreground">精确率</dt>
-                      <dd className="mt-0.5 text-[11px] font-medium tabular">
-                        {formatPercent(persona.precisionAt10)}
-                      </dd>
-                    </div>
-                    <div className="rounded-md bg-muted/50 px-1.5 py-1.5">
-                      <dt className="text-[9px] text-muted-foreground">召回率</dt>
-                      <dd className="mt-0.5 text-[11px] font-medium tabular">
-                        {formatPercent(persona.recallAt10)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="mt-3">
-                    <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
-                      <span>前10精确率</span>
-                      <span className="tabular">{formatPercent(persona.precisionAt10)}</span>
-                    </div>
-                    <Progress value={persona.precisionAt10 * 100} />
-                  </div>
-                  {persona.seedProductId ? (
-                    <p className="mt-2.5 text-[10px] text-muted-foreground">
-                      种子商品：<SeedProductName id={persona.seedProductId} />
-                    </p>
-                  ) : null}
-                  {persona.sampleReason ? (
-                    <p className="mt-2.5 line-clamp-2 rounded-md bg-muted/40 px-2 py-1.5 text-[10px] text-muted-foreground">
-                      示例理由：{persona.sampleReason}
-                    </p>
-                  ) : null}
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </>
         ) : null}
@@ -1259,15 +1305,18 @@ function LogsSection() {
         </form>
       </div>
 
-      <div className="ui-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <TableCard
+        storageKey="admin-recommendation-logs"
+        leading={
+          <>
             <Activity className="h-3.5 w-3.5" />
             共 {formatNumber(query.data?.total)} 条推荐请求
-          </div>
-          <p className="text-[11px] text-muted-foreground">匿名请求的 userId 为空</p>
-        </div>
-
+          </>
+        }
+        description="匿名请求的 userId 为空"
+        onRefresh={() => query.refetch()}
+        refreshing={query.isFetching}
+      >
         {query.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -1398,7 +1447,7 @@ function LogsSection() {
             />
           </div>
         ) : null}
-      </div>
+      </TableCard>
 
       <Dialog
         open={Boolean(detail)}

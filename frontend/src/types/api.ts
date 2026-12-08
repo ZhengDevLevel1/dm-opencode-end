@@ -1155,6 +1155,7 @@ export interface RecommendationWeightsVO {
   festivalWeight: number;
   ratingWeight: number;
   updatedBy?: number;
+  updatedByName?: string;
   updatedAt?: string;
 }
 
@@ -1172,6 +1173,7 @@ export interface RecommendationSceneWeightVO extends RecommendationWeightRequest
   seedRequired: boolean;
   enabled: boolean;
   updatedBy?: number;
+  updatedByName?: string;
   updatedAt?: string;
 }
 
@@ -1259,6 +1261,13 @@ export interface PersonaResult {
   recallAt10: number;
   seedProductId?: number | null;
   sampleReason?: string;
+  recommendedProducts: PersonaRecommendedProduct[];
+}
+
+export interface PersonaRecommendedProduct {
+  id: number;
+  name: string;
+  relevant: boolean;
 }
 
 export interface RecommendationSceneEvaluation {

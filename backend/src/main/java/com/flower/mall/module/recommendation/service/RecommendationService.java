@@ -162,7 +162,9 @@ public class RecommendationService {
     }
 
     public RecommendationWeightsVO getWeights() {
-        return RecommendationWeightsVO.from(getOrCreateWeights());
+        RecommendationWeightsVO vo = RecommendationWeightsVO.from(getOrCreateWeights());
+        vo.setUpdatedByName(resolveDisplayName(vo.getUpdatedBy()));
+        return vo;
     }
 
     @Transactional
@@ -184,7 +186,9 @@ public class RecommendationService {
         entity.setUpdatedBy(SecurityUtils.currentUserId());
         entity.setUpdatedAt(null);
         weightMapper.updateById(entity);
-        return RecommendationWeightsVO.from(weightMapper.selectById(entity.getId()));
+        RecommendationWeightsVO vo = RecommendationWeightsVO.from(weightMapper.selectById(entity.getId()));
+        vo.setUpdatedByName(resolveDisplayName(vo.getUpdatedBy()));
+        return vo;
     }
 
     public List<RecommendationSceneWeightVO> getSceneWeights() {
@@ -264,6 +268,7 @@ public class RecommendationService {
                 .seedRequired(scene.seedRequired())
                 .enabled(entity == null || Boolean.TRUE.equals(entity.getEnabled()))
                 .updatedBy(entity == null ? null : entity.getUpdatedBy())
+                .updatedByName(entity == null ? null : resolveDisplayName(entity.getUpdatedBy()))
                 .updatedAt(entity == null ? null : entity.getUpdatedAt())
                 .build();
     }
@@ -444,8 +449,17 @@ public class RecommendationService {
                     context, weights, candidateLimit, 10);
             List<ScoredProduct> items = result.items();
             int itemCount = items.size();
-            int relevantCount = (int) items.stream()
-                    .filter(item -> persona.relevance().test(item.product()))
+            List<RecommendationEvaluationVO.RecommendedProduct> recommendedProducts = items.stream()
+                    .map(item -> RecommendationEvaluationVO.RecommendedProduct.builder()
+                            .id(item.product().getId())
+                            .name(item.product().getName())
+                            .relevant(persona.relevance().test(item.product()))
+                            .build())
+                    .sorted(Comparator.comparing(
+                            RecommendationEvaluationVO.RecommendedProduct::isRelevant).reversed())
+                    .toList();
+            int relevantCount = (int) recommendedProducts.stream()
+                    .filter(RecommendationEvaluationVO.RecommendedProduct::isRelevant)
                     .count();
             int relevantCatalogCount = (int) products.stream()
                     .filter(persona.relevance())
@@ -469,6 +483,7 @@ public class RecommendationService {
                     .recallAt10(recallAt10)
                     .seedProductId(seedProductId)
                     .sampleReason(items.isEmpty() ? null : items.get(0).reason())
+                    .recommendedProducts(recommendedProducts)
                     .build());
         }
         double hitRate = round4(personaResults.stream()
@@ -700,6 +715,17 @@ public class RecommendationService {
         } catch (Exception exception) {
             log.warn("推荐日志写入失败: {}", exception.getMessage());
         }
+    }
+
+    private String resolveDisplayName(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            return null;
+        }
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
     }
 
     private RecommendationWeight getOrCreateWeights() {

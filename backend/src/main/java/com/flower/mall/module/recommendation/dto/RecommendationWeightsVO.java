@@ -21,6 +21,7 @@ public class RecommendationWeightsVO {
     private BigDecimal festivalWeight;
     private BigDecimal ratingWeight;
     private Long updatedBy;
+    private String updatedByName;
     private LocalDateTime updatedAt;
 
     public static RecommendationWeightsVO from(RecommendationWeights weights) {

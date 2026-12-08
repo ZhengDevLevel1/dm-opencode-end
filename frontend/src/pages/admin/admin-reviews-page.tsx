@@ -36,6 +36,7 @@ import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 
 const PAGE_SIZE = 10;
 
@@ -170,15 +171,18 @@ export function AdminReviewsPage() {
         </form>
       </div>
 
-      <div className="ui-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <TableCard
+        storageKey="admin-reviews"
+        leading={
+          <>
             <MessageSquareText className="h-3.5 w-3.5" />
             共 {formatNumber(query.data?.total)} 条评价
-          </div>
-          <p className="text-[11px] text-muted-foreground">隐藏评价不会删除内容</p>
-        </div>
-
+          </>
+        }
+        description="隐藏评价不会删除内容"
+        onRefresh={() => query.refetch()}
+        refreshing={query.isFetching}
+      >
         {query.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 5 }).map((_, index) => (
@@ -333,7 +337,7 @@ export function AdminReviewsPage() {
             />
           </div>
         ) : null}
-      </div>
+      </TableCard>
 
       <ConfirmDialog
         open={Boolean(statusTarget)}

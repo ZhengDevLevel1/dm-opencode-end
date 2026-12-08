@@ -24,5 +24,6 @@ public class RecommendationSceneWeightVO {
     private boolean seedRequired;
     private boolean enabled;
     private Long updatedBy;
+    private String updatedByName;
     private LocalDateTime updatedAt;
 }

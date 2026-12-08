@@ -41,6 +41,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TBody, TD, TH, THead, TR, TableWrap } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 
 const PAGE_SIZE = 10;
 
@@ -476,20 +477,21 @@ export function StaffInsightsPage() {
         </>
       ) : null}
 
-      <section className="ui-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-3">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
-            <ListSearch
-              className="pl-8"
-              placeholder="搜索昵称、账号或手机号"
-              value={keyword}
-              onChange={(value) => {
-                setKeyword(value);
-                setPage(1);
-              }}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
+      <TableCard
+        storageKey="staff-insights-customers"
+        leading={
+          <div className="flex flex-1 flex-wrap items-center gap-3">
+            <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+              <ListSearch
+                className="pl-8"
+                placeholder="搜索昵称、账号或手机号"
+                value={keyword}
+                onChange={(value) => {
+                  setKeyword(value);
+                  setPage(1);
+                }}
+              />
+            </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
               <Switch
                 checked={onlineOnly}
@@ -507,8 +509,10 @@ export function StaffInsightsPage() {
               </Button>
             ) : null}
           </div>
-        </div>
-
+        }
+        onRefresh={() => customersQuery.refetch()}
+        refreshing={customersQuery.isFetching}
+      >
         {customersQuery.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 5 }).map((_, index) => (
@@ -599,7 +603,7 @@ export function StaffInsightsPage() {
             </div>
           </>
         )}
-      </section>
+      </TableCard>
 
       <CustomerDetailDialog
         userId={selectedUserId}

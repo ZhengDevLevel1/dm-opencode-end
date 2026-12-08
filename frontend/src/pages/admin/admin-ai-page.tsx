@@ -52,6 +52,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminPromptTagsSection } from "./admin-prompt-tags-section";
@@ -751,11 +752,17 @@ function StatusSection() {
         )}
       </section>
 
-      <section className="ui-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <h2 className="text-sm font-semibold tracking-tight">最近调用日志</h2>
-          <Badge variant="outline">{formatNumber(calls.data?.total)} 条</Badge>
-        </div>
+      <TableCard
+        storageKey="admin-ai-call-logs"
+        leading={
+          <>
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">最近调用日志</h2>
+            <Badge variant="outline">{formatNumber(calls.data?.total)} 条</Badge>
+          </>
+        }
+        onRefresh={() => calls.refetch()}
+        refreshing={calls.isFetching}
+      >
         {calls.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 5 }).map((_, index) => (
@@ -823,7 +830,7 @@ function StatusSection() {
             </Table>
           </TableWrap>
         )}
-      </section>
+      </TableCard>
     </div>
   );
 }
@@ -954,11 +961,17 @@ function KnowledgeSection() {
         </div>
       </section>
 
-      <section className="ui-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <h2 className="text-sm font-semibold tracking-tight">知识库文档</h2>
-          <Badge variant="outline">{formatNumber(records.length)} 条</Badge>
-        </div>
+      <TableCard
+        storageKey="admin-ai-knowledge"
+        leading={
+          <>
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">知识库文档</h2>
+            <Badge variant="outline">{formatNumber(records.length)} 条</Badge>
+          </>
+        }
+        onRefresh={() => query.refetch()}
+        refreshing={query.isFetching}
+      >
         {query.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 5 }).map((_, index) => (
@@ -1060,7 +1073,7 @@ function KnowledgeSection() {
             </Table>
           </TableWrap>
         )}
-      </section>
+      </TableCard>
 
       <Dialog
         open={open}

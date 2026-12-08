@@ -52,5 +52,16 @@ public class RecommendationEvaluationVO {
         private double recallAt10;
         private Long seedProductId;
         private String sampleReason;
+        private List<RecommendedProduct> recommendedProducts;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RecommendedProduct {
+        private Long id;
+        private String name;
+        private boolean relevant;
     }
 }

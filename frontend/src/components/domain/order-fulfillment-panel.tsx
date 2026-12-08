@@ -4,13 +4,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ClipboardList, SlidersHorizontal, X } from "lucide-react";
 import { staffService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys } from "@/lib/query-keys";
 import { toast } from "@/stores/toast";
 import type { OrderStatus } from "@/types/api";
 import { OrderStatusBadge } from "@/components/domain/status-badge";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { ListSearch } from "@/components/ui/list-search";
@@ -246,7 +247,17 @@ export function OrderFulfillmentPanel({
           className="py-20"
         />
       ) : (
-        <section className="ui-card overflow-hidden">
+        <TableCard
+          storageKey="staff-fulfillment-orders"
+          leading={
+            <>
+              <ClipboardList className="h-3.5 w-3.5" />
+              共 {formatNumber(orders.data?.total)} 个订单
+            </>
+          }
+          onRefresh={() => orders.refetch()}
+          refreshing={orders.isFetching}
+        >
           <TableWrap>
             <Table className="min-w-[900px]">
               <THead>
@@ -334,7 +345,7 @@ export function OrderFulfillmentPanel({
               </TBody>
             </Table>
           </TableWrap>
-        </section>
+        </TableCard>
       )}
 
       {orders.data && orders.data.total > 0 ? (

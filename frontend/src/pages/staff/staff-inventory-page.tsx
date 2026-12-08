@@ -60,6 +60,7 @@ import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 
 const PAGE_SIZE = 20;
 const CARD_PAGE_SIZE = 12;
@@ -479,18 +480,23 @@ export function StaffInventoryPage() {
         </form>
       </div>
 
-      <div className="ui-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <TableCard
+        storageKey="staff-inventory-records"
+        leading={
+          <>
             <PackageOpen className="h-3.5 w-3.5" />
             共 {formatNumber(query.data?.total)} 条变动记录
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          </>
+        }
+        description={
+          <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2 w-2 rounded-full bg-destructive" />
             变动后库存 &lt; {stockLow}
-          </div>
-        </div>
-
+          </span>
+        }
+        onRefresh={() => query.refetch()}
+        refreshing={query.isFetching}
+      >
         {query.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -652,7 +658,7 @@ export function StaffInventoryPage() {
             />
           </div>
         ) : null}
-      </div>
+      </TableCard>
         </>
       )}
 
