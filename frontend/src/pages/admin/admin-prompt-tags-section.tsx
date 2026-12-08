@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus, Sparkles, X } from "lucide-react";
 import { aiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
@@ -53,43 +53,68 @@ const PROMPT_GROUPS: TagGroup[] = [
   },
 ];
 
-const SCOPE_TABS: Array<{
+const SCOPE_SECTIONS: Array<{
   value: AiPromptTagScope;
   label: string;
   description: string;
+  groups: TagGroup[];
 }> = [
   {
     value: "MALL",
     label: "商城 AI 花艺师",
     description: "新对话会从三类标签中随机组合 4 条可编辑提示词；用户点击后只填入输入框，不会直接发送。",
+    groups: MALL_GROUPS,
   },
   {
     value: "FULFILLMENT",
     label: "履约 AI 助手",
     description: "店员履约助手的新对话会优先展示这里的整句快捷提问，点击后填入输入框。",
+    groups: PROMPT_GROUPS,
   },
   {
     value: "MERCHANT",
     label: "商家 AI 助手",
     description: "商家 AI 助手的新对话会优先展示这里的整句快捷提问，点击后填入输入框。",
+    groups: PROMPT_GROUPS,
   },
 ];
 
 type Drafts = Record<AiPromptTagCategory, string>;
+type DraftsByScope = Record<AiPromptTagScope, Drafts>;
 
 const EMPTY_DRAFTS: Drafts = { SCENE: "", AUDIENCE: "", NEED: "", PROMPT: "" };
 
+const EMPTY_DRAFTS_BY_SCOPE: DraftsByScope = {
+  MALL: { ...EMPTY_DRAFTS },
+  FULFILLMENT: { ...EMPTY_DRAFTS },
+  MERCHANT: { ...EMPTY_DRAFTS },
+};
+
+function groupTags(tags: AiPromptTag[]): Record<AiPromptTagCategory, AiPromptTag[]> {
+  const map: Record<AiPromptTagCategory, AiPromptTag[]> = {
+    SCENE: [],
+    AUDIENCE: [],
+    NEED: [],
+    PROMPT: [],
+  };
+  tags.forEach((tag) => {
+    if (map[tag.category]) {
+      map[tag.category].push(tag);
+    }
+  });
+  return map;
+}
+
 export function AdminPromptTagsSection() {
   const queryClient = useQueryClient();
-  const [scope, setScope] = useState<AiPromptTagScope>("MALL");
-  const groups = scope === "MALL" ? MALL_GROUPS : PROMPT_GROUPS;
-  const activeScopeTab = SCOPE_TABS.find((tab) => tab.value === scope) ?? SCOPE_TABS[0];
-  const tagsQuery = useQuery({
-    queryKey: queryKeys.adminAiPromptTags(scope),
-    queryFn: () => aiService.adminPromptTags(scope),
-    staleTime: 30_000,
+  const tagQueries = useQueries({
+    queries: SCOPE_SECTIONS.map((section) => ({
+      queryKey: queryKeys.adminAiPromptTags(section.value),
+      queryFn: () => aiService.adminPromptTags(section.value),
+      staleTime: 30_000,
+    })),
   });
-  const [drafts, setDrafts] = useState<Drafts>(EMPTY_DRAFTS);
+  const [draftsByScope, setDraftsByScope] = useState<DraftsByScope>(EMPTY_DRAFTS_BY_SCOPE);
   const [editing, setEditing] = useState<AiPromptTag | null>(null);
   const [editWord, setEditWord] = useState("");
   const [deleting, setDeleting] = useState<AiPromptTag | null>(null);
@@ -100,21 +125,8 @@ export function AdminPromptTagsSection() {
   const [selectedWords, setSelectedWords] = useState<Set<string>>(new Set());
   const [pendingReplace, setPendingReplace] = useState(false);
 
-  const tags = useMemo(() => tagsQuery.data ?? [], [tagsQuery.data]);
-  const grouped = useMemo(() => {
-    const map: Record<AiPromptTagCategory, AiPromptTag[]> = {
-      SCENE: [],
-      AUDIENCE: [],
-      NEED: [],
-      PROMPT: [],
-    };
-    tags.forEach((tag) => {
-      if (map[tag.category]) {
-        map[tag.category].push(tag);
-      }
-    });
-    return map;
-  }, [tags]);
+  const mallTags = tagQueries[0]?.data;
+  const mallGrouped = useMemo(() => groupTags(mallTags ?? []), [mallTags]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin", "ai", "prompt-tags"] });
@@ -125,7 +137,11 @@ export function AdminPromptTagsSection() {
   const createMutation = useMutation({
     mutationFn: aiService.createPromptTag,
     onSuccess: (_tag, body) => {
-      setDrafts((previous) => ({ ...previous, [body.category]: "" }));
+      const targetScope = body.assistantScope ?? "MALL";
+      setDraftsByScope((previous) => ({
+        ...previous,
+        [targetScope]: { ...previous[targetScope], [body.category]: "" },
+      }));
       invalidate();
       toast.success("标签已添加");
     },
@@ -135,7 +151,7 @@ export function AdminPromptTagsSection() {
   const updateMutation = useMutation({
     mutationFn: ({ id, word }: { id: number; word: string }) =>
       aiService.updatePromptTag(id, {
-        assistantScope: editing?.assistantScope ?? scope,
+        assistantScope: editing?.assistantScope ?? "MALL",
         category: editing?.category ?? "SCENE",
         word,
       }),
@@ -191,23 +207,10 @@ export function AdminPromptTagsSection() {
     onError: (error) => toast.error("生成失败", getErrorMessage(error)),
   });
 
-  const submitAdd = (category: AiPromptTagCategory) => {
-    const word = drafts[category].trim();
+  const submitAdd = (scope: AiPromptTagScope, category: AiPromptTagCategory) => {
+    const word = draftsByScope[scope][category].trim();
     if (!word) return;
     createMutation.mutate({ assistantScope: scope, category, word });
-  };
-
-  const switchScope = (next: AiPromptTagScope) => {
-    if (next === scope) return;
-    setScope(next);
-    setDrafts(EMPTY_DRAFTS);
-    setEditing(null);
-    setEditWord("");
-    setDeleting(null);
-    setGeneratorOpen(false);
-    setGenerated([]);
-    setSelectedWords(new Set());
-    setPendingReplace(false);
   };
 
   const openEditor = (tag: AiPromptTag) => {
@@ -258,147 +261,153 @@ export function AdminPromptTagsSection() {
 
   return (
     <div className="space-y-4">
-      <section className="ui-card p-4 md:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">快捷提问标签</h2>
-            <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-muted-foreground">
-              {activeScopeTab.description}
-            </p>
-          </div>
-          {scope === "MALL" ? (
-            <Button size="sm" onClick={() => openGenerator()}>
-              <Sparkles className="h-3.5 w-3.5" />
-              AI 生成标签
-            </Button>
-          ) : null}
-        </div>
+      {SCOPE_SECTIONS.map((section, index) => {
+        const tagsQuery = tagQueries[index];
+        if (!tagsQuery) return null;
+        const grouped = groupTags(tagsQuery.data ?? []);
+        return (
+          <section key={section.value} className="ui-card p-4 md:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold tracking-tight">{section.label}</h2>
+                <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-muted-foreground">
+                  {section.description}
+                </p>
+              </div>
+              {section.value === "MALL" ? (
+                <Button size="sm" onClick={() => openGenerator()}>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI 生成标签
+                </Button>
+              ) : null}
+            </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {SCOPE_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => switchScope(tab.value)}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs transition-colors",
-                scope === tab.value
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border/70 text-muted-foreground hover:border-primary/30 hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {tagsQuery.isLoading ? (
-          <div className={cn("mt-4 grid gap-3", scope === "MALL" && "lg:grid-cols-3")}>
-            {groups.map((group) => (
-              <Skeleton key={group.category} className="h-64 rounded-xl" />
-            ))}
-          </div>
-        ) : tagsQuery.isError ? (
-          <ErrorState
-            className="mt-4"
-            compact
-            title="快捷提问标签加载失败"
-            description={getErrorMessage(tagsQuery.error)}
-            onRetry={() => void tagsQuery.refetch()}
-          />
-        ) : (
-          <div className={cn("mt-4 grid gap-3", scope === "MALL" && "lg:grid-cols-3")}>
-            {groups.map((group) => {
-              const groupTags = grouped[group.category];
-              const adding =
-                createMutation.isPending &&
-                createMutation.variables?.category === group.category;
-              return (
-                <div
-                  key={group.category}
-                  className="flex min-h-56 flex-col rounded-xl border border-border/70 bg-card/50 p-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-xs font-semibold">{group.label}</h3>
-                      <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
-                        {group.description}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="shrink-0 text-[10px]">
-                      {groupTags.length}
-                    </Badge>
-                  </div>
-
-                  <div className="mt-3 flex flex-1 flex-wrap content-start gap-1.5">
-                    {groupTags.length === 0 ? (
-                      <p className="text-[11px] text-muted-foreground">
-                        还没有标签，可在下方添加或使用 AI 生成。
-                      </p>
-                    ) : (
-                      groupTags.map((tag) => (
-                        <span
-                          key={tag.id}
-                          className="inline-flex items-center gap-0.5 rounded-full border border-border/70 bg-background/70 py-1 pl-2.5 pr-1 text-[11px]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => openEditor(tag)}
-                            className="max-w-72 truncate text-left transition-colors hover:text-primary"
-                            title={`编辑 ${tag.word}`}
-                          >
-                            {tag.word}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleting(tag)}
-                            className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            aria-label={`删除 ${tag.word}`}
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </span>
-                      ))
-                    )}
-                  </div>
-
-                  <form
-                    className="mt-3 flex gap-1.5"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      submitAdd(group.category);
-                    }}
-                  >
-                    <Input
-                      value={drafts[group.category]}
-                      onChange={(event) =>
-                        setDrafts((previous) => ({
-                          ...previous,
-                          [group.category]: event.target.value,
-                        }))
-                      }
-                      placeholder={scope === "MALL" ? "新增标签词" : "新增快捷提问"}
-                      maxLength={40}
-                      className="h-8 text-xs"
-                      aria-label={`${group.label}新增标签`}
-                    />
-                    <Button
-                      type="submit"
-                      size="icon-sm"
-                      variant="outline"
-                      loading={adding}
-                      disabled={!drafts[group.category].trim()}
-                      aria-label={`添加${group.label}标签`}
+            {tagsQuery.isLoading ? (
+              <div
+                className={cn(
+                  "mt-4 grid gap-3",
+                  section.value === "MALL" && "lg:grid-cols-3",
+                )}
+              >
+                {section.groups.map((group) => (
+                  <Skeleton key={group.category} className="h-64 rounded-xl" />
+                ))}
+              </div>
+            ) : tagsQuery.isError ? (
+              <ErrorState
+                className="mt-4"
+                compact
+                title={`${section.label}标签加载失败`}
+                description={getErrorMessage(tagsQuery.error)}
+                onRetry={() => void tagsQuery.refetch()}
+              />
+            ) : (
+              <div
+                className={cn(
+                  "mt-4 grid gap-3",
+                  section.value === "MALL" && "lg:grid-cols-3",
+                )}
+              >
+                {section.groups.map((group) => {
+                  const groupTags = grouped[group.category];
+                  const adding =
+                    createMutation.isPending &&
+                    createMutation.variables?.assistantScope === section.value &&
+                    createMutation.variables?.category === group.category;
+                  return (
+                    <div
+                      key={group.category}
+                      className="flex min-h-56 flex-col rounded-xl border border-border/70 bg-card/50 p-3"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </form>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-xs font-semibold">{group.label}</h3>
+                          <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
+                            {group.description}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="shrink-0 text-[10px]">
+                          {groupTags.length}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-3 flex flex-1 flex-wrap content-start gap-1.5">
+                        {groupTags.length === 0 ? (
+                          <p className="text-[11px] text-muted-foreground">
+                            {section.value === "MALL"
+                              ? "还没有标签，可在下方添加或使用 AI 生成。"
+                              : "还没有快捷提问，可在下方添加。"}
+                          </p>
+                        ) : (
+                          groupTags.map((tag) => (
+                            <span
+                              key={tag.id}
+                              className="inline-flex items-center gap-0.5 rounded-full border border-border/70 bg-background/70 py-1 pl-2.5 pr-1 text-[11px]"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openEditor(tag)}
+                                className="max-w-72 truncate text-left transition-colors hover:text-primary"
+                                title={`编辑 ${tag.word}`}
+                              >
+                                {tag.word}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleting(tag)}
+                                className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                aria-label={`删除 ${tag.word}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))
+                        )}
+                      </div>
+
+                      <form
+                        className="mt-3 flex gap-1.5"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          submitAdd(section.value, group.category);
+                        }}
+                      >
+                        <Input
+                          value={draftsByScope[section.value][group.category]}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setDraftsByScope((previous) => ({
+                              ...previous,
+                              [section.value]: {
+                                ...previous[section.value],
+                                [group.category]: value,
+                              },
+                            }));
+                          }}
+                          placeholder={section.value === "MALL" ? "新增标签词" : "新增快捷提问"}
+                          maxLength={40}
+                          className="h-8 text-xs"
+                          aria-label={`${section.label}${group.label}新增标签`}
+                        />
+                        <Button
+                          type="submit"
+                          size="icon-sm"
+                          variant="outline"
+                          loading={adding}
+                          disabled={!draftsByScope[section.value][group.category].trim()}
+                          aria-label={`添加${section.label}${group.label}标签`}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </Button>
+                      </form>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       <Dialog
         open={editing != null}
@@ -593,7 +602,7 @@ export function AdminPromptTagsSection() {
                 <p className="flex items-start gap-1.5 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] text-warning">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   再次点击“确认替换该分类”会删除该分类现有
-                  {grouped[generateCategory].length} 个标签，仅保留当前选中的词。
+                  {mallGrouped[generateCategory].length} 个标签，仅保留当前选中的词。
                 </p>
               ) : null}
             </div>

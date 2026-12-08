@@ -25,6 +25,7 @@ import com.flower.mall.module.recommendation.dto.RecommendationSceneWeightsReque
 import com.flower.mall.module.recommendation.dto.RecommendationStatsVO;
 import com.flower.mall.module.recommendation.dto.RecommendationWeightRequest;
 import com.flower.mall.module.recommendation.dto.RecommendationWeightsVO;
+import com.flower.mall.module.recommendation.dto.TopRecommendedProductVO;
 import com.flower.mall.module.recommendation.entity.RecommendationLog;
 import com.flower.mall.module.recommendation.entity.RecommendationSceneWeight;
 import com.flower.mall.module.recommendation.entity.RecommendationWeight;
@@ -357,10 +358,13 @@ public class RecommendationService {
                 .filter(onSaleProductIds::contains)
                 .count();
         double coverage = onSaleCount == 0 ? 0 : round4(recommendedOnSaleCount * 1.0 / onSaleCount);
-        List<String> topProducts = productFrequency.entrySet().stream()
+        List<TopRecommendedProductVO> topProducts = productFrequency.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
                 .limit(5)
-                .map(Map.Entry::getKey)
+                .map(entry -> TopRecommendedProductVO.builder()
+                        .productId(entry.getKey())
+                        .recommendationCount(entry.getValue())
+                        .build())
                 .toList();
         return RecommendationStatsVO.builder()
                 .totalRequests(logs.size())
@@ -368,7 +372,10 @@ public class RecommendationService {
                 .distinctRecommendedProducts(productFrequency.size())
                 .onSaleProducts(onSaleCount)
                 .coverage(coverage)
-                .topRecommendedProductIds(topProducts)
+                .topRecommendedProductIds(topProducts.stream()
+                        .map(TopRecommendedProductVO::getProductId)
+                        .toList())
+                .topRecommendedProducts(topProducts)
                 .build();
     }
 

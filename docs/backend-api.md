@@ -1873,7 +1873,8 @@ SSE 事件：
 - `distinctRecommendedProducts`：被推荐过的不同商品数，包含已下架或已删除的商品。
 - `onSaleProducts`：当前在售商品数。
 - `coverage`：推荐记录中在售商品去重数 / 在售商品数，保留 4 位小数；不计入已下架或未知商品。
-- `topRecommendedProductIds`：推荐次数最多的 5 个商品 ID 字符串数组。
+- `topRecommendedProductIds`：推荐次数最多的 5 个商品 ID 字符串数组（兼容字段，与 `topRecommendedProducts` 顺序一致）。
+- `topRecommendedProducts`：推荐次数最多的 5 个商品及次数，元素为 `{ productId, recommendationCount }`。
 
 ### 13.6 经营统计
 
@@ -2949,6 +2950,11 @@ export interface RecommendationEvaluationVO {
   scenes: RecommendationSceneEvaluation[];
 }
 
+export interface TopRecommendedProductVO {
+  productId: string;
+  recommendationCount: number;
+}
+
 export interface RecommendationStatsVO {
   totalRequests: number;
   distinctUsers: number;
@@ -2956,6 +2962,7 @@ export interface RecommendationStatsVO {
   onSaleProducts: number;
   coverage: number;
   topRecommendedProductIds: string[];
+  topRecommendedProducts: TopRecommendedProductVO[];
 }
 ```
 

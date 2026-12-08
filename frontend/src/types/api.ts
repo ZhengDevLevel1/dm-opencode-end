@@ -1290,6 +1290,11 @@ export interface RecommendationEvaluationVO {
   scenes: RecommendationSceneEvaluation[];
 }
 
+export interface TopRecommendedProductVO {
+  productId: string;
+  recommendationCount: number;
+}
+
 export interface RecommendationStatsVO {
   totalRequests: number;
   distinctUsers: number;
@@ -1297,6 +1302,7 @@ export interface RecommendationStatsVO {
   onSaleProducts: number;
   coverage: number;
   topRecommendedProductIds: string[];
+  topRecommendedProducts: TopRecommendedProductVO[];
 }
 
 export interface OverviewStatsVO {

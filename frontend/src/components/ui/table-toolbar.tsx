@@ -8,14 +8,17 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useReducedMotion } from "framer-motion";
 import { Check, GripVertical, Minimize, Scan } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useLongPressSort } from "@/hooks/use-long-press-sort";
 import { Checkbox } from "./checkbox";
 import { DropdownItem, DropdownMenu } from "./dropdown-menu";
 
 type TableDensity = "comfortable" | "default" | "compact";
 
 interface TableColumn {
+  id: number;
   index: number;
   label: string;
 }
@@ -34,11 +37,6 @@ interface TableCardProps {
   refreshing?: boolean;
   className?: string;
   children: ReactNode;
-}
-
-interface DragState {
-  from: number;
-  over: number;
 }
 
 const DENSITY_HEIGHT: Record<TableDensity, string> = {
@@ -91,6 +89,7 @@ function scanColumns(table: HTMLTableElement): TableColumn[] {
     table.querySelectorAll<HTMLTableCellElement>("thead tr:first-child > th"),
   );
   return headerCells.map((cell, index) => ({
+    id: index,
     index,
     label: cell.textContent?.replace(/\s+/g, " ").trim() || `第 ${index + 1} 列`,
   }));
@@ -155,7 +154,7 @@ export function TableCard({
   const [columns, setColumns] = useState<TableColumn[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [refreshSpinning, setRefreshSpinning] = useState(false);
-  const [dragState, setDragState] = useState<DragState | null>(null);
+  const reduceMotion = useReducedMotion();
   const contentRef = useRef<HTMLDivElement>(null);
   const refreshTimer = useRef<number | null>(null);
 
@@ -191,6 +190,18 @@ export function TableCard({
   );
 
   const visibleCount = Math.max(columns.length - visibleHiddenColumns.length, 0);
+
+  const columnSort = useLongPressSort({
+    items: orderedColumns,
+    group: `table-columns-${storageKey}`,
+    animation: reduceMotion ? 0 : 260,
+    onCommit: (ordered) => {
+      setPreferences((current) => ({
+        ...current,
+        columnOrder: ordered.map((column) => column.index),
+      }));
+    },
+  });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -270,18 +281,6 @@ export function TableCard({
     });
   };
 
-  const moveColumn = (from: number, to: number) => {
-    if (from === to || from < 0 || to < 0) return;
-    setPreferences((current) => {
-      const currentOrder = normalizeColumnOrder(columns, current.columnOrder);
-      if (from >= currentOrder.length || to >= currentOrder.length) return current;
-      const nextOrder = [...currentOrder];
-      const [moved] = nextOrder.splice(from, 1);
-      nextOrder.splice(to, 0, moved);
-      return { ...current, columnOrder: nextOrder };
-    });
-  };
-
   const resetColumns = () => {
     setPreferences((current) => ({
       ...current,
@@ -296,14 +295,6 @@ export function TableCard({
     refreshTimer.current = window.setTimeout(() => setRefreshSpinning(false), 600);
     void onRefresh?.();
   };
-
-  const updateDragOver = (position: number) => {
-    setDragState((current) =>
-      current && current.over !== position ? { ...current, over: position } : current,
-    );
-  };
-
-  const clearDragState = () => setDragState(null);
 
   const panel = (
     <div
@@ -396,54 +387,32 @@ export function TableCard({
                 重置
               </button>
             </div>
-            <div className="max-h-72 overflow-y-auto p-1">
-              {orderedColumns.length === 0 ? (
+            <div
+              {...columnSort.getGroupProps()}
+              className="max-h-72 overflow-y-auto p-1"
+            >
+              {columnSort.items.length === 0 ? (
                 <p className="px-2.5 py-3 text-[11px] text-muted-foreground">
                   表格加载后可配置列
                 </p>
               ) : (
-                orderedColumns.map((column, position) => {
+                columnSort.items.map((column) => {
                   const checked = !visibleHiddenColumns.includes(column.index);
                   const disabled = checked && visibleCount === 1;
-                  const isDragging = dragState?.from === position;
-                  const isDragOver =
-                    dragState !== null &&
-                    dragState.over === position &&
-                    dragState.from !== position;
                   return (
                     <div
-                      key={column.index}
-                      onDragOver={(event) => {
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect = "move";
-                        updateDragOver(position);
-                      }}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        if (dragState) moveColumn(dragState.from, position);
-                        clearDragState();
-                      }}
-                      className={cn(
-                        "flex items-center gap-0.5 rounded-md py-0.5 pl-0.5 pr-1 transition-colors",
-                        isDragOver && "bg-primary/10 ring-1 ring-inset ring-primary/30",
-                        isDragging && "opacity-60",
-                      )}
+                      key={column.id}
+                      data-sortable-id={column.id}
+                      {...columnSort.getItemProps(column.id)}
+                      title="长按拖动排序；聚焦后可用方向键调整"
+                      className="flex cursor-grab touch-none select-none items-center gap-0.5 rounded-md py-0.5 pl-0.5 pr-1 outline-none transition-[background-color,box-shadow] focus-visible:ring-2 focus-visible:ring-primary/30"
                     >
-                      <button
-                        type="button"
-                        draggable
-                        aria-label={`拖动 ${column.label} 排序`}
-                        title="拖动排序"
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData("text/plain", String(column.index));
-                          setDragState({ from: position, over: position });
-                        }}
-                        onDragEnd={clearDragState}
-                        className="inline-flex h-7 w-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-accent hover:text-accent-foreground active:cursor-grabbing"
+                      <span
+                        aria-hidden
+                        className="inline-flex h-7 w-6 shrink-0 items-center justify-center rounded text-muted-foreground/70"
                       >
                         <GripVertical className="h-3.5 w-3.5" />
-                      </button>
+                      </span>
                       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-xs transition-colors hover:bg-accent/60">
                         <Checkbox
                           checked={checked}

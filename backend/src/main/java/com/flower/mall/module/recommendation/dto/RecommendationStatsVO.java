@@ -19,4 +19,5 @@ public class RecommendationStatsVO {
     private long onSaleProducts;
     private double coverage;
     private List<String> topRecommendedProductIds;
+    private List<TopRecommendedProductVO> topRecommendedProducts;
 }

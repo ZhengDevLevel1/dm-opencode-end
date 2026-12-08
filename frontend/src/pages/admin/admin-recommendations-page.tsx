@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
   Activity,
   BarChart3,
@@ -962,6 +974,19 @@ function StatsSection() {
     queryFn: adminService.recommendationStats,
     staleTime: 60_000,
   });
+  const topRecommendedProducts = stats.data?.topRecommendedProducts ?? [];
+  const topProductQueries = useQueries({
+    queries: topRecommendedProducts.map((product) => {
+      const productId = Number(product.productId);
+      return {
+        queryKey: queryKeys.adminProduct(productId),
+        queryFn: () => adminService.product(productId),
+        enabled: Number.isInteger(productId) && productId > 0,
+        retry: false,
+        staleTime: 60_000,
+      };
+    }),
+  });
 
   if (stats.isLoading) {
     return (
@@ -998,6 +1023,10 @@ function StatsSection() {
     { name: "未覆盖", value: uncoveredCount, color: "var(--muted)" },
   ];
   const coveragePieData = coverageSlices.filter((slice) => slice.value > 0);
+  const recommendationFrequencyData = topRecommendedProducts.map((product, index) => ({
+    name: topProductQueries[index]?.data?.name ?? `商品 #${product.productId}`,
+    count: product.recommendationCount,
+  }));
 
   return (
     <div className="space-y-4">
@@ -1128,6 +1157,73 @@ function StatsSection() {
         ) : (
           <p className="mt-3 text-xs text-muted-foreground">暂无高频推荐商品。</p>
         )}
+        {recommendationFrequencyData.length > 0 ? (
+          <div className="mt-4 border-t border-border/60 pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-xs font-semibold">推荐次数分布</h3>
+              <span className="text-[10px] text-muted-foreground">
+                按近 30 天推荐日志统计
+              </span>
+            </div>
+            <div className="mt-2 h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={recommendationFrequencyData}
+                  margin={{ top: 18, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    interval={0}
+                    height={52}
+                    tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                    tickLine={false}
+                    axisLine={false}
+                    angle={-18}
+                    textAnchor="end"
+                    tickFormatter={(value: string) =>
+                      value.length > 9 ? `${value.slice(0, 9)}…` : value
+                    }
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    width={36}
+                    tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={chartTooltipStyle}
+                    cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+                    formatter={(value: number) => [
+                      `${formatNumber(value)} 次`,
+                      "推荐次数",
+                    ]}
+                  />
+                  <Bar
+                    dataKey="count"
+                    name="推荐次数"
+                    fill="var(--primary)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={64}
+                  >
+                    <LabelList
+                      dataKey="count"
+                      position="top"
+                      fill="var(--muted-foreground)"
+                      fontSize={10}
+                      formatter={(value: number) => formatNumber(value)}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        ) : null}
       </section>
     </div>
   );

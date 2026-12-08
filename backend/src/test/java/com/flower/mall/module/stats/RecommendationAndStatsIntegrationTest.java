@@ -371,6 +371,29 @@ class RecommendationAndStatsIntegrationTest {
     }
 
     @Test
+    void recommendationStatsReturnsProductRecommendationCounts() throws Exception {
+        jdbcTemplate.update("""
+                        INSERT INTO recommendation_log
+                            (user_id, scene, festival, season, cold_start, weights_json, product_ids, detail_json)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """, 3, "home", "日常", "SPRING", 0, "{}", "1,1,1,2", "[]");
+
+        String token = login("admin", "admin123");
+        MvcResult result = mockMvc.perform(get("/api/admin/recommendations/stats")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode topProducts = objectMapper.readTree(
+                        result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data")
+                .path("topRecommendedProducts");
+        assertThat(topProducts.isArray()).isTrue();
+        assertThat(topProducts.size()).isBetween(1, 5);
+        assertThat(topProducts.get(0).path("productId").asText()).isEqualTo("1");
+        assertThat(topProducts.get(0).path("recommendationCount").asInt()).isEqualTo(4);
+    }
+
+    @Test
     void dictAndStatsEndpointsReturnData() throws Exception {
         mockMvc.perform(get("/api/dict/options"))
                 .andExpect(status().isOk())
