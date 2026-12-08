@@ -20,6 +20,7 @@ import { useUiStore } from "@/stores/ui";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { canSeeRole, navGroups } from "@/app/shell/nav";
+import { useStaffMenuVisibility } from "@/hooks/use-staff-menu";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService, productService, staffService } from "@/lib/services";
 import { formatCurrency } from "@/lib/format";
@@ -78,6 +79,7 @@ export function CommandMenu() {
   const prefersReducedMotion = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionSetting || prefersReducedMotion);
   const navigate = useNavigate();
+  const menuVisibility = useStaffMenuVisibility();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -120,7 +122,11 @@ export function CommandMenu() {
   const staffOrderQuery = useQuery({
     queryKey: queryKeys.staffOrders({ page: 1, size: 5, keyword: debouncedTrimmed }),
     queryFn: () => staffService.orders({ page: 1, size: 5, keyword: debouncedTrimmed }),
-    enabled: open && debouncedTrimmed.length > 0 && isStaff,
+    enabled:
+      open &&
+      debouncedTrimmed.length > 0 &&
+      isStaff &&
+      menuVisibility.canSee("staff.orders"),
     staleTime: 15_000,
   });
 
@@ -137,6 +143,7 @@ export function CommandMenu() {
       if (group.roles && !canSeeRole(user?.role, group.roles)) return;
       if (group.auth && !user) return;
       group.items.forEach((item) => {
+        if (item.menuKey && !menuVisibility.canSee(item.menuKey)) return;
         if (!item.label.toLowerCase().includes(trimmed.toLowerCase()) && !item.description.toLowerCase().includes(trimmed.toLowerCase())) {
           return;
         }
@@ -150,7 +157,7 @@ export function CommandMenu() {
       });
     });
     return sections;
-  }, [trimmed, user, navigate]);
+  }, [trimmed, user, navigate, menuVisibility]);
 
   const recentEntries = useMemo<CommandEntry[]>(() => {
     if (trimmed || recent.length === 0) return [];

@@ -18,8 +18,9 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { adminService, aiService } from "@/lib/services";
+import { adminService, aiService, staffService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { invalidateCatalogQueries } from "@/lib/query-invalidation";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
@@ -168,9 +169,14 @@ function toFormValues(product: ProductVO | null): ProductFormValues {
   };
 }
 
-export function AdminProductsPage() {
+export function AdminProductsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) {
   const queryClient = useQueryClient();
   const dict = useDict();
+  const staffMode = mode === "staff";
+  const access = useStaffMenuAccess("staff.products");
+  const canCreate = !staffMode || access.can("CREATE");
+  const canUpdate = !staffMode || access.can("UPDATE");
+  const canDelete = !staffMode || access.can("DELETE");
   const [searchParams] = useSearchParams();
   const urlKeyword = searchParams.get("keyword") ?? "";
   const [draftKeyword, setDraftKeyword] = useState(urlKeyword);
@@ -246,14 +252,17 @@ export function AdminProductsPage() {
   );
 
   const query = useQuery({
-    queryKey: queryKeys.adminProducts(params),
-    queryFn: () => adminService.products(params),
+    queryKey: staffMode ? queryKeys.staffProducts(params) : queryKeys.adminProducts(params),
+    queryFn: () =>
+      staffMode ? staffService.products(params) : adminService.products(params),
     placeholderData: (previous) => previous,
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ product, next }: { product: ProductVO; next: ProductStatus }) =>
-      adminService.setProductStatus(product.id, next),
+      staffMode
+        ? staffService.setProductStatus(product.id, next)
+        : adminService.setProductStatus(product.id, next),
     onSuccess: (product) => {
       toast.success(product.status === "ON_SALE" ? "商品已上架" : "商品已下架", product.name);
       invalidateCatalogQueries(queryClient, product.id);
@@ -262,7 +271,8 @@ export function AdminProductsPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (product: ProductVO) => adminService.deleteProduct(product.id),
+    mutationFn: (product: ProductVO) =>
+      staffMode ? staffService.deleteProduct(product.id) : adminService.deleteProduct(product.id),
     onSuccess: (_, product) => {
       toast.success("商品已删除", "删除后公开接口不再展示该商品。");
       setDeleting(null);
@@ -310,18 +320,24 @@ export function AdminProductsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">商品管理</h1>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {staffMode ? "商品维护" : "商品管理"}
+          </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            维护花礼信息、上下架状态与库存。编辑库存会由后端自动生成库存变动记录。
+            {staffMode
+              ? "维护花礼信息、上下架状态与库存，操作范围由管理员配置。"
+              : "维护花礼信息、上下架状态与库存。编辑库存会由后端自动生成库存变动记录。"}
           </p>
         </div>
-        <Button
-          size="sm"
-          onClick={() => setEditor({ open: true, product: null })}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          新建商品
-        </Button>
+        {canCreate ? (
+          <Button
+            size="sm"
+            onClick={() => setEditor({ open: true, product: null })}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            新建商品
+          </Button>
+        ) : null}
       </div>
 
       <div className="ui-card space-y-4 p-5">
@@ -556,12 +572,12 @@ export function AdminProductsPage() {
                 <Button variant="outline" size="sm" onClick={clearFilters}>
                   清除筛选
                 </Button>
-              ) : (
+              ) : canCreate ? (
                 <Button size="sm" onClick={() => setEditor({ open: true, product: null })}>
                   <Plus className="h-3.5 w-3.5" />
                   新建商品
                 </Button>
-              )
+              ) : undefined
             }
           />
         ) : (
@@ -643,12 +659,14 @@ export function AdminProductsPage() {
                           </span>
                         }
                       >
-                        <DropdownItem
-                          onClick={() => setEditor({ open: true, product })}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          编辑商品
-                        </DropdownItem>
+                        {canUpdate ? (
+                          <DropdownItem
+                            onClick={() => setEditor({ open: true, product })}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            编辑商品
+                          </DropdownItem>
+                        ) : null}
                         <DropdownItem
                           onClick={() =>
                             window.open(
@@ -661,36 +679,42 @@ export function AdminProductsPage() {
                           <Eye className="h-3.5 w-3.5" />
                           浏览商品详情
                         </DropdownItem>
-                        <DropdownItem
-                          disabled={statusMutation.isPending}
-                          onClick={() => {
-                            if (product.status !== "ON_SALE" && product.stock <= 0) {
-                              toast.info("库存为0，请先补充库存再上架", product.name);
-                              return;
-                            }
-                            statusMutation.mutate({
-                              product,
-                              next: product.status === "ON_SALE" ? "OFF_SHELF" : "ON_SALE",
-                            });
-                          }}
-                        >
-                          {product.status === "ON_SALE" ? (
-                            <>
-                              <Archive className="h-3.5 w-3.5" />
-                              下架商品
-                            </>
-                          ) : (
-                            <>
-                              <ArchiveRestore className="h-3.5 w-3.5" />
-                              重新上架
-                            </>
-                          )}
-                        </DropdownItem>
-                        <DropdownSeparator />
-                        <DropdownItem destructive onClick={() => setDeleting(product)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                          删除商品
-                        </DropdownItem>
+                        {canUpdate ? (
+                          <DropdownItem
+                            disabled={statusMutation.isPending}
+                            onClick={() => {
+                              if (product.status !== "ON_SALE" && product.stock <= 0) {
+                                toast.info("库存为0，请先补充库存再上架", product.name);
+                                return;
+                              }
+                              statusMutation.mutate({
+                                product,
+                                next: product.status === "ON_SALE" ? "OFF_SHELF" : "ON_SALE",
+                              });
+                            }}
+                          >
+                            {product.status === "ON_SALE" ? (
+                              <>
+                                <Archive className="h-3.5 w-3.5" />
+                                下架商品
+                              </>
+                            ) : (
+                              <>
+                                <ArchiveRestore className="h-3.5 w-3.5" />
+                                重新上架
+                              </>
+                            )}
+                          </DropdownItem>
+                        ) : null}
+                        {canDelete ? (
+                          <>
+                            <DropdownSeparator />
+                            <DropdownItem destructive onClick={() => setDeleting(product)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                              删除商品
+                            </DropdownItem>
+                          </>
+                        ) : null}
                       </DropdownMenu>
                     </TD>
                   </TR>
@@ -722,6 +746,7 @@ export function AdminProductsPage() {
         open={editor.open}
         product={editor.product}
         categories={dict.data?.categories ?? []}
+        mode={mode}
         onOpenChange={(open) => setEditor((current) => ({ ...current, open }))}
       />
 
@@ -747,15 +772,19 @@ function ProductEditorDialog({
   open,
   product,
   categories,
+  mode,
   onOpenChange,
 }: {
   open: boolean;
   product: ProductVO | null;
   categories: string[];
+  mode: "admin" | "staff";
   onOpenChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const dict = useDict();
+  const staffMode = mode === "staff";
+  const allowAi = !staffMode;
   const flowerMaterials = useFlowerMaterialsQuery();
   const {
     register,
@@ -834,6 +863,11 @@ function ProductEditorDialog({
         seasonSuitability: values.seasonSuitability,
         status: values.status,
       };
+      if (staffMode) {
+        return product
+          ? staffService.updateProduct(product.id, body)
+          : staffService.createProduct(body);
+      }
       return product
         ? adminService.updateProduct(product.id, body)
         : adminService.createProduct(body);
@@ -842,6 +876,8 @@ function ProductEditorDialog({
       toast.success(product ? "商品已更新" : "商品已创建", saved.name);
       void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       void queryClient.invalidateQueries({ queryKey: ["admin", "product", saved.id] });
+      void queryClient.invalidateQueries({ queryKey: ["staff", "products"] });
+      void queryClient.invalidateQueries({ queryKey: ["staff", "product", saved.id] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["product", saved.id] });
       void queryClient.invalidateQueries({ queryKey: ["staff", "inventory"] });
@@ -1382,20 +1418,22 @@ function ProductEditorDialog({
                 展示在商品详情「养护指南」标签；空行分隔章节，第一行作为小标题。标题为「常见小状况」的章节会显示为右侧提示卡，每行一条。留空时使用默认养护指南。
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              loading={careGuideMutation.isPending}
-              disabled={!productName.trim()}
-              onClick={() => careGuideMutation.mutate()}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              AI 生成
-            </Button>
+            {allowAi ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={careGuideMutation.isPending}
+                disabled={!productName.trim()}
+                onClick={() => careGuideMutation.mutate()}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                AI 生成
+              </Button>
+            ) : null}
           </div>
 
-          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className={cn("mt-3 grid gap-3", allowAi && "lg:grid-cols-2")}>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium tracking-wide text-muted-foreground">
@@ -1417,6 +1455,7 @@ function ProductEditorDialog({
               <FieldError message={errors.careGuide?.message} />
             </div>
 
+            {allowAi ? (
             <div className="flex max-h-[300px] min-h-[220px] flex-col rounded-xl border border-dashed border-border/70 bg-card/70 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
@@ -1476,6 +1515,7 @@ function ProductEditorDialog({
                 </div>
               )}
             </div>
+            ) : null}
           </div>
         </div>
 

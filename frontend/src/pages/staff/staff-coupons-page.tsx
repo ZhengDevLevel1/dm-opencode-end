@@ -44,6 +44,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useStaffCouponCustomersQuery, useCouponQuantityLimitQuery } from "@/hooks/queries";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { useClientPagination } from "@/hooks/use-client-pagination";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
@@ -226,10 +227,12 @@ function SummaryStatCard({
 function DistributionCard({
   distribution,
   showChart,
+  canDelete,
   onDelete,
 }: {
   distribution: CouponDistributionVO;
   showChart: boolean;
+  canDelete: boolean;
   onDelete: (distribution: CouponDistributionVO) => void;
 }) {
   const reduceMotion = useReducedMotion();
@@ -439,22 +442,27 @@ function DistributionCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-end border-t border-border/60 px-5 py-3">
-        <button
-          type="button"
-          onClick={() => onDelete(distribution)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          删除发放
-        </button>
-      </div>
+      {canDelete ? (
+        <div className="flex items-center justify-end border-t border-border/60 px-5 py-3">
+          <button
+            type="button"
+            onClick={() => onDelete(distribution)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            删除发放
+          </button>
+        </div>
+      ) : null}
     </article>
   );
 }
 
 export function StaffCouponsPage() {
   const queryClient = useQueryClient();
+  const couponAccess = useStaffMenuAccess("staff.coupons");
+  const canCreate = couponAccess.can("CREATE");
+  const canDelete = couponAccess.can("DELETE");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<DistributionFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState("");
@@ -674,6 +682,7 @@ export function StaffCouponsPage() {
   });
 
   const openCreate = () => {
+    if (!canCreate) return;
     setForm(EMPTY_FORM);
     setFormError("");
     setCustomerKeyword("");
@@ -792,13 +801,15 @@ export function StaffCouponsPage() {
             <BarChart3 className="h-4 w-4" />
             <span>数据概览</span>
           </button>
-          <Button
-            onClick={openCreate}
-            className="h-12 rounded-2xl bg-gradient-to-r from-primary to-cyan-500 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
-          >
-            <Plus className="h-4 w-4" />
-            新建发放
-          </Button>
+          {canCreate ? (
+            <Button
+              onClick={openCreate}
+              className="h-12 rounded-2xl bg-gradient-to-r from-primary to-cyan-500 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+            >
+              <Plus className="h-4 w-4" />
+              新建发放
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -1067,10 +1078,12 @@ export function StaffCouponsPage() {
           title="还没有发放记录"
           description="选择一张优惠券并设置领取人群，用户即可在首页领取。"
           action={
-            <Button onClick={openCreate}>
-              <Plus className="h-4 w-4" />
-              新建发放
-            </Button>
+            canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                新建发放
+              </Button>
+            ) : undefined
           }
         />
       ) : filteredDistributions.length === 0 ? (
@@ -1092,6 +1105,7 @@ export function StaffCouponsPage() {
                 key={distribution.id}
                 distribution={distribution}
                 showChart={showCardChart}
+                canDelete={canDelete}
                 onDelete={setDeleting}
               />
             ))}

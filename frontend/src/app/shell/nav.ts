@@ -17,6 +17,7 @@ import {
   ReceiptText,
   ScrollText,
   Settings2,
+  ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
@@ -28,7 +29,7 @@ import {
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
-import type { UserRole } from "@/types/api";
+import type { StaffMenuKey, UserRole } from "@/types/api";
 import type { WorkbenchKey } from "@/lib/workbench-memory";
 
 export type { WorkbenchKey } from "@/lib/workbench-memory";
@@ -42,6 +43,7 @@ export interface NavItem {
   auth?: boolean;
   match?: (pathname: string) => boolean;
   badge?: "cart" | "favorites" | "pending" | "messages" | "service" | "reviews";
+  menuKey?: StaffMenuKey;
 }
 
 export interface NavGroup {
@@ -175,12 +177,14 @@ export const navGroups: NavGroup[] = [
         icon: ClipboardList,
         badge: "pending",
         match: (path) => path.startsWith("/staff/orders"),
+        menuKey: "staff.orders",
       },
       {
         label: "库存管理",
         description: "库存流水与调整",
         to: "/staff/inventory",
         icon: Boxes,
+        menuKey: "staff.inventory",
       },
     ],
   },
@@ -194,12 +198,42 @@ export const navGroups: NavGroup[] = [
         description: "维护门店共用的花材库与包装色系",
         to: "/staff/catalog",
         icon: Palette,
+        menuKey: "staff.catalog",
       },
       {
         label: "我的门店",
         description: "查看绑定门店、地址与配送范围",
         to: "/staff/store",
         icon: Store,
+        menuKey: "staff.store",
+      },
+    ],
+  },
+  {
+    label: "商品与指标",
+    workbench: "staff",
+    roles: ["STAFF", "ADMIN"],
+    items: [
+      {
+        label: "商品维护",
+        description: "上下架、编辑与库存",
+        to: "/staff/products",
+        icon: PackageSearch,
+        menuKey: "staff.products",
+      },
+      {
+        label: "标签维护",
+        description: "品类、场景与花语标签",
+        to: "/staff/tags",
+        icon: Tags,
+        menuKey: "staff.tags",
+      },
+      {
+        label: "指标配置",
+        description: "价格带与库存分档",
+        to: "/staff/metrics",
+        icon: SlidersHorizontal,
+        menuKey: "staff.metrics",
       },
     ],
   },
@@ -213,12 +247,14 @@ export const navGroups: NavGroup[] = [
         description: "在线、浏览、收藏与评价",
         to: "/staff/insights",
         icon: Activity,
+        menuKey: "staff.insights",
       },
       {
         label: "优惠券发放",
         description: "每日、节日与新客优惠券",
         to: "/staff/coupons",
         icon: TicketPercent,
+        menuKey: "staff.coupons",
       },
     ],
   },
@@ -234,12 +270,14 @@ export const navGroups: NavGroup[] = [
         icon: Headset,
         badge: "service",
         match: (path) => path.startsWith("/staff/service"),
+        menuKey: "staff.service",
       },
       {
         label: "AI 履约助手",
         description: "养护、打包与配送处理",
         to: "/staff/ai",
         icon: Bot,
+        menuKey: "staff.ai",
       },
     ],
   },
@@ -369,6 +407,12 @@ export const navGroups: NavGroup[] = [
     roles: ["ADMIN"],
     items: [
       {
+        label: "店员菜单权限",
+        description: "配置店员可见菜单与操作范围",
+        to: "/admin/staff-menus",
+        icon: ShieldCheck,
+      },
+      {
         label: "操作日志",
         description: "关键操作追溯",
         to: "/admin/logs",
@@ -461,6 +505,21 @@ const staticMeta: Record<string, RouteMeta> = {
     description: "查看绑定门店、地址与配送范围",
     icon: Store,
   },
+  "/staff/products": {
+    title: "商品维护",
+    description: "上下架、编辑商品与调整库存",
+    icon: PackageSearch,
+  },
+  "/staff/tags": {
+    title: "标签维护",
+    description: "维护品类、场景、节日与花语标签",
+    icon: Tags,
+  },
+  "/staff/metrics": {
+    title: "指标配置",
+    description: "调整价格带与库存分档阈值",
+    icon: SlidersHorizontal,
+  },
   "/staff/service": {
     title: "客服接待",
     description: "共享接待客户商品与订单咨询",
@@ -520,6 +579,11 @@ const staticMeta: Record<string, RouteMeta> = {
     description: "服务健康、QPS、延迟、Token 与成本",
     icon: Gauge,
   },
+  "/admin/staff-menus": {
+    title: "店员菜单权限",
+    description: "按店员配置可见菜单与操作范围",
+    icon: ShieldCheck,
+  },
   "/admin/logs": { title: "操作日志", description: "关键操作与异常追溯", icon: ScrollText },
 };
 
@@ -574,6 +638,15 @@ export function getRouteMeta(pathname: string): RouteMeta {
   if (pathname.startsWith("/staff/store")) {
     return staticMeta["/staff/store"];
   }
+  if (pathname.startsWith("/staff/products")) {
+    return staticMeta["/staff/products"];
+  }
+  if (pathname.startsWith("/staff/tags")) {
+    return staticMeta["/staff/tags"];
+  }
+  if (pathname.startsWith("/staff/metrics")) {
+    return staticMeta["/staff/metrics"];
+  }
   if (pathname.startsWith("/admin/products")) {
     return staticMeta["/admin/products"];
   }
@@ -606,6 +679,9 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (pathname.startsWith("/admin/ai")) {
     return staticMeta["/admin/ai"];
+  }
+  if (pathname.startsWith("/admin/staff-menus")) {
+    return staticMeta["/admin/staff-menus"];
   }
   if (pathname.startsWith("/admin/logs")) {
     return staticMeta["/admin/logs"];

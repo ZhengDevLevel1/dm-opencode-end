@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReducedMotion } from "framer-motion";
-import { Eye, Flower2, Palette, Pencil, Plus } from "lucide-react";
+import { Eye, Flower2, Palette, Pencil, Plus, Trash2 } from "lucide-react";
 import { staffService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { invalidateCatalogQueries } from "@/lib/query-invalidation";
@@ -9,11 +9,13 @@ import { getErrorMessage } from "@/lib/api-client";
 import { resolveImageUrl } from "@/lib/image";
 import { formatDateTime } from "@/lib/format";
 import { useLongPressSort } from "@/hooks/use-long-press-sort";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { toast } from "@/stores/toast";
 import { cn } from "@/lib/cn";
 import type { FlowerMaterialVO, WrapColorVO } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -33,6 +35,10 @@ type SortableItemProps = {
 export function StaffCatalogPage() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
+  const access = useStaffMenuAccess("staff.catalog");
+  const canCreate = access.can("CREATE");
+  const canUpdate = access.can("UPDATE");
+  const canDelete = access.can("DELETE");
   const [tab, setTab] = useState("flower");
   const [flowerEditor, setFlowerEditor] = useState<{
     open: boolean;
@@ -44,6 +50,8 @@ export function StaffCatalogPage() {
   }>({ open: false, color: null });
   const [viewingFlower, setViewingFlower] = useState<FlowerMaterialVO | null>(null);
   const [viewingWrap, setViewingWrap] = useState<WrapColorVO | null>(null);
+  const [deletingFlower, setDeletingFlower] = useState<FlowerMaterialVO | null>(null);
+  const [deletingWrap, setDeletingWrap] = useState<WrapColorVO | null>(null);
 
   const flowers = useQuery({
     queryKey: queryKeys.staffFlowerMaterials,
@@ -125,10 +133,31 @@ export function StaffCatalogPage() {
     },
   });
 
+  const deleteFlower = useMutation({
+    mutationFn: (material: FlowerMaterialVO) =>
+      staffService.deleteFlowerMaterial(material.id),
+    onSuccess: (_, material) => {
+      toast.success("花材已删除", material.name);
+      setDeletingFlower(null);
+      invalidateCatalog();
+    },
+    onError: (error) => toast.error("删除花材失败", getErrorMessage(error)),
+  });
+
+  const deleteWrap = useMutation({
+    mutationFn: (color: WrapColorVO) => staffService.deleteWrapColor(color.id),
+    onSuccess: (_, color) => {
+      toast.success("包装色系已删除", color.name);
+      setDeletingWrap(null);
+      invalidateCatalog();
+    },
+    onError: (error) => toast.error("删除包装色系失败", getErrorMessage(error)),
+  });
+
   const flowerSort = useLongPressSort({
     items: flowers.data ?? [],
     group: "staff-flower",
-    disabled: reorderFlowers.isPending,
+    disabled: !canUpdate || reorderFlowers.isPending,
     animation: reduceMotion ? 0 : 260,
     onCommit: (ordered) => reorderFlowers.mutate(ordered),
   });
@@ -136,7 +165,7 @@ export function StaffCatalogPage() {
   const wrapSort = useLongPressSort({
     items: wraps.data ?? [],
     group: "staff-wrap",
-    disabled: reorderWraps.isPending,
+    disabled: !canUpdate || reorderWraps.isPending,
     animation: reduceMotion ? 0 : 260,
     onCommit: (ordered) => reorderWraps.mutate(ordered),
   });
@@ -176,10 +205,12 @@ export function StaffCatalogPage() {
                   共 {flowers.data?.length ?? 0} 种花材，停用后不会出现在商品详情中；长按行可拖动排序。
                 </p>
               </div>
-              <Button size="sm" onClick={() => setFlowerEditor({ open: true, material: null })}>
-                <Plus className="h-3.5 w-3.5" />
-                新增花材
-              </Button>
+              {canCreate ? (
+                <Button size="sm" onClick={() => setFlowerEditor({ open: true, material: null })}>
+                  <Plus className="h-3.5 w-3.5" />
+                  新增花材
+                </Button>
+              ) : null}
             </div>
             {flowers.isLoading ? (
               <div className="space-y-2 p-4">
@@ -202,10 +233,12 @@ export function StaffCatalogPage() {
                 description="先添加玫瑰、尤加利等常用花材。"
                 bare
                 action={
-                  <Button size="sm" onClick={() => setFlowerEditor({ open: true, material: null })}>
-                    <Plus className="h-3.5 w-3.5" />
-                    新增花材
-                  </Button>
+                  canCreate ? (
+                    <Button size="sm" onClick={() => setFlowerEditor({ open: true, material: null })}>
+                      <Plus className="h-3.5 w-3.5" />
+                      新增花材
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : (
@@ -217,6 +250,9 @@ export function StaffCatalogPage() {
                     sortProps={flowerSort.getItemProps(material.id)}
                     onView={() => setViewingFlower(material)}
                     onEdit={() => setFlowerEditor({ open: true, material })}
+                    canEdit={canUpdate}
+                    canDelete={canDelete}
+                    onDelete={() => setDeletingFlower(material)}
                   />
                 ))}
               </ul>
@@ -233,10 +269,12 @@ export function StaffCatalogPage() {
                   共 {wraps.data?.length ?? 0} 种色系，商品详情展示所有启用色系；长按卡片可拖动排序。
                 </p>
               </div>
-              <Button size="sm" onClick={() => setWrapEditor({ open: true, color: null })}>
-                <Plus className="h-3.5 w-3.5" />
-                新增色系
-              </Button>
+              {canCreate ? (
+                <Button size="sm" onClick={() => setWrapEditor({ open: true, color: null })}>
+                  <Plus className="h-3.5 w-3.5" />
+                  新增色系
+                </Button>
+              ) : null}
             </div>
             {wraps.isLoading ? (
               <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -259,10 +297,12 @@ export function StaffCatalogPage() {
                 description="添加雾面米白、墨黑等常用包装色。"
                 bare
                 action={
-                  <Button size="sm" onClick={() => setWrapEditor({ open: true, color: null })}>
-                    <Plus className="h-3.5 w-3.5" />
-                    新增色系
-                  </Button>
+                  canCreate ? (
+                    <Button size="sm" onClick={() => setWrapEditor({ open: true, color: null })}>
+                      <Plus className="h-3.5 w-3.5" />
+                      新增色系
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : (
@@ -277,6 +317,9 @@ export function StaffCatalogPage() {
                     sortProps={wrapSort.getItemProps(color.id)}
                     onView={() => setViewingWrap(color)}
                     onEdit={() => setWrapEditor({ open: true, color })}
+                    canEdit={canUpdate}
+                    canDelete={canDelete}
+                    onDelete={() => setDeletingWrap(color)}
                   />
                 ))}
               </div>
@@ -317,6 +360,34 @@ export function StaffCatalogPage() {
           if (!open) setViewingWrap(null);
         }}
       />
+      <ConfirmDialog
+        open={Boolean(deletingFlower)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingFlower(null);
+        }}
+        title={`删除花材「${deletingFlower?.name ?? ""}」？`}
+        description="删除后商品编辑与商品详情不再展示该花材，历史商品快照不受影响。"
+        confirmText="删除花材"
+        destructive
+        loading={deleteFlower.isPending}
+        onConfirm={() => {
+          if (deletingFlower) deleteFlower.mutate(deletingFlower);
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deletingWrap)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingWrap(null);
+        }}
+        title={`删除包装色系「${deletingWrap?.name ?? ""}」？`}
+        description="删除后商品选择与商品详情不再展示该包装色系，历史商品快照不受影响。"
+        confirmText="删除色系"
+        destructive
+        loading={deleteWrap.isPending}
+        onConfirm={() => {
+          if (deletingWrap) deleteWrap.mutate(deletingWrap);
+        }}
+      />
     </div>
   );
 }
@@ -326,11 +397,17 @@ function FlowerMaterialRow({
   sortProps,
   onView,
   onEdit,
+  canEdit,
+  canDelete,
+  onDelete,
 }: {
   material: FlowerMaterialVO;
   sortProps: SortableItemProps;
   onView: () => void;
   onEdit: () => void;
+  canEdit: boolean;
+  canDelete: boolean;
+  onDelete: () => void;
 }) {
   const image = resolveImageUrl(material.imageUrl);
 
@@ -382,10 +459,23 @@ function FlowerMaterialRow({
           <Eye className="h-3.5 w-3.5" />
           查看
         </Button>
-        <Button variant="ghost" size="sm" className="h-8 px-2 text-[11px]" onClick={onEdit}>
-          <Pencil className="h-3.5 w-3.5" />
-          编辑
-        </Button>
+        {canEdit ? (
+          <Button variant="ghost" size="sm" className="h-8 px-2 text-[11px]" onClick={onEdit}>
+            <Pencil className="h-3.5 w-3.5" />
+            编辑
+          </Button>
+        ) : null}
+        {canDelete ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-[11px] text-destructive hover:text-destructive"
+            onClick={onDelete}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            删除
+          </Button>
+        ) : null}
       </div>
     </li>
   );
@@ -396,11 +486,17 @@ function WrapColorCard({
   sortProps,
   onView,
   onEdit,
+  canEdit,
+  canDelete,
+  onDelete,
 }: {
   color: WrapColorVO;
   sortProps: SortableItemProps;
   onView: () => void;
   onEdit: () => void;
+  canEdit: boolean;
+  canDelete: boolean;
+  onDelete: () => void;
 }) {
   return (
     <article
@@ -438,10 +534,23 @@ function WrapColorCard({
             <Eye className="h-3.5 w-3.5" />
             查看
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={onEdit}>
-            <Pencil className="h-3.5 w-3.5" />
-            编辑
-          </Button>
+          {canEdit ? (
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={onEdit}>
+              <Pencil className="h-3.5 w-3.5" />
+              编辑
+            </Button>
+          ) : null}
+          {canDelete ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
+              onClick={onDelete}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              删除
+            </Button>
+          ) : null}
         </div>
       </div>
     </article>

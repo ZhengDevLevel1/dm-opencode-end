@@ -7,10 +7,13 @@ import com.flower.mall.module.catalog.dto.WrapColorSaveRequest;
 import com.flower.mall.module.catalog.dto.WrapColorVO;
 import com.flower.mall.module.catalog.service.CatalogService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
+import com.flower.mall.module.menu.enums.StaffMenuKey;
+import com.flower.mall.module.menu.security.RequireStaffMenu;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +27,7 @@ import java.util.List;
 @Tag(name = "店员-花材与包装")
 @RestController
 @RequestMapping("/api/staff/catalog")
+@RequireStaffMenu(StaffMenuKey.CATALOG)
 @RequiredArgsConstructor
 public class StaffCatalogController {
 
@@ -51,6 +55,14 @@ public class StaffCatalogController {
         return ApiResponse.ok(catalogService.updateFlowerMaterial(id, request));
     }
 
+    @Operation(summary = "删除花材")
+    @DeleteMapping("/flower-materials/{id}")
+    @OperationLogRecord(module = "花材与包装", operation = "删除花材")
+    public ApiResponse<Void> deleteFlowerMaterial(@PathVariable Long id) {
+        catalogService.deleteFlowerMaterial(id);
+        return ApiResponse.ok();
+    }
+
     @Operation(summary = "包装色系列表（含停用）")
     @GetMapping("/wrap-colors")
     public ApiResponse<List<WrapColorVO>> wrapColors() {
@@ -70,5 +82,13 @@ public class StaffCatalogController {
     public ApiResponse<WrapColorVO> updateWrapColor(
             @PathVariable Long id, @Valid @RequestBody WrapColorSaveRequest request) {
         return ApiResponse.ok(catalogService.updateWrapColor(id, request));
+    }
+
+    @Operation(summary = "删除包装色系")
+    @DeleteMapping("/wrap-colors/{id}")
+    @OperationLogRecord(module = "花材与包装", operation = "删除包装色系")
+    public ApiResponse<Void> deleteWrapColor(@PathVariable Long id) {
+        catalogService.deleteWrapColor(id);
+        return ApiResponse.ok();
     }
 }

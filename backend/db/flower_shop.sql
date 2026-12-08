@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS customer_activity_event;
 DROP TABLE IF EXISTS customer_online_session;
 DROP TABLE IF EXISTS customer_service_message;
 DROP TABLE IF EXISTS customer_service_conversation;
+DROP TABLE IF EXISTS staff_user_menu_config;
 DROP TABLE IF EXISTS user_theme_preference;
 DROP TABLE IF EXISTS ai_knowledge_document;
 DROP TABLE IF EXISTS ai_call_log;
@@ -773,6 +774,22 @@ CREATE TABLE user_theme_preference (
     PRIMARY KEY (user_id),
     CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户外观偏好表';
+
+CREATE TABLE staff_user_menu_config (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    menu_key VARCHAR(64) NOT NULL,
+    enabled TINYINT NOT NULL DEFAULT 1,
+    scope VARCHAR(16) NOT NULL DEFAULT 'MAINTAIN',
+    updated_by BIGINT DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_staff_user_menu (user_id, menu_key),
+    KEY idx_staff_user_menu_updated (updated_at),
+    CONSTRAINT fk_staff_user_menu_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_staff_user_menu_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店员菜单与操作范围配置';
 
 INSERT INTO sys_user (id, username, password, nickname, phone, email, role, status, created_at) VALUES
 (1, 'admin', '$2a$10$35/6kxXtuaL1EReRCGBtkOJLxqGRTaneTZfa2a9J/7LDnOOMfYsb2', '系统管理员', '13800000001', 'admin@flower.local', 'ADMIN', 'ENABLED', DATE_SUB(NOW(), INTERVAL 180 DAY)),

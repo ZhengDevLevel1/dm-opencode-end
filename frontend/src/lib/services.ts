@@ -131,6 +131,9 @@ import type {
   ServiceConversationDetail,
   ServiceMessageRequest,
   StaffCompletionVO,
+  StaffMenuConfigRequest,
+  StaffMenuUserVO,
+  StaffMenuVO,
   StaffOrderQuery,
   StockAdjustRequest,
   TopProductVO,
@@ -287,12 +290,32 @@ export const recommendationService = {
 };
 
 export const staffService = {
+  menus: () => api.get<StaffMenuVO[]>("/staff/menus"),
   orders: (query: StaffOrderQuery) =>
     api.get<PageResult<OrderVO>>("/staff/orders", { query }),
   order: (id: number) => api.get<OrderVO>(`/staff/orders/${id}`),
   products: (query: ProductQuery) =>
     api.get<PageResult<ProductVO>>("/staff/products", { query }),
   product: (id: number) => api.get<ProductVO>(`/staff/products/${id}`),
+  createProduct: (body: ProductSaveRequest) =>
+    api.post<ProductVO>("/staff/products", body),
+  updateProduct: (id: number, body: ProductSaveRequest) =>
+    api.put<ProductVO>(`/staff/products/${id}`, body),
+  setProductStatus: (id: number, status: ProductStatus) =>
+    api.put<ProductVO>(`/staff/products/${id}/status`, undefined, { query: { status } }),
+  deleteProduct: (id: number) => api.delete<void>(`/staff/products/${id}`),
+  tagOverview: () => api.get<TagOverview>("/staff/tags"),
+  createTag: (type: TagType, name: string) =>
+    api.post<TagOptionVO>("/staff/tags", { type, name }),
+  renameTag: (id: number, name: string) =>
+    api.put<TagOptionVO>(`/staff/tags/${id}`, { name }),
+  deleteTag: (id: number) => api.delete<void>(`/staff/tags/${id}`),
+  updateTagMaxCount: (type: TagType, maxCount: number) =>
+    api.put<{ maxCount: number }>("/staff/tags/max-count", { type, maxCount }),
+  metricConfig: () => api.get<MetricConfig>("/staff/metrics"),
+  metricDistribution: () => api.get<MetricDistribution>("/staff/metrics/distribution"),
+  updateMetricConfig: (body: Omit<MetricConfig, "updatedAt">) =>
+    api.put<MetricConfig>("/staff/metrics", body),
   accept: (id: number) => api.post<FulfillmentVO[]>(`/staff/orders/${id}/accept`, undefined),
   advance: (id: number, body: FulfillmentRequest) =>
     api.post<FulfillmentVO[]>(`/staff/orders/${id}/fulfillment`, body),
@@ -333,11 +356,15 @@ export const staffService = {
     api.post<FlowerMaterialVO>("/staff/catalog/flower-materials", body),
   updateFlowerMaterial: (id: number, body: FlowerMaterialSaveRequest) =>
     api.put<FlowerMaterialVO>(`/staff/catalog/flower-materials/${id}`, body),
+  deleteFlowerMaterial: (id: number) =>
+    api.delete<void>(`/staff/catalog/flower-materials/${id}`),
   wrapColors: () => api.get<WrapColorVO[]>("/staff/catalog/wrap-colors"),
   createWrapColor: (body: WrapColorSaveRequest) =>
     api.post<WrapColorVO>("/staff/catalog/wrap-colors", body),
   updateWrapColor: (id: number, body: WrapColorSaveRequest) =>
     api.put<WrapColorVO>(`/staff/catalog/wrap-colors/${id}`, body),
+  deleteWrapColor: (id: number) =>
+    api.delete<void>(`/staff/catalog/wrap-colors/${id}`),
 };
 
 export const customerService = {
@@ -387,6 +414,11 @@ export const adminService = {
     api.put<UserVO>(`/admin/users/${id}`, body),
   resetPassword: (id: number, body: ResetPasswordRequest) =>
     api.put<void>(`/admin/users/${id}/password`, body),
+  staffMenus: () => api.get<StaffMenuUserVO[]>("/admin/staff-menus"),
+  staffMenu: (userId: number) =>
+    api.get<StaffMenuUserVO>(`/admin/staff-menus/${userId}`),
+  saveStaffMenu: (userId: number, body: StaffMenuConfigRequest) =>
+    api.put<StaffMenuUserVO>(`/admin/staff-menus/${userId}`, body),
 
   products: (query: ProductQuery) =>
     api.get<PageResult<ProductVO>>("/admin/products", { query }),

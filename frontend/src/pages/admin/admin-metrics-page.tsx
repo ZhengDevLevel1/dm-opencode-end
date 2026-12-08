@@ -19,7 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatNumber } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
-import { adminService } from "@/lib/services";
+import { adminService, staffService } from "@/lib/services";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { toast } from "@/stores/toast";
 
 const distributionTooltipStyle = {
@@ -31,15 +32,22 @@ const distributionTooltipStyle = {
   boxShadow: "0 8px 24px rgb(15 23 42 / 0.08)",
 };
 
-export function AdminMetricsPage() {
+export function AdminMetricsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) {
   const queryClient = useQueryClient();
+  const staffMode = mode === "staff";
+  const access = useStaffMenuAccess("staff.metrics");
+  const canUpdate = !staffMode || access.can("UPDATE");
   const query = useQuery({
-    queryKey: queryKeys.adminMetrics,
-    queryFn: adminService.metricConfig,
+    queryKey: staffMode ? queryKeys.staffMetrics : queryKeys.adminMetrics,
+    queryFn: staffMode ? staffService.metricConfig : adminService.metricConfig,
   });
   const distribution = useQuery({
-    queryKey: queryKeys.adminMetricDistribution,
-    queryFn: adminService.metricDistribution,
+    queryKey: staffMode
+      ? queryKeys.staffMetricDistribution
+      : queryKeys.adminMetricDistribution,
+    queryFn: staffMode
+      ? staffService.metricDistribution
+      : adminService.metricDistribution,
   });
 
   const [priceMid, setPriceMid] = useState("100");
@@ -56,17 +64,23 @@ export function AdminMetricsPage() {
   }, [query.data]);
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      adminService.updateMetricConfig({
+    mutationFn: () => {
+      const body = {
         priceMidThreshold: Number(priceMid),
         priceHighThreshold: Number(priceHigh),
         stockLowThreshold: Number(stockLow),
         stockHighThreshold: Number(stockHigh),
-      }),
+      };
+      return staffMode
+        ? staffService.updateMetricConfig(body)
+        : adminService.updateMetricConfig(body);
+    },
     onSuccess: () => {
       toast.success("指标已保存", "价格带与库存分档已更新。");
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminMetrics });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminMetricDistribution });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffMetrics });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffMetricDistribution });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dict });
       void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -92,7 +106,9 @@ export function AdminMetricsPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">指标配置</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          调整价格带与库存分档阈值。保存后会同步影响商品标签、库存筛选、经营看板和智能推荐的价格特征。
+          {staffMode
+            ? "查看价格带与库存分档阈值，修改权限由管理员配置。"
+            : "调整价格带与库存分档阈值。保存后会同步影响商品标签、库存筛选、经营看板和智能推荐的价格特征。"}
         </p>
       </div>
 
@@ -134,6 +150,7 @@ export function AdminMetricsPage() {
                     min={0.01}
                     step={0.01}
                     value={priceMid}
+                    disabled={!canUpdate}
                     onChange={(event) => setPriceMid(event.target.value)}
                     className="pr-8"
                   />
@@ -152,6 +169,7 @@ export function AdminMetricsPage() {
                     min={0.02}
                     step={0.01}
                     value={priceHigh}
+                    disabled={!canUpdate}
                     onChange={(event) => setPriceHigh(event.target.value)}
                     className="pr-8"
                   />
@@ -203,6 +221,7 @@ export function AdminMetricsPage() {
                     min={1}
                     step={1}
                     value={stockLow}
+                    disabled={!canUpdate}
                     onChange={(event) => setStockLow(event.target.value)}
                     className="pr-9"
                   />
@@ -221,6 +240,7 @@ export function AdminMetricsPage() {
                     min={2}
                     step={1}
                     value={stockHigh}
+                    disabled={!canUpdate}
                     onChange={(event) => setStockHigh(event.target.value)}
                     className="pr-9"
                   />
@@ -320,17 +340,21 @@ export function AdminMetricsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
         <p className="inline-flex items-center gap-2 text-[11px] text-muted-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-          保存后会清理商品缓存，新阈值立即参与筛选、看板统计和推荐价格特征。
+          {canUpdate
+            ? "保存后会清理商品缓存，新阈值立即参与筛选、看板统计和推荐价格特征。"
+            : "当前菜单为只读范围，修改指标需要管理员开通可维护权限。"}
         </p>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!valid}
-          loading={saveMutation.isPending}
-          onClick={() => saveMutation.mutate()}
-        >
-          保存指标
-        </Button>
+        {canUpdate ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={!valid}
+            loading={saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+          >
+            保存指标
+          </Button>
+        ) : null}
       </div>
     </div>
   );

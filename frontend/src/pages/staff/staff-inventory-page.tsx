@@ -30,6 +30,7 @@ import { invalidateCatalogQueries } from "@/lib/query-invalidation";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatNumber, splitTags } from "@/lib/format";
 import { useDict } from "@/hooks/queries";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import type {
@@ -116,6 +117,8 @@ function buildQuery(filters: Filters, page: number, pageSize: number): Inventory
 export function StaffInventoryPage() {
   const queryClient = useQueryClient();
   const dict = useDict();
+  const inventoryAccess = useStaffMenuAccess("staff.inventory");
+  const canAdjust = inventoryAccess.can("CREATE");
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<InventoryView>("cards");
   const [stockLevel, setStockLevel] = useState<StockLevel>(() => {
@@ -330,10 +333,12 @@ export function StaffInventoryPage() {
             <History className={cn("h-3.5 w-3.5", activeViewQuery.isFetching && "animate-spin")} />
             刷新
           </Button>
-          <Button size="sm" onClick={() => openAdjust()}>
-            <Plus className="h-3.5 w-3.5" />
-            库存调整
-          </Button>
+          {canAdjust ? (
+            <Button size="sm" onClick={() => openAdjust()}>
+              <Plus className="h-3.5 w-3.5" />
+              库存调整
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -362,6 +367,7 @@ export function StaffInventoryPage() {
           }}
           query={cardQuery}
           onAdjust={openAdjust}
+          canAdjust={canAdjust}
         />
       ) : (
         <>
@@ -608,15 +614,19 @@ export function StaffInventoryPage() {
                         {formatDateTime(record.createdAt)}
                       </TD>
                       <TD className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => void openAdjustForRecord(record)}
-                        >
-                          <Plus className="h-3 w-3" />
-                          调整
-                        </Button>
+                        {canAdjust ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            onClick={() => void openAdjustForRecord(record)}
+                          >
+                            <Plus className="h-3 w-3" />
+                            调整
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </TD>
                     </TR>
                   );
@@ -965,6 +975,7 @@ function InventoryCardsSection({
   onPageSizeChange,
   query,
   onAdjust,
+  canAdjust,
 }: {
   draftKeyword: string;
   keyword: string;
@@ -983,6 +994,7 @@ function InventoryCardsSection({
   onPageSizeChange: (pageSize: number) => void;
   query: UseQueryResult<PageResult<ProductVO>, Error>;
   onAdjust: (product: ProductVO) => void;
+  canAdjust: boolean;
 }) {
   const records = query.data?.records ?? [];
   const hasKeyword = keyword.trim().length > 0;
@@ -1139,6 +1151,7 @@ function InventoryCardsSection({
                 stockLow={stockLow}
                 stockHigh={stockHigh}
                 onAdjust={onAdjust}
+                canAdjust={canAdjust}
               />
             ))}
           </div>
@@ -1167,11 +1180,13 @@ function ProductStockCard({
   stockLow,
   stockHigh,
   onAdjust,
+  canAdjust,
 }: {
   product: ProductVO;
   stockLow: number;
   stockHigh: number;
   onAdjust: (product: ProductVO) => void;
+  canAdjust: boolean;
 }) {
   const low = product.stock < stockLow;
   const overstock = product.stock >= stockHigh;
@@ -1267,15 +1282,17 @@ function ProductStockCard({
                 预览
               </Link>
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-[11px]"
-              onClick={() => onAdjust(product)}
-            >
-              <Plus className="h-3 w-3" />
-              调整
-            </Button>
+            {canAdjust ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                onClick={() => onAdjust(product)}
+              >
+                <Plus className="h-3 w-3" />
+                调整
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>

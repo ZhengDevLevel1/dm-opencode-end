@@ -1,0 +1,46 @@
+package com.flower.mall.module.menu.controller;
+
+import com.flower.mall.common.api.ApiResponse;
+import com.flower.mall.module.menu.dto.StaffMenuConfigRequest;
+import com.flower.mall.module.menu.dto.StaffMenuUserVO;
+import com.flower.mall.module.menu.service.StaffMenuService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@Tag(name = "店员菜单管理")
+@RestController
+@RequestMapping("/api/admin/staff-menus")
+@RequiredArgsConstructor
+public class AdminStaffMenuController {
+
+    private final StaffMenuService staffMenuService;
+
+    @Operation(summary = "店员列表与菜单配置")
+    @GetMapping
+    public ApiResponse<List<StaffMenuUserVO>> list() {
+        return ApiResponse.ok(staffMenuService.listStaff());
+    }
+
+    @Operation(summary = "查询指定店员的菜单配置")
+    @GetMapping("/{userId}")
+    public ApiResponse<StaffMenuUserVO> detail(@PathVariable Long userId) {
+        return ApiResponse.ok(staffMenuService.getStaff(userId));
+    }
+
+    @Operation(summary = "保存指定店员的菜单配置")
+    @PutMapping("/{userId}")
+    public ApiResponse<StaffMenuUserVO> save(@PathVariable Long userId,
+                                             @Valid @RequestBody StaffMenuConfigRequest request) {
+        return ApiResponse.ok(staffMenuService.save(userId, request));
+    }
+}

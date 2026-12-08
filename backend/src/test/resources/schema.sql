@@ -44,6 +44,7 @@ DROP TABLE IF EXISTS wrap_color;
 DROP TABLE IF EXISTS flower_material;
 DROP TABLE IF EXISTS user_address;
 DROP TABLE IF EXISTS map_annotation;
+DROP TABLE IF EXISTS staff_user_menu_config;
 DROP TABLE IF EXISTS sys_user;
 DROP TABLE IF EXISTS store;
 
@@ -770,4 +771,17 @@ CREATE TABLE customer_service_message (
     image_url VARCHAR(500),
     context_json CLOB,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE staff_user_menu_config (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    menu_key VARCHAR(64) NOT NULL,
+    enabled TINYINT NOT NULL DEFAULT 1,
+    scope VARCHAR(16) NOT NULL DEFAULT 'MAINTAIN',
+    updated_by BIGINT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_staff_user_menu UNIQUE (user_id, menu_key),
+    CONSTRAINT fk_staff_user_menu_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );

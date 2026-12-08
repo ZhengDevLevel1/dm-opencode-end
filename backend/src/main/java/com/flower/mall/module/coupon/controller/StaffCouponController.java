@@ -10,6 +10,8 @@ import com.flower.mall.module.coupon.dto.CustomerCouponVO;
 import com.flower.mall.module.coupon.service.CouponDistributionService;
 import com.flower.mall.module.coupon.service.StaffCouponService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
+import com.flower.mall.module.menu.enums.StaffMenuKey;
+import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.module.user.dto.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +31,7 @@ import java.util.List;
 @Tag(name = "店员-优惠券发放")
 @RestController
 @RequestMapping("/api/staff")
+@RequireStaffMenu(StaffMenuKey.COUPONS)
 @RequiredArgsConstructor
 public class StaffCouponController {
 

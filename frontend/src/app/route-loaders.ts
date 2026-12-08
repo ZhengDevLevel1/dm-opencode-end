@@ -51,6 +51,18 @@ export const routeLoaders = {
     import("@/pages/staff/staff-inventory-page").then((module) => ({
       default: module.StaffInventoryPage,
     })),
+  staffProducts: () =>
+    import("@/pages/staff/staff-products-page").then((module) => ({
+      default: module.StaffProductsPage,
+    })),
+  staffTags: () =>
+    import("@/pages/staff/staff-tags-page").then((module) => ({
+      default: module.StaffTagsPage,
+    })),
+  staffMetrics: () =>
+    import("@/pages/staff/staff-metrics-page").then((module) => ({
+      default: module.StaffMetricsPage,
+    })),
   staffCatalog: () =>
     import("@/pages/staff/staff-catalog-page").then((module) => ({
       default: module.StaffCatalogPage,
@@ -136,6 +148,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-merchant-ai-page").then((module) => ({
       default: module.AdminMerchantAiPage,
     })),
+  adminStaffMenus: () =>
+    import("@/pages/admin/admin-staff-menus-page").then((module) => ({
+      default: module.AdminStaffMenusPage,
+    })),
   adminLogs: () =>
     import("@/pages/admin/admin-logs-page").then((module) => ({
       default: module.AdminLogsPage,
@@ -163,6 +179,9 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/settings": routeLoaders.settings,
   "/staff/orders": routeLoaders.staffOrders,
   "/staff/inventory": routeLoaders.staffInventory,
+  "/staff/products": routeLoaders.staffProducts,
+  "/staff/tags": routeLoaders.staffTags,
+  "/staff/metrics": routeLoaders.staffMetrics,
   "/staff/catalog": routeLoaders.staffCatalog,
   "/staff/store": routeLoaders.staffStore,
   "/staff/ai": routeLoaders.staffAi,
@@ -184,6 +203,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin/recommendations": routeLoaders.adminRecommendations,
   "/admin/ai": routeLoaders.adminAi,
   "/admin/merchant-ai": routeLoaders.adminMerchantAi,
+  "/admin/staff-menus": routeLoaders.adminStaffMenus,
   "/admin/logs": routeLoaders.adminLogs,
   "/board": routeLoaders.storeBoard,
   "/login": routeLoaders.login,

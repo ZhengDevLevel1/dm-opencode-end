@@ -13,6 +13,7 @@ import {
   DropdownLabel,
 } from "@/components/ui/dropdown-menu";
 import { useBadgeCounts } from "./use-badge-counts";
+import { useStaffMenuVisibility } from "@/hooks/use-staff-menu";
 import {
   canSeeRole,
   navGroups,
@@ -29,6 +30,7 @@ export function TopNav() {
   const user = useAuthStore((state) => state.user);
   const setNavLayout = useUiStore((state) => state.setNavLayout);
   const counts = useBadgeCounts();
+  const menuVisibility = useStaffMenuVisibility();
 
   const pathname = location.pathname;
   const workbench = resolveWorkbench(pathname);
@@ -38,12 +40,18 @@ export function TopNav() {
     () => workbenches.filter((item) => canSeeRole(user?.role, item.roles)),
     [user?.role],
   );
-  const groups = navGroups.filter((group) => {
-    if (group.workbench !== workbench) return false;
-    if (group.roles && !canSeeRole(user?.role, group.roles)) return false;
-    if (group.auth && !user) return false;
-    return true;
-  });
+  const groups = navGroups
+    .filter((group) => {
+      if (group.workbench !== workbench) return false;
+      if (group.roles && !canSeeRole(user?.role, group.roles)) return false;
+      if (group.auth && !user) return false;
+      return true;
+    })
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => menuVisibility.canSee(item.menuKey)),
+    }))
+    .filter((group) => group.items.length > 0);
   const storefrontGroup =
     workbench === "mall" ? groups.find((group) => group.label === "花礼") ?? null : null;
   const menuGroups = storefrontGroup
@@ -51,10 +59,11 @@ export function TopNav() {
     : groups;
 
   const targetFor = (key: WorkbenchKey, fallback: string) => {
-    if (key === workbench) return fallback;
+    const effectiveFallback = key === "staff" ? menuVisibility.landingPath : fallback;
+    if (key === workbench) return effectiveFallback;
     const stored = getWorkbenchRoute(key);
     const remembered = stored ? resolveWorkbenchMemoryPath(stored) : null;
-    return remembered?.workbench === key ? remembered.path : fallback;
+    return remembered?.workbench === key ? remembered.path : effectiveFallback;
   };
 
   const navigateTo = (to: string) => {

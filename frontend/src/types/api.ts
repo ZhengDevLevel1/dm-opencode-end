@@ -62,6 +62,59 @@ export type RecommendationMode =
 
 export type StockLevel = "ALL" | "LOW" | "SUFFICIENT" | "OVERSTOCK";
 
+export type StaffMenuKey =
+  | "staff.products"
+  | "staff.catalog"
+  | "staff.tags"
+  | "staff.metrics"
+  | "staff.orders"
+  | "staff.inventory"
+  | "staff.service"
+  | "staff.insights"
+  | "staff.coupons"
+  | "staff.store"
+  | "staff.ai";
+
+export type StaffMenuScope = "READ_ONLY" | "MAINTAIN" | "FULL";
+
+export type StaffMenuAction = "VIEW" | "CREATE" | "UPDATE" | "DELETE" | "EXECUTE";
+
+export interface StaffMenuVO {
+  key: StaffMenuKey;
+  label: string;
+  description: string;
+  path: string;
+  group: string;
+  scope: StaffMenuScope;
+  scopeLabel: string;
+  defaultScope: StaffMenuScope;
+  maxScope: StaffMenuScope;
+  enabled: boolean;
+  required: boolean;
+  actions: StaffMenuAction[];
+  availableActions: StaffMenuAction[];
+}
+
+export interface StaffMenuUserVO {
+  userId: number;
+  username: string;
+  nickname?: string;
+  storeId?: number;
+  storeName?: string;
+  menus: StaffMenuVO[];
+  updatedAt?: string;
+}
+
+export interface StaffMenuConfigItem {
+  key: StaffMenuKey;
+  enabled: boolean;
+  scope: StaffMenuScope;
+}
+
+export interface StaffMenuConfigRequest {
+  menus: StaffMenuConfigItem[];
+}
+
 export interface MetricConfig {
   priceMidThreshold: number;
   priceHighThreshold: number;

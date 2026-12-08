@@ -88,6 +88,9 @@ public enum ErrorCode {
 
     ACTIVITY_EVENT_INVALID(9501, 400, "行为事件类型不合法"),
 
+    STAFF_MENU_DISABLED(9601, 403, "该功能已由管理员关闭"),
+    STAFF_MENU_ACTION_DENIED(9602, 403, "当前操作范围不允许该操作"),
+
     AI_UNAVAILABLE(10001, 503, "AI 服务暂不可用"),
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),
     AI_BUDGET_EXCEEDED(10003, 429, "AI 今日预算已用完"),

@@ -7,6 +7,8 @@ import com.flower.mall.module.fulfillment.dto.FulfillmentRequest;
 import com.flower.mall.module.fulfillment.dto.FulfillmentVO;
 import com.flower.mall.module.fulfillment.service.FulfillmentService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
+import com.flower.mall.module.menu.enums.StaffMenuKey;
+import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.module.order.dto.AfterSaleHandleRequest;
 import com.flower.mall.module.order.dto.CancelOrderRequest;
 import com.flower.mall.module.order.dto.OrderVO;
@@ -30,6 +32,7 @@ import java.util.List;
 @Tag(name = "店员-订单履约")
 @RestController
 @RequestMapping("/api/staff/orders")
+@RequireStaffMenu(StaffMenuKey.ORDERS)
 @RequiredArgsConstructor
 public class StaffOrderController {
 

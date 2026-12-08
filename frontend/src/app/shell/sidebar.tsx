@@ -18,6 +18,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
 import { useBadgeCounts } from "./use-badge-counts";
+import { useStaffMenuVisibility } from "@/hooks/use-staff-menu";
 import {
   canSeeRole,
   navGroups,
@@ -93,6 +94,7 @@ function WorkbenchSwitch({ expanded }: { expanded: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const switchId = useId();
+  const menuVisibility = useStaffMenuVisibility();
   const links = useMemo(
     () => workbenches.filter((item) => canSeeRole(user?.role, item.roles)),
     [user?.role],
@@ -103,10 +105,11 @@ function WorkbenchSwitch({ expanded }: { expanded: boolean }) {
   const currentLabel = links.find((link) => resolveWorkbench(link.to) === current)?.label ?? "";
   const next = links[(links.findIndex((link) => resolveWorkbench(link.to) === current) + 1) % links.length];
   const targetFor = (key: WorkbenchKey, fallback: string) => {
-    if (key === current) return fallback;
+    const effectiveFallback = key === "staff" ? menuVisibility.landingPath : fallback;
+    if (key === current) return effectiveFallback;
     const stored = getWorkbenchRoute(key);
     const remembered = stored ? resolveWorkbenchMemoryPath(stored) : null;
-    return remembered?.workbench === key ? remembered.path : fallback;
+    return remembered?.workbench === key ? remembered.path : effectiveFallback;
   };
   const nextKey = next ? resolveWorkbench(next.to) : null;
   const nextTarget = next && nextKey ? targetFor(nextKey, next.to) : "/";
@@ -194,6 +197,7 @@ function SidebarContent({
 }) {
   const user = useAuthStore((state) => state.user);
   const counts = useBadgeCounts();
+  const menuVisibility = useStaffMenuVisibility();
   const location = useLocation();
   const navigate = useNavigate();
   const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
@@ -201,12 +205,18 @@ function SidebarContent({
   const reduceMotion = Boolean(reduceMotionSetting || prefersReducedMotion);
   const workbench = resolveWorkbench(location.pathname);
 
-  const groups = navGroups.filter((group) => {
-    if (group.workbench !== workbench) return false;
-    if (group.roles && !canSeeRole(user?.role, group.roles)) return false;
-    if (group.auth && !user) return false;
-    return true;
-  });
+  const groups = navGroups
+    .filter((group) => {
+      if (group.workbench !== workbench) return false;
+      if (group.roles && !canSeeRole(user?.role, group.roles)) return false;
+      if (group.auth && !user) return false;
+      return true;
+    })
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => menuVisibility.canSee(item.menuKey)),
+    }))
+    .filter((group) => group.items.length > 0);
   const layoutKey = `sidebar-${mobile ? "mobile" : "desktop"}-${workbench}`;
 
   return (

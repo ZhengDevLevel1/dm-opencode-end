@@ -9,6 +9,9 @@ import com.flower.mall.module.customerservice.dto.ServiceConversationDetailVO;
 import com.flower.mall.module.customerservice.dto.ServiceConversationVO;
 import com.flower.mall.module.customerservice.dto.ServiceMessageRequest;
 import com.flower.mall.module.customerservice.service.CustomerServiceService;
+import com.flower.mall.module.menu.enums.StaffMenuAction;
+import com.flower.mall.module.menu.enums.StaffMenuKey;
+import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +31,7 @@ import java.util.List;
 @Tag(name = "店员-客服接待")
 @RestController
 @RequestMapping("/api/staff/service")
+@RequireStaffMenu(StaffMenuKey.SERVICE)
 @RequiredArgsConstructor
 public class StaffCustomerServiceController {
 
@@ -56,6 +60,7 @@ public class StaffCustomerServiceController {
 
     @Operation(summary = "离开客服会话")
     @DeleteMapping("/conversations/{id}/lock")
+    @RequireStaffMenu(value = StaffMenuKey.SERVICE, action = StaffMenuAction.EXECUTE)
     public ApiResponse<Void> unlock(@PathVariable Long id) {
         customerServiceService.unlock(id, SecurityUtils.currentUserId());
         return ApiResponse.ok();

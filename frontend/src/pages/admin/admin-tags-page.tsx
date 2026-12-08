@@ -27,7 +27,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { getErrorMessage } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
-import { adminService } from "@/lib/services";
+import { adminService, staffService } from "@/lib/services";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import type { TagOptionVO, TagType } from "@/types/api";
@@ -71,8 +72,13 @@ const EMPTY_TAGS: TagOptionVO[] = [];
 
 type HomeDraftItem = { id: number; name: string; visible: boolean };
 
-export function AdminTagsPage() {
+export function AdminTagsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) {
   const queryClient = useQueryClient();
+  const staffMode = mode === "staff";
+  const access = useStaffMenuAccess("staff.tags");
+  const canCreate = !staffMode || access.can("CREATE");
+  const canUpdate = !staffMode || access.can("UPDATE");
+  const canDelete = !staffMode || access.can("DELETE");
   const [activeType, setActiveType] = useState<TagType>("CATEGORY");
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
@@ -84,10 +90,11 @@ export function AdminTagsPage() {
 
   const meta = TYPE_META[activeType];
   const isCategory = activeType === "CATEGORY";
-  const supportsHome = activeType === "CATEGORY" || activeType === "OCCASION";
+  const supportsHome =
+    !staffMode && (activeType === "CATEGORY" || activeType === "OCCASION");
   const overview = useQuery({
-    queryKey: queryKeys.adminTags,
-    queryFn: adminService.tagOverview,
+    queryKey: staffMode ? queryKeys.staffTags : queryKeys.adminTags,
+    queryFn: staffMode ? staffService.tagOverview : adminService.tagOverview,
   });
   const tags = overview.data?.[meta.key] ?? EMPTY_TAGS;
   const currentMax = isCategory
@@ -142,11 +149,15 @@ export function AdminTagsPage() {
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminTags });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.staffTags });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dict });
   };
 
   const addMutation = useMutation({
-    mutationFn: () => adminService.createTag(activeType, newName.trim()),
+    mutationFn: () =>
+      staffMode
+        ? staffService.createTag(activeType, newName.trim())
+        : adminService.createTag(activeType, newName.trim()),
     onSuccess: () => {
       setNewName("");
       toast.success("标签已添加", `已加入${meta.label}。`);
@@ -156,7 +167,10 @@ export function AdminTagsPage() {
   });
 
   const renameMutation = useMutation({
-    mutationFn: () => adminService.renameTag(editing!.id, editing!.name.trim()),
+    mutationFn: () =>
+      staffMode
+        ? staffService.renameTag(editing!.id, editing!.name.trim())
+        : adminService.renameTag(editing!.id, editing!.name.trim()),
     onSuccess: () => {
       setEditing(null);
       toast.success("标签已更新");
@@ -166,7 +180,8 @@ export function AdminTagsPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => adminService.deleteTag(id),
+    mutationFn: (id: number) =>
+      staffMode ? staffService.deleteTag(id) : adminService.deleteTag(id),
     onSuccess: () => {
       setDeleteTarget(null);
       toast.success("标签已删除");
@@ -176,7 +191,10 @@ export function AdminTagsPage() {
   });
 
   const maxMutation = useMutation({
-    mutationFn: () => adminService.updateTagMaxCount(activeType, Number(maxCount)),
+    mutationFn: () =>
+      staffMode
+        ? staffService.updateTagMaxCount(activeType, Number(maxCount))
+        : adminService.updateTagMaxCount(activeType, Number(maxCount)),
     onSuccess: () => {
       toast.success("上限已保存", `${meta.label}最多可选 ${maxCount} 个。`);
       refresh();
@@ -247,9 +265,13 @@ export function AdminTagsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">标签管理</h1>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {staffMode ? "标签维护" : "标签管理"}
+          </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            维护商品可选的品类、场景、节日与花语标签，并配置首页品类与场景展示。
+            {staffMode
+              ? "维护商品可选的品类、场景、节日与花语标签，操作范围由管理员配置。"
+              : "维护商品可选的品类、场景、节日与花语标签，并配置首页品类与场景展示。"}
           </p>
         </div>
         <TagTypeSwitch value={activeType} counts={counts} onChange={setActiveType} />
@@ -276,30 +298,32 @@ export function AdminTagsPage() {
             </span>
           </div>
 
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Input
-              value={newName}
-              maxLength={30}
-              aria-label={`新增${meta.label}`}
-              placeholder={`新增${meta.label}`}
-              onChange={(event) => setNewName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  sendAdd();
-                }
-              }}
-            />
-            <Button
-              type="button"
-              className="shrink-0"
-              loading={addMutation.isPending}
-              onClick={sendAdd}
-            >
-              <Plus className="h-4 w-4" />
-              添加
-            </Button>
-          </div>
+          {canCreate ? (
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <Input
+                value={newName}
+                maxLength={30}
+                aria-label={`新增${meta.label}`}
+                placeholder={`新增${meta.label}`}
+                onChange={(event) => setNewName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    sendAdd();
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                className="shrink-0"
+                loading={addMutation.isPending}
+                onClick={sendAdd}
+              >
+                <Plus className="h-4 w-4" />
+                添加
+              </Button>
+            </div>
+          ) : null}
 
           <div className="mt-5 border-t border-border/70 pt-4">
             {!overview.isLoading && !overview.isError && tags.length > 0 ? (
@@ -354,6 +378,8 @@ export function AdminTagsPage() {
                     onCancelEdit={() => setEditing(null)}
                     onSaveEdit={sendRename}
                     saving={renameMutation.isPending}
+                    canEdit={canUpdate}
+                    canDelete={canDelete}
                     onDelete={() => setDeleteTarget(tag)}
                   />
                 ))}
@@ -402,20 +428,23 @@ export function AdminTagsPage() {
                     min={1}
                     max={30}
                     value={maxCount}
+                    disabled={!canUpdate}
                     onChange={(event) => setMaxCount(event.target.value)}
                     className="w-24"
                   />
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="mb-0"
-                  disabled={maxInvalid}
-                  loading={maxMutation.isPending}
-                  onClick={() => maxMutation.mutate()}
-                >
-                  保存
-                </Button>
+                {canUpdate ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mb-0"
+                    disabled={maxInvalid}
+                    loading={maxMutation.isPending}
+                    onClick={() => maxMutation.mutate()}
+                  >
+                    保存
+                  </Button>
+                ) : null}
               </div>
               <div className="mt-4 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                 当前上限：<span className="font-semibold text-foreground">{currentMax}</span> 个。
@@ -633,6 +662,8 @@ function TagChip({
   onCancelEdit,
   onSaveEdit,
   saving,
+  canEdit,
+  canDelete,
   onDelete,
 }: {
   tag: TagOptionVO;
@@ -642,6 +673,8 @@ function TagChip({
   onCancelEdit: () => void;
   onSaveEdit: () => void;
   saving: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
   onDelete: () => void;
 }) {
   const isEditing = editing?.id === tag.id;
@@ -687,22 +720,26 @@ function TagChip({
       ) : (
         <>
           <span className="max-w-44 truncate text-xs font-medium">{tag.name}</span>
-          <button
-            type="button"
-            aria-label={`编辑 ${tag.name}`}
-            onClick={() => onStartEdit(tag)}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Pencil className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label={`删除 ${tag.name}`}
-            onClick={onDelete}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              aria-label={`编辑 ${tag.name}`}
+              onClick={() => onStartEdit(tag)}
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+          ) : null}
+          {canDelete ? (
+            <button
+              type="button"
+              aria-label={`删除 ${tag.name}`}
+              onClick={onDelete}
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
+          ) : null}
         </>
       )}
     </div>

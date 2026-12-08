@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { defaultLandingFor } from "@/lib/permissions";
+import { useStaffMenuVisibility } from "@/hooks/use-staff-menu";
 import { useAuthStore } from "@/stores/auth";
 import { usePageTabsStore, type PageTab } from "@/stores/page-tabs";
 import { useThemeStore } from "@/stores/theme";
@@ -49,12 +50,16 @@ const PRIVATE_PAGE_TAB_PREFIXES = [
   "/settings",
 ];
 
-function canAccessPageTab(pathname: string, role: UserRole | undefined): boolean {
+function canAccessPageTab(
+  pathname: string,
+  role: UserRole | undefined,
+  canSeePath: (pathname: string) => boolean,
+): boolean {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return role === "ADMIN";
   }
   if (pathname === "/staff" || pathname.startsWith("/staff/")) {
-    return role === "STAFF" || role === "ADMIN";
+    return (role === "STAFF" || role === "ADMIN") && canSeePath(pathname);
   }
   if (
     PRIVATE_PAGE_TAB_PREFIXES.some(
@@ -138,6 +143,7 @@ export function PageTabs() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  const menuVisibility = useStaffMenuVisibility();
   const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
   const prefersReducedMotion = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionSetting || prefersReducedMotion);
@@ -174,11 +180,15 @@ export function PageTabs() {
   const visibleTabs = useMemo(
     () =>
       tabs.filter(
-        (tab) => isPageTabPath(tab.path) && canAccessPageTab(tab.path, user?.role),
+        (tab) =>
+          isPageTabPath(tab.path) &&
+          canAccessPageTab(tab.path, user?.role, menuVisibility.canSeePath),
       ),
-    [tabs, user?.role],
+    [tabs, user?.role, menuVisibility.canSeePath],
   );
 
+  const fallbackLanding =
+    user?.role === "STAFF" ? menuVisibility.landingPath : defaultLandingFor(user?.role);
   const activeIndex = visibleTabs.findIndex((tab) => tab.path === pathname);
   const activeTab = activeIndex >= 0 ? visibleTabs[activeIndex] : undefined;
   const visibleTabsRef = useRef<PageTab[]>([]);
@@ -339,7 +349,7 @@ export function PageTabs() {
       navigate(next.href);
       return;
     }
-    const fallback = defaultLandingFor(user?.role);
+    const fallback = fallbackLanding;
     if (user && isPageTabPath(fallback)) ensureTab(fallback, fallback);
     navigate(fallback);
   };
@@ -367,7 +377,7 @@ export function PageTabs() {
   };
 
   const closeAllTabs = () => {
-    const fallback = defaultLandingFor(user?.role);
+    const fallback = fallbackLanding;
     clearTabs();
     if (user && isPageTabPath(fallback)) ensureTab(fallback, fallback);
     navigate(fallback);

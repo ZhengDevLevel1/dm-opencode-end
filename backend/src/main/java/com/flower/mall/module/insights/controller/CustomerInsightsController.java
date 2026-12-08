@@ -6,6 +6,8 @@ import com.flower.mall.module.insights.dto.CustomerInsightDetailVO;
 import com.flower.mall.module.insights.dto.CustomerInsightVO;
 import com.flower.mall.module.insights.dto.InsightsOverviewVO;
 import com.flower.mall.module.insights.service.CustomerInsightsService;
+import com.flower.mall.module.menu.enums.StaffMenuKey;
+import com.flower.mall.module.menu.security.RequireStaffMenu;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import java.time.LocalDate;
 @Tag(name = "店员-客户洞察")
 @RestController
 @RequestMapping("/api/staff/insights")
+@RequireStaffMenu(StaffMenuKey.INSIGHTS)
 @RequiredArgsConstructor
 public class CustomerInsightsController {
 

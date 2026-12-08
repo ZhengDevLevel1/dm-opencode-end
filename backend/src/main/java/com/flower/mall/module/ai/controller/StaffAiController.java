@@ -15,6 +15,8 @@ import com.flower.mall.module.ai.service.AiChatService;
 import com.flower.mall.module.ai.service.AiConversationService;
 import com.flower.mall.module.ai.service.AiPromptTagService;
 import com.flower.mall.module.ai.support.AiPromptTagScope;
+import com.flower.mall.module.menu.enums.StaffMenuKey;
+import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,6 +40,7 @@ import java.util.Map;
 @Tag(name = "店员 AI 履约助手")
 @RestController
 @RequestMapping("/api/staff/ai")
+@RequireStaffMenu(StaffMenuKey.AI)
 @RequiredArgsConstructor
 public class StaffAiController {
 

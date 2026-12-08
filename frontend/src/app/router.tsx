@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./shell/app-shell";
 import { RequireAuth } from "./shell/require-auth";
 import { RequireRole } from "./shell/require-role";
+import { RequireStaffMenu } from "./shell/require-staff-menu";
 import { PageLoading } from "@/components/ui/page-loading";
 import { ForbiddenPage } from "@/pages/forbidden";
 import { NotFoundPage } from "@/pages/not-found";
@@ -29,6 +30,9 @@ const RegisterPage = lazy(routeLoaders.register);
 const StaffOrdersPage = lazy(routeLoaders.staffOrders);
 const StaffOrderDetailPage = lazy(routeLoaders.staffOrderDetail);
 const StaffInventoryPage = lazy(routeLoaders.staffInventory);
+const StaffProductsPage = lazy(routeLoaders.staffProducts);
+const StaffTagsPage = lazy(routeLoaders.staffTags);
+const StaffMetricsPage = lazy(routeLoaders.staffMetrics);
 const StaffCatalogPage = lazy(routeLoaders.staffCatalog);
 const StaffStorePage = lazy(routeLoaders.staffStore);
 const StaffAiChatPage = lazy(routeLoaders.staffAi);
@@ -51,6 +55,7 @@ const AdminReviewsPage = lazy(routeLoaders.adminReviews);
 const AdminRecommendationsPage = lazy(routeLoaders.adminRecommendations);
 const AdminAiPage = lazy(routeLoaders.adminAi);
 const AdminMerchantAiPage = lazy(routeLoaders.adminMerchantAi);
+const AdminStaffMenusPage = lazy(routeLoaders.adminStaffMenus);
 const AdminLogsPage = lazy(routeLoaders.adminLogs);
 const StoreBoardPage = lazy(routeLoaders.storeBoard);
 
@@ -169,73 +174,97 @@ export function AppRoutes() {
           <Route
             path="staff/orders"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.orders">
                 <StaffOrdersPage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/orders/:id"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.orders">
                 <StaffOrderDetailPage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/inventory"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.inventory">
                 <StaffInventoryPage />
-              </RequireRole>
+              </RequireStaffMenu>
+            }
+          />
+          <Route
+            path="staff/products"
+            element={
+              <RequireStaffMenu menuKey="staff.products">
+                <StaffProductsPage />
+              </RequireStaffMenu>
+            }
+          />
+          <Route
+            path="staff/tags"
+            element={
+              <RequireStaffMenu menuKey="staff.tags">
+                <StaffTagsPage />
+              </RequireStaffMenu>
+            }
+          />
+          <Route
+            path="staff/metrics"
+            element={
+              <RequireStaffMenu menuKey="staff.metrics">
+                <StaffMetricsPage />
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/catalog"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.catalog">
                 <StaffCatalogPage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/store"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.store">
                 <StaffStorePage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/ai"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.ai">
                 <StaffAiChatPage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/service"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.service">
                 <StaffServicePage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/insights"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.insights">
                 <StaffInsightsPage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
           <Route
             path="staff/coupons"
             element={
-              <RequireRole roles={["STAFF", "ADMIN"]}>
+              <RequireStaffMenu menuKey="staff.coupons">
                 <StaffCouponsPage />
-              </RequireRole>
+              </RequireStaffMenu>
             }
           />
 
@@ -364,6 +393,14 @@ export function AppRoutes() {
             element={
               <RequireRole roles={["ADMIN"]}>
                 <AdminAiPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="admin/staff-menus"
+            element={
+              <RequireRole roles={["ADMIN"]}>
+                <AdminStaffMenusPage />
               </RequireRole>
             }
           />

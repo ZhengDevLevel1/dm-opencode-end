@@ -12,6 +12,7 @@ import { ListSearch } from "@/components/ui/list-search";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useStaffServiceConversationsQuery } from "@/hooks/queries";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { formatRelative } from "@/lib/format";
@@ -28,6 +29,8 @@ const POLL_INTERVAL = 3000;
 export function StaffServicePage() {
   const queryClient = useQueryClient();
   const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
+  const serviceAccess = useStaffMenuAccess("staff.service");
+  const canReply = serviceAccess.can("CREATE");
   const [keyword, setKeyword] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
   const [lockedId, setLockedId] = useState<number | null>(null);
@@ -170,7 +173,7 @@ export function StaffServicePage() {
     setLockedId(null);
     setInput("");
     setImageUrl("");
-    lockMutation.mutate(id);
+    if (canReply) lockMutation.mutate(id);
   };
 
   const submit = () => {
@@ -195,7 +198,7 @@ export function StaffServicePage() {
     detail?.conversation ?? conversations.find((item) => item.id === activeId);
   const messages = detail?.messages ?? [];
   const lockLost = detailQuery.error instanceof ApiError && detailQuery.error.status === 409;
-  const readOnly = activeId != null && lockedId !== activeId;
+  const readOnly = activeId != null && (!canReply || lockedId !== activeId);
   const lockPending = lockMutation.isPending;
   const otherLocked = Boolean(activeConversation?.locked && !activeConversation.lockedByMe);
   const showReadOnlyBanner = readOnly && !lockPending && activeId != null;
@@ -373,12 +376,14 @@ export function StaffServicePage() {
                 <span className="flex min-w-0 items-center gap-1.5">
                   <Eye className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
-                    {otherLocked
-                      ? `该客户正在由 ${activeConversation?.lockedByName ?? "其他客服"} 接待，你当前只能查看。`
-                      : "当前为只读查看。"}
+                    {!canReply
+                      ? "当前账号仅有查看权限，无法锁定会话或回复。"
+                      : otherLocked
+                        ? `该客户正在由 ${activeConversation?.lockedByName ?? "其他客服"} 接待，你当前只能查看。`
+                        : "当前为只读查看。"}
                   </span>
                 </span>
-                {isAdmin ? (
+                {isAdmin && canReply ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -436,9 +441,11 @@ export function StaffServicePage() {
                   placeholder={
                     lockPending
                       ? "正在进入会话..."
-                      : readOnly
-                        ? "对方接待中，暂不可回复"
-                        : "回复客户，Enter 发送，Shift + Enter 换行"
+                      : !canReply
+                        ? "当前账号仅有查看权限"
+                        : readOnly
+                          ? "对方接待中，暂不可回复"
+                          : "回复客户，Enter 发送，Shift + Enter 换行"
                   }
                   className="max-h-28 min-h-16 resize-none"
                   disabled={
@@ -484,9 +491,11 @@ export function StaffServicePage() {
               <p className="mt-1.5 text-[10px] text-muted-foreground">
                 {lockPending
                   ? "正在进入会话..."
-                  : readOnly
-                    ? "当前为只读查看，无法发送回复。"
-                    : "接待锁会在离开页面后自动释放；异常断线时 5 分钟后释放。"}
+                  : !canReply
+                    ? "当前账号仅有查看权限。"
+                    : readOnly
+                      ? "当前为只读查看，无法发送回复。"
+                      : "接待锁会在离开页面后自动释放；异常断线时 5 分钟后释放。"}
               </p>
             </div>
           </>

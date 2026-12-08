@@ -30,6 +30,7 @@ import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { useCouponQuantityLimitQuery } from "@/hooks/queries";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { toast } from "@/stores/toast";
 import type { FulfillmentNode, OrderStatus } from "@/types/api";
 import { OrderStatusBadge, fulfillmentNodeLabel } from "@/components/domain/status-badge";
@@ -116,6 +117,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   const [couponQuantity, setCouponQuantity] = useState("1");
   const [couponClaimMinutes, setCouponClaimMinutes] = useState("0");
   const currentUser = useAuthStore((state) => state.user);
+  const orderAccess = useStaffMenuAccess("staff.orders");
 
   const order = useQuery({
     queryKey: queryKeys.staffOrder(orderId),
@@ -444,10 +446,12 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
 
   if (!orderData) return null;
 
-  const canAccept = orderData.status === "PAID";
-  const canCancel = ["PENDING_PAYMENT", "PAID"].includes(orderData.status);
-  const canAdvance = orderData.status === "FULFILLING" && !isAdvanceLocked;
-  const canHandleAfterSale = orderData.status === "AFTER_SALE";
+  const canOperate = orderAccess.can("CREATE");
+  const canAccept = canOperate && orderData.status === "PAID";
+  const canCancel = canOperate && ["PENDING_PAYMENT", "PAID"].includes(orderData.status);
+  const canAdvance =
+    canOperate && orderData.status === "FULFILLING" && !isAdvanceLocked;
+  const canHandleAfterSale = canOperate && orderData.status === "AFTER_SALE";
   const meta = dialog ? actionMeta[dialog] : null;
   const nextLabel = nextNode ? fulfillmentNodeLabel[nextNode] : null;
   const itemCount = orderData.items.reduce((total, item) => total + item.quantity, 0);
