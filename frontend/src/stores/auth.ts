@@ -12,7 +12,11 @@ import {
   setTokenExpiry,
 } from "@/lib/storage";
 import { queryClient } from "@/lib/query-client";
+import { resetClientSessionId } from "@/lib/session-id";
+import { clearUserBrowserState } from "@/lib/user-browser-state";
 import { clearWorkbenchRoutes } from "@/lib/workbench-memory";
+import { clearChatRuntimesForUser } from "@/stores/chat-runtime";
+import { usePageTabsStore } from "@/stores/page-tabs";
 import type { LoginResponse, UserVO } from "@/types/api";
 
 type AuthStatus = "idle" | "loading" | "authenticated" | "anonymous";
@@ -41,7 +45,15 @@ const hasCachedSession = Boolean(
 );
 
 export const useAuthStore = create<AuthState>((set, get) => {
+  const clearUserScopedBrowserState = (userId?: number | null) => {
+    clearUserBrowserState(userId);
+    clearChatRuntimesForUser(userId);
+    usePageTabsStore.getState().clear();
+    resetClientSessionId();
+  };
+
   const applyLogin = (result: LoginResponse): LoginResponse => {
+    clearUserScopedBrowserState(get().user?.id);
     clearWorkbenchRoutes();
     setToken(result.token);
     setStoredUser(result.user);
@@ -72,9 +84,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     clearAuth: () => {
+      const previousUserId = get().user?.id;
       stopCustomerActivityTracking();
       clearAuthStorage();
       clearWorkbenchRoutes();
+      clearUserScopedBrowserState(previousUserId);
       set({ token: null, user: null, status: "anonymous" });
       queryClient.clear();
     },
@@ -105,8 +119,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           const unauthorized =
             error instanceof ApiError && (error.status === 401 || error.status === 403);
           if (unauthorized) {
-            clearAuthStorage();
-            set({ token: null, user: null, status: "anonymous" });
+            get().clearAuth();
           } else if (get().user) {
             set({ status: "authenticated" });
           } else {

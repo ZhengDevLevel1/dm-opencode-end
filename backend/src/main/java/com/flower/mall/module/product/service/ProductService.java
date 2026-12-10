@@ -34,6 +34,8 @@ import com.flower.mall.module.product.mapper.ProductSpecMapper;
 import com.flower.mall.common.api.PageResult;
 import com.flower.mall.module.metric.service.MetricConfigService;
 import com.flower.mall.module.product.mapper.ProductMapper;
+import com.flower.mall.module.recommendation.model.RecommendationResult;
+import com.flower.mall.module.recommendation.model.ScoredProduct;
 import com.flower.mall.module.recommendation.service.RecommendationCatalogCache;
 import com.flower.mall.module.recommendation.service.RecommendationService;
 import com.flower.mall.module.tag.service.TagService;
@@ -150,9 +152,11 @@ public class ProductService {
         List<Product> filtered = productMapper.selectList(wrapper);
         Map<Long, Product> byId = filtered.stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
+        RecommendationResult ranking = recommendationService.rankCatalog(filtered);
         List<Product> ranked = new ArrayList<>();
         Set<Long> added = new HashSet<>();
-        for (Long productId : recommendationService.rankCatalog(filtered)) {
+        for (ScoredProduct item : ranking.items()) {
+            Long productId = item.product().getId();
             Product product = byId.get(productId);
             if (product != null && added.add(productId)) {
                 ranked.add(product);
@@ -165,8 +169,11 @@ public class ProductService {
         }
         int from = (int) Math.min((page - 1) * size, ranked.size());
         int to = (int) Math.min(from + size, ranked.size());
+        List<Product> pageRecords = ranked.subList(from, to);
         Page<Product> result = new Page<>(page, size, total);
-        result.setRecords(ranked.subList(from, to));
+        result.setRecords(pageRecords);
+        recommendationService.logCatalogExposure(ranking,
+                pageRecords.stream().map(Product::getId).toList());
         return result;
     }
 

@@ -28,6 +28,7 @@ import type {
   AiWeightAdviceRequest,
   AiWeightAdviceVO,
   KnowledgeDocumentRequest,
+  RecommendationAdviceHistoryVO,
 } from "@/types/api";
 import type {
   ActivityEventRequest,
@@ -727,6 +728,23 @@ export const aiService = {
     api.post<AiWeightAdviceVO>("/admin/ai/recommendation-advice", body, { timeout: 30_000 }),
   applyRecommendationAdvice: (body: AiWeightAdviceApplyRequest) =>
     api.post<RecommendationSceneWeightVO[]>("/admin/ai/recommendation-advice/apply", body),
+  recommendationAdviceHistory: (query: {
+    page?: number;
+    size?: number;
+    scene?: string;
+    start?: string;
+    end?: string;
+  }) =>
+    api.get<PageResult<RecommendationAdviceHistoryVO>>(
+      "/admin/ai/recommendation-advice/history",
+      { query },
+    ),
+  clearRecommendationAdviceHistory: (query?: {
+    scene?: string;
+    start?: string;
+    end?: string;
+  }) =>
+    api.delete<number>("/admin/ai/recommendation-advice/history", { query }),
 };
 
 export const staffAiService = {

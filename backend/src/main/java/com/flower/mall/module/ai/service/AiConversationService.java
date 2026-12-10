@@ -519,7 +519,7 @@ public class AiConversationService {
         if (normalized.isEmpty()) {
             return DEFAULT_TITLE;
         }
-        return normalized.length() <= 20 ? normalized : normalized.substring(0, 20) + "…";
+        return normalized.length() <= 16 ? normalized : normalized.substring(0, 15) + "…";
     }
 
     private static String sanitizeTitle(String title) {
@@ -533,7 +533,7 @@ public class AiConversationService {
         if (normalized.isEmpty()) {
             return DEFAULT_TITLE;
         }
-        return normalized.length() <= 30 ? normalized : normalized.substring(0, 30);
+        return normalized.length() <= 16 ? normalized : normalized.substring(0, 15) + "…";
     }
 
     private static String requireSessionKey(String sessionKey) {

@@ -99,6 +99,7 @@ export const queryKeys = {
     ["admin", "recommendation-logs", params] as const,
   adminRecommendationEvaluation: ["admin", "recommendation-evaluation"] as const,
   adminRecommendationStats: ["admin", "recommendation-stats"] as const,
+  adminRecommendationAdviceHistory: ["admin", "recommendation-advice-history"] as const,
   adminAiHealth: ["admin", "ai", "health"] as const,
   adminAiMetrics: (days: number) => ["admin", "ai", "metrics", days] as const,
   adminAiCalls: (params: object) => ["admin", "ai", "calls", params] as const,

@@ -123,6 +123,10 @@ public class StatsService {
                 .toList();
     }
 
+    public long outOfStockProducts() {
+        return statsMapper.outOfStockProducts();
+    }
+
     public List<StaffCompletionVO> staffCompletions(LocalDate start, LocalDate end) {
         DateRange range = resolveRange(start, end);
         return statsMapper.selectStaffCompletions(range.startAt(), range.endBefore()).stream()

@@ -54,6 +54,19 @@ export class ChatRuntime<TMessage> {
     this.emit();
   };
 
+  reset = () => {
+    this.streams.forEach((controller) => controller.abort());
+    this.streams.clear();
+    this.localKeys.clear();
+    this.activeIdRef.current = null;
+    this.state = {
+      activeId: null,
+      messageStores: {},
+      streamingKeys: new Set(),
+    };
+    this.emit();
+  };
+
   private emit() {
     this.listeners.forEach((listener) => listener());
   }
@@ -68,6 +81,16 @@ export function getChatRuntime<TMessage>(key: string): ChatRuntime<TMessage> {
     runtimes.set(key, runtime);
   }
   return runtime;
+}
+
+export function clearChatRuntimesForUser(userId?: number | null): void {
+  const suffix = userId ?? "guest";
+  ["shop", "staff", "merchant"].forEach((scope) => {
+    const key = `${scope}:${suffix}`;
+    const runtime = runtimes.get(key) as ChatRuntime<unknown> | undefined;
+    runtime?.reset();
+    runtimes.delete(key);
+  });
 }
 
 export function useChatRuntime<TMessage>(key: string) {

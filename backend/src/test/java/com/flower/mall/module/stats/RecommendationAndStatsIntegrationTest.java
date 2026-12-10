@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -163,6 +166,58 @@ class RecommendationAndStatsIntegrationTest {
         for (int index = 0; index < 5; index++) {
             assertThat(productIds.get(index).asLong()).isEqualTo(recommendedIds.get(index).asLong());
         }
+    }
+
+    @Test
+    void catalogDefaultSortLogsCurrentPageAndSkipsSearchOrExplicitSort() throws Exception {
+        jdbcTemplate.update("DELETE FROM recommendation_log");
+
+        MvcResult firstPage = mockMvc.perform(get("/api/products")
+                        .param("page", "1")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Long> firstIds = productIds(firstPage);
+        assertThat(firstIds).hasSize(5);
+        assertThat(latestLogScene()).isEqualTo("catalog");
+        assertThat(latestLogUserId()).isNull();
+        assertThat(latestLogProductIds()).isEqualTo(joinIds(firstIds));
+        assertThat(detailProductIds()).containsExactlyElementsOf(firstIds);
+
+        MvcResult secondPage = mockMvc.perform(get("/api/products")
+                        .param("page", "2")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Long> secondIds = productIds(secondPage);
+        assertThat(secondIds).isNotEqualTo(firstIds);
+        assertThat(latestLogProductIds()).isEqualTo(joinIds(secondIds));
+        assertThat(detailProductIds()).containsExactlyElementsOf(secondIds);
+
+        MvcResult categoryPage = mockMvc.perform(get("/api/products")
+                        .param("category", "玫瑰")
+                        .param("size", "2"))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Long> categoryIds = productIds(categoryPage);
+        assertThat(categoryIds).hasSize(2);
+        assertThat(latestLogScene()).isEqualTo("catalog");
+        assertThat(latestLogProductIds()).isEqualTo(joinIds(categoryIds));
+
+        int before = countRecommendationLogs();
+        mockMvc.perform(get("/api/products").param("keyword", "玫瑰"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/products").param("sort", "price_asc"))
+                .andExpect(status().isOk());
+        assertThat(countRecommendationLogs()).isEqualTo(before);
+
+        String token = login("customer", "customer123");
+        mockMvc.perform(get("/api/products")
+                        .param("page", "1")
+                        .param("size", "3")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        assertThat(latestLogUserId()).isEqualTo(3L);
     }
 
     @Test
@@ -512,6 +567,50 @@ class RecommendationAndStatsIntegrationTest {
                         .param("start", LocalDate.now().minusDays(400).toString())
                         .param("end", LocalDate.now().toString()))
                 .andExpect(status().isBadRequest());
+    }
+
+    private List<Long> productIds(MvcResult result) throws Exception {
+        JsonNode records = objectMapper.readTree(
+                        result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("records");
+        List<Long> ids = new ArrayList<>();
+        records.forEach(node -> ids.add(node.path("id").asLong()));
+        return ids;
+    }
+
+    private String latestLogScene() {
+        return jdbcTemplate.queryForObject(
+                "SELECT scene FROM recommendation_log ORDER BY id DESC LIMIT 1", String.class);
+    }
+
+    private Long latestLogUserId() {
+        return jdbcTemplate.queryForObject(
+                "SELECT user_id FROM recommendation_log ORDER BY id DESC LIMIT 1", Long.class);
+    }
+
+    private String latestLogProductIds() {
+        return jdbcTemplate.queryForObject(
+                "SELECT product_ids FROM recommendation_log ORDER BY id DESC LIMIT 1", String.class);
+    }
+
+    private List<Long> detailProductIds() throws Exception {
+        String detailJson = jdbcTemplate.queryForObject(
+                "SELECT detail_json FROM recommendation_log ORDER BY id DESC LIMIT 1", String.class);
+        List<Long> ids = new ArrayList<>();
+        for (JsonNode node : objectMapper.readTree(detailJson)) {
+            ids.add(node.path("productId").asLong());
+        }
+        return ids;
+    }
+
+    private int countRecommendationLogs() {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM recommendation_log", Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    private String joinIds(List<Long> ids) {
+        return ids.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
     private String login(String username, String password) throws Exception {

@@ -129,6 +129,16 @@ public class ChatService {
             QuestionAdmission.Parsed parsedAnswer = QuestionAdmission.parseLeading(
                     answerBuffer.toString());
             String answerText = parsedAnswer == null ? answerBuffer.toString() : parsedAnswer.content();
+            if (!fulfillment && flowerAnswer) {
+                String factNote = FactGuard.mallPriceNote(answerText, request.message(),
+                        userHistory(request.history()), products);
+                if (factNote != null && !factNote.isBlank()) {
+                    String suffix = "\n\n" + factNote;
+                    send(emitter, "delta", Map.of("content", suffix));
+                    answerBuffer.append(suffix);
+                    answerText = answerText + suffix;
+                }
+            }
             boolean wantsSuggestions = fulfillment || flowerAnswer;
             SuggestionService.SuggestionResult suggestions = wantsSuggestions
                     ? resolveSuggestions(request.message(), dialogLines(request.history()),
@@ -171,6 +181,20 @@ public class ChatService {
             log.debug("Follow-up suggestion timed out: {}", ex.getMessage());
             return suggestionService.fallback(question, productNames, assistantScope, "追问生成超时");
         }
+    }
+
+    private List<String> userHistory(List<HistoryMessage> history) {
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>();
+        for (HistoryMessage message : history) {
+            if (message != null && "user".equalsIgnoreCase(message.role())
+                    && message.content() != null && !message.content().isBlank()) {
+                lines.add(message.content());
+            }
+        }
+        return lines;
     }
 
     private List<String> dialogLines(List<HistoryMessage> history) {
@@ -246,7 +270,7 @@ public class ChatService {
                     .append("\n[[OFF_TOPIC_SMALL]]：与花店无关，但一两句话就能回答；只简短回答，不展开，不推荐商品。")
                     .append("\n[[OFF_TOPIC_LARGE]]：与花店无关且需要较多检索、推理或生成；不要处理原问题，也不要给出答案、步骤、代码、资料或长篇解释。只写一句自然、礼貌、口语化的边界说明，再用一句顺势引导回选花、花材养护、花束搭配、花语、订单等花店话题。")
                     .append("\n拒答要求：不要使用“无法回答”“不能回答”等生硬说法；结合用户原话、语气和场景生成，不要千篇一律；可以带一点亲和语气；参考最近对话，避免连续使用相同句式；不要解释判断规则，不要提及标签。")
-                    .append("\n[[FLOWER]] 回答要求：优先推荐店内真实在售商品，不要编造花材或价格；养护、配送、售后先参考知识库；控制在 200 字以内，可以分点，但不要输出 JSON。")
+                    .append("\n[[FLOWER]] 回答要求：优先推荐店内真实在售商品，不要编造花材、价格、库存或销量；如提及价格，只能使用上方可推荐商品中列出的价格或用户明确给出的预算，不要编造折扣价、活动价或包邮价；商品卡片和商品详情页是最终依据；养护、配送、售后先参考知识库；控制在 200 字以内，可以分点，但不要输出 JSON。")
                     .append("\n判断示例：用户说“帮我写一个快速排序算法” -> [[OFF_TOPIC_LARGE]]；用户说“1+1 等于几” -> [[OFF_TOPIC_SMALL]]；用户说“送女朋友生日花” -> [[FLOWER]]。")
                     .append("\n标签必须是输出的第一个字符，前面不要加“好的”“当然”等任何内容；如果问题需要写代码、写论文、做复杂分析、长文翻译、专业咨询、复杂计算或多步骤推理，即使你能回答，也必须标为 [[OFF_TOPIC_LARGE]]。")
                     .append("\n下面的商品和知识库只用于 [[FLOWER]] 问题；无关问题不要引用。");

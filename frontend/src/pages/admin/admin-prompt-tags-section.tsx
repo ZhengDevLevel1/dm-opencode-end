@@ -198,10 +198,11 @@ export function AdminPromptTagsSection() {
       setSelectedWords(new Set(result.words));
       setPendingReplace(false);
       if (result.degraded) {
-        toast.info(
-          "已使用内置候选词",
-          result.fallbackReason ? "AI 服务暂不可用，可以继续手动勾选。" : undefined,
-        );
+        const note =
+          result.fallbackReason && result.fallbackReason !== "主题不能为空"
+            ? "AI 服务暂不可用，可以继续手动勾选。"
+            : undefined;
+        toast.info("已使用内置候选词", note);
       }
     },
     onError: (error) => toast.error("生成失败", getErrorMessage(error)),

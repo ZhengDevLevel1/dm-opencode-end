@@ -86,6 +86,7 @@ public class SuggestionService {
                     Map.of("role", "user", "content", prompt)), 0.7, 320);
             JsonNode node = parseJson(completion.content());
             List<String> questions = sanitize(node == null ? List.of() : textList(node.path("questions")));
+            questions = filterRelated(questions, question, answer, productNames, historyLines);
             boolean degraded = node == null;
             if (questions.size() < 3) {
                 questions = mergeFallback(questions, question, productNames, assistantScope);
@@ -171,7 +172,7 @@ public class SuggestionService {
                 .findFirst()
                 .orElse(null);
         if (firstProduct != null) {
-            candidates.add("这款" + trim(firstProduct, 20) + "适合送长辈吗？");
+            candidates.add("这款" + trim(firstProduct, 12) + "适合送长辈吗？");
             candidates.add("同价位还有别的推荐吗？");
         }
         if (containsAny(question, "预算", "元", "价格", "贵", "便宜")) {
@@ -199,6 +200,27 @@ public class SuggestionService {
         return candidates;
     }
 
+    private List<String> filterRelated(List<String> questions, String question, String answer,
+                                       List<String> productNames, List<String> historyLines) {
+        List<String> contexts = new ArrayList<>();
+        if (hasText(question)) {
+            contexts.add(question);
+        }
+        if (hasText(answer)) {
+            contexts.add(answer);
+        }
+        if (productNames != null) {
+            contexts.addAll(productNames);
+        }
+        if (historyLines != null) {
+            contexts.addAll(historyLines);
+        }
+        String[] contextArray = contexts.toArray(String[]::new);
+        return questions.stream()
+                .filter(candidate -> TextRelevance.isRelevant(candidate, contextArray))
+                .toList();
+    }
+
     private List<String> mergeFallback(List<String> current, String question,
                                        List<String> productNames, String assistantScope) {
         LinkedHashSet<String> merged = new LinkedHashSet<>(current);
@@ -217,11 +239,11 @@ public class SuggestionService {
                     .replaceAll("^[\"'“”‘’]+|[\"'“”‘’]+$", "")
                     .replaceAll("\\s+", " ")
                     .trim();
-            if (text.length() < 4) {
+            if (text.length() < 8) {
                 continue;
             }
-            if (text.length() > 40) {
-                text = text.substring(0, 40).trim();
+            if (text.length() > 24) {
+                text = text.substring(0, 24).trim();
             }
             unique.add(text);
             if (unique.size() >= MAX_SUGGESTIONS) {

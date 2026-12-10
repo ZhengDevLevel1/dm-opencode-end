@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Mapper
 public interface ReviewMapper extends BaseMapper<Review> {
@@ -19,6 +20,23 @@ public interface ReviewMapper extends BaseMapper<Review> {
             """)
     RatingStats selectRatingStats(@Param("productId") Long productId);
 
+    @Select("""
+            <script>
+            SELECT COALESCE(AVG(rating), 0) AS avg_rating,
+                   COUNT(*) AS review_count,
+                   COALESCE(SUM(CASE WHEN rating &lt;= 2 THEN 1 ELSE 0 END), 0) AS low_count
+            FROM review
+            WHERE status = 'VISIBLE'
+              <if test="start != null">AND created_at &gt;= #{start}</if>
+              <if test="end != null">AND created_at &lt; #{end}</if>
+            </script>
+            """)
+    WindowRatingStats selectWindowStats(@Param("start") LocalDateTime start,
+                                        @Param("end") LocalDateTime end);
+
     record RatingStats(BigDecimal avgRating, int reviewCount) {
+    }
+
+    record WindowRatingStats(BigDecimal avgRating, long reviewCount, long lowCount) {
     }
 }

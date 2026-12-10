@@ -16,6 +16,7 @@ import java.util.Map;
 public class TitleService {
 
     private static final Logger log = LoggerFactory.getLogger(TitleService.class);
+    private static final int MAX_TITLE_CHARS = 16;
 
     private final DeepSeekClient deepSeekClient;
     private final ObjectMapper objectMapper;
@@ -36,7 +37,8 @@ public class TitleService {
         }
         try {
             String prompt = "请根据下面的对话生成一个简洁的中文对话标题。"
-                    + "要求：不超过 16 个字，不要引号，不要句号，不要解释，只输出 JSON：{\"title\":\"\"}。\n"
+                    + "要求：不超过 " + MAX_TITLE_CHARS + " 个字，不要引号，不要句号，不要解释，"
+                    + "标题必须与花店、选花、送花或本次对话内容相关，只输出 JSON：{\"title\":\"\"}。\n"
                     + "用户：" + userMessage + "\n"
                     + "助手：" + (assistantMessage.isBlank() ? "（暂无回答）" : assistantMessage);
             DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
@@ -50,8 +52,14 @@ public class TitleService {
                 applyUsage(fallback, completion);
                 return fallback;
             }
+            if (!TextRelevance.isRelevant(title, userMessage, assistantMessage)) {
+                Map<String, Object> fallback = fallback(userMessage, "AI 返回标题与对话无关");
+                fallback.put("model", completion.model());
+                applyUsage(fallback, completion);
+                return fallback;
+            }
             Map<String, Object> result = new LinkedHashMap<>();
-            result.put("title", title);
+            result.put("title", clipTitle(title));
             result.put("degraded", false);
             result.put("model", completion.model());
             result.put("fallbackReason", null);
@@ -91,7 +99,7 @@ public class TitleService {
 
     private static Map<String, Object> fallback(String userMessage, String reason) {
         String normalized = userMessage.replace('\n', ' ').replace('\r', ' ').trim();
-        String title = normalized.length() <= 16 ? normalized : normalized.substring(0, 16) + "…";
+        String title = clipTitle(normalized);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("title", title.isBlank() ? "新的对话" : title);
         result.put("degraded", true);
@@ -102,6 +110,14 @@ public class TitleService {
         result.put("totalTokens", 0);
         result.put("estimatedCost", BigDecimal.ZERO);
         return result;
+    }
+
+    private static String clipTitle(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.length() <= MAX_TITLE_CHARS) {
+            return normalized;
+        }
+        return normalized.substring(0, MAX_TITLE_CHARS - 1) + "…";
     }
 
     private static String trim(String value) {

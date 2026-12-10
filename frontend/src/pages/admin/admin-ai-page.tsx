@@ -57,7 +57,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminPromptTagsSection } from "./admin-prompt-tags-section";
 
-const KNOWLEDGE_CATEGORIES = ["花语", "养护", "礼仪", "节日", "售后"];
+const KNOWLEDGE_CATEGORIES = [
+  "选花搭配",
+  "订单服务",
+  "配送签收",
+  "花材验收",
+  "制作打包",
+  "异常处理",
+  "商品运营",
+  "花材知识",
+  "经营分析",
+  "合规话术",
+];
 
 const ASSISTANT_SCOPE_OPTIONS = [
   { value: "MALL", label: "商城 AI 花艺师" },
@@ -97,7 +108,6 @@ const sceneLabels: Record<string, string> = {
   CHAT: "商城 AI 花艺师-对话",
   MERCHANT_CHAT: "商家 AI 助手-对话",
   FULFILLMENT_CHAT: "履约 AI 助手-对话",
-  PRODUCT_COPY: "商品管理-商品文案生成",
   PRODUCT_CARE_GUIDE: "商品管理-养护指南生成",
   RECOMMENDATION_ADVICE: "商家 AI 助手-经营建议",
   PROMPT_TAG: "AI 运营看板-快捷提问生成",

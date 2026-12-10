@@ -25,6 +25,12 @@ import {
 import { orderService, paymentService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import {
+  CHECKOUT_SESSION_KEYS,
+  readCheckoutNumber,
+  readCheckoutText,
+  writeCheckoutValue,
+} from "@/lib/checkout-session";
 import { defaultDeliverySelection, deliveryWindowError, toDeliveryAt } from "@/lib/business-hours";
 import { distanceKm, isExpressDelivery, nearestStoreId } from "@/lib/geo";
 import { formatCurrency, formatMoney } from "@/lib/format";
@@ -47,19 +53,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Switch } from "@/components/ui/switch";
-
-const ADDRESS_STORAGE_KEY = "flower.addressId";
-const STORE_STORAGE_KEY = "flower.storeId";
-
-function readStoredNumber(key: string): number | null {
-  try {
-    const raw = sessionStorage.getItem(key);
-    const value = raw ? Number(raw) : null;
-    return value && Number.isInteger(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 function couponEligibleCents(
   coupon: CustomerCouponVO,
@@ -86,20 +79,16 @@ export function CheckoutPage() {
   const stores = useMemo(() => storesQuery.data ?? [], [storesQuery.data]);
   const [storeId, setStoreId] = useState<number | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(() =>
-    readStoredNumber(ADDRESS_STORAGE_KEY),
+    readCheckoutNumber(CHECKOUT_SESSION_KEYS.addressId),
   );
   const [showAllStores, setShowAllStores] = useState(false);
   const [showAllAddresses, setShowAllAddresses] = useState(false);
   const [addressQuery, setAddressQuery] = useState("");
   const [addressDialogOpen, setAddressDialogOpen] = useState(false);
   const [remark, setRemark] = useState("");
-  const [greeting, setGreeting] = useState(() => {
-    try {
-      return sessionStorage.getItem("flower.greetingCard") ?? "";
-    } catch {
-      return "";
-    }
-  });
+  const [greeting, setGreeting] = useState(() =>
+    readCheckoutText(CHECKOUT_SESSION_KEYS.greetingCard),
+  );
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryTime, setDeliveryTime] = useState("");
   const [snapshot, setSnapshot] = useState<CartItemVO[] | null>(null);
@@ -180,7 +169,7 @@ export function CheckoutPage() {
       selectedAddress?.longitude,
       selectedAddress?.latitude,
     );
-    const storedId = readStoredNumber(STORE_STORAGE_KEY);
+    const storedId = readCheckoutNumber(CHECKOUT_SESSION_KEYS.storeId);
     const storedValid = storedId != null && stores.some((store) => store.id === storedId);
 
     if (!initialStoreApplied.current) {
@@ -208,21 +197,12 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (!storeId) return;
-    try {
-      sessionStorage.setItem(STORE_STORAGE_KEY, String(storeId));
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.storeId, storeId);
   }, [storeId]);
 
   useEffect(() => {
     if (addresses.isLoading) return;
-    try {
-      if (selectedAddressId) sessionStorage.setItem(ADDRESS_STORAGE_KEY, String(selectedAddressId));
-      else sessionStorage.removeItem(ADDRESS_STORAGE_KEY);
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.addressId, selectedAddressId);
   }, [addresses.isLoading, selectedAddressId]);
 
   const items = snapshot ?? initialItems;
@@ -253,12 +233,7 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (hours.length === 0) return;
-    let stored: string | null = null;
-    try {
-      stored = sessionStorage.getItem("flower.deliveryAt");
-    } catch {
-      stored = null;
-    }
+    const stored = readCheckoutText(CHECKOUT_SESSION_KEYS.deliveryAt);
     if (stored) {
       const [date, time] = stored.split("T");
       if (date && time && !deliveryWindowError(date, time.slice(0, 5), hours)) {
@@ -273,12 +248,7 @@ export function CheckoutPage() {
   }, [hours]);
 
   useEffect(() => {
-    try {
-      if (greeting.trim()) sessionStorage.setItem("flower.greetingCard", greeting);
-      else sessionStorage.removeItem("flower.greetingCard");
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.greetingCard, greeting.trim() || null);
   }, [greeting]);
 
   const productSubtotals = useMemo(() => {
@@ -383,12 +353,8 @@ export function CheckoutPage() {
         remark: remark.trim() || undefined,
       });
       setCreatedOrder(order);
-      try {
-        sessionStorage.removeItem("flower.greetingCard");
-        sessionStorage.removeItem("flower.deliveryAt");
-      } catch {
-        /* storage unavailable */
-      }
+      writeCheckoutValue(CHECKOUT_SESSION_KEYS.greetingCard, null);
+      writeCheckoutValue(CHECKOUT_SESSION_KEYS.deliveryAt, null);
       invalidateAfterOrder();
       try {
         const paymentRecord = await paymentService.create(order.id);

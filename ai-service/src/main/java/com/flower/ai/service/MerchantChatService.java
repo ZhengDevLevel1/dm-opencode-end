@@ -113,6 +113,11 @@ public class MerchantChatService {
         if (reply.isBlank()) {
             reply = fallbackReply(intent, missingFields, request.businessData());
         }
+        String factNote = FactGuard.merchantDataNote(reply, request.message(),
+                historyContents(request.history()), request.businessData(), draft);
+        if (factNote != null && !factNote.isBlank()) {
+            reply = reply + "\n\n" + factNote;
+        }
         List<String> suggestions = readStringList(node.path("suggestedQuestions"));
         if (suggestions.isEmpty()) {
             suggestions = defaultSuggestions(intent);
@@ -356,7 +361,8 @@ public class MerchantChatService {
                 + "每段标题后换行写 1-2 句具体做法，最后一段以“常见小状况”开头并逐行列出 2-4 个问题与处理方法；"
                 + "不得使用 markdown 或额外编号。"
                 + "seasonSuitability 只能是 SPRING/SUMMER/AUTUMN/WINTER/ALL，默认 ALL；productStatus 只能是 ON_SALE/OFF_SHELF，默认 ON_SALE。"
-                + "经营问答必须引用经营数据中的具体数字，不要编造；数据不足时明确说明。"
+                + "经营问答必须引用经营数据中的具体数字；所有金额、销量、库存和订单数必须能在经营数据 JSON 或管理员本轮消息中找到，"
+                + "不要计算或编造数据中没有的金额；数据不足时明确说明，金额与经营数字以管理后台统计页为准。"
                 + "管理知识库参考只用于经营、商品、花材和履约规范问答；与问题无关时不要强行引用，"
                 + "知识库没有覆盖时明确说明。"
                 + "reply 使用简洁中文，可分短段落；suggestedQuestions 固定 3 条，必须结合本轮 reply 中出现的"
@@ -528,6 +534,19 @@ public class MerchantChatService {
 
     private static String safeText(String value) {
         return value == null ? "" : value;
+    }
+
+    private static List<String> historyContents(List<HistoryMessage> history) {
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>();
+        for (HistoryMessage item : history) {
+            if (item != null && item.content() != null && !item.content().isBlank()) {
+                lines.add(item.content());
+            }
+        }
+        return lines;
     }
 
     public record MerchantChatRequest(String message, List<HistoryMessage> history,

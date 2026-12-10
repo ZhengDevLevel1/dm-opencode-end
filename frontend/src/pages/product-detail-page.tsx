@@ -56,6 +56,12 @@ import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
 import { trackProductView } from "@/lib/activity-tracker";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import {
+  CHECKOUT_SESSION_KEYS,
+  readCheckoutNumber,
+  readCheckoutText,
+  writeCheckoutValue,
+} from "@/lib/checkout-session";
 import { formatMoney, formatNumber, splitTags } from "@/lib/format";
 import { resolveImageUrl } from "@/lib/image";
 import { productImageLabel } from "@/lib/product-images";
@@ -88,11 +94,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tooltip } from "@/components/ui/tooltip";
-
-const GREETING_STORAGE_KEY = "flower.greetingCard";
-const DELIVERY_STORAGE_KEY = "flower.deliveryAt";
-const STORE_STORAGE_KEY = "flower.storeId";
-const ADDRESS_STORAGE_KEY = "flower.addressId";
 
 const CARE_STEPS = [
   {
@@ -261,25 +262,15 @@ export function ProductDetailPage() {
   const [wrapId, setWrapId] = useState<number | null>(null);
   const [showFlowers, setShowFlowers] = useState(false);
   const [tab, setTab] = useState("detail");
-  const [greeting, setGreeting] = useState(() => {
-    try {
-      return sessionStorage.getItem(GREETING_STORAGE_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
+  const [greeting, setGreeting] = useState(() =>
+    readCheckoutText(CHECKOUT_SESSION_KEYS.greetingCard),
+  );
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryTime, setDeliveryTime] = useState("");
   const [storeId, setStoreId] = useState<number | null>(null);
-  const [addressId, setAddressId] = useState<number | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(ADDRESS_STORAGE_KEY);
-      const stored = raw ? Number(raw) : null;
-      return stored && Number.isInteger(stored) ? stored : null;
-    } catch {
-      return null;
-    }
-  });
+  const [addressId, setAddressId] = useState<number | null>(() =>
+    readCheckoutNumber(CHECKOUT_SESSION_KEYS.addressId),
+  );
   const [showAllStores, setShowAllStores] = useState(false);
   const [showAllAddresses, setShowAllAddresses] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
@@ -462,13 +453,7 @@ export function ProductDetailPage() {
     }
     setStoreId((current) => {
       if (current && stores.some((store) => store.id === current)) return current;
-      let stored: number | null = null;
-      try {
-        const raw = sessionStorage.getItem(STORE_STORAGE_KEY);
-        stored = raw ? Number(raw) : null;
-      } catch {
-        stored = null;
-      }
+      const stored = readCheckoutNumber(CHECKOUT_SESSION_KEYS.storeId);
       if (stored && stores.some((store) => store.id === stored)) return stored;
       return stores[0].id;
     });
@@ -482,13 +467,7 @@ export function ProductDetailPage() {
     }
     setAddressId((current) => {
       if (current && addressList.some((address) => address.id === current)) return current;
-      let stored: number | null = null;
-      try {
-        const raw = sessionStorage.getItem(ADDRESS_STORAGE_KEY);
-        stored = raw ? Number(raw) : null;
-      } catch {
-        stored = null;
-      }
+      const stored = readCheckoutNumber(CHECKOUT_SESSION_KEYS.addressId);
       if (stored && addressList.some((address) => address.id === stored)) return stored;
       return (addressList.find((address) => address.isDefault) ?? addressList[0]).id;
     });
@@ -496,31 +475,17 @@ export function ProductDetailPage() {
 
   useEffect(() => {
     if (!storeId) return;
-    try {
-      sessionStorage.setItem(STORE_STORAGE_KEY, String(storeId));
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.storeId, storeId);
   }, [storeId]);
 
   useEffect(() => {
     if (addresses.isLoading) return;
-    try {
-      if (addressId) sessionStorage.setItem(ADDRESS_STORAGE_KEY, String(addressId));
-      else sessionStorage.removeItem(ADDRESS_STORAGE_KEY);
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.addressId, addressId);
   }, [addressId, addresses.isLoading]);
 
   useEffect(() => {
     if (hours.length === 0) return;
-    let stored: string | null = null;
-    try {
-      stored = sessionStorage.getItem(DELIVERY_STORAGE_KEY);
-    } catch {
-      stored = null;
-    }
+    const stored = readCheckoutText(CHECKOUT_SESSION_KEYS.deliveryAt);
     if (stored) {
       const [date, time] = stored.split("T");
       if (date && time && !deliveryWindowError(date, time.slice(0, 5), hours)) {
@@ -536,28 +501,18 @@ export function ProductDetailPage() {
 
   useEffect(() => {
     if (isExpress) {
-      try {
-        sessionStorage.removeItem(DELIVERY_STORAGE_KEY);
-      } catch {
-        /* storage unavailable */
-      }
+      writeCheckoutValue(CHECKOUT_SESSION_KEYS.deliveryAt, null);
       return;
     }
     if (!deliveryDate || !deliveryTime || deliveryError) return;
-    try {
-      sessionStorage.setItem(DELIVERY_STORAGE_KEY, toDeliveryAt(deliveryDate, deliveryTime));
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(
+      CHECKOUT_SESSION_KEYS.deliveryAt,
+      toDeliveryAt(deliveryDate, deliveryTime),
+    );
   }, [deliveryDate, deliveryTime, deliveryError, isExpress]);
 
   useEffect(() => {
-    try {
-      if (greeting.trim()) sessionStorage.setItem(GREETING_STORAGE_KEY, greeting);
-      else sessionStorage.removeItem(GREETING_STORAGE_KEY);
-    } catch {
-      /* storage unavailable */
-    }
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.greetingCard, greeting.trim() || null);
   }, [greeting]);
 
   useEffect(() => {

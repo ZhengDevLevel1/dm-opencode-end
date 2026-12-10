@@ -49,6 +49,10 @@ public class PromptTagService {
                     Map.of("role", "user", "content", prompt)), 0.8, 420);
             JsonNode node = parseJson(completion.content());
             List<String> words = sanitize(node == null ? List.of() : textList(node.path("words")));
+            String context = label(category);
+            words = words.stream()
+                    .filter(word -> TextRelevance.isRelevant(word, theme, context))
+                    .toList();
             if (words.size() < 5) {
                 words = mergeFallback(words, category, theme);
             }
@@ -127,7 +131,7 @@ public class PromptTagService {
                 .replaceAll("[。！？；，、,.!?;:：]+$", "")
                 .replaceAll("\\s+", " ")
                 .trim();
-        if (normalized.length() >= 2 && normalized.length() <= 20) {
+        if (normalized.length() >= 2 && normalized.length() <= 10) {
             words.add(normalized);
         }
     }

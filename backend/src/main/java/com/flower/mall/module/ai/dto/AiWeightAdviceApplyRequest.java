@@ -15,4 +15,6 @@ public class AiWeightAdviceApplyRequest {
 
     @NotNull(message = "建议权重不能为空")
     private Map<String, Double> weights = new LinkedHashMap<>();
+
+    private Long adviceId;
 }

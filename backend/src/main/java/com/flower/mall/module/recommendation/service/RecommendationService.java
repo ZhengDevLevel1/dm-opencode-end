@@ -35,6 +35,7 @@ import com.flower.mall.module.recommendation.mapper.RecommendationWeightMapper;
 import com.flower.mall.module.recommendation.model.RecommendationCandidate;
 import com.flower.mall.module.recommendation.model.RecommendationContext;
 import com.flower.mall.module.recommendation.model.RecommendationLogLabels;
+import com.flower.mall.module.recommendation.model.RecommendationMode;
 import com.flower.mall.module.recommendation.model.RecommendationResult;
 import com.flower.mall.module.recommendation.model.RecommendationScene;
 import com.flower.mall.module.metric.service.MetricConfigService;
@@ -122,7 +123,7 @@ public class RecommendationService {
                 .weights(RecommendationWeightsVO.from(result.weights()))
                 .items(result.items().stream().map(this::toItemVO).toList())
                 .build();
-        saveLog(authUser == null ? null : authUser.getId(), response, result);
+        saveLog(authUser == null ? null : authUser.getId(), result, result.items());
         return response;
     }
 
@@ -140,9 +141,14 @@ public class RecommendationService {
         products.add(product);
     }
 
-    public List<Long> rankCatalog(List<Product> products) {
+    public RecommendationResult rankCatalog(List<Product> products) {
+        RecommendationContext context = RecommendationContext.of(currentSeason(),
+                FestivalCalendar.detect(LocalDate.now()).orElse(null),
+                RecommendationScene.CATALOG, null);
+        RecommendationWeights weights = sceneWeights(RecommendationScene.CATALOG);
         if (products == null || products.isEmpty()) {
-            return List.of();
+            return new RecommendationResult(context, weights, true,
+                    RecommendationMode.CATALOG_POPULAR, List.of());
         }
         List<RecommendationCandidate> candidates = products.stream()
                 .map(this::toCandidate)
@@ -151,15 +157,27 @@ public class RecommendationService {
         UserBehaviorData behavior = authUser == null
                 ? UserBehaviorData.empty()
                 : userBehaviorService.load(authUser.getId());
-        RecommendationContext context = RecommendationContext.of(currentSeason(),
-                FestivalCalendar.detect(LocalDate.now()).orElse(null),
-                RecommendationScene.CATALOG, null);
         int limit = Math.max(products.size(), 1);
-        RecommendationResult result = engine.recommend(candidates, behavior, context,
-                sceneWeights(RecommendationScene.CATALOG), limit, limit);
-        return result.items().stream()
-                .map(item -> item.product().getId())
+        return engine.recommend(candidates, behavior, context, weights, limit, limit);
+    }
+
+    public void logCatalogExposure(RecommendationResult result, List<Long> productIds) {
+        if (result == null || result.context().scene() != RecommendationScene.CATALOG
+                || productIds == null || productIds.isEmpty()) {
+            return;
+        }
+        Map<Long, ScoredProduct> byId = result.items().stream()
+                .collect(Collectors.toMap(item -> item.product().getId(),
+                        item -> item, (left, right) -> left));
+        List<ScoredProduct> pageItems = productIds.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
                 .toList();
+        if (pageItems.isEmpty()) {
+            return;
+        }
+        AuthUser authUser = SecurityUtils.currentUserOrNull();
+        saveLog(authUser == null ? null : authUser.getId(), result, pageItems);
     }
 
     public RecommendationWeightsVO getWeights() {
@@ -690,19 +708,23 @@ public class RecommendationService {
                 .build();
     }
 
-    private void saveLog(Long userId, RecommendationResponse response, RecommendationResult result) {
+    private void saveLog(Long userId, RecommendationResult result, List<ScoredProduct> items) {
         try {
+            if (items == null || items.isEmpty()) {
+                return;
+            }
             RecommendationLog logEntity = new RecommendationLog();
             logEntity.setUserId(userId);
             logEntity.setScene(result.context().sceneCode());
             logEntity.setFestival(result.context().festival());
             logEntity.setSeason(result.context().season().name());
             logEntity.setColdStart(result.coldStart() ? 1 : 0);
-            logEntity.setWeightsJson(objectMapper.writeValueAsString(response.getWeights()));
-            logEntity.setProductIds(result.items().stream()
+            logEntity.setWeightsJson(objectMapper.writeValueAsString(
+                    RecommendationWeightsVO.from(result.weights())));
+            logEntity.setProductIds(items.stream()
                     .map(item -> String.valueOf(item.product().getId()))
                     .collect(Collectors.joining(",")));
-            List<Map<String, Object>> detail = result.items().stream().map(item -> {
+            List<Map<String, Object>> detail = items.stream().map(item -> {
                 Map<String, Object> map = new LinkedHashMap<>();
                 map.put("productId", item.product().getId());
                 map.put("score", item.finalScore());

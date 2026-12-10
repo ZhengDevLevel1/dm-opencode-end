@@ -159,6 +159,30 @@ class AiPromptTagIntegrationTest {
     }
 
     @Test
+    void blankThemeUsesBuiltinWordsWithoutCallLog() throws Exception {
+        String token = login("admin", "admin123");
+
+        mockMvc.perform(post("/api/admin/ai/prompt-tags/generate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"SCENE","theme":"  "}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.degraded").value(false))
+                .andExpect(jsonPath("$.data.fallbackReason").doesNotExist())
+                .andExpect(jsonPath("$.data.totalTokens").value(0))
+                .andExpect(jsonPath("$.data.words[0]").value("生日惊喜"))
+                .andExpect(jsonPath("$.data.words.length()").value(8));
+
+        mockMvc.perform(get("/api/admin/ai/calls")
+                        .param("scene", "PROMPT_TAG")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records.length()").value(0));
+    }
+
+    @Test
     void invalidCategoryAndCustomerWriteAreRejected() throws Exception {
         String admin = login("admin", "admin123");
         mockMvc.perform(post("/api/admin/ai/prompt-tags")

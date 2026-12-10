@@ -38,7 +38,7 @@ class TitleServiceTest {
         String question = "送女朋友纪念日，预算两百元，想要温柔一点的粉色系花束";
         Map<String, Object> result = service.generate(new TitleService.TitleRequest(question, ""));
 
-        assertThat((String) result.get("title")).endsWith("…").hasSize(17);
+        assertThat((String) result.get("title")).endsWith("…").hasSize(16);
         assertThat(result.get("degraded")).isEqualTo(true);
         assertThat(result.get("fallbackReason")).isEqualTo("DeepSeek API Key 未配置");
     }
@@ -76,6 +76,40 @@ class TitleServiceTest {
 
         assertThat(result.get("title")).isEqualTo("纪念日温柔花束");
         assertThat(result.get("degraded")).isEqualTo(false);
+        assertThat(result.get("model")).isEqualTo("deepseek-chat");
+    }
+
+    @Test
+    void overlongModelTitleIsClippedToLimit() {
+        DeepSeekClient client = mock(DeepSeekClient.class);
+        when(client.available()).thenReturn(true);
+        when(client.complete(anyList(), anyDouble(), anyInt()))
+                .thenReturn(new DeepSeekClient.Completion(
+                        "{\"title\":\"纪念日送女朋友的温柔粉色玫瑰花束推荐\"}", 20, 8, "deepseek-chat"));
+        TitleService service = new TitleService(client, objectMapper);
+
+        Map<String, Object> result = service.generate(new TitleService.TitleRequest(
+                "纪念日送女朋友什么花", "推荐粉色玫瑰"));
+
+        assertThat((String) result.get("title")).hasSize(16).endsWith("…");
+        assertThat(result.get("degraded")).isEqualTo(false);
+    }
+
+    @Test
+    void irrelevantModelTitleFallsBackToQuestionSummary() {
+        DeepSeekClient client = mock(DeepSeekClient.class);
+        when(client.available()).thenReturn(true);
+        when(client.complete(anyList(), anyDouble(), anyInt()))
+                .thenReturn(new DeepSeekClient.Completion(
+                        "{\"title\":\"快速排序算法讲解\"}", 20, 8, "deepseek-chat"));
+        TitleService service = new TitleService(client, objectMapper);
+
+        Map<String, Object> result = service.generate(new TitleService.TitleRequest(
+                "纪念日送女朋友什么花", "推荐粉色玫瑰"));
+
+        assertThat(result.get("degraded")).isEqualTo(true);
+        assertThat(result.get("fallbackReason")).isEqualTo("AI 返回标题与对话无关");
+        assertThat(result.get("title")).isEqualTo("纪念日送女朋友什么花");
         assertThat(result.get("model")).isEqualTo("deepseek-chat");
     }
 }

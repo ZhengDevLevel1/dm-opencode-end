@@ -44,6 +44,8 @@ public class AppProperties {
         private int catalogScanLimit = 500;
         private int productCacheSeconds = 30;
         private int behaviorCacheSeconds = 30;
+        private int adviceLogLimit = 2000;
+        private double adviceMaxDelta = 0.05;
     }
 
     @Data

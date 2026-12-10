@@ -183,13 +183,12 @@ INSERT INTO operation_log (id, user_id, username, module, operation, method, req
 (2, 2, 'staff', '履约管理', '订单接单', 'StaffOrderController.accept', '/api/staff/orders/1/accept', 'POST', NULL, 1, NULL, '127.0.0.1', 31, DATEADD('DAY', -5, CURRENT_TIMESTAMP));
 
 INSERT INTO ai_knowledge_document (id, title, category, assistant_scopes, content, source, enabled) VALUES
-(1, '玫瑰花语与送花场景', '花语', 'MALL,MANAGEMENT', '红玫瑰代表热烈的爱情与告白，适合情人节、七夕、纪念日和表白；香槟玫瑰代表温柔与长久，适合纪念日和求婚。', '内置知识库', 1),
-(2, '鲜花养护基础', '养护', 'MALL,FULFILLMENT,MANAGEMENT', '收到花束后先拆除包装，斜剪花枝 2 至 3 厘米，去除浸水叶片，使用干净花瓶和清水，每 2 至 3 天换水。', '内置知识库', 1),
-(3, '配送、退款与售后说明', '售后', 'MALL,FULFILLMENT,MANAGEMENT', '鲜花属于易损耗商品，签收后如发现明显质量问题，请在 24 小时内联系客服并提供照片。', '内置知识库', 1);
+(1, '玫瑰花语与送花场景', '选花搭配', 'MALL,MANAGEMENT', '红玫瑰代表热烈的爱情与告白，适合情人节、七夕、纪念日和表白；香槟玫瑰代表温柔与长久，适合纪念日和求婚。', '内置知识库', 1),
+(2, '鲜花养护基础', '花材知识', 'MALL,FULFILLMENT,MANAGEMENT', '收到花束后先拆除包装，斜剪花枝 2 至 3 厘米，去除浸水叶片，使用干净花瓶和清水，每 2 至 3 天换水。', '内置知识库', 1),
+(3, '配送、退款与售后说明', '订单服务', 'MALL,FULFILLMENT,MANAGEMENT', '鲜花属于易损耗商品，签收后如发现明显质量问题，请在 24 小时内联系客服并提供照片。', '内置知识库', 1);
 
 INSERT INTO ai_call_log (id, request_id, user_id, user_role, scene, model, status, latency_ms, first_token_ms, prompt_tokens, completion_tokens, total_tokens, llm_calls, estimated_cost, request_chars, response_chars, created_at) VALUES
-(1, 'test-ai-1', 3, 'CUSTOMER', 'CHAT', 'deepseek-chat', 'SUCCESS', 1200, 300, 100, 200, 300, 2, 0.000600, 20, 120, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
-(2, 'test-ai-2', 1, 'ADMIN', 'PRODUCT_COPY', 'deepseek-chat', 'FALLBACK', 500, NULL, 0, 0, 0, 0, 0, 10, 0, CURRENT_TIMESTAMP);
+(1, 'test-ai-1', 3, 'CUSTOMER', 'CHAT', 'deepseek-chat', 'SUCCESS', 1200, 300, 100, 200, 300, 2, 0.000600, 20, 120, DATEADD('DAY', -1, CURRENT_TIMESTAMP));
 
 ALTER TABLE store ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE sys_user ALTER COLUMN id RESTART WITH 100;
@@ -204,4 +203,5 @@ ALTER TABLE fulfillment_record ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE review ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE recommendation_weight ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE recommendation_log ALTER COLUMN id RESTART WITH 100;
+ALTER TABLE recommendation_advice_log ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE operation_log ALTER COLUMN id RESTART WITH 100;

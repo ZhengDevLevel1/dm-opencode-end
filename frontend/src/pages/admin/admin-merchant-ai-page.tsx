@@ -5,6 +5,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
+  BarChart3,
   Bot,
   Check,
   CheckCircle2,
@@ -12,7 +13,9 @@ import {
   Copy,
   Flower2,
   Gauge,
+  History,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
   WandSparkles,
@@ -20,8 +23,14 @@ import {
 import { adminService, aiService, merchantAiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatAiCost, formatPercent } from "@/lib/format";
+import { formatAiCost, formatCurrency, formatDateTime, formatPercent } from "@/lib/format";
+import {
+  joinLocalizedAdviceTexts,
+  localizeAdviceText,
+  localizeAdviceTexts,
+} from "@/lib/advice-text";
 import { cn } from "@/lib/cn";
+import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { DEFAULT_CARE_GUIDE, DEFAULT_GIFT_ACCESSORIES } from "@/lib/product-defaults";
 import { productImageLabel } from "@/lib/product-images";
 import { useDict, useFlowerMaterialsQuery } from "@/hooks/queries";
@@ -34,6 +43,7 @@ import type {
   ProductSpecSaveRequest,
   ProductStatus,
   ProductVO,
+  RecommendationAdviceHistoryVO,
   RecommendationSceneWeightVO,
   SeasonSuitability,
 } from "@/types/api";
@@ -46,11 +56,15 @@ import { MultiImageUpload } from "@/components/domain/multi-image-upload";
 import { StemLoader } from "@/components/domain/stem-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Pagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TagPicker } from "@/components/ui/tag-picker";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,6 +88,131 @@ const WEIGHT_LABELS: Array<[string, string]> = [
   ["festival", "节日季节"],
   ["rating", "评分表现"],
 ];
+
+const DATA_QUALITY_LABELS: Record<string, string> = {
+  HIGH: "数据充足",
+  MEDIUM: "数据一般",
+  LOW: "数据偏少",
+};
+
+const HISTORY_PAGE_SIZE = 8;
+const ADVICE_DRAFT_STORAGE_VERSION = 1;
+const ADVICE_HISTORY_CHART_KEY = "flower.merchant-advice.history-chart";
+
+function qualityVariant(quality?: string) {
+  if (quality === "HIGH") return "success" as const;
+  if (quality === "MEDIUM") return "warning" as const;
+  return "destructive" as const;
+}
+
+function adviceDraftStorageKey(userId?: number) {
+  return `flower.merchant-advice.draft.${userId ?? "guest"}`;
+}
+
+interface AdviceDraftSnapshot {
+  result: AiWeightAdviceVO;
+  weights: Record<string, number>;
+}
+
+function readAdviceDraft(key: string): AdviceDraftSnapshot | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as
+      | { version?: number; result?: AiWeightAdviceVO; weights?: Record<string, number> }
+      | null;
+    if (
+      !parsed ||
+      parsed.version !== ADVICE_DRAFT_STORAGE_VERSION ||
+      !parsed.result ||
+      !parsed.weights
+    ) {
+      return null;
+    }
+    return { result: parsed.result, weights: parsed.weights };
+  } catch {
+    return null;
+  }
+}
+
+function readHistoryChartPreference() {
+  try {
+    const raw = window.localStorage.getItem(ADVICE_HISTORY_CHART_KEY);
+    return raw == null ? true : raw === "1";
+  } catch {
+    return true;
+  }
+}
+
+function AdviceMetric({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-md border border-border/50 bg-muted/30 px-2.5 py-2">
+      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-xs font-semibold tabular">{value}</p>
+      {hint ? <p className="mt-0.5 text-[9px] text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
+function AdviceWeightCard({
+  label,
+  current,
+  suggested,
+  editable = false,
+  onChange,
+}: {
+  label: string;
+  current: number;
+  suggested: number;
+  editable?: boolean;
+  onChange?: (value: string) => void;
+}) {
+  return (
+    <div className="rounded-lg border border-border/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-medium">{label}</span>
+        <span className="text-[11px] text-muted-foreground tabular">
+          当前 {formatPercent(current)} → 建议 {formatPercent(suggested)}
+        </span>
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="w-8 shrink-0 text-[9px] text-muted-foreground">当前</span>
+        <Progress value={current * 100} className="flex-1" />
+        <span className="w-10 shrink-0 text-right text-[10px] text-muted-foreground tabular">
+          {current.toFixed(3)}
+        </span>
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="w-8 shrink-0 text-[9px] text-muted-foreground">建议</span>
+        <Progress value={suggested * 100} className="flex-1" />
+        {editable ? (
+          <Input
+            aria-label={`${label}建议权重`}
+            type="number"
+            min={0}
+            max={1}
+            step={0.01}
+            value={suggested}
+            onChange={(event) => onChange?.(event.target.value)}
+            className="h-8 w-20 shrink-0 text-xs"
+          />
+        ) : (
+          <span className="flex h-8 w-20 shrink-0 items-center justify-center rounded-md border border-border bg-card text-xs tabular">
+            {suggested.toFixed(3)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function AdminMerchantAiPage() {
   const [tab, setTab] = useState("chat");
@@ -984,15 +1123,74 @@ function toRequest(form: DraftForm): ProductSaveRequest {
 
 function AdviceSection() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  const storageKey = adviceDraftStorageKey(userId);
   const [scene, setScene] = useState("");
-  const [days, setDays] = useState("30");
-  const [result, setResult] = useState<AiWeightAdviceVO | null>(null);
-  const [weights, setWeights] = useState<Record<string, number> | null>(null);
+  const [days, setDays] = useState("7");
+  const [result, setResult] = useState<AiWeightAdviceVO | null>(
+    () => readAdviceDraft(storageKey)?.result ?? null,
+  );
+  const [weights, setWeights] = useState<Record<string, number> | null>(
+    () => readAdviceDraft(storageKey)?.weights ?? null,
+  );
+  const [historyScene, setHistoryScene] = useState("");
+  const [historyStart, setHistoryStart] = useState("");
+  const [historyEnd, setHistoryEnd] = useState("");
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize, setHistoryPageSize] = useState(HISTORY_PAGE_SIZE);
+  const [historyChart, setHistoryChart] = useState(readHistoryChartPreference);
+  const [clearOpen, setClearOpen] = useState(false);
+
+  useEffect(() => {
+    const stored = readAdviceDraft(storageKey);
+    setResult(stored?.result ?? null);
+    setWeights(stored?.weights ?? null);
+  }, [storageKey]);
+
+  useEffect(() => {
+    try {
+      if (!result || !weights) {
+        window.localStorage.removeItem(storageKey);
+        return;
+      }
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ version: ADVICE_DRAFT_STORAGE_VERSION, result, weights }),
+      );
+    } catch {
+      /* storage unavailable */
+    }
+  }, [result, weights, storageKey]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ADVICE_HISTORY_CHART_KEY, historyChart ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  }, [historyChart]);
 
   const scenes = useQuery({
     queryKey: queryKeys.adminRecommendationSceneWeights,
     queryFn: adminService.sceneWeights,
     staleTime: 60_000,
+  });
+
+  const historyParams = useMemo(
+    () => ({
+      page: historyPage,
+      size: historyPageSize,
+      scene: historyScene || undefined,
+      start: historyStart || undefined,
+      end: historyEnd || undefined,
+    }),
+    [historyPage, historyPageSize, historyScene, historyStart, historyEnd],
+  );
+
+  const history = useQuery({
+    queryKey: [...queryKeys.adminRecommendationAdviceHistory, historyParams],
+    queryFn: () => aiService.recommendationAdviceHistory(historyParams),
+    staleTime: 30_000,
   });
 
   const sceneOptions = useMemo(
@@ -1008,14 +1206,18 @@ function AdviceSection() {
     mutationFn: () =>
       aiService.recommendationAdvice({
         scene,
-        days: Number(days) || 30,
+        days: Number(days) || 7,
       }),
     onSuccess: (data: AiWeightAdviceVO) => {
       setResult(data);
       setWeights({ ...data.suggestedWeights });
+      setHistoryPage(1);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminRecommendationAdviceHistory,
+      });
       toast.success(
-        data.degraded ? "已生成启发式草稿" : "调参建议已生成",
-        "请人工确认权重后应用。",
+        data.degraded ? "已生成数据启发式草稿" : "调参建议已生成",
+        "请结合数据依据人工确认权重后应用。",
       );
     },
     onError: (error) => toast.error("调参建议生成失败", getErrorMessage(error)),
@@ -1026,18 +1228,66 @@ function AdviceSection() {
       aiService.applyRecommendationAdvice({
         scene: result?.scene ?? scene,
         weights: weights ?? {},
+        adviceId: result?.adviceId,
       }),
     onSuccess: () => {
-      toast.success("推荐权重已更新", "新的场景权重已生效。");
+      toast.success(
+        "推荐权重已更新",
+        result?.adviceId
+          ? "该建议已标记为已应用，其他同类建议已标记为未应用。"
+          : "新的场景权重已生效。",
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminRecommendationSceneWeights });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminRecommendationAdviceHistory,
+      });
     },
     onError: (error) => toast.error("权重应用失败", getErrorMessage(error)),
+  });
+
+  const applyHistory = useMutation({
+    mutationFn: (item: RecommendationAdviceHistoryVO) =>
+      aiService.applyRecommendationAdvice({
+        scene: item.scene,
+        weights: item.suggestedWeights,
+        adviceId: item.id,
+      }),
+    onSuccess: (_data, item) => {
+      toast.success(
+        "历史建议已应用",
+        `${item.sceneLabel} 的推荐权重已更新，其他同类建议已标记为未应用。`,
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminRecommendationSceneWeights });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminRecommendationAdviceHistory,
+      });
+    },
+    onError: (error) => toast.error("历史建议应用失败", getErrorMessage(error)),
+  });
+
+  const clearHistory = useMutation({
+    mutationFn: () =>
+      aiService.clearRecommendationAdviceHistory({
+        scene: historyScene || undefined,
+        start: historyStart || undefined,
+        end: historyEnd || undefined,
+      }),
+    onSuccess: (count) => {
+      setClearOpen(false);
+      setHistoryPage(1);
+      toast.success("历史建议已清空", `已删除 ${count} 条历史记录。`);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminRecommendationAdviceHistory,
+      });
+    },
+    onError: (error) => toast.error("清空历史建议失败", getErrorMessage(error)),
   });
 
   const weightTotal = weights
     ? Object.values(weights).reduce((sum, value) => sum + value, 0)
     : 0;
   const canApply = Boolean(result) && Boolean(weights) && weightTotal > 0;
+  const hasHistoryFilter = Boolean(historyScene || historyStart || historyEnd);
 
   const updateWeight = (key: string, raw: string) => {
     const value = Number(raw);
@@ -1047,51 +1297,87 @@ function AdviceSection() {
     }));
   };
 
+  const clearDraft = () => {
+    setResult(null);
+    setWeights(null);
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      /* storage unavailable */
+    }
+    toast.success("建议草稿已清除");
+  };
+
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[420px_1fr]">
-      <section className="ui-card p-4 md:p-5">
-        <h2 className="text-sm font-semibold tracking-tight">推荐权重调参建议</h2>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          AI 会基于当前场景权重和观察窗口给出保守调整建议，应用前可手动微调。
-        </p>
-        <div className="mt-4 space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="merchant-advice-scene">推荐场景</Label>
-            <CustomSelect
-              id="merchant-advice-scene"
-              value={scene}
-              onChange={setScene}
-              options={sceneOptions}
-              placeholder={scenes.isLoading ? "加载场景中…" : "选择场景"}
-              placeholderSelectable={false}
-              disabled={scenes.isLoading}
-            />
+    <div className="space-y-4">
+      <section className="ui-card overflow-hidden">
+        <div className="grid gap-5 p-4 md:p-5 xl:grid-cols-[minmax(0,1fr)_430px] xl:items-center">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+              <WandSparkles className="h-[18px] w-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight">推荐权重调参建议</h2>
+              <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-muted-foreground">
+                AI 会读取观察窗口内的订单、行为、推荐日志与库存数据，给出保守调整建议；应用前可手动微调。
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-medium text-muted-foreground">数据来源</span>
+                {["订单成交", "浏览点击", "推荐日志", "库存分布"].map((label) => (
+                  <span
+                    key={label}
+                    className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="merchant-advice-days">观察窗口（天）</Label>
-            <Input
-              id="merchant-advice-days"
-              type="number"
-              min={1}
-              max={90}
-              value={days}
-              onChange={(event) => setDays(event.target.value)}
-            />
+
+          <div className="rounded-xl border border-border/60 bg-muted/25 p-3">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_116px]">
+              <div className="space-y-1.5">
+                <Label htmlFor="merchant-advice-scene">推荐场景</Label>
+                <CustomSelect
+                  id="merchant-advice-scene"
+                  value={scene}
+                  onChange={setScene}
+                  options={sceneOptions}
+                  placeholder={scenes.isLoading ? "加载场景中…" : "选择场景"}
+                  placeholderSelectable={false}
+                  disabled={scenes.isLoading}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="merchant-advice-days">观察窗口（天）</Label>
+                <Input
+                  id="merchant-advice-days"
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={days}
+                  onChange={(event) => setDays(event.target.value)}
+                />
+              </div>
+            </div>
+            <Button
+              className="mt-3 w-full"
+              onClick={() => generate.mutate()}
+              loading={generate.isPending}
+              disabled={!scene}
+            >
+              <WandSparkles className="h-4 w-4" />
+              生成建议
+            </Button>
+            {scenes.isError ? (
+              <p className="mt-2 text-[11px] text-destructive">{getErrorMessage(scenes.error)}</p>
+            ) : null}
           </div>
-          <Button
-            className="w-full"
-            onClick={() => generate.mutate()}
-            loading={generate.isPending}
-            disabled={!scene}
-          >
-            <WandSparkles className="h-4 w-4" />
-            生成建议
-          </Button>
-          {scenes.isError ? (
-            <p className="text-[11px] text-destructive">{getErrorMessage(scenes.error)}</p>
-          ) : null}
-          <p className="rounded-md bg-muted/60 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
-            建议先小流量观察 3-7 天，确认 CTR、加购率与降级率没有明显恶化后再应用。
+        </div>
+        <div className="border-t border-border/60 bg-muted/20 px-4 py-2.5 md:px-5">
+          <p className="border-l-2 border-primary/40 pl-3 text-[10px] leading-relaxed text-muted-foreground">
+            建议先小流量观察 3-7 天，确认点击率、加购率与降级率没有明显恶化后再应用。
           </p>
         </div>
       </section>
@@ -1105,9 +1391,15 @@ function AdviceSection() {
             </p>
           </div>
           {result ? (
-            <Badge variant={result.degraded ? "warning" : "success"}>
-              置信度 {formatPercent(result.confidence)}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={result.degraded ? "warning" : "success"}>
+                置信度 {formatPercent(result.confidence)}
+              </Badge>
+              <Button variant="outline" size="sm" onClick={clearDraft}>
+                <Trash2 className="h-3.5 w-3.5" />
+                清除草稿
+              </Button>
+            </div>
           ) : null}
         </div>
         {!result || !weights ? (
@@ -1120,46 +1412,115 @@ function AdviceSection() {
         ) : (
           <div className="mt-4 space-y-4">
             <div className="rounded-lg border border-border/60 p-3">
-              <p className="text-xs leading-relaxed text-muted-foreground">{result.reason}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {localizeAdviceText(result.reason)}
+              </p>
               {result.fallbackReason ? (
-                <p className="mt-2 text-[10px] text-warning">{result.fallbackReason}</p>
+                <p className="mt-2 text-[10px] text-warning">
+                  {localizeAdviceText(result.fallbackReason)}
+                </p>
               ) : null}
             </div>
 
-            <div className="space-y-3">
-              {WEIGHT_LABELS.map(([key, label]) => {
-                const current = result.currentWeights[key] ?? 0;
-                const suggested = weights[key] ?? 0;
-                return (
-                  <div key={key} className="rounded-lg border border-border/60 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-medium">{label}</span>
-                      <span className="text-[11px] text-muted-foreground tabular">
-                        当前 {formatPercent(current)} → 建议 {formatPercent(suggested)}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <Progress value={current * 100} className="flex-1" />
-                      <span className="w-12 text-right text-[10px] text-muted-foreground tabular">
-                        {current.toFixed(3)}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <Progress value={suggested * 100} className="flex-1" />
-                      <Input
-                        aria-label={`${label}建议权重`}
-                        type="number"
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={suggested}
-                        onChange={(event) => updateWeight(key, event.target.value)}
-                        className="h-8 w-24 text-xs"
-                      />
-                    </div>
+            {result.signals ? (
+              <div className="rounded-lg border border-border/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xs font-semibold">数据依据</h3>
+                  <Badge variant={qualityVariant(result.signals.dataQuality)} className="text-[9px]">
+                    {DATA_QUALITY_LABELS[result.signals.dataQuality] ?? result.signals.dataQuality}
+                  </Badge>
+                  <span className="text-[10px] text-muted-foreground">
+                    {result.signals.windowStart} ~ {result.signals.windowEnd} ·{" "}
+                    {result.signals.days} 天
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    日志来源{" "}
+                    {result.signals.exposure.source === "SCENE"
+                      ? "当前场景"
+                      : result.signals.exposure.source === "ALL_SCENES"
+                        ? "全部场景"
+                        : "暂无日志"}
+                  </span>
+                </div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <AdviceMetric
+                    label="订单"
+                    value={`${result.signals.business.orderCount} 笔`}
+                    hint={`已支付 ${result.signals.business.paidOrderCount} 笔`}
+                  />
+                  <AdviceMetric
+                    label="成交额"
+                    value={formatCurrency(result.signals.business.gmv)}
+                    hint={`客单价 ${formatCurrency(result.signals.business.avgOrderValue)}`}
+                  />
+                  <AdviceMetric
+                    label="浏览 / 点击"
+                    value={`${result.signals.engagement.views} / ${result.signals.engagement.clicks}`}
+                    hint={`点击率 ${formatPercent(result.signals.engagement.clickViewRate)}`}
+                  />
+                  <AdviceMetric
+                    label="推荐日志"
+                    value={`${result.signals.exposure.requests} 次`}
+                    hint={`覆盖 ${formatPercent(result.signals.exposure.coverage)}`}
+                  />
+                </div>
+                {Object.keys(result.signals.exposure.averageFactorScores).length > 0 ? (
+                  <p className="mt-2 text-[10px] text-muted-foreground">
+                    推荐日志商品平均分：内容{" "}
+                    {(result.signals.exposure.averageFactorScores.content ?? 0).toFixed(2)} /
+                    热度{" "}
+                    {(result.signals.exposure.averageFactorScores.popularity ?? 0).toFixed(2)} /
+                    节日{" "}
+                    {(result.signals.exposure.averageFactorScores.festival ?? 0).toFixed(2)} /
+                    评分{" "}
+                    {(result.signals.exposure.averageFactorScores.rating ?? 0).toFixed(2)}
+                  </p>
+                ) : null}
+                {result.signals.exposure.topProducts.length > 0 ? (
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    高频推荐商品：
+                    {result.signals.exposure.topProducts
+                      .map((item) => `${item.productName}（${item.count}）`)
+                      .join("、")}
+                  </p>
+                ) : null}
+                {result.evidence.length > 0 ? (
+                  <ul className="mt-2 space-y-1 text-[10px] text-muted-foreground">
+                    {localizeAdviceTexts(result.evidence).map((item) => (
+                      <li key={item} className="flex items-start gap-1.5">
+                        <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-success" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {result.signals.dataNotes.length > 0 ? (
+                  <div className="mt-2 space-y-1">
+                    {localizeAdviceTexts(result.signals.dataNotes).map((note) => (
+                      <p
+                        key={note}
+                        className="flex items-start gap-1.5 text-[10px] text-muted-foreground"
+                      >
+                        <AlertCircle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
+                        {note}
+                      </p>
+                    ))}
                   </div>
-                );
-              })}
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="grid gap-3 xl:grid-cols-2">
+              {WEIGHT_LABELS.map(([key, label]) => (
+                <AdviceWeightCard
+                  key={key}
+                  label={label}
+                  current={result.currentWeights[key] ?? 0}
+                  suggested={weights[key] ?? 0}
+                  editable
+                  onChange={(value) => updateWeight(key, value)}
+                />
+              ))}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1189,7 +1550,7 @@ function AdviceSection() {
               <div className="rounded-lg border border-border/60 p-3">
                 <h3 className="text-xs font-semibold">注意事项</h3>
                 <ul className="mt-2 space-y-1 text-[11px] text-muted-foreground">
-                  {result.guardrails.map((item) => (
+                  {localizeAdviceTexts(result.guardrails).map((item) => (
                     <li key={item} className="flex items-start gap-1.5">
                       <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
                       {item}
@@ -1201,6 +1562,208 @@ function AdviceSection() {
           </div>
         )}
       </section>
+
+      <section className="ui-card p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+              <History className="h-3.5 w-3.5" />
+              历史建议
+            </h2>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              每次生成都会保存当时的订单、行为、推荐日志数据快照；应用后标记为已应用。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-md border border-border/60 px-2 py-1">
+              <BarChart3 className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-[10px] text-muted-foreground">图表显示</span>
+              <Switch
+                checked={historyChart}
+                onCheckedChange={setHistoryChart}
+                label="历史建议图表显示"
+              />
+            </div>
+            {history.data ? (
+              <span className="text-[10px] text-muted-foreground tabular">
+                共 {history.data.total} 条
+              </span>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void history.refetch()}
+              loading={history.isFetching}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              刷新
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setClearOpen(true)}
+              disabled={!history.data?.total || clearHistory.isPending}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              清空历史
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+          <DateRangeFilter
+            start={historyStart}
+            end={historyEnd}
+            onChange={(start, end) => {
+              setHistoryStart(start);
+              setHistoryEnd(end);
+              setHistoryPage(1);
+            }}
+          />
+          <div className="flex items-center gap-2 xl:justify-end">
+            <Label htmlFor="merchant-advice-history-scene" className="shrink-0 text-[11px]">
+              历史场景
+            </Label>
+            <CustomSelect
+              id="merchant-advice-history-scene"
+              value={historyScene}
+              onChange={(value) => {
+                setHistoryScene(value);
+                setHistoryPage(1);
+              }}
+              options={sceneOptions}
+              placeholder="全部场景"
+              disabled={scenes.isLoading}
+              className="h-9 w-full text-xs sm:w-44"
+            />
+          </div>
+        </div>
+
+        {history.isLoading ? (
+          <p className="mt-4 text-xs text-muted-foreground">历史建议加载中…</p>
+        ) : null}
+        {history.isError ? (
+          <p className="mt-4 text-xs text-destructive">{getErrorMessage(history.error)}</p>
+        ) : null}
+        {!history.isLoading && !history.isError && !history.data?.records.length ? (
+          <EmptyState
+            className="mt-4"
+            icon={History}
+            title="暂无历史建议"
+            description={
+              historyScene || historyStart || historyEnd
+                ? "当前筛选条件下暂无历史建议，试试调整日期或场景。"
+                : "生成调参建议后会自动保存数据快照。"
+            }
+          />
+        ) : null}
+        {history.data?.records.length ? (
+          <div className="mt-3 space-y-2">
+            {history.data.records.map((item: RecommendationAdviceHistoryVO) => (
+              <div key={item.id} className="rounded-lg border border-border/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium">{item.sceneLabel}</span>
+                  <Badge variant={qualityVariant(item.dataQuality)} className="text-[9px]">
+                    {DATA_QUALITY_LABELS[item.dataQuality ?? ""] ??
+                      item.dataQuality ??
+                      "数据未知"}
+                  </Badge>
+                  <Badge
+                    variant={item.applied ? "success" : "outline"}
+                    className="text-[9px]"
+                  >
+                    {item.applied ? "已应用" : "未应用"}
+                  </Badge>
+                  {item.degraded ? (
+                    <Badge variant="warning" className="text-[9px]">
+                      降级建议
+                    </Badge>
+                  ) : null}
+                  <span className="text-[10px] text-muted-foreground">
+                    {formatDateTime(item.createdAt)}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {item.windowStart} ~ {item.windowEnd} · {item.days ?? 7} 天
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  {localizeAdviceText(item.reason)}
+                </p>
+                {historyChart ? (
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">
+                    {WEIGHT_LABELS.map(([key, label]) => (
+                      <AdviceWeightCard
+                        key={key}
+                        label={label}
+                        current={item.currentWeights[key] ?? 0}
+                        suggested={item.suggestedWeights[key] ?? 0}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground tabular">
+                    {WEIGHT_LABELS.map(([key, label]) => (
+                      <span key={key}>
+                        {label} {(item.currentWeights[key] ?? 0).toFixed(3)} →{" "}
+                        {(item.suggestedWeights[key] ?? 0).toFixed(3)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {item.evidence.length > 0 ? (
+                  <p className="mt-1.5 line-clamp-2 text-[10px] text-muted-foreground">
+                    {joinLocalizedAdviceTexts(item.evidence)}
+                  </p>
+                ) : null}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] text-muted-foreground">
+                    {item.applied && item.appliedAt
+                      ? `最近应用：${formatDateTime(item.appliedAt)}`
+                      : "该建议尚未应用"}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => applyHistory.mutate(item)}
+                    loading={applyHistory.isPending && applyHistory.variables?.id === item.id}
+                    disabled={applyHistory.isPending}
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5" />
+                    {item.applied ? "再次应用" : "应用建议"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {history.data && history.data.total > 0 ? (
+          <div className="mt-3 border-t border-border/60 pt-3">
+            <Pagination
+              page={historyPage}
+              pages={history.data.pages}
+              total={history.data.total}
+              pageSize={historyPageSize}
+              pageSizeOptions={PAGE_SIZE_OPTIONS.pendingReview}
+              onPageChange={setHistoryPage}
+              onPageSizeChange={(next) => {
+                setHistoryPageSize(next);
+                setHistoryPage(1);
+              }}
+            />
+          </div>
+        ) : null}
+      </section>
+
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="清空历史建议"
+        description={`确定清空${hasHistoryFilter ? "当前筛选下的" : "全部"} ${history.data?.total ?? 0} 条历史建议吗？清空后无法恢复，已应用记录也会一并删除。`}
+        confirmText="清空"
+        destructive
+        loading={clearHistory.isPending}
+        onConfirm={() => clearHistory.mutate()}
+      />
     </div>
   );
 }

@@ -16,3 +16,11 @@ export function getClientSessionId(): string {
   }
   return sessionId;
 }
+
+export function resetClientSessionId(): void {
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}

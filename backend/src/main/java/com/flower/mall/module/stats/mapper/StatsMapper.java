@@ -75,6 +75,12 @@ public interface StatsMapper {
     @Select("SELECT COUNT(*) FROM product WHERE deleted = 0 AND status = 'ON_SALE'")
     long onSaleProducts();
 
+    @Select("""
+            SELECT COUNT(*) FROM product
+            WHERE deleted = 0 AND status = 'ON_SALE' AND stock <= 0
+            """)
+    long outOfStockProducts();
+
     @Select("SELECT COUNT(*) FROM sys_user WHERE deleted = 0 AND role = 'CUSTOMER'")
     long customerCount();
 

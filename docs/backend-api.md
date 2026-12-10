@@ -447,6 +447,8 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | POST | `/api/admin/ai/care-guide` | 管理员 | `ApiResponse<AiCareGuideVO>` |
 | POST | `/api/admin/ai/recommendation-advice` | 管理员 | `ApiResponse<AiWeightAdviceVO>` |
 | POST | `/api/admin/ai/recommendation-advice/apply` | 管理员 | `ApiResponse<RecommendationSceneWeightVO[]>` |
+| GET | `/api/admin/ai/recommendation-advice/history` | 管理员 | `ApiResponse<PageResult<RecommendationAdviceHistoryVO>>` |
+| DELETE | `/api/admin/ai/recommendation-advice/history` | 管理员 | `ApiResponse<Integer>` |
 | GET | `/api/admin/ai/metrics` | 管理员 | `ApiResponse<AiMetricsVO>` |
 | GET | `/api/admin/ai/calls` | 管理员 | `ApiResponse<PageResult<AiCallLogVO>>` |
 | GET | `/api/admin/ai/health` | 管理员 | `ApiResponse<AiHealthVO>` |
@@ -883,7 +885,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 说明：
 
 - 公开接口忽略 `status` 参数，始终只查 `ON_SALE`。
-- `sort=recommend` 使用 `catalog` 推荐场景的权重和当季/节日上下文重新排序；带 `keyword` 时回退为普通销量排序。管理端和店员端商品列表不会走综合推荐，未传排序时仍按销量降序。
+- `sort=recommend` 使用 `catalog` 推荐场景的权重和当季/节日上下文重新排序；带 `keyword` 时回退为普通销量排序。默认推荐排序会按当前页把实际展示的商品写入 `catalog` 推荐日志；带分类、场合、节日、季节或价格筛选时只要仍走推荐排序也会记录当前页。管理端/店员端商品列表和显式排序不会写推荐日志，未传排序时仍按销量降序。
 - 综合推荐最多扫描前 `app.recommendation.catalog-scan-limit`（默认 500）条候选，筛选结果总数仍按完整条件统计。
 - `season` 非法时返回 `400`，消息为“季节参数不合法”。
 - `occasionTags`、`festivalTags` 是逗号分隔字符串；`occasion`/`festival` 查询参数目前是单个模糊匹配值，不支持把多个标签拼成一个字符串做多选筛选。
@@ -1289,7 +1291,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - `scene=product` 且未传 `productId` 返回 `400/7003`；种子商品不存在或已下架分别返回 `404/2001`、`409/2003`，推荐结果不会包含种子商品本身。
 - `weights` 返回当前场景实际生效的四维权重。场景权重由管理员在 `/api/admin/recommendations/scene-weights` 配置；场景行缺失或停用时回退到全局权重 `/api/admin/recommendations/weights`。
 - `mode` 可能为 `PERSONALIZED`、`CONTEXT_COLD_START`、`SEED_SIMILAR`、`CATALOG_POPULAR`；商品详情场景命中种子相似时优先返回 `SEED_SIMILAR`。
-- `GET /api/products?sort=recommend` 复用 `catalog` 场景的权重与上下文排序，但不会写入推荐日志。
+- `GET /api/products?sort=recommend` 复用 `catalog` 场景的权重与上下文排序，并按当前页把实际展示的商品写入 `catalog` 推荐日志；匿名请求的 `userId` 为空。带 `keyword` 或显式排序时不会写日志。
 - 未登录或无历史行为时 `coldStart=true`，按当前节日/季节和热度降级推荐。
 - 已登录时使用近 30 天已支付/履约中/已完成/售后中订单，以及当前用户的全部收藏和可见评价生成个性化画像。
 - 只推荐 `ON_SALE` 商品。
@@ -1378,7 +1380,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 对话历史只从服务端数据库加载，不接受客户端传入的历史；客户端只需传当前问题和 `conversationId`。
 - 登录用户历史按 `user_id` 隔离，匿名用户按 `session_key`（`X-Session-Id`，缺省为远端地址哈希）隔离；越权访问返回 `403`。
 - 服务端在调用 AI 前保存用户消息；流结束后保存助手消息，状态记录为 `COMPLETE`、`ABORTED` 或 `FAILED`，空回复不落库。
-- 新对话标题默认为「新的对话」，首轮成功回复后异步生成标题；生成失败时回退为首条问题前 20 字。
+- 新对话标题默认为「新的对话」，首轮成功回复后异步生成标题；AI 标题不超过 16 字，与对话无关时回退为首条问题前 16 字。
 - AI 会先做问题准入：花店相关正常回答；无关但一两句话能回答的简短回答；无关且工作量大时只生成一句礼貌拒答并引导回花店话题，此时不返回商品/引用卡片。
 
 SSE 事件：
@@ -1407,7 +1409,7 @@ SSE 事件：
 
 - 词库由管理员维护；新增、更新、删除或批量保存后，公开接口立即返回最新词库。
 - `MALL` 范围的 `category` 支持 `SCENE`/`AUDIENCE`/`NEED`，也兼容中文 `场景/节日`/`关系/人群`/`诉求/痛点`；`FULFILLMENT`/`MERCHANT` 范围仅支持 `PROMPT`。
-- 同一 `assistantScope` + 分类下标签词按不区分大小写去重，重复创建返回 `409`；单词最长 40 字符。
+- 同一 `assistantScope` + 分类下标签词按不区分大小写去重，重复创建返回 `409`；手工单词最长 40 字符，AI 生成的快捷词为 2–10 字。
 - 该接口不需要登录，不返回管理字段；店员快捷提问见 `GET /api/staff/ai/prompt-tags`，商家助手由管理端按 `assistantScope=MERCHANT` 读取。
 
 ### 11.4 AI 对话会话
@@ -1842,7 +1844,7 @@ SSE 事件：
 | `start` | datetime | 创建时间起 |
 | `end` | datetime | 创建时间止 |
 
-推荐日志中的 `weightsJson`、`detailJson` 是 JSON 字符串，前端如果需要结构化展示需要先 `JSON.parse`。`productIds` 是逗号分隔的字符串，例如 `"1,6,8,13"`。
+推荐日志中的 `weightsJson`、`detailJson` 是 JSON 字符串，前端如果需要结构化展示需要先 `JSON.parse`。`productIds` 是逗号分隔的字符串，例如 `"1,6,8,13"`。`catalog` 日志由公开商品列表的默认推荐排序按当前页写入，`productIds` 和 `detailJson` 只包含当前页实际展示的商品。
 
 推荐评估按四个可配置场景分别执行，每个场景固定包含 5 类画像：
 
@@ -2000,6 +2002,8 @@ SSE 事件：
 | POST | `/api/admin/ai/merchant/messages/{messageId}/confirm-product` | 管理员 | `ProductSaveRequest` | `ApiResponse<ProductVO>` |
 | POST | `/api/admin/ai/recommendation-advice` | 管理员 | `AiWeightAdviceRequest` | `ApiResponse<AiWeightAdviceVO>` |
 | POST | `/api/admin/ai/recommendation-advice/apply` | 管理员 | `AiWeightAdviceApplyRequest` | `ApiResponse<RecommendationSceneWeightVO[]>` |
+| GET | `/api/admin/ai/recommendation-advice/history` | 管理员 | 分页 + `scene`/`start`/`end` | `ApiResponse<PageResult<RecommendationAdviceHistoryVO>>` |
+| DELETE | `/api/admin/ai/recommendation-advice/history` | 管理员 | 可选 `scene`/`start`/`end` | `ApiResponse<Integer>` |
 | GET | `/api/admin/ai/metrics` | 管理员 | `days` 默认 30 | `ApiResponse<AiMetricsVO>` |
 | GET | `/api/admin/ai/calls` | 管理员 | 分页 + `scene`/`status` | `ApiResponse<PageResult<AiCallLogVO>>` |
 | GET | `/api/admin/ai/health` | 管理员 | 无 | `ApiResponse<AiHealthVO>` |
@@ -2025,15 +2029,17 @@ SSE 事件：
 
 `MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, imageUrls?, flowerMaterialIds?, specs?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`；`specs` 为 `ProductSpecSaveRequest[]`，AI 会同时返回 `flowerMaterialIds` 和基于花材库的规格草案。`draftStatus` 为 `DRAFT`/`CREATED`；`CREATED` 表示该草稿已通过确认接口创建商品，重复确认返回 `409`。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。
 
-`AiWeightAdviceRequest`：`{ scene: string, days?: number }`。
+`AiWeightAdviceRequest`：`{ scene: 'home' | 'catalog' | 'recommendations' | 'product', days?: number }`；`days` 取值 `1..90`，默认 30。
 
-`AiWeightAdviceVO`：`{ scene, currentWeights, suggestedWeights, reason, confidence, guardrails, degraded, fallbackReason }`。`currentWeights` 与 `suggestedWeights` 均包含 `content`、`popularity`、`festival`、`rating` 四项，且 `suggestedWeights` 之和严格为 1。生成接口只返回草稿，不会自动保存；管理员确认后调用 `POST /api/admin/ai/recommendation-advice/apply` 或 `PUT /api/admin/recommendations/scene-weights` 生效。
+`AiWeightAdviceVO`：`{ adviceId, scene, currentWeights, suggestedWeights, reason, confidence, guardrails, evidence, windowStart, windowEnd, dataQuality, signals, degraded, fallbackReason }`。`currentWeights` 与 `suggestedWeights` 均包含 `content`、`popularity`、`festival`、`rating` 四项，且 `suggestedWeights` 之和严格为 1。生成前会聚合窗口内的订单/成交额、浏览点击、收藏/加购/评价、推荐日志请求与覆盖、库存与离线评估，作为 `signals` 注入 AI；`evidence` 为 2–4 条数据依据，AI 未返回时由后端按指标补齐，`reason`/`guardrails`/`evidence` 面向管理员的常见英文缩写会统一转换为中文术语；含英文字段名、camelCase、下划线/点号键名或 `key=value` 的原始参数文本会被过滤并使用中文兜底。`dataQuality` 由推荐请求数、订单数、行为事件数判定：`HIGH`（请求 ≥50、订单 ≥10、事件 ≥100）、`MEDIUM`（≥10、≥3、≥20）、否则 `LOW`。`suggestedWeights` 会被 `app.recommendation.advice-max-delta`（默认 0.05）约束，`MEDIUM` 封顶 0.04、`LOW`/无数据封顶 0.03，且保持总和为 1。每次生成都会写入 `recommendation_advice_log` 数据快照；生成接口只返回草稿，不会自动应用，管理员确认后调用 `POST /api/admin/ai/recommendation-advice/apply` 或 `PUT /api/admin/recommendations/scene-weights` 生效。
 
-`AiWeightAdviceApplyRequest`：`{ scene: string, weights: { content, popularity, festival, rating } }`。后端会把四项权重 clamp 到 `0..1` 并归一化为总和 `1.000`，仅更新指定场景，其他场景保持原值，成功后返回全部场景权重并记录操作日志。
+`AiWeightAdviceApplyRequest`：`{ scene: string, weights: { content, popularity, festival, rating }, adviceId?: number }`。后端会把四项权重 clamp 到 `0..1` 并归一化为总和 `1.000`，仅更新指定场景，其他场景保持原值，成功后返回全部场景权重并记录操作日志；传入 `adviceId` 时同时把对应历史建议标记为已应用，并将同一场景下其他历史建议重置为未应用（清空 `appliedAt`/`appliedBy`）。
+
+`RecommendationAdviceHistoryVO`：`{ id, scene, sceneLabel, days, windowStart, windowEnd, currentWeights, suggestedWeights, dataQuality, reason, confidence, guardrails, evidence, status, degraded, fallbackReason, createdBy, createdAt, applied, appliedAt, appliedBy }`；`status` 为 `SUCCESS`/`FALLBACK`。`GET /api/admin/ai/recommendation-advice/history` 按创建时间倒序分页，支持 `scene` 与 `start`/`end`（`yyyy-MM-dd`，包含结束日）过滤；`start > end` 返回 `400`。`DELETE /api/admin/ai/recommendation-advice/history` 接受相同的可选 `scene`/`start`/`end`，按筛选删除并返回删除条数，不带筛选时清空全部历史，并记录操作日志。
 
 `AiMetricsVO`：包含 `startDate`、`endDate`、`totalCalls`、`successCalls`、`fallbackCalls`、`failedCalls`、`successRate`、`fallbackRate`、`totalTokens`、`promptTokens`、`completionTokens`、`estimatedCost`、`todayCost`、`monthCost`、`avgLatencyMs`、`p95LatencyMs`、`firstTokenP95Ms`、`qps`、`avgLatencyMs5m`、`p95LatencyMs5m`、`callsByScene`、`costByScene`、`degradedStages`、`daily`、`hourly`、`endpoints`。`qps`/`avgLatencyMs5m`/`p95LatencyMs5m` 来自 5 分钟实时窗口；`daily` 含 `calls/fallback/failed/tokens/promptTokens/completionTokens/cost`，`hourly` 含 `calls/fallback/failed/tokens/cost/avgLatencyMs/p95LatencyMs`，`endpoints` 含 `path/calls/failures/qps/avgLatencyMs/p95LatencyMs/lastStatus/lastCalledAt`。
 
-`AiCallLogVO`：包含 `requestId`、`userId`、`userRole`、`scene`、`model`、`status`、`degraded`、`fallbackReason`、`latencyMs`、`firstTokenMs`、`promptTokens`、`completionTokens`、`totalTokens`、`estimatedCost`、`createdAt` 等字段。场景包含 `CHAT`、`MERCHANT_CHAT`、`PRODUCT_CARE_GUIDE`、`RECOMMENDATION_ADVICE`、`TITLE`、`PROMPT_TAG` 等；自动标题和快捷词生成即使走降级也会记录真实 token/cost（未发生模型调用时记为 0）。
+`AiCallLogVO`：包含 `requestId`、`userId`、`userRole`、`scene`、`model`、`status`、`degraded`、`fallbackReason`、`latencyMs`、`firstTokenMs`、`promptTokens`、`completionTokens`、`totalTokens`、`estimatedCost`、`createdAt` 等字段。场景包含 `CHAT`、`MERCHANT_CHAT`、`PRODUCT_CARE_GUIDE`、`RECOMMENDATION_ADVICE`、`TITLE`、`PROMPT_TAG` 等；自动标题和填写主题后的快捷词生成即使走降级也会记录真实 token/cost（未发生模型调用时记为 0）；快捷词未填写主题时直接使用内置候选词，不写入 AI 调用记录。
 
 `AiHealthVO`：`{ enabled, reachable, endpoint, service, status, qdrantReady, llmReady, embeddingReady, degraded, message }`。
 
@@ -2044,7 +2050,7 @@ SSE 事件：
 | 字段 | 类型 | 必填 | 约束 |
 | --- | --- | --- | --- |
 | `title` | string | 是 | 最长 120 |
-| `category` | string | 是 | 固定为 `花语`、`养护`、`礼仪`、`节日`、`售后` 之一 |
+| `category` | string | 是 | 固定为 `选花搭配`、`订单服务`、`配送签收`、`花材验收`、`制作打包`、`异常处理`、`商品运营`、`花材知识`、`经营分析`、`合规话术` 之一 |
 | `content` | string | 是 | 知识库正文 |
 | `source` | string | 否 | 最长 200 |
 | `assistantScopes` | string[] | 是 | 适用助手，至少一个；可选 `MALL`（商城）、`FULFILLMENT`（履约）、`MANAGEMENT`（管理），自动去重 |
@@ -2052,13 +2058,13 @@ SSE 事件：
 
 `AiKnowledgeDocument` 在请求字段外额外返回 `id`、`createdAt`、`updatedAt`。未知分类或范围返回 `400`；`assistantScopes` 为空也返回 `400`。
 
-知识库是公开内容库：启用的文档只会进入其 `assistantScopes` 对应助手的问答上下文，并可能被用户复述。只允许存放可公开的花语、养护、配送、售后等内容，不要写入成本、供应商、毛利、内部 SOP、客户信息或密钥。知识库新增、更新、删除后会尽力触发向量索引重建；AI 服务不可用时 CRUD 仍成功，但向量索引可能滞后。`POST /api/admin/ai/reindex` 可手动重建商品与知识库索引。
+知识库是公开内容库：启用的文档只会进入其 `assistantScopes` 对应助手的问答上下文，并可能被用户复述。只允许存放可公开的选花搭配、花材知识、配送、订单服务等内容，不要写入成本、供应商、毛利、内部 SOP、客户信息或密钥。旧的 `花语`、`养护`、`礼仪`、`节日`、`售后` 分类已合并迁移，当前 API 不再接受这些分类值。知识库新增、更新、删除后会尽力触发向量索引重建；AI 服务不可用时 CRUD 仍成功，但向量索引可能滞后。`POST /api/admin/ai/reindex` 可手动重建商品与知识库索引。
 
-`AiPromptTagRequest`：`{ category: 'SCENE' | 'AUDIENCE' | 'NEED', word, sortOrder? }`。`word` 最长 20 字；同一分类内重复返回 `409`；`sortOrder` 省略时自动追加到该分类末尾。
+`AiPromptTagRequest`：`{ category: 'SCENE' | 'AUDIENCE' | 'NEED', word, sortOrder? }`。`word` 最长 40 字；同一分类内重复返回 `409`；`sortOrder` 省略时自动追加到该分类末尾。
 
 `AiPromptTagBulkRequest`：`{ category, words: string[], mode?: 'APPEND' | 'REPLACE' }`。`words` 最多 30 个，默认 `APPEND`，自动去重并跳过空值与超长词；`REPLACE` 会先删除该分类全部标签再写入，适合 AI 生成后整体替换。
 
-`AiPromptTagGenerateRequest`：`{ category, theme? }`。调用 AI 服务生成 5–10 个候选标签词；`theme` 最长 100 字，会优先作为第一个候选词。AI 未启用或调用失败时返回本地兜底词，`degraded=true` 并带 `fallbackReason`。
+`AiPromptTagGenerateRequest`：`{ category, theme? }`。`theme` 为空时不会调用 AI 服务，直接返回内置候选词，`degraded=false`、`fallbackReason` 为空，并且不写入 AI 调用记录；填写 `theme`（最长 100 字，会优先作为第一个候选词）后才调用 AI 服务生成 5–10 个候选标签词。AI 未启用或调用失败时返回本地兜底词，`degraded=true` 并带 `fallbackReason`。
 
 `AiPromptTagGenerateVO`：`{ words, degraded, fallbackReason, totalTokens }`。生成接口只返回草稿，不会写库；管理员确认后调用新增、批量追加或批量替换接口生效。所有写操作都会记录操作日志。
 
@@ -3225,7 +3231,7 @@ export interface ServiceContextRequest {
 - 地址簿已支持，但订单仍会保存收货信息快照；优惠券为固定金额、一单一券，没有积分、真实物流，支付只有模拟回调。
 - 没有订单预览接口：前端可从购物车列表计算预计金额，但最终金额以下单响应为准。
 - `RecommendationQuery.scene` 已参与场景权重、冷启动置信度、品类多样性和推荐理由；`scene=product` 还需传 `productId`，缺少时返回 `400/7003`。地点维度仍未建模。
-- 公开商品列表的 `sort=recommend` 最多扫描 `app.recommendation.catalog-scan-limit`（默认 500）条候选；带 `keyword` 时回退为普通销量排序。
+- 公开商品列表的 `sort=recommend` 最多扫描 `app.recommendation.catalog-scan-limit`（默认 500）条候选，并按当前页写入 `catalog` 推荐日志；带 `keyword` 或显式排序时回退为普通排序且不写日志。
 - 推荐接口允许匿名访问；需要个性化时必须携带有效 JWT。
 - 商品标签在 `ProductVO`/`ProductSaveRequest` 中是逗号分隔字符串；在 `RecommendationItemVO` 中是数组，二者不要混用。
 - 公开商品接口只返回在售商品；管理端商品接口才可看到下架商品。

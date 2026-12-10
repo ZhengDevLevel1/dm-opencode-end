@@ -12,11 +12,41 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 public class MerchantService {
 
     private static final Logger log = LoggerFactory.getLogger(MerchantService.class);
+
+    private static final Pattern[] ADVICE_PATTERNS = {
+            Pattern.compile("推荐曝光日志"),
+            Pattern.compile("推荐曝光"),
+            Pattern.compile("曝光商品"),
+            Pattern.compile("曝光数据"),
+            Pattern.compile("曝光与覆盖"),
+            Pattern.compile("高频曝光"),
+            Pattern.compile("曝光来源"),
+            Pattern.compile("\\bGMV\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bCTR\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bP95\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("Precision@10", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("Recall@10", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bHitRate\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bROAS\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bSKU\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bUV\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bPV\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\bTop\\s*5\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("曝光", Pattern.CASE_INSENSITIVE),
+    };
+
+    private static final String[] ADVICE_REPLACEMENTS = {
+            "推荐日志", "推荐日志", "推荐日志商品", "推荐日志数据", "推荐日志与覆盖",
+            "高频推荐商品", "日志来源", "成交额", "点击率", "95 分位",
+            "前 10 推荐准确率", "前 10 召回率", "命中率", "投入产出比",
+            "商品规格", "访客数", "浏览量", "前 5", "推荐日志",
+    };
 
     private final DeepSeekClient deepSeekClient;
     private final ObjectMapper objectMapper;
@@ -28,55 +58,193 @@ public class MerchantService {
 
     public Map<String, Object> recommendationAdvice(AdviceRequest request) {
         Map<String, Double> current = normalize(request.weights(), defaultWeights());
+        Map<String, Object> signals = request.signals() == null ? Map.of() : request.signals();
         try {
             if (!deepSeekClient.available()) {
-                return fallbackAdvice(current, "DeepSeek API Key 未配置");
+                return fallbackAdvice(current, "DeepSeek API Key 未配置", signals);
+            }
+            String signalsJson = objectMapper.writeValueAsString(signals);
+            if (signalsJson.length() > 7000) {
+                signalsJson = signalsJson.substring(0, 7000) + "...";
             }
             String prompt = "你是推荐系统运营专家。当前推荐场景：" + text(request.scene(), "home")
                     + "（" + text(request.sceneLabel(), "首页") + "），观察窗口 " + (request.days() == null ? 30 : request.days())
                     + " 天。当前四因子权重：" + objectMapper.writeValueAsString(current)
-                    + "。请给出保守的小幅调参建议，严格输出 JSON："
+                    + "。数据质量：" + text(signals.get("dataQuality"), "UNKNOWN")
+                    + "。以下是窗口内真实经营、行为与推荐日志数据（JSON）：" + signalsJson
+                    + "。请结合数据给出保守的小幅调参建议，严格输出 JSON："
                     + "{\"suggestedWeights\":{\"content\":0.4,\"popularity\":0.2,\"festival\":0.2,\"rating\":0.2},"
-                    + "\"reason\":\"\",\"confidence\":0.6,\"guardrails\":[\"\"]}。"
-                    + "四项权重之和必须为 1，每项保留 3 位小数；reason 不超过 80 字；guardrails 2-3 条。";
+                    + "\"reason\":\"\",\"confidence\":0.6,\"guardrails\":[\"\"],\"evidence\":[\"\"]}。"
+                    + "所有面向管理员的说明必须使用简体中文，语气直接、口语化，不要堆砌指标；"
+                    + "不要直接使用 GMV、CTR、P95、Precision@10、Recall@10、ROAS、SKU、UV、PV、Top5 等英文缩写；"
+                    + "请分别写成交额、点击率、95 分位延迟、前 10 推荐准确率、前 10 召回率、"
+                    + "投入产出比、商品规格、访客数、浏览量、前 5。"
+                    + "禁止输出英文字段名、camelCase、下划线、点号键名或 key=value 形式的技术参数；"
+                    + "四项权重之和必须为 1，每项保留 3 位小数；单因子调整幅度不超过 0.05，"
+                    + "数据质量 LOW 或样本不足时不超过 0.03；reason 不超过 100 字，只说明最关键的"
+                    + " 1-2 个原因和下一步动作；guardrails 2-3 条；evidence 2-3 条，"
+                    + "每条写成管理员能直接读懂的中文句子，必要时带数字，不要重复 reason 的内容。";
             DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
-                    Map.of("role", "system", "content", "你只输出合法 JSON，不要 markdown。"),
+                    Map.of("role", "system", "content", "你只输出合法 JSON，不要 markdown，所有说明使用简体中文。"),
                     Map.of("role", "user", "content", prompt)), 0.4, 1500);
             JsonNode node = parseJson(completion.content());
             if (node == null) {
-                return fallbackAdvice(current, "AI 返回内容无法解析");
+                return fallbackAdvice(current, "AI 返回内容无法解析", signals);
             }
             Map<String, Double> suggested = normalize(readWeights(node.path("suggestedWeights")), current);
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("suggestedWeights", suggested);
-            result.put("reason", node.path("reason").asText("建议小幅提高内容匹配权重，观察 CTR 与加购率变化。"));
+            result.put("reason", localizeAdviceText(node.path("reason").asText(
+                    "建议小幅提高内容匹配权重，观察点击率与加购率变化。")));
             result.put("confidence", Math.max(0, Math.min(1, node.path("confidence").asDouble(0.5))));
-            result.put("guardrails", textList(node.path("guardrails")));
+            result.put("guardrails", localizeAdviceTexts(textList(node.path("guardrails"))));
+            result.put("evidence", localizeAdviceTexts(textList(node.path("evidence"))));
             result.put("degraded", false);
             result.put("fallbackReason", null);
             applyUsage(result, completion);
             return result;
         } catch (Exception ex) {
             log.warn("Recommendation advice failed: {}", ex.getMessage());
-            return fallbackAdvice(current, "AI 服务暂不可用，已使用启发式建议");
+            return fallbackAdvice(current, "AI 服务暂不可用，已使用数据启发式建议", signals);
         }
     }
 
-    private Map<String, Object> fallbackAdvice(Map<String, Double> current, String reason) {
+    private Map<String, Object> fallbackAdvice(Map<String, Double> current, String reason,
+                                               Map<String, Object> signals) {
         Map<String, Double> candidate = new LinkedHashMap<>(current);
-        candidate.put("content", current.getOrDefault("content", 0.4) + 0.03);
-        candidate.put("popularity", Math.max(0, current.getOrDefault("popularity", 0.3) - 0.02));
-        candidate.put("festival", Math.max(0, current.getOrDefault("festival", 0.2) - 0.01));
+        Map<String, Object> business = nestedMap(signals.get("business"));
+        Map<String, Object> engagement = nestedMap(signals.get("engagement"));
+        Map<String, Object> exposure = nestedMap(signals.get("exposure"));
+
+        double contentDelta = 0;
+        double popularityDelta = 0;
+        double festivalDelta = 0;
+        double ratingDelta = 0;
+        long views = longValue(engagement.get("views"));
+        if (views > 0) {
+            contentDelta += doubleValue(engagement.get("clickViewRate")) >= 0.25 ? 0.02 : -0.02;
+            long reviews = longValue(engagement.get("reviewsCreated"));
+            if (reviews == 0) {
+                ratingDelta -= 0.02;
+            } else if (doubleValue(engagement.get("averageRating")) >= 4.5) {
+                ratingDelta += 0.02;
+            }
+        }
+        double gmv = doubleValue(business.get("gmv"));
+        List<?> topProducts = nestedList(business.get("topProducts"));
+        if (gmv > 0 && !topProducts.isEmpty()) {
+            Map<String, Object> top = nestedMap(topProducts.get(0));
+            if (doubleValue(top.get("amount")) / gmv >= 0.5) {
+                popularityDelta -= 0.02;
+            }
+        }
+        long requests = longValue(exposure.get("requests"));
+        if (requests >= 10 && doubleValue(exposure.get("coverage")) < 0.4) {
+            contentDelta += 0.01;
+        }
+        Map<String, Object> festivalMix = nestedMap(exposure.get("festivalMix"));
+        long maxFestival = festivalMix.values().stream()
+                .mapToLong(MerchantService::longValue).max().orElse(0);
+        if (requests >= 10 && maxFestival * 1.0 / requests >= 0.4) {
+            festivalDelta += 0.02;
+        }
+        if (contentDelta == 0 && popularityDelta == 0
+                && festivalDelta == 0 && ratingDelta == 0) {
+            contentDelta = 0.03;
+            popularityDelta = -0.02;
+            festivalDelta = -0.01;
+        }
+        candidate.put("content", current.getOrDefault("content", 0.4) + contentDelta);
+        candidate.put("popularity", current.getOrDefault("popularity", 0.2) + popularityDelta);
+        candidate.put("festival", current.getOrDefault("festival", 0.25) + festivalDelta);
+        candidate.put("rating", current.getOrDefault("rating", 0.15) + ratingDelta);
+
         Map<String, Double> suggested = normalize(candidate, current);
+        List<String> evidence = fallbackEvidence(signals);
+        List<String> guardrails = new ArrayList<>(List.of(
+                "建议先小流量观察 3-7 天", "四项权重之和必须为 1", "关注降级率与 95 分位延迟"));
+        if ("LOW".equals(text(signals.get("dataQuality"), ""))) {
+            guardrails.add("样本量偏少，单因子调整不超过 0.03");
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("suggestedWeights", suggested);
-        result.put("reason", "建议小幅提高内容匹配权重、降低热度权重，先观察 3-7 天 CTR 与加购率。");
+        result.put("reason", localizeAdviceText(
+                "AI 服务暂不可用，已基于窗口内订单、行为和推荐日志数据生成保守草稿，先观察 3-7 天点击率与加购率。"));
         result.put("confidence", 0.35);
-        result.put("guardrails", List.of("建议先小流量观察 3-7 天", "四项权重之和必须为 1", "关注降级率与 P95 延迟"));
+        result.put("guardrails", localizeAdviceTexts(guardrails));
+        result.put("evidence", localizeAdviceTexts(evidence));
         result.put("degraded", true);
         result.put("fallbackReason", reason);
         applyFallbackUsage(result);
         return result;
+    }
+
+    private List<String> fallbackEvidence(Map<String, Object> signals) {
+        List<String> evidence = new ArrayList<>();
+        Map<String, Object> business = nestedMap(signals.get("business"));
+        if (!business.isEmpty()) {
+            evidence.add("近 " + longValue(signals.get("days")) + " 天订单 "
+                    + longValue(business.get("orderCount")) + " 笔（已支付 "
+                    + longValue(business.get("paidOrderCount")) + " 笔），成交额 ¥"
+                    + String.format(java.util.Locale.ROOT, "%.2f", doubleValue(business.get("gmv"))));
+        }
+        Map<String, Object> engagement = nestedMap(signals.get("engagement"));
+        if (longValue(engagement.get("views")) + longValue(engagement.get("clicks")) > 0) {
+            evidence.add("商品浏览 " + longValue(engagement.get("views")) + " 次 / 点击 "
+                    + longValue(engagement.get("clicks")) + " 次，点击率 "
+                    + String.format(java.util.Locale.ROOT, "%.1f%%",
+                    doubleValue(engagement.get("clickViewRate")) * 100));
+        }
+        Map<String, Object> exposure = nestedMap(signals.get("exposure"));
+        if (!exposure.isEmpty()) {
+            evidence.add("推荐日志 " + longValue(exposure.get("requests")) + " 次，覆盖 "
+                    + longValue(exposure.get("distinctProducts")) + " 件商品（覆盖率 "
+                    + String.format(java.util.Locale.ROOT, "%.1f%%",
+                    doubleValue(exposure.get("coverage")) * 100) + "）");
+        }
+        if (evidence.isEmpty()) {
+            evidence.add("未获取到窗口内业务数据，仅基于当前权重生成保守建议");
+        }
+        return evidence.size() > 5 ? new ArrayList<>(evidence.subList(0, 5)) : evidence;
+    }
+
+    private static Map<String, Object> nestedMap(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            map.forEach((key, item) -> {
+                if (key != null) {
+                    result.put(key.toString(), item);
+                }
+            });
+            return result;
+        }
+        return Map.of();
+    }
+
+    private static List<?> nestedList(Object value) {
+        return value instanceof List<?> list ? list : List.of();
+    }
+
+    private static long longValue(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return value == null ? 0 : Long.parseLong(value.toString());
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
+    }
+
+    private static double doubleValue(Object value) {
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        try {
+            return value == null ? 0 : Double.parseDouble(value.toString());
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
     }
 
     private static void applyUsage(Map<String, Object> result, DeepSeekClient.Completion completion) {
@@ -187,6 +355,24 @@ public class MerchantService {
         }
     }
 
+    private static String localizeAdviceText(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        String localized = text;
+        for (int i = 0; i < ADVICE_PATTERNS.length; i++) {
+            localized = ADVICE_PATTERNS[i].matcher(localized).replaceAll(ADVICE_REPLACEMENTS[i]);
+        }
+        return localized;
+    }
+
+    private static List<String> localizeAdviceTexts(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return values;
+        }
+        return values.stream().map(MerchantService::localizeAdviceText).toList();
+    }
+
     private static List<String> textList(JsonNode node) {
         List<String> values = new ArrayList<>();
         if (node != null && node.isArray()) {
@@ -217,6 +403,7 @@ public class MerchantService {
         return weights;
     }
 
-    public record AdviceRequest(String scene, String sceneLabel, Map<String, Double> weights, Integer days) {
+    public record AdviceRequest(String scene, String sceneLabel, Map<String, Double> weights,
+                                Integer days, Map<String, Object> signals) {
     }
 }

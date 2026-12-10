@@ -1563,13 +1563,89 @@ export interface AiWeightAdviceRequest {
   days?: number;
 }
 
+export type RecommendationAdviceDataQuality = "HIGH" | "MEDIUM" | "LOW";
+
+export interface RecommendationAdviceProductSignal {
+  productId: number;
+  productName: string;
+  count: number;
+}
+
+export interface RecommendationAdviceMetrics {
+  scene: string;
+  sceneLabel: string;
+  days: number;
+  windowStart: string;
+  windowEnd: string;
+  dataQuality: RecommendationAdviceDataQuality;
+  dataNotes: string[];
+  currentWeights: Record<string, number>;
+  maxPerCategory: number;
+  seedRequired: boolean;
+  business: {
+    orderCount: number;
+    paidOrderCount: number;
+    gmv: number;
+    avgOrderValue: number;
+    pendingFulfillment: number;
+    salesTrend: SalesTrendVO[];
+    categorySales: CategorySalesVO[];
+    orderStatus: OrderStatusVO[];
+    topProducts: TopProductVO[];
+  };
+  engagement: {
+    activeUsers: number;
+    views: number;
+    clicks: number;
+    clickViewRate: number;
+    favoritesAdded: number;
+    cartItems: number;
+    cartQuantity: number;
+    reviewsCreated: number;
+    averageRating: number;
+    lowRatingShare: number;
+    topViewedProducts: RecommendationAdviceProductSignal[];
+    topClickedProducts: RecommendationAdviceProductSignal[];
+  };
+  exposure: {
+    source: "SCENE" | "ALL_SCENES" | "NONE";
+    requests: number;
+    distinctUsers: number;
+    distinctProducts: number;
+    onSaleProducts: number;
+    coverage: number;
+    coldStartRatio: number;
+    seasonMix: Record<string, number>;
+    festivalMix: Record<string, number>;
+    averageFactorScores: Record<string, number>;
+    topProducts: RecommendationAdviceProductSignal[];
+  };
+  catalog: {
+    onSaleProducts: number;
+    lowStockProducts: number;
+    outOfStockProducts: number;
+  };
+  evaluation?: {
+    hitRate: number;
+    precisionAt10: number;
+    recallAt10: number;
+    coverage: number;
+  } | null;
+}
+
 export interface AiWeightAdviceVO {
+  adviceId?: number;
   scene: string;
   currentWeights: Record<string, number>;
   suggestedWeights: Record<string, number>;
   reason: string;
   confidence: number;
   guardrails: string[];
+  evidence: string[];
+  windowStart?: string;
+  windowEnd?: string;
+  dataQuality?: RecommendationAdviceDataQuality;
+  signals?: RecommendationAdviceMetrics | null;
   degraded: boolean;
   fallbackReason?: string;
 }
@@ -1577,6 +1653,31 @@ export interface AiWeightAdviceVO {
 export interface AiWeightAdviceApplyRequest {
   scene: string;
   weights: Record<string, number>;
+  adviceId?: number;
+}
+
+export interface RecommendationAdviceHistoryVO {
+  id: number;
+  scene: string;
+  sceneLabel: string;
+  days?: number;
+  windowStart?: string;
+  windowEnd?: string;
+  currentWeights: Record<string, number>;
+  suggestedWeights: Record<string, number>;
+  dataQuality?: RecommendationAdviceDataQuality;
+  reason: string;
+  confidence: number;
+  guardrails: string[];
+  evidence: string[];
+  status: string;
+  degraded: boolean;
+  fallbackReason?: string;
+  createdBy?: number;
+  createdAt: string;
+  applied: boolean;
+  appliedAt?: string;
+  appliedBy?: number;
 }
 
 export interface AiChatRequest {

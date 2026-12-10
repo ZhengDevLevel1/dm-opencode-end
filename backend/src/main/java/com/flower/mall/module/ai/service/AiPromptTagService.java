@@ -179,6 +179,9 @@ public class AiPromptTagService {
     public AiPromptTagGenerateVO generate(AiPromptTagGenerateRequest request) {
         AiPromptTagCategory category = AiPromptTagCategory.fromValue(request.getCategory());
         String theme = StringUtils.hasText(request.getTheme()) ? request.getTheme().trim() : "";
+        if (theme.isEmpty()) {
+            return builtinGenerate(category);
+        }
         long startedAt = System.currentTimeMillis();
         if (!properties.getAi().isEnabled()) {
             AiPromptTagGenerateVO result = fallbackGenerate(category, theme, "backend-fallback");
@@ -254,6 +257,15 @@ public class AiPromptTagService {
         } catch (Exception ex) {
             log.debug("Failed to record AI prompt tag call log: {}", ex.getMessage());
         }
+    }
+
+    private AiPromptTagGenerateVO builtinGenerate(AiPromptTagCategory category) {
+        return AiPromptTagGenerateVO.builder()
+                .words(mergeFallback(category, "", List.of()))
+                .degraded(false)
+                .fallbackReason(null)
+                .totalTokens(0)
+                .build();
     }
 
     private AiPromptTagGenerateVO fallbackGenerate(

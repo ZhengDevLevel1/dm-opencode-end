@@ -106,6 +106,8 @@ app:
     catalog-scan-limit: 500
     product-cache-seconds: 30
     behavior-cache-seconds: 30
+    advice-log-limit: ${APP_RECOMMENDATION_ADVICE_LOG_LIMIT:2000}
+    advice-max-delta: ${APP_RECOMMENDATION_ADVICE_MAX_DELTA:0.05}
   service-chat:
     lock-timeout-seconds: 300
     staff-list-limit: 200

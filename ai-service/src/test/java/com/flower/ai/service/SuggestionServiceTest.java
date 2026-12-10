@@ -50,7 +50,7 @@ class SuggestionServiceTest {
         assertThat(result.questions()).hasSizeGreaterThanOrEqualTo(3);
         assertThat(result.degraded()).isTrue();
         assertThat(result.model()).isEqualTo("fallback");
-        assertThat(result.questions()).allMatch(question -> question.length() >= 4);
+        assertThat(result.questions()).allMatch(question -> question.length() >= 8);
     }
 
     @Test
@@ -81,5 +81,25 @@ class SuggestionServiceTest {
 
         assertThat(result.degraded()).isTrue();
         assertThat(result.questions()).hasSizeGreaterThanOrEqualTo(3);
+    }
+
+    @Test
+    void irrelevantModelQuestionsAreFiltered() throws Exception {
+        DeepSeekClient client = mock(DeepSeekClient.class);
+        when(client.available()).thenReturn(true);
+        when(client.complete(anyList(), anyDouble(), anyInt()))
+                .thenReturn(new DeepSeekClient.Completion(
+                        "{\"questions\":[\"如何学习Java编程？\",\"预算200元以内怎么搭配？\","
+                                + "\"这款适合送长辈吗？\",\"收到后怎么养护？\"]}",
+                        32, 18, "deepseek-chat"));
+        SuggestionService service = new SuggestionService(client, objectMapper);
+
+        SuggestionService.SuggestionResult result = service.suggest(
+                "母亲生日送什么花？", List.of("用户：妈妈生日"), List.of("温柔康乃馨")).get();
+
+        assertThat(result.questions()).hasSize(3);
+        assertThat(result.questions()).noneMatch(question -> question.contains("Java")
+                || question.contains("编程"));
+        assertThat(result.degraded()).isFalse();
     }
 }

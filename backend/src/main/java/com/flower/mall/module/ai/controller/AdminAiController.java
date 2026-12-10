@@ -25,11 +25,13 @@ import com.flower.mall.module.ai.service.AiMerchantService;
 import com.flower.mall.module.ai.service.AiPromptTagService;
 import com.flower.mall.module.ai.support.AiPromptTagScope;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
+import com.flower.mall.module.recommendation.dto.RecommendationAdviceHistoryVO;
 import com.flower.mall.module.recommendation.dto.RecommendationSceneWeightVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Tag(name = "管理端 AI 运营")
@@ -72,6 +75,31 @@ public class AdminAiController {
     public ApiResponse<List<RecommendationSceneWeightVO>> applyRecommendationAdvice(
             @Valid @RequestBody AiWeightAdviceApplyRequest request) {
         return ApiResponse.ok(merchantService.applyRecommendationAdvice(request));
+    }
+
+    @Operation(summary = "AI 推荐权重调参历史")
+    @GetMapping("/recommendation-advice/history")
+    public ApiResponse<PageResult<RecommendationAdviceHistoryVO>> recommendationAdviceHistory(
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "20") long size,
+            @RequestParam(required = false) String scene,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(merchantService.adviceHistory(page, size, scene, start, end));
+    }
+
+    @Operation(summary = "清空 AI 推荐权重调参历史")
+    @OperationLogRecord(module = "AI 运营", operation = "清空推荐调参历史")
+    @DeleteMapping("/recommendation-advice/history")
+    public ApiResponse<Integer> clearRecommendationAdviceHistory(
+            @RequestParam(required = false) String scene,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ApiResponse.ok(merchantService.clearAdviceHistory(scene, start, end));
     }
 
     @Operation(summary = "AI 调用指标")

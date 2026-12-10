@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS tag_type_setting;
 DROP TABLE IF EXISTS user_theme_preference;
 DROP TABLE IF EXISTS appearance_setting;
 DROP TABLE IF EXISTS operation_log;
+DROP TABLE IF EXISTS recommendation_advice_log;
 DROP TABLE IF EXISTS recommendation_log;
 DROP TABLE IF EXISTS recommendation_scene_weight;
 DROP TABLE IF EXISTS recommendation_weight;
@@ -548,6 +549,30 @@ CREATE TABLE recommendation_log (
     detail_json TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_rec_log_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+);
+
+CREATE TABLE recommendation_advice_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    scene VARCHAR(30) NOT NULL,
+    days INT NOT NULL DEFAULT 30,
+    window_start DATE,
+    window_end DATE,
+    current_weights_json VARCHAR(500),
+    suggested_weights_json VARCHAR(500),
+    signals_json TEXT,
+    reason VARCHAR(500),
+    confidence DECIMAL(4,3),
+    guardrails_json TEXT,
+    evidence_json TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS',
+    degraded TINYINT NOT NULL DEFAULT 0,
+    fallback_reason VARCHAR(255),
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    applied TINYINT NOT NULL DEFAULT 0,
+    applied_at DATETIME,
+    applied_by BIGINT,
+    CONSTRAINT fk_rec_advice_creator FOREIGN KEY (created_by) REFERENCES sys_user (id)
 );
 
 CREATE TABLE operation_log (
