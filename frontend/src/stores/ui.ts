@@ -2,12 +2,15 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type NavLayout = "sidebar" | "top";
+export type MascotModel = "Diana" | "Ava";
 
 interface UiState {
   sidebarPinned: boolean;
   sidebarLocked: boolean;
   topbarVisible: boolean;
   navLayout: NavLayout;
+  mascotModel: MascotModel;
+  mascotCollapsed: boolean;
   couponAdminOverviewChart: boolean;
   couponAdminVisualStats: boolean;
   couponStaffOverview: boolean;
@@ -18,6 +21,8 @@ interface UiState {
   setSidebarLocked: (value: boolean) => void;
   setTopbarVisible: (value: boolean) => void;
   setNavLayout: (value: NavLayout) => void;
+  setMascotModel: (value: MascotModel) => void;
+  setMascotCollapsed: (value: boolean) => void;
   setCouponAdminOverviewChart: (value: boolean) => void;
   setCouponAdminVisualStats: (value: boolean) => void;
   setCouponStaffOverview: (value: boolean) => void;
@@ -33,6 +38,8 @@ export const useUiStore = create<UiState>()(
       sidebarLocked: false,
       topbarVisible: true,
       navLayout: "sidebar",
+      mascotModel: "Diana",
+      mascotCollapsed: false,
       couponAdminOverviewChart: true,
       couponAdminVisualStats: true,
       couponStaffOverview: false,
@@ -45,6 +52,8 @@ export const useUiStore = create<UiState>()(
         set(value ? { sidebarLocked: true, sidebarPinned: false } : { sidebarLocked: false }),
       setTopbarVisible: (value) => set({ topbarVisible: value }),
       setNavLayout: (value) => set({ navLayout: value }),
+      setMascotModel: (value) => set({ mascotModel: value }),
+      setMascotCollapsed: (value) => set({ mascotCollapsed: value }),
       setCouponAdminOverviewChart: (value) => set({ couponAdminOverviewChart: value }),
       setCouponAdminVisualStats: (value) => set({ couponAdminVisualStats: value }),
       setCouponStaffOverview: (value) => set({ couponStaffOverview: value }),
@@ -54,26 +63,30 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "flower.ui",
-      version: 3,
+      version: 4,
       migrate: (persistedState, version) => {
-        if (version < 3) {
-          const state = (persistedState ?? {}) as {
-            navLayout?: unknown;
-            navLayouts?: Partial<Record<"mall" | "staff" | "admin", unknown>>;
-          };
-          const previousLayout = state.navLayouts?.mall ?? state.navLayout;
-          return {
-            ...state,
-            navLayout: previousLayout === "top" ? "top" : "sidebar",
-          };
-        }
-        return persistedState;
+        const state = (persistedState ?? {}) as {
+          navLayout?: unknown;
+          navLayouts?: Partial<Record<"mall" | "staff" | "admin", unknown>>;
+          mascotModel?: unknown;
+          mascotCollapsed?: unknown;
+        };
+        const previousLayout =
+          version < 3 ? state.navLayouts?.mall ?? state.navLayout : state.navLayout;
+        return {
+          ...state,
+          navLayout: previousLayout === "top" ? "top" : "sidebar",
+          mascotModel: state.mascotModel === "Ava" ? "Ava" : "Diana",
+          mascotCollapsed: Boolean(state.mascotCollapsed),
+        } as UiState;
       },
       partialize: (state) => ({
         sidebarPinned: state.sidebarPinned,
         sidebarLocked: state.sidebarLocked,
         topbarVisible: state.topbarVisible,
         navLayout: state.navLayout,
+        mascotModel: state.mascotModel,
+        mascotCollapsed: state.mascotCollapsed,
         couponAdminOverviewChart: state.couponAdminOverviewChart,
         couponAdminVisualStats: state.couponAdminVisualStats,
         couponStaffOverview: state.couponStaffOverview,

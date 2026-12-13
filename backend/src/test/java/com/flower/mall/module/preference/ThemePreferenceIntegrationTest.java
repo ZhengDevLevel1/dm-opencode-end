@@ -56,6 +56,8 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.sidebarLocked").value(false))
                 .andExpect(jsonPath("$.data.topbarVisible").value(false))
                 .andExpect(jsonPath("$.data.navLayout").value("top"))
+                .andExpect(jsonPath("$.data.mascotModel").value("Ava"))
+                .andExpect(jsonPath("$.data.mascotCollapsed").value(true))
                 .andExpect(jsonPath("$.data.couponAdminOverviewChart").value(false))
                 .andExpect(jsonPath("$.data.couponAdminVisualStats").value(false))
                 .andExpect(jsonPath("$.data.couponStaffOverview").value(true))
@@ -71,6 +73,8 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.sidebarLocked").value(false))
                 .andExpect(jsonPath("$.data.topbarVisible").value(false))
                 .andExpect(jsonPath("$.data.navLayout").value("top"))
+                .andExpect(jsonPath("$.data.mascotModel").value("Ava"))
+                .andExpect(jsonPath("$.data.mascotCollapsed").value(true))
                 .andExpect(jsonPath("$.data.couponAdminOverviewChart").value(false))
                 .andExpect(jsonPath("$.data.couponAdminVisualStats").value(false))
                 .andExpect(jsonPath("$.data.couponStaffOverview").value(true))
@@ -215,6 +219,19 @@ class ThemePreferenceIntegrationTest {
     }
 
     @Test
+    void invalidMascotModelIsRejected() throws Exception {
+        String customer = login("customer", "customer123");
+        String body = themePreferenceBody()
+                .replace("\"mascotModel\": \"Ava\"", "\"mascotModel\": \"Miku\"");
+        mockMvc.perform(put("/api/auth/preferences")
+                        .header("Authorization", bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
     void invalidFontFamilyIsRejected() throws Exception {
         String customer = login("customer", "customer123");
         mockMvc.perform(put("/api/auth/preferences")
@@ -299,6 +316,8 @@ class ThemePreferenceIntegrationTest {
                   "sidebarLocked": %s,
                   "topbarVisible": false,
                   "navLayout": "top",
+                  "mascotModel": "Ava",
+                  "mascotCollapsed": true,
                   "couponAdminOverviewChart": false,
                   "couponAdminVisualStats": false,
                   "couponStaffOverview": true,

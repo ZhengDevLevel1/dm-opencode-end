@@ -96,6 +96,11 @@ public class ThemePreferenceRequest {
     @Pattern(regexp = "sidebar|top", message = "导航布局不合法")
     private String navLayout;
 
+    @Pattern(regexp = "Diana|Ava", message = "看板娘模型不合法")
+    private String mascotModel;
+
+    private Boolean mascotCollapsed;
+
     private Boolean couponAdminOverviewChart;
 
     private Boolean couponAdminVisualStats;

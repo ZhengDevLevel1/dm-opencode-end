@@ -1,0 +1,57 @@
+﻿.back-to-top {
+  --back-to-top-image: url("/back-to-top-diana.png?v=10");
+  --back-to-top-offset: 9.5px;
+  position: fixed;
+  z-index: 2;
+  right: -108px;
+  bottom: 0;
+  width: 108px;
+  height: 150px;
+  background: var(--back-to-top-image) no-repeat 0 var(--back-to-top-offset);
+  background-size: 108px 450px;
+  opacity: 0.65;
+  transition: opacity 0.3s, right 0.8s;
+}
+
+.back-to-top:hover,
+.back-to-top:focus-visible {
+  opacity: 1;
+}
+
+.back-to-top[data-mascot-model="Ava"] {
+  --back-to-top-image: url("/back-to-top-ava.png?v=10");
+}
+
+.back-to-top:hover {
+  background-position: 0 calc(-150px + var(--back-to-top-offset));
+}
+
+.back-to-top.load {
+  right: 0;
+}
+
+.back-to-top.ending {
+  opacity: 1;
+  pointer-events: none;
+  background: none;
+}
+
+.back-to-top.ending::after {
+  opacity: 1;
+}
+
+.back-to-top::after {
+  content: "";
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: 108px;
+  height: 150px;
+  background: var(--back-to-top-image) no-repeat 0 0;
+  background-size: 108px 450px;
+  background-position: 0 calc(-300px + var(--back-to-top-offset));
+  opacity: 0;
+  pointer-events: none;
+}
+

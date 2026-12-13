@@ -32,6 +32,8 @@ public class ThemePreferenceVO {
     private Boolean sidebarLocked;
     private Boolean topbarVisible;
     private String navLayout;
+    private String mascotModel;
+    private Boolean mascotCollapsed;
     private Boolean couponAdminOverviewChart;
     private Boolean couponAdminVisualStats;
     private Boolean couponStaffOverview;
@@ -61,6 +63,8 @@ public class ThemePreferenceVO {
                 .sidebarLocked(Boolean.TRUE.equals(entity.getSidebarLocked()))
                 .topbarVisible(entity.getTopbarVisible() == null || Boolean.TRUE.equals(entity.getTopbarVisible()))
                 .navLayout(normalizeNavLayout(entity.getNavLayout()))
+                .mascotModel(normalizeMascotModel(entity.getMascotModel()))
+                .mascotCollapsed(Boolean.TRUE.equals(entity.getMascotCollapsed()))
                 .couponAdminOverviewChart(entity.getCouponAdminOverviewChart() == null
                         || Boolean.TRUE.equals(entity.getCouponAdminOverviewChart()))
                 .couponAdminVisualStats(entity.getCouponAdminVisualStats() == null
@@ -77,6 +81,10 @@ public class ThemePreferenceVO {
 
     private static String normalizeNavLayout(String value) {
         return "top".equalsIgnoreCase(value) ? "top" : "sidebar";
+    }
+
+    private static String normalizeMascotModel(String value) {
+        return "Ava".equalsIgnoreCase(value) ? "Ava" : "Diana";
     }
 
     /** 把历史六字体值归并到当前四种系统字体。 */

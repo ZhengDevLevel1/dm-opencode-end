@@ -37,6 +37,8 @@ function toPayload(state: ThemeState): ThemePayload {
     sidebarLocked: useUiStore.getState().sidebarLocked,
     topbarVisible: useUiStore.getState().topbarVisible,
     navLayout: useUiStore.getState().navLayout,
+    mascotModel: useUiStore.getState().mascotModel,
+    mascotCollapsed: useUiStore.getState().mascotCollapsed,
     couponAdminOverviewChart: useUiStore.getState().couponAdminOverviewChart,
     couponAdminVisualStats: useUiStore.getState().couponAdminVisualStats,
     couponStaffOverview: useUiStore.getState().couponStaffOverview,
@@ -67,6 +69,8 @@ function normalize(preference: ThemePreference): ThemePayload {
     sidebarLocked: preference.sidebarLocked ?? false,
     topbarVisible: preference.topbarVisible ?? true,
     navLayout: preference.navLayout === "top" ? "top" : "sidebar",
+    mascotModel: preference.mascotModel === "Ava" ? "Ava" : "Diana",
+    mascotCollapsed: preference.mascotCollapsed ?? false,
     couponAdminOverviewChart: preference.couponAdminOverviewChart ?? true,
     couponAdminVisualStats: preference.couponAdminVisualStats ?? true,
     couponStaffOverview: preference.couponStaffOverview ?? false,
@@ -84,6 +88,8 @@ function applyPayload(payload: ThemePayload) {
     sidebarLocked,
     topbarVisible,
     navLayout,
+    mascotModel,
+    mascotCollapsed,
     couponAdminOverviewChart,
     couponAdminVisualStats,
     couponStaffOverview,
@@ -99,6 +105,8 @@ function applyPayload(payload: ThemePayload) {
     sidebarLocked: sidebarLocked && !sidebarPinned,
     topbarVisible,
     navLayout: navLayout === "top" ? "top" : "sidebar",
+    mascotModel: mascotModel === "Ava" ? "Ava" : "Diana",
+    mascotCollapsed: mascotCollapsed ?? false,
     couponAdminOverviewChart: couponAdminOverviewChart ?? true,
     couponAdminVisualStats: couponAdminVisualStats ?? true,
     couponStaffOverview: couponStaffOverview ?? false,
@@ -140,6 +148,8 @@ export function ThemePreferenceSync() {
         useUiStore.getState().setSidebarLocked(false);
         useUiStore.getState().setTopbarVisible(true);
         useUiStore.getState().setNavLayout("sidebar");
+        useUiStore.getState().setMascotModel("Diana");
+        useUiStore.getState().setMascotCollapsed(false);
         prevUserIdRef.current = null;
         window.setTimeout(() => {
           applyingRef.current = false;

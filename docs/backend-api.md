@@ -720,6 +720,8 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
   "sidebarLocked": false,
   "topbarVisible": true,
   "navLayout": "sidebar",
+  "mascotModel": "Diana",
+  "mascotCollapsed": false,
   "couponAdminOverviewChart": true,
   "couponAdminVisualStats": true,
   "couponStaffOverview": false,
@@ -749,6 +751,8 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | `sidebarLocked` | boolean，左侧菜单栏是否固定收起（悬停不展开），与 `sidebarPinned` 互斥；按账号保存 |
 | `topbarVisible` | boolean，是否显示顶部栏，按账号保存 |
 | `navLayout` | `sidebar` / `top`，导航使用左侧菜单或顶部菜单；缺省按 `sidebar` 处理，按账号保存 |
+| `mascotModel` | `Diana` / `Ava`，看板娘模型；缺省按 `Diana` 处理，按账号保存 |
+| `mascotCollapsed` | boolean，看板娘是否折叠为头像图标；缺省 `false`，按账号保存 |
 | `couponAdminOverviewChart` | boolean，优惠券管理页是否展开数据概览图；缺省 `true`，按账号保存 |
 | `couponAdminVisualStats` | boolean，优惠券管理页卡片是否使用图表模式；缺省 `true`，按账号保存 |
 | `couponStaffOverview` | boolean，优惠券发放页是否展开数据概览；缺省 `false`，按账号保存 |

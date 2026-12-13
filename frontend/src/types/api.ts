@@ -349,6 +349,8 @@ export interface ThemePreference {
     sidebarLocked: boolean;
     topbarVisible: boolean;
     navLayout: "sidebar" | "top";
+    mascotModel: "Diana" | "Ava";
+    mascotCollapsed: boolean;
     couponAdminOverviewChart: boolean;
     couponAdminVisualStats: boolean;
     couponStaffOverview: boolean;

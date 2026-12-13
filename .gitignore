@@ -35,6 +35,10 @@ logs/
 backend/logs/
 *.log
 
+# 本地看板娘模型（受作者授权限制，不提交、不二次分发）
+frontend/public/models/*.vrm
+/糯糯VRM_*/
+
 # ---------- 本地临时文件 ----------
 
 # 智能体/会话临时产物

@@ -62,6 +62,10 @@ public class UserThemePreference {
 
     private String navLayout;
 
+    private String mascotModel;
+
+    private Boolean mascotCollapsed;
+
     private Boolean couponAdminOverviewChart;
 
     private Boolean couponAdminVisualStats;

@@ -18,6 +18,8 @@ import { TopNav } from "./top-nav";
 import { PageTabs } from "./page-tabs";
 import { PageTransition } from "./page-transition";
 import { CommandMenu } from "@/components/ui/command-menu";
+import { BackToTop } from "@/components/domain/back-to-top";
+import { FlowerMascot } from "@/components/domain/flower-mascot";
 import { Toaster } from "@/components/ui/toast";
 
 export function AppShell() {
@@ -117,6 +119,8 @@ export function AppShell() {
         </button>
       ) : null}
       <CommandMenu />
+      <BackToTop />
+      <FlowerMascot />
       <Toaster />
     </div>
   );

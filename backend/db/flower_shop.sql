@@ -794,6 +794,8 @@ CREATE TABLE user_theme_preference (
     map_show_delivery_radius TINYINT NOT NULL DEFAULT 1,
     topbar_visible TINYINT NOT NULL DEFAULT 1,
     nav_layout VARCHAR(20) NOT NULL DEFAULT 'sidebar',
+    mascot_model VARCHAR(20) NOT NULL DEFAULT 'Diana',
+    mascot_collapsed TINYINT NOT NULL DEFAULT 0,
     coupon_admin_overview_chart TINYINT NOT NULL DEFAULT 1,
     coupon_admin_visual_stats TINYINT NOT NULL DEFAULT 1,
     coupon_staff_overview TINYINT NOT NULL DEFAULT 0,

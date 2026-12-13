@@ -108,6 +108,12 @@ public class ThemePreferenceService {
         if (source.getNavLayout() != null) {
             target.setNavLayout(source.getNavLayout());
         }
+        if (source.getMascotModel() != null) {
+            target.setMascotModel(source.getMascotModel());
+        }
+        if (source.getMascotCollapsed() != null) {
+            target.setMascotCollapsed(source.getMascotCollapsed());
+        }
         if (source.getCouponAdminOverviewChart() != null) {
             target.setCouponAdminOverviewChart(source.getCouponAdminOverviewChart());
         }
