@@ -14,8 +14,7 @@ public final class RecommendationLogLabels {
             "home", "首页推荐",
             "catalog", "全部花礼",
             "recommendations", "智能推荐",
-            "product", "商品详情",
-            "garden", "花园推荐"
+            "product", "商品详情"
     );
 
     private RecommendationLogLabels() {

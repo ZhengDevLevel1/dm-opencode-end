@@ -11,6 +11,8 @@ import { AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
 import { Button } from "@/components/ui/button";
 import { AuthThemeScope } from "@/components/domain/auth-theme-scope";
 import { AuthPetals } from "@/components/domain/auth-petals";
+import { BackToTop } from "@/components/domain/back-to-top";
+import { FlowerMascot } from "@/components/domain/flower-mascot";
 
 const STATS = [
   { label: "当季花礼", value: "9 大品类" },
@@ -211,7 +213,7 @@ export function AuthLayout({
         </motion.div>
 
         <motion.div
-          className="relative z-[1] flex items-center gap-4 text-[11px] text-muted-foreground"
+          className="relative z-[1] flex items-center gap-4 pl-14 text-[11px] text-muted-foreground"
           variants={GROUP}
           initial={reduced ? false : "hidden"}
           animate="show"
@@ -269,6 +271,8 @@ export function AuthLayout({
           </motion.div>
         </div>
       </main>
+      <BackToTop decorative visible={authBackground?.showBackToTop ?? true} />
+      <FlowerMascot topLayout visible={authBackground?.showMascot ?? true} />
     </AuthThemeScope>
   );
 }

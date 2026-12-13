@@ -69,9 +69,10 @@ public class AdminRecommendationController {
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String scene,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
-        return ApiResponse.ok(recommendationService.pageLogs(page, size, userId, keyword, start, end));
+        return ApiResponse.ok(recommendationService.pageLogs(page, size, userId, keyword, scene, start, end));
     }
 
     @Operation(summary = "四场景 × 五画像推荐效果评估")

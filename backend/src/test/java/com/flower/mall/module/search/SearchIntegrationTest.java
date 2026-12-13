@@ -247,6 +247,19 @@ class SearchIntegrationTest {
                         .param("keyword", "首页推荐"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(0));
+
+        mockMvc.perform(get("/api/admin/recommendations/logs")
+                        .header("Authorization", bearer(token))
+                        .param("scene", "生日"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].scene").value("生日"));
+
+        mockMvc.perform(get("/api/admin/recommendations/logs")
+                        .header("Authorization", bearer(token))
+                        .param("scene", "home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
     }
 
     private String login(String username, String password) throws Exception {

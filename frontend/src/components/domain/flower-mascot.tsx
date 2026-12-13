@@ -259,8 +259,15 @@ function pick<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-export function FlowerMascot() {
+export function FlowerMascot({
+  topLayout = false,
+  visible = true,
+}: {
+  topLayout?: boolean;
+  visible?: boolean;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const visibleRef = useRef(visible);
   const pioRef = useRef<PioInstance | null>(null);
   const activeModelRef = useRef<"Diana" | "Ava">("Diana");
   const leftRef = useRef(0);
@@ -291,18 +298,37 @@ export function FlowerMascot() {
   }, [mascotCollapsed, mascotReady]);
 
   useEffect(() => {
+    visibleRef.current = visible;
+    const container = containerRef.current;
+    if (!container) return;
+    if (!visible) {
+      const height = Math.max(container.offsetHeight, 240);
+      const exit = Math.max(
+        0,
+        Math.round(bottomRef.current + height) + 16,
+      );
+      container.style.setProperty("--mascot-exit", `${exit}px`);
+    }
+    container.classList.toggle("mascot-hidden", !visible);
+    container.toggleAttribute("inert", !visible);
+    if (visible) container.removeAttribute("aria-hidden");
+    else container.setAttribute("aria-hidden", "true");
+  }, [visible]);
+
+  useEffect(() => {
     const applyLeft = (offset: number) => {
       leftRef.current = offset;
       if (containerRef.current) {
         containerRef.current.style.left = `${offset}px`;
         containerRef.current.classList.toggle(
           "top-layout",
-          navLayout === "top",
+          topLayout || navLayout === "top",
         );
       }
     };
 
     const readOffset = () => {
+      if (topLayout) return 0;
       if (window.innerWidth < 768 || navLayout !== "sidebar") return 0;
       const sidebar = document.querySelector<HTMLElement>(
         'aside[aria-label="侧栏"]',
@@ -348,7 +374,7 @@ export function FlowerMascot() {
       observer?.disconnect();
       styleObserver?.disconnect();
     };
-  }, [navLayout, sidebarPinned]);
+  }, [navLayout, sidebarPinned, topLayout]);
 
   useEffect(() => {
     let disposed = false;
@@ -388,8 +414,11 @@ export function FlowerMascot() {
         container.style.left = `${leftRef.current}px`;
         container.classList.toggle(
           "top-layout",
-          useUiStore.getState().navLayout === "top",
+          topLayout || useUiStore.getState().navLayout === "top",
         );
+        container.classList.toggle("mascot-hidden", !visibleRef.current);
+        container.toggleAttribute("inert", !visibleRef.current);
+        if (!visibleRef.current) container.setAttribute("aria-hidden", "true");
 
         const menu = document.createElement("div");
         menu.className = "pio-action";
@@ -414,6 +443,14 @@ export function FlowerMascot() {
           bottomRef.current = clampBottom(storedBottom);
         }
         container.style.bottom = `${bottomRef.current}px`;
+        if (!visibleRef.current) {
+          const height = Math.max(container.offsetHeight, 240);
+          const exit = Math.max(
+            0,
+            Math.round(bottomRef.current + height) + 16,
+          );
+          container.style.setProperty("--mascot-exit", `${exit}px`);
+        }
 
         const applyBottom = (value: number) => {
           const next = clampBottom(value);
@@ -786,7 +823,7 @@ export function FlowerMascot() {
       }
       pio = null;
     };
-  }, []);
+  }, [topLayout]);
 
   return null;
 }

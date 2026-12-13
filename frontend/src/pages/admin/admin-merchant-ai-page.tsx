@@ -16,6 +16,7 @@ import {
   History,
   Plus,
   RefreshCw,
+  Scale,
   Sparkles,
   Trash2,
   WandSparkles,
@@ -1286,7 +1287,8 @@ function AdviceSection() {
   const weightTotal = weights
     ? Object.values(weights).reduce((sum, value) => sum + value, 0)
     : 0;
-  const canApply = Boolean(result) && Boolean(weights) && weightTotal > 0;
+  const canApply =
+    Boolean(result) && Boolean(weights) && Math.abs(weightTotal - 1) <= 0.0005;
   const hasHistoryFilter = Boolean(historyScene || historyStart || historyEnd);
 
   const updateWeight = (key: string, raw: string) => {
@@ -1295,6 +1297,32 @@ function AdviceSection() {
       ...(current ?? {}),
       [key]: Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0,
     }));
+  };
+
+  const normalizeWeights = () => {
+    if (!weights) return;
+    const entries = Object.entries(weights);
+    const total = entries.reduce((sum, [, value]) => sum + value, 0);
+    if (total <= 0) {
+      toast.error("无法归一化", "权重合计为 0，请先填写建议权重。");
+      return;
+    }
+    const scaled = entries.map(([key, value]) => ({
+      key,
+      value: Math.round((value / total) * 1000),
+    }));
+    const roundedTotal = scaled.reduce((sum, item) => sum + item.value, 0);
+    const remainder = 1000 - roundedTotal;
+    if (remainder !== 0) {
+      const largest = scaled.reduce((best, item) =>
+        item.value > best.value ? item : best,
+      );
+      largest.value += remainder;
+    }
+    setWeights(
+      Object.fromEntries(scaled.map((item) => [item.key, item.value / 1000])),
+    );
+    toast.success("权重已归一化", "四项权重合计已调整为 1.000。");
   };
 
   const clearDraft = () => {
@@ -1387,7 +1415,7 @@ function AdviceSection() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">建议草稿</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              四项权重会自动归一化，应用后立即覆盖该场景配置。
+              四项权重合计须为 1.000；可点击「归一化」按比例调整后再应用。
             </p>
           </div>
           {result ? (
@@ -1524,8 +1552,14 @@ function AdviceSection() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-muted-foreground">
-                权重合计 {weightTotal.toFixed(3)}，保存时按比例归一化。
+              <p
+                className={cn(
+                  "text-[11px]",
+                  canApply ? "text-muted-foreground" : "text-warning",
+                )}
+              >
+                权重合计 {weightTotal.toFixed(3)}
+                {canApply ? "，可以应用。" : "，需归一化到 1.000 后才能应用。"}
               </p>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" asChild>
@@ -1533,6 +1567,15 @@ function AdviceSection() {
                     <Gauge className="h-3.5 w-3.5" />
                     查看权重配置
                   </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={normalizeWeights}
+                  disabled={!weights || weightTotal <= 0}
+                >
+                  <Scale className="h-3.5 w-3.5" />
+                  归一化
                 </Button>
                 <Button
                   size="sm"

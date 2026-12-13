@@ -3,6 +3,7 @@ import {
   useCartQuery,
   useCustomerServiceUnreadQuery,
   useFavoritesQuery,
+  useMyCouponsAllQuery,
   useMyReviewUnreadQuery,
   useStaffServiceConversationsQuery,
 } from "@/hooks/queries";
@@ -39,6 +40,7 @@ export function useBadgeCounts() {
     authenticated && isStaff && serviceAccess.enabled,
   );
   const unreadReviews = useMyReviewUnreadQuery(authenticated);
+  const coupons = useMyCouponsAllQuery(authenticated);
   return {
     cart: cart.data?.reduce((total, item) => total + item.quantity, 0) ?? 0,
     favorites: favorites.data?.length ?? 0,
@@ -47,5 +49,6 @@ export function useBadgeCounts() {
     service:
       staffConversations.data?.reduce((total, item) => total + item.staffUnread, 0) ?? 0,
     reviews: unreadReviews.data ?? 0,
+    coupons: coupons.data?.filter((coupon) => coupon.status === "UNUSED").length ?? 0,
   };
 }

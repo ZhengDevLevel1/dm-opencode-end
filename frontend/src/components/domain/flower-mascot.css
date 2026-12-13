@@ -29,7 +29,7 @@
     cursor: pointer;
     position: absolute;
     transition: all .3s;
-    background: url("/live2d/avatar.png?v=1") center/contain;
+    background: url("/live2d/avatar.png?v=1") center/contain no-repeat;
     opacity: 0.7;
 }
 
@@ -247,8 +247,22 @@ html.reduce-motion .pio-action .pio-night::after {
 #pio-container {
   bottom: -0.3rem;
   z-index: 1;
-  transition: transform 0.3s;
+  translate: 0 0;
+  transform-origin: 0 100%;
+  transition:
+    transform 0.3s,
+    translate 0.8s;
   cursor: grab;
+}
+#pio-container.mascot-hidden {
+  translate: 0 var(--mascot-exit, calc(100% + 24px));
+}
+#pio-container.mascot-hidden,
+#pio-container.mascot-hidden * {
+  pointer-events: none;
+}
+html.reduce-motion #pio-container {
+  transition: none;
 }
 #pio-container:hover {
   transform: translateY(-0.3rem);
@@ -289,4 +303,17 @@ html.reduce-motion .pio-action .pio-night::after {
 }
 #pio {
   height: 240px;
+}
+
+html.auth-route .pio-action {
+  opacity: 1;
+}
+
+html.auth-route .pio-action .pio-home {
+  display: none;
+}
+
+html.auth-route .pio-show,
+html.auth-route .pio-container.hidden .pio-show:hover {
+  opacity: 1;
 }

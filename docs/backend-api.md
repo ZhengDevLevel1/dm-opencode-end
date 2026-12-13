@@ -644,6 +644,8 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
     "customAccent": "#b4637a",
     "fontFamily": "serif",
     "fontSize": 16,
+    "showMascot": true,
+    "showBackToTop": true,
     "updatedAt": "2026-11-05T10:30:00"
   },
   "timestamp": 1760000000000
@@ -661,8 +663,10 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 - `customAccent`：`accent` 为 `custom` 时使用的 `#RRGGBB` 颜色，默认 `#38bdf8`。
 - `fontFamily`：登录页与注册页字体风格，可选 `default` / `serif` / `rounded` / `kai`，默认 `default`。
 - `fontSize`：登录页与注册页基础字号（px），取值 `12–20`，默认 `14`。
+- `showMascot`：登录页与注册页右下角看板娘是否显示，默认 `true`。
+- `showBackToTop`：登录页与注册页装饰性置顶按钮是否显示，默认 `true`。
 - 历史六字体值会在读取时归并为四种系统字体：`sans`/`pixel` → `default`，`round` → `rounded`，`hand` → `kai`，`decol` → `serif`。
-- 配色、字体与字号仅作用于登录页与注册页，不改变已登录用户本机的个人外观偏好。
+- 配色、字体、字号、看板娘与置顶按钮仅作用于登录页与注册页，不改变已登录用户本机的个人外观偏好。
 
 `PUT /api/admin/appearance/auth-background`（管理员）
 
@@ -677,13 +681,15 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
   "accent": "custom",
   "customAccent": "#b4637a",
   "fontFamily": "serif",
-  "fontSize": 16
+  "fontSize": 16,
+  "showMascot": false,
+  "showBackToTop": false
 }
 ```
 
 - `imageUrl` 传空字符串或空白字符表示清除背景，响应中 `imageUrl` 为 `null`。
 - `backgroundType` 省略时按 `imageUrl` 是否有值推断为 `IMAGE`/`NONE`；传 `GRADIENT` 时无需图片。
-- 三个调节参数、配色、字体与字号字段均可省略；省略时保持服务端已有值，便于旧客户端只更新图片。
+- 三个调节参数、配色、字体、字号与两个开关字段均可省略；省略时保持服务端已有值，便于旧客户端只更新背景。
 - 配色字段取值非法、`fontFamily` 不在允许范围、`fontSize` 不在 `12–20` 或 `customAccent` 不是 `#RRGGBB` 时返回 `400`。
 
 ### 4.7 用户外观偏好
@@ -1792,7 +1798,7 @@ SSE 事件：
 | PUT | `/api/admin/recommendations/weights` | 管理员 | `RecommendationWeightRequest` | `ApiResponse<RecommendationWeightsVO>` |
 | GET | `/api/admin/recommendations/scene-weights` | 管理员 | 无 | `ApiResponse<RecommendationSceneWeightVO[]>` |
 | PUT | `/api/admin/recommendations/scene-weights` | 管理员 | `RecommendationSceneWeightsRequest` | `ApiResponse<RecommendationSceneWeightVO[]>` |
-| GET | `/api/admin/recommendations/logs` | 管理员 | 分页/筛选 | `ApiResponse<PageResult<RecommendationLogVO>>` |
+| GET | `/api/admin/recommendations/logs` | 管理员 | 分页 + `scene`/`keyword`/`userId`/`start`/`end` 筛选 | `ApiResponse<PageResult<RecommendationLogVO>>` |
 | GET | `/api/admin/recommendations/evaluation` | 管理员 | 无 | `ApiResponse<RecommendationEvaluationVO>` |
 | GET | `/api/admin/recommendations/stats` | 管理员 | 无 | `ApiResponse<RecommendationStatsVO>` |
 

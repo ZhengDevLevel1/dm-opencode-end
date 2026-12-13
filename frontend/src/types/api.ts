@@ -230,6 +230,10 @@ export interface AuthBackgroundVO {
   fontFamily?: FontFamilyId;
   /** 登录页字体大小（px�?*/
   fontSize?: number;
+  /** 登录页是否显示看板娘 */
+  showMascot?: boolean;
+  /** 登录页是否显示装饰置顶按钮 */
+  showBackToTop?: boolean;
   updatedAt?: string;
 }
 
@@ -244,6 +248,10 @@ export interface AuthBackgroundRequest {
   customAccent?: string;
   fontFamily?: FontFamilyId;
   fontSize?: number;
+  /** 登录页是否显示看板娘 */
+  showMascot?: boolean;
+  /** 登录页是否显示装饰置顶按钮 */
+  showBackToTop?: boolean;
 }
 
 export interface ChangePasswordRequest {
@@ -1247,6 +1255,7 @@ export interface RecommendationLogQuery {
   size?: number;
   userId?: number;
   keyword?: string;
+  scene?: string;
   start?: string;
   end?: string;
 }

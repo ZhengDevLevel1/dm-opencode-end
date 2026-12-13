@@ -708,6 +708,8 @@ CREATE TABLE appearance_setting (
     auth_custom_accent VARCHAR(16) NOT NULL DEFAULT '#38bdf8' COMMENT '自定义强调色 #RRGGBB',
     auth_font_family VARCHAR(20) NOT NULL DEFAULT 'default' COMMENT '登录页字体风格：default/serif/rounded/kai',
     auth_font_size DOUBLE NOT NULL DEFAULT 14 COMMENT '登录页字体大小（px）',
+    auth_show_mascot TINYINT NOT NULL DEFAULT 1 COMMENT '登录页是否显示看板娘',
+    auth_show_back_to_top TINYINT NOT NULL DEFAULT 1 COMMENT '登录页是否显示装饰置顶按钮',
     updated_by BIGINT DEFAULT NULL,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id)

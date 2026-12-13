@@ -269,7 +269,26 @@ class RecommendationAdviceIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> requestBody = (Map<String, Object>) bodyCaptor.getValue();
         assertThat(requestBody.get("dataQuality")).isEqualTo("LOW");
-        assertThat(requestBody.get("signals")).isInstanceOf(RecommendationAdviceMetricsVO.class);
+        assertThat(requestBody.get("signals")).isInstanceOf(Map.class);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> promptSignals = (Map<String, Object>) requestBody.get("signals");
+        assertThat(promptSignals).containsEntry("scene", "home");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> promptBusiness = (Map<String, Object>) promptSignals.get("business");
+        assertThat(promptBusiness)
+                .containsKeys("orderCount", "paidOrderCount", "gmv", "avgOrderValue", "pendingFulfillment")
+                .doesNotContainKeys("salesTrend", "categorySales", "orderStatus", "topProducts");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> promptEngagement =
+                (Map<String, Object>) promptSignals.get("engagement");
+        assertThat(promptEngagement)
+                .containsKeys("activeUsers", "views", "clicks", "clickViewRate")
+                .doesNotContainKeys("topViewedProducts", "topClickedProducts");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> promptExposure = (Map<String, Object>) promptSignals.get("exposure");
+        assertThat(promptExposure)
+                .containsKeys("source", "requests", "coverage", "averageFactorScores")
+                .doesNotContainKeys("topProducts");
 
         mockMvc.perform(get("/api/admin/ai/recommendation-advice/history")
                         .header("Authorization", "Bearer " + token)

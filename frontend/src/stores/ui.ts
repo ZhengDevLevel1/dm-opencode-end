@@ -11,6 +11,8 @@ interface UiState {
   navLayout: NavLayout;
   mascotModel: MascotModel;
   mascotCollapsed: boolean;
+  hideBackToTop: boolean;
+  hideMascot: boolean;
   couponAdminOverviewChart: boolean;
   couponAdminVisualStats: boolean;
   couponStaffOverview: boolean;
@@ -23,6 +25,8 @@ interface UiState {
   setNavLayout: (value: NavLayout) => void;
   setMascotModel: (value: MascotModel) => void;
   setMascotCollapsed: (value: boolean) => void;
+  setHideBackToTop: (value: boolean) => void;
+  setHideMascot: (value: boolean) => void;
   setCouponAdminOverviewChart: (value: boolean) => void;
   setCouponAdminVisualStats: (value: boolean) => void;
   setCouponStaffOverview: (value: boolean) => void;
@@ -40,6 +44,8 @@ export const useUiStore = create<UiState>()(
       navLayout: "sidebar",
       mascotModel: "Diana",
       mascotCollapsed: false,
+      hideBackToTop: false,
+      hideMascot: false,
       couponAdminOverviewChart: true,
       couponAdminVisualStats: true,
       couponStaffOverview: false,
@@ -54,6 +60,8 @@ export const useUiStore = create<UiState>()(
       setNavLayout: (value) => set({ navLayout: value }),
       setMascotModel: (value) => set({ mascotModel: value }),
       setMascotCollapsed: (value) => set({ mascotCollapsed: value }),
+      setHideBackToTop: (value) => set({ hideBackToTop: value }),
+      setHideMascot: (value) => set({ hideMascot: value }),
       setCouponAdminOverviewChart: (value) => set({ couponAdminOverviewChart: value }),
       setCouponAdminVisualStats: (value) => set({ couponAdminVisualStats: value }),
       setCouponStaffOverview: (value) => set({ couponStaffOverview: value }),
@@ -70,6 +78,8 @@ export const useUiStore = create<UiState>()(
           navLayouts?: Partial<Record<"mall" | "staff" | "admin", unknown>>;
           mascotModel?: unknown;
           mascotCollapsed?: unknown;
+          hideBackToTop?: unknown;
+          hideMascot?: unknown;
         };
         const previousLayout =
           version < 3 ? state.navLayouts?.mall ?? state.navLayout : state.navLayout;
@@ -78,6 +88,8 @@ export const useUiStore = create<UiState>()(
           navLayout: previousLayout === "top" ? "top" : "sidebar",
           mascotModel: state.mascotModel === "Ava" ? "Ava" : "Diana",
           mascotCollapsed: Boolean(state.mascotCollapsed),
+          hideBackToTop: Boolean(state.hideBackToTop),
+          hideMascot: Boolean(state.hideMascot),
         } as UiState;
       },
       partialize: (state) => ({
@@ -87,6 +99,8 @@ export const useUiStore = create<UiState>()(
         navLayout: state.navLayout,
         mascotModel: state.mascotModel,
         mascotCollapsed: state.mascotCollapsed,
+        hideBackToTop: state.hideBackToTop,
+        hideMascot: state.hideMascot,
         couponAdminOverviewChart: state.couponAdminOverviewChart,
         couponAdminVisualStats: state.couponAdminVisualStats,
         couponStaffOverview: state.couponStaffOverview,

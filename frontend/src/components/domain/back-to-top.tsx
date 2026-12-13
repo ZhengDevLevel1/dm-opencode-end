@@ -23,7 +23,13 @@ function animateScroll(element: HTMLElement, duration: number) {
   return () => cancelAnimationFrame(frame);
 }
 
-export function BackToTop() {
+export function BackToTop({
+  decorative = false,
+  visible = true,
+}: {
+  decorative?: boolean;
+  visible?: boolean;
+}) {
   const mascotModel = useUiStore((state) => state.mascotModel);
   const [loaded, setLoaded] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -34,6 +40,7 @@ export function BackToTop() {
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
+    if (decorative) return;
     mobileRef.current = MOBILE_UA.test(navigator.userAgent);
     if (mobileRef.current) return;
     const main = document.getElementById("main-content");
@@ -49,7 +56,7 @@ export function BackToTop() {
     onScroll();
     main.addEventListener("scroll", onScroll, { passive: true });
     return () => main.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [decorative]);
 
   useEffect(() => {
     return () => {
@@ -61,7 +68,7 @@ export function BackToTop() {
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    if (mobileRef.current || lockRef.current) return;
+    if (!visible || mobileRef.current || lockRef.current) return;
     const main = document.getElementById("main-content");
     if (!main) return;
 
@@ -93,12 +100,29 @@ export function BackToTop() {
     );
   };
 
+  if (decorative) {
+    return (
+      <div
+        aria-hidden="true"
+        data-mascot-model={mascotModel}
+        className={cn("back-to-top load decorative", !visible && "is-hidden")}
+      />
+    );
+  }
+
   return (
     <a
       href="#"
       aria-label="返回顶部"
+      aria-hidden={visible ? undefined : true}
+      tabIndex={visible ? undefined : -1}
       data-mascot-model={mascotModel}
-      className={cn("back-to-top", loaded && "load", ending && "ending")}
+      className={cn(
+        "back-to-top",
+        loaded && "load",
+        ending && "ending",
+        !visible && "is-hidden",
+      )}
       onClick={handleClick}
     />
   );

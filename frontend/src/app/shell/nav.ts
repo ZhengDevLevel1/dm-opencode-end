@@ -42,7 +42,7 @@ export interface NavItem {
   roles?: UserRole[];
   auth?: boolean;
   match?: (pathname: string) => boolean;
-  badge?: "cart" | "favorites" | "pending" | "messages" | "service" | "reviews";
+  badge?: "cart" | "favorites" | "pending" | "messages" | "service" | "reviews" | "coupons";
   menuKey?: StaffMenuKey;
 }
 
@@ -148,6 +148,7 @@ export const navGroups: NavGroup[] = [
         description: "领取与使用优惠券",
         to: "/coupons",
         icon: TicketPercent,
+        badge: "coupons",
         roles: ["CUSTOMER", "ADMIN"],
       },
       {

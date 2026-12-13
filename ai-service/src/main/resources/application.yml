@@ -49,7 +49,7 @@ ai:
   deepseek:
     base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
     api-key: ${DEEPSEEK_API_KEY:}
-    chat-model: ${DEEPSEEK_CHAT_MODEL:deepseek-flash}
+    chat-model: ${DEEPSEEK_CHAT_MODEL:deepseek-chat}
     pricing:
       input-per-1m: ${DEEPSEEK_PRICE_INPUT_PER_1M:2.0}
       cache-hit-per-1m: ${DEEPSEEK_PRICE_CACHE_HIT_PER_1M:0.04}

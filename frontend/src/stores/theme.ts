@@ -43,24 +43,24 @@ export interface ThemeState {
   importTheme: (json: string) => boolean;
 }
 
-export const DEFAULT_BACKGROUND_OPACITY = 0.82;
+export const DEFAULT_BACKGROUND_OPACITY = 0.844;
 export const DEFAULT_BACKGROUND_BLUR = 0;
-export const DEFAULT_COMPONENT_OPACITY = 1;
+export const DEFAULT_COMPONENT_OPACITY = 0.999;
 
 const DEFAULT_THEME = {
-  mode: "system" as ThemeMode,
+  mode: "light" as ThemeMode,
   palette: "default" as PaletteId,
-  accent: "sky" as AccentId,
+  accent: "emerald" as AccentId,
   customAccent: "#38bdf8",
   fontFamily: "default" as FontFamilyId,
   fontSize: DEFAULT_FONT_SIZE,
-  radius: "default" as RadiusId,
+  radius: "comfortable" as RadiusId,
   density: "comfortable" as DensityId,
-  sidebarStyle: "follow" as SidebarStyleId,
-  scale: 1,
+  sidebarStyle: "panel" as SidebarStyleId,
+  scale: 0.999,
   reduceMotion: false,
-  highContrast: false,
-  background: "solid" as BackgroundId,
+  highContrast: true,
+  background: "gradient" as BackgroundId,
   backgroundImage: "",
   backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
   backgroundBlur: DEFAULT_BACKGROUND_BLUR,

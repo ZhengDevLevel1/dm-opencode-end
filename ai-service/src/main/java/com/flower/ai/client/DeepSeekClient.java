@@ -51,6 +51,7 @@ public class DeepSeekClient {
         body.put("response_format", Map.of("type", "json_object"));
         JsonNode response = http.post(base() + "/chat/completions", headers(), body, Duration.ofSeconds(60));
         String content = response.path("choices").path(0).path("message").path("content").asText("");
+        String finishReason = response.path("choices").path(0).path("finish_reason").asText(null);
         JsonNode usage = response.path("usage");
         int promptTokens = usage.path("prompt_tokens").asInt(0);
         int completionTokens = usage.path("completion_tokens").asInt(0);
@@ -63,7 +64,8 @@ public class DeepSeekClient {
                 response.path("model").asText(properties.getDeepseek().getChatModel()),
                 cacheHitTokens,
                 cacheMissTokens,
-                costCalculator.estimate(promptTokens, cacheHitTokens, completionTokens));
+                costCalculator.estimate(promptTokens, cacheHitTokens, completionTokens),
+                finishReason);
     }
 
     public Completion stream(List<Map<String, String>> messages, double temperature, int maxTokens,
@@ -86,6 +88,7 @@ public class DeepSeekClient {
         int cacheHitTokens = 0;
         int cacheMissTokens = 0;
         String model = properties.getDeepseek().getChatModel();
+        String finishReason = null;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
             String line;
@@ -110,6 +113,10 @@ public class DeepSeekClient {
                 }
                 JsonNode choices = node.path("choices");
                 if (choices.isArray() && !choices.isEmpty()) {
+                    String reason = choices.get(0).path("finish_reason").asText("");
+                    if (!reason.isBlank()) {
+                        finishReason = reason;
+                    }
                     String delta = choices.get(0).path("delta").path("content").asText("");
                     if (!delta.isEmpty()) {
                         content.append(delta);
@@ -125,7 +132,8 @@ public class DeepSeekClient {
         }
         return new Completion(content.toString(), promptTokens, completionTokens, model,
                 cacheHitTokens, cacheMissTokens,
-                costCalculator.estimate(promptTokens, cacheHitTokens, completionTokens));
+                costCalculator.estimate(promptTokens, cacheHitTokens, completionTokens),
+                finishReason);
     }
 
     private Map<String, String> headers() {
@@ -138,11 +146,12 @@ public class DeepSeekClient {
     }
 
     public record Completion(String content, int promptTokens, int completionTokens, String model,
-                             int cacheHitTokens, int cacheMissTokens, BigDecimal estimatedCost) {
+                             int cacheHitTokens, int cacheMissTokens, BigDecimal estimatedCost,
+                             String finishReason) {
 
         public Completion(String content, int promptTokens, int completionTokens, String model) {
             this(content, promptTokens, completionTokens, model, 0, promptTokens,
-                    TokenCostCalculator.defaultEstimate(promptTokens, 0, completionTokens));
+                    TokenCostCalculator.defaultEstimate(promptTokens, 0, completionTokens), null);
         }
     }
 }

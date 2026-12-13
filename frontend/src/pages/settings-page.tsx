@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import {
   Check,
   Download,
+  EyeOff,
   Image as ImageIcon,
   KeyRound,
   LogIn,
@@ -154,6 +155,10 @@ export function SettingsPage() {
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
   const navLayout = useUiStore((state) => state.navLayout);
   const setNavLayout = useUiStore((state) => state.setNavLayout);
+  const hideBackToTop = useUiStore((state) => state.hideBackToTop);
+  const setHideBackToTop = useUiStore((state) => state.setHideBackToTop);
+  const hideMascot = useUiStore((state) => state.hideMascot);
+  const setHideMascot = useUiStore((state) => state.setHideMascot);
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState("appearance");
   const [resetOpen, setResetOpen] = useState(false);
@@ -271,73 +276,6 @@ export function SettingsPage() {
               <section className="ui-card p-5">
                 <SectionTitle
                   icon={Palette}
-                  title="表面配色"
-                  description="切换整体色彩气质。深色模式会使用对应暗色版本。"
-                />
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {palettes.map((palette) => {
-                    const active = theme.palette === palette.value;
-                    return (
-                      <button
-                        key={palette.value}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => handlePaletteChange(palette.value)}
-                        className={cn(
-                          "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
-                          active
-                            ? "border-primary/40 bg-primary/[0.04]"
-                            : "border-border hover:bg-muted/40",
-                        )}
-                      >
-                        <span
-                          className="flex h-12 w-14 shrink-0 items-end gap-1 rounded-lg p-1.5 ring-1 ring-black/5"
-                          style={{ background: palette.background }}
-                        >
-                          <span
-                            className="h-6 w-4 rounded-sm shadow-sm"
-                            style={{ background: palette.surface }}
-                          />
-                          <span
-                            className="h-8 w-4 rounded-sm shadow-sm"
-                            style={{ background: palette.primary }}
-                          />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5 text-xs font-medium">
-                            {palette.label}
-                            {active ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
-                          </span>
-                          <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                            {palette.description}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <section className="ui-card p-5">
-                <SectionTitle
-                  icon={Type}
-                  title="字体风格"
-                  description="选择界面正文与标题的字体气质，会同步到当前账号。"
-                />
-                <div className="mt-4">
-                  <FontStylePicker
-                    value={theme.fontFamily}
-                    onChange={(fontFamily) => theme.set({ fontFamily })}
-                  />
-                  <div className="mt-4 border-t border-border/60 pt-4">
-                    <PersonalFontSizeControl />
-                  </div>
-                </div>
-              </section>
-
-              <section className="ui-card p-5">
-                <SectionTitle
-                  icon={Palette}
                   title="强调色"
                   description="用于按钮、链接与选中状态。"
                 />
@@ -413,6 +351,189 @@ export function SettingsPage() {
 
               <section className="ui-card p-5">
                 <SectionTitle
+                  icon={Palette}
+                  title="表面配色"
+                  description="切换整体色彩气质。深色模式会使用对应暗色版本。"
+                />
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {palettes.map((palette) => {
+                    const active = theme.palette === palette.value;
+                    return (
+                      <button
+                        key={palette.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handlePaletteChange(palette.value)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
+                          active
+                            ? "border-primary/40 bg-primary/[0.04]"
+                            : "border-border hover:bg-muted/40",
+                        )}
+                      >
+                        <span
+                          className="flex h-12 w-14 shrink-0 items-end gap-1 rounded-lg p-1.5 ring-1 ring-black/5"
+                          style={{ background: palette.background }}
+                        >
+                          <span
+                            className="h-6 w-4 rounded-sm shadow-sm"
+                            style={{ background: palette.surface }}
+                          />
+                          <span
+                            className="h-8 w-4 rounded-sm shadow-sm"
+                            style={{ background: palette.primary }}
+                          />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5 text-xs font-medium">
+                            {palette.label}
+                            {active ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                            {palette.description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="ui-card p-5">
+                <SectionTitle
+                  icon={ImageIcon}
+                  title="背景"
+                  description="为画布添加纯色、渐变光晕，或使用图片。"
+                />
+                <div className="mt-4 space-y-4">
+                  <BackgroundPreview
+                    background={theme.background}
+                    image={theme.backgroundImage}
+                  />
+                  <OptionRow label="背景类型">
+                    {backgrounds.map((background) => (
+                      <Pill
+                        key={background.value}
+                        active={theme.background === background.value}
+                        onClick={() => theme.set({ background: background.value })}
+                      >
+                        {background.label}
+                      </Pill>
+                    ))}
+                  </OptionRow>
+                  {theme.background === "image" ? (
+                    <>
+                      <ImageUpload
+                        value={theme.backgroundImage}
+                        onChange={(backgroundImage) => theme.set({ backgroundImage })}
+                        category="background"
+                        className="h-40 w-full"
+                        actionLabel="上传背景图片"
+                        cropAspect={16 / 9}
+                        preview={false}
+                        showTrigger={false}
+                      />
+                      <BackgroundSliders />
+                    </>
+                  ) : null}
+                  <ComponentOpacitySlider />
+                  <p className="text-[11px] text-muted-foreground">
+                    建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于卡片、面板与浮层。
+                  </p>
+                </div>
+              </section>
+
+              <section className="ui-card p-5">
+                <SectionTitle icon={EyeOff} title="界面元素" />
+                <div className="mt-4 space-y-3">
+                  <SwitchRow
+                    id="back-to-top-switch"
+                    label="置顶按钮开关"
+                    description="打开时显示页面右下角的置顶按钮，关闭时隐藏。"
+                    checked={!hideBackToTop}
+                    onCheckedChange={(value) => setHideBackToTop(!value)}
+                  />
+                  <SwitchRow
+                    id="mascot-switch"
+                    label="人物开关"
+                    description="打开时显示人物、左下角折叠头像及互动入口。"
+                    checked={!hideMascot}
+                    onCheckedChange={(value) => setHideMascot(!value)}
+                  />
+                </div>
+              </section>
+
+              <section className="ui-card p-5">
+                <SectionTitle
+                  icon={SlidersHorizontal}
+                  title="可访问性"
+                  description="减少动效并提高文字与边框对比度。"
+                />
+                <div className="mt-4 space-y-3">
+                  <SwitchRow
+                    id="reduce-motion"
+                    label="减少动效"
+                    description="几乎关闭过渡与动画，适合对动效敏感的用户。"
+                    checked={theme.reduceMotion}
+                    onCheckedChange={(checked) => theme.set({ reduceMotion: checked })}
+                  />
+                  <SwitchRow
+                    id="high-contrast"
+                    label="高对比度"
+                    description="加深边框与次要文字，提升可读性。"
+                    checked={theme.highContrast}
+                    onCheckedChange={(checked) => theme.set({ highContrast: checked })}
+                  />
+                </div>
+              </section>
+            </div>
+
+            <aside className="space-y-4">
+              <section className="ui-card p-4">
+                <h2 className="text-sm font-semibold tracking-tight">效果预览</h2>
+                <div className="mt-3 rounded-lg border border-border/60 bg-background p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold">花屿 Bloom Isle</span>
+                    <Badge variant="secondary">预览</Badge>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    <div className="h-2 w-3/4 rounded-full bg-muted" />
+                    <div className="h-2 w-1/2 rounded-full bg-muted" />
+                  </div>
+                  <div className="mt-4 flex gap-2">
+                    <span className="rounded-md bg-primary-solid px-2.5 py-1.5 text-[11px] font-medium text-primary-solid-foreground">
+                      主按钮
+                    </span>
+                    <span className="rounded-md border border-border bg-card px-2.5 py-1.5 text-[11px]">
+                      次按钮
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+                  外观只影响当前浏览器，不会写入后端。
+                </p>
+              </section>
+
+              <section className="ui-card p-4">
+                <SectionTitle
+                  icon={Type}
+                  title="字体风格"
+                  description="选择界面正文与标题的字体气质，会同步到当前账号。"
+                />
+                <div className="mt-4">
+                  <FontStylePicker
+                    value={theme.fontFamily}
+                    onChange={(fontFamily) => theme.set({ fontFamily })}
+                    compact
+                  />
+                  <div className="mt-4 border-t border-border/60 pt-4">
+                    <PersonalFontSizeControl />
+                  </div>
+                </div>
+              </section>
+
+              <section className="ui-card p-4">
+                <SectionTitle
                   icon={SlidersHorizontal}
                   title="布局细节"
                   description="圆角、密度、侧栏样式、导航布局与界面缩放。"
@@ -474,100 +595,6 @@ export function SettingsPage() {
                     onCheckedChange={setTopbarVisible}
                   />
                 </div>
-              </section>
-
-              <section className="ui-card p-5">
-                <SectionTitle
-                  icon={ImageIcon}
-                  title="背景"
-                  description="为画布添加纯色、渐变光晕，或使用图片。"
-                />
-                <div className="mt-4 space-y-4">
-                  <BackgroundPreview
-                    background={theme.background}
-                    image={theme.backgroundImage}
-                  />
-                  <OptionRow label="背景类型">
-                    {backgrounds.map((background) => (
-                      <Pill
-                        key={background.value}
-                        active={theme.background === background.value}
-                        onClick={() => theme.set({ background: background.value })}
-                      >
-                        {background.label}
-                      </Pill>
-                    ))}
-                  </OptionRow>
-                  {theme.background === "image" ? (
-                    <>
-                      <ImageUpload
-                        value={theme.backgroundImage}
-                        onChange={(backgroundImage) => theme.set({ backgroundImage })}
-                        category="background"
-                        className="h-40 w-full"
-                        actionLabel="上传背景图片"
-                        cropAspect={16 / 9}
-                        preview={false}
-                      />
-                      <BackgroundSliders />
-                    </>
-                  ) : null}
-                  <ComponentOpacitySlider />
-                  <p className="text-[11px] text-muted-foreground">
-                    建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于卡片、面板与浮层。
-                  </p>
-                </div>
-              </section>
-
-              <section className="ui-card p-5">
-                <SectionTitle
-                  icon={SlidersHorizontal}
-                  title="可访问性"
-                  description="减少动效并提高文字与边框对比度。"
-                />
-                <div className="mt-4 space-y-3">
-                  <SwitchRow
-                    id="reduce-motion"
-                    label="减少动效"
-                    description="几乎关闭过渡与动画，适合对动效敏感的用户。"
-                    checked={theme.reduceMotion}
-                    onCheckedChange={(checked) => theme.set({ reduceMotion: checked })}
-                  />
-                  <SwitchRow
-                    id="high-contrast"
-                    label="高对比度"
-                    description="加深边框与次要文字，提升可读性。"
-                    checked={theme.highContrast}
-                    onCheckedChange={(checked) => theme.set({ highContrast: checked })}
-                  />
-                </div>
-              </section>
-            </div>
-
-            <aside className="space-y-4 xl:sticky xl:top-20">
-              <section className="ui-card p-4">
-                <h2 className="text-sm font-semibold tracking-tight">效果预览</h2>
-                <div className="mt-3 rounded-lg border border-border/60 bg-background p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold">花屿 Bloom Isle</span>
-                    <Badge variant="secondary">预览</Badge>
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    <div className="h-2 w-3/4 rounded-full bg-muted" />
-                    <div className="h-2 w-1/2 rounded-full bg-muted" />
-                  </div>
-                  <div className="mt-4 flex gap-2">
-                    <span className="rounded-md bg-primary-solid px-2.5 py-1.5 text-[11px] font-medium text-primary-solid-foreground">
-                      主按钮
-                    </span>
-                    <span className="rounded-md border border-border bg-card px-2.5 py-1.5 text-[11px]">
-                      次按钮
-                    </span>
-                  </div>
-                </div>
-                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-                  外观只影响当前浏览器，不会写入后端。
-                </p>
               </section>
 
               <section className="ui-card p-4">
@@ -845,12 +872,6 @@ function AccountSettings() {
             退出登录
           </Button>
         </section>
-        <section className="ui-card p-5">
-          <h2 className="text-sm font-semibold tracking-tight">登录凭证</h2>
-          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-            JWT 保存在 localStorage，到期前页面会自动登出；接口返回 401 时会立即清理本地状态。
-          </p>
-        </section>
       </aside>
     </div>
   );
@@ -1073,6 +1094,8 @@ interface AuthBackgroundDraft {
   customAccent: string;
   font: FontFamilyId;
   fontSize: number;
+  showMascot: boolean;
+  showBackToTop: boolean;
 }
 
 const AUTH_BG_DEFAULTS: AuthBackgroundDraft = {
@@ -1085,6 +1108,8 @@ const AUTH_BG_DEFAULTS: AuthBackgroundDraft = {
   customAccent: "#38bdf8",
   font: "default",
   fontSize: DEFAULT_FONT_SIZE,
+  showMascot: true,
+  showBackToTop: true,
 };
 
 const AUTH_CUSTOM_ACCENT_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -1102,6 +1127,8 @@ function serializeAuthDraft(draft: AuthBackgroundDraft, type: AuthBackgroundType
     customAccent: draft.accent === "custom" ? draft.customAccent.toLowerCase() : "",
     font: draft.font,
     fontSize: Number(draft.fontSize.toFixed(1)),
+    showMascot: draft.showMascot,
+    showBackToTop: draft.showBackToTop,
   });
 }
 
@@ -1130,6 +1157,8 @@ function AuthBackgroundSection() {
       customAccent: data.customAccent ?? AUTH_BG_DEFAULTS.customAccent,
       font: data.fontFamily ?? AUTH_BG_DEFAULTS.font,
       fontSize: data.fontSize ?? AUTH_BG_DEFAULTS.fontSize,
+      showMascot: data.showMascot ?? AUTH_BG_DEFAULTS.showMascot,
+      showBackToTop: data.showBackToTop ?? AUTH_BG_DEFAULTS.showBackToTop,
     };
     const storedType = (data.backgroundType ?? (next.image ? "IMAGE" : "NONE")).toLowerCase();
     const nextType: AuthBackgroundType =
@@ -1155,6 +1184,8 @@ function AuthBackgroundSection() {
           : undefined,
         fontFamily: next.font,
         fontSize: Number(next.fontSize.toFixed(1)),
+        showMascot: next.showMascot,
+        showBackToTop: next.showBackToTop,
       }),
     onSuccess: (result, variables) => {
       queryClient.setQueryData(queryKeys.authBackground, result);
@@ -1169,6 +1200,8 @@ function AuthBackgroundSection() {
           customAccent: result.customAccent ?? AUTH_BG_DEFAULTS.customAccent,
           font: result.fontFamily ?? AUTH_BG_DEFAULTS.font,
           fontSize: result.fontSize ?? AUTH_BG_DEFAULTS.fontSize,
+          showMascot: result.showMascot ?? AUTH_BG_DEFAULTS.showMascot,
+          showBackToTop: result.showBackToTop ?? AUTH_BG_DEFAULTS.showBackToTop,
         },
         variables.mode,
       );
@@ -1201,77 +1234,6 @@ function AuthBackgroundSection() {
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
       <div className="space-y-5">
-        <section className="ui-card p-5">
-          <SectionTitle
-            icon={Palette}
-            title="表面配色"
-            description="登录页与注册页共用的整体色彩气质，不影响访客个人偏好。"
-          />
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {palettes.map((palette) => {
-              const active = draft.palette === palette.value;
-              return (
-                <button
-                  key={palette.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => patchDraft({ palette: palette.value })}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
-                    active
-                      ? "border-primary/40 bg-primary/[0.04]"
-                      : "border-border hover:bg-muted/40",
-                  )}
-                >
-                  <span
-                    className="flex h-12 w-14 shrink-0 items-end gap-1 rounded-lg p-1.5 ring-1 ring-black/5"
-                    style={{ background: palette.background }}
-                  >
-                    <span
-                      className="h-6 w-4 rounded-sm shadow-sm"
-                      style={{ background: palette.surface }}
-                    />
-                    <span
-                      className="h-8 w-4 rounded-sm shadow-sm"
-                      style={{ background: palette.primary }}
-                    />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-xs font-medium">
-                      {palette.label}
-                      {active ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
-                    </span>
-                    <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                      {palette.description}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="ui-card p-5">
-          <SectionTitle
-            icon={Type}
-            title="字体风格"
-            description="登录页与注册页共用的字体气质，不影响访客个人偏好。"
-          />
-          <div className="mt-4">
-            <FontStylePicker
-              value={draft.font}
-              onChange={(font) => patchDraft({ font })}
-            />
-            <div className="mt-4 border-t border-border/60 pt-4">
-              <FontSizeControl
-                value={draft.fontSize}
-                onChange={(fontSize) => patchDraft({ fontSize })}
-                hint="作用于登录页与注册页的正文和标题，默认 14px。"
-              />
-            </div>
-          </div>
-        </section>
-
         <section className="ui-card p-5">
           <SectionTitle
             icon={Palette}
@@ -1352,6 +1314,56 @@ function AuthBackgroundSection() {
 
         <section className="ui-card p-5">
           <SectionTitle
+            icon={Palette}
+            title="表面配色"
+            description="登录页与注册页共用的整体色彩气质，不影响访客个人偏好。"
+          />
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {palettes.map((palette) => {
+              const active = draft.palette === palette.value;
+              return (
+                <button
+                  key={palette.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => patchDraft({ palette: palette.value })}
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
+                    active
+                      ? "border-primary/40 bg-primary/[0.04]"
+                      : "border-border hover:bg-muted/40",
+                  )}
+                >
+                  <span
+                    className="flex h-12 w-14 shrink-0 items-end gap-1 rounded-lg p-1.5 ring-1 ring-black/5"
+                    style={{ background: palette.background }}
+                  >
+                    <span
+                      className="h-6 w-4 rounded-sm shadow-sm"
+                      style={{ background: palette.surface }}
+                    />
+                    <span
+                      className="h-8 w-4 rounded-sm shadow-sm"
+                      style={{ background: palette.primary }}
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 text-xs font-medium">
+                      {palette.label}
+                      {active ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                      {palette.description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="ui-card p-5">
+          <SectionTitle
             icon={LogIn}
             title="登录页背景"
             description="登录与注册页共用，对所有访客生效。"
@@ -1378,6 +1390,7 @@ function AuthBackgroundSection() {
                   actionLabel="上传背景图片"
                   cropAspect={16 / 9}
                   preview={false}
+                  showTrigger={false}
                   disabled={isLoading}
                 />
                 <AuthBackgroundSliders draft={draft} onChange={patchDraft} />
@@ -1387,6 +1400,26 @@ function AuthBackgroundSection() {
             <p className="text-[11px] text-muted-foreground">
               建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于登录卡片与左侧介绍栏。
             </p>
+          </div>
+        </section>
+
+        <section className="ui-card p-5">
+          <SectionTitle icon={EyeOff} title="界面元素" />
+          <div className="mt-4 space-y-3">
+            <SwitchRow
+              id="auth-back-to-top-switch"
+              label="置顶按钮开关"
+              description="打开时显示页面右下角的置顶按钮，关闭时隐藏。"
+              checked={draft.showBackToTop}
+              onCheckedChange={(checked) => patchDraft({ showBackToTop: checked })}
+            />
+            <SwitchRow
+              id="auth-mascot-switch"
+              label="人物开关"
+              description="打开时显示人物、左下角折叠头像及互动入口。"
+              checked={draft.showMascot}
+              onCheckedChange={(checked) => patchDraft({ showMascot: checked })}
+            />
           </div>
         </section>
 
@@ -1405,7 +1438,7 @@ function AuthBackgroundSection() {
         </section>
       </div>
 
-      <aside className="space-y-4 xl:sticky xl:top-20">
+      <aside className="space-y-4">
         <section className="ui-card p-4">
           <h2 className="text-sm font-semibold tracking-tight">效果预览</h2>
           <div className="mt-3">
@@ -1414,6 +1447,27 @@ function AuthBackgroundSection() {
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
             预览与登录页使用同一套配色、字体、背景、遮罩与模糊参数。
           </p>
+        </section>
+        <section className="ui-card p-4">
+          <SectionTitle
+            icon={Type}
+            title="字体风格"
+            description="登录页与注册页共用的字体气质，不影响访客个人偏好。"
+          />
+          <div className="mt-3">
+            <FontStylePicker
+              value={draft.font}
+              onChange={(font) => patchDraft({ font })}
+              compact
+            />
+            <div className="mt-4 border-t border-border/60 pt-4">
+              <FontSizeControl
+                value={draft.fontSize}
+                onChange={(fontSize) => patchDraft({ fontSize })}
+                hint="作用于登录页与注册页的正文和标题，默认 14px。"
+              />
+            </div>
+          </div>
         </section>
       </aside>
     </div>
@@ -1661,12 +1715,14 @@ function BackgroundPreview({
 function FontStylePicker({
   value,
   onChange,
+  compact = false,
 }: {
   value: FontFamilyId;
   onChange: (value: FontFamilyId) => void;
+  compact?: boolean;
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
       {fontFamilies.map((font) => {
         const active = value === font.value;
         return (
@@ -1715,7 +1771,7 @@ function SectionTitle({
 }: {
   icon: LucideIcon;
   title: string;
-  description: string;
+  description?: string;
 }) {
   return (
     <div className="flex items-start gap-2.5">
@@ -1724,7 +1780,9 @@ function SectionTitle({
       </span>
       <div>
         <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">{description}</p>
+        {description ? (
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{description}</p>
+        ) : null}
       </div>
     </div>
   );

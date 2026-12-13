@@ -619,6 +619,8 @@ CREATE TABLE appearance_setting (
     auth_custom_accent VARCHAR(16) DEFAULT '#38bdf8',
     auth_font_family VARCHAR(20) DEFAULT 'default',
     auth_font_size DOUBLE DEFAULT 14,
+    auth_show_mascot TINYINT DEFAULT 1,
+    auth_show_back_to_top TINYINT DEFAULT 1,
     updated_by BIGINT,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

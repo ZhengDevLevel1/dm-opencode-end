@@ -50,4 +50,10 @@ public class AuthBackgroundRequest {
     @DecimalMin(value = "12", message = "字体大小不能小于12")
     @DecimalMax(value = "20", message = "字体大小不能大于20")
     private Double fontSize;
+
+    /** 登录页是否显示看板娘 */
+    private Boolean showMascot;
+
+    /** 登录页是否显示装饰置顶按钮 */
+    private Boolean showBackToTop;
 }

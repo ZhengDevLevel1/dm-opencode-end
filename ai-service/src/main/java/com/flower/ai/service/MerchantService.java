@@ -48,6 +48,9 @@ public class MerchantService {
             "商品规格", "访客数", "浏览量", "前 5", "推荐日志",
     };
 
+    private static final int PROMPT_SIGNALS_LIMIT = 6000;
+    private static final int ADVICE_MAX_TOKENS = 3000;
+
     private final DeepSeekClient deepSeekClient;
     private final ObjectMapper objectMapper;
 
@@ -63,10 +66,7 @@ public class MerchantService {
             if (!deepSeekClient.available()) {
                 return fallbackAdvice(current, "DeepSeek API Key 未配置", signals);
             }
-            String signalsJson = objectMapper.writeValueAsString(signals);
-            if (signalsJson.length() > 7000) {
-                signalsJson = signalsJson.substring(0, 7000) + "...";
-            }
+            String signalsJson = compactSignalsJson(signals);
             String prompt = "你是推荐系统运营专家。当前推荐场景：" + text(request.scene(), "home")
                     + "（" + text(request.sceneLabel(), "首页") + "），观察窗口 " + (request.days() == null ? 30 : request.days())
                     + " 天。当前四因子权重：" + objectMapper.writeValueAsString(current)
@@ -84,12 +84,30 @@ public class MerchantService {
                     + "数据质量 LOW 或样本不足时不超过 0.03；reason 不超过 100 字，只说明最关键的"
                     + " 1-2 个原因和下一步动作；guardrails 2-3 条；evidence 2-3 条，"
                     + "每条写成管理员能直接读懂的中文句子，必要时带数字，不要重复 reason 的内容。";
-            DeepSeekClient.Completion completion = deepSeekClient.complete(List.of(
+            List<Map<String, String>> messages = List.of(
                     Map.of("role", "system", "content", "你只输出合法 JSON，不要 markdown，所有说明使用简体中文。"),
-                    Map.of("role", "user", "content", prompt)), 0.4, 1500);
+                    Map.of("role", "user", "content", prompt));
+            DeepSeekClient.Completion completion = deepSeekClient.complete(messages, 0.4, ADVICE_MAX_TOKENS);
             JsonNode node = parseJson(completion.content());
+            int llmCalls = 1;
             if (node == null) {
-                return fallbackAdvice(current, "AI 返回内容无法解析", signals);
+                log.warn("Recommendation advice parse failed, retrying: finishReason={}, contentLength={}, content={}",
+                        completion.finishReason(), length(completion.content()), preview(completion.content()));
+                DeepSeekClient.Completion retry = deepSeekClient.complete(messages, 0.1, ADVICE_MAX_TOKENS);
+                completion = mergeUsage(completion, retry);
+                llmCalls = 2;
+                node = parseJson(retry.content());
+            }
+            if (node == null) {
+                String reason = isTruncated(completion.finishReason())
+                        ? "AI 输出被截断" : "AI 返回内容无法解析";
+                log.warn("Recommendation advice fallback: reason={}, finishReason={}, contentLength={}, content={}",
+                        reason, completion.finishReason(), length(completion.content()),
+                        preview(completion.content()));
+                Map<String, Object> fallback = fallbackAdvice(current, reason, signals);
+                applyUsage(fallback, completion);
+                fallback.put("llmCalls", llmCalls);
+                return fallback;
             }
             Map<String, Double> suggested = normalize(readWeights(node.path("suggestedWeights")), current);
             Map<String, Object> result = new LinkedHashMap<>();
@@ -101,12 +119,61 @@ public class MerchantService {
             result.put("evidence", localizeAdviceTexts(textList(node.path("evidence"))));
             result.put("degraded", false);
             result.put("fallbackReason", null);
+            result.put("llmCalls", llmCalls);
             applyUsage(result, completion);
             return result;
         } catch (Exception ex) {
             log.warn("Recommendation advice failed: {}", ex.getMessage());
-            return fallbackAdvice(current, "AI 服务暂不可用，已使用数据启发式建议", signals);
+            return fallbackAdvice(current, "AI 建议生成暂时失败，已使用数据启发式建议", signals);
         }
+    }
+
+    String compactSignalsJson(Map<String, Object> signals) throws Exception {
+        String json = objectMapper.writeValueAsString(signals);
+        int originalLength = json.length();
+        if (json.length() <= PROMPT_SIGNALS_LIMIT) {
+            return json;
+        }
+        Map<String, Object> compact = new LinkedHashMap<>(signals);
+        compact.remove("dataNotes");
+        compact.remove("evaluation");
+        compact.remove("catalog");
+        Map<String, Object> business = nestedMap(compact.get("business"));
+        if (!business.isEmpty()) {
+            business.remove("salesTrend");
+            business.remove("categorySales");
+            business.remove("orderStatus");
+            business.remove("topProducts");
+            compact.put("business", business);
+        }
+        Map<String, Object> engagement = nestedMap(compact.get("engagement"));
+        if (!engagement.isEmpty()) {
+            engagement.remove("topViewedProducts");
+            engagement.remove("topClickedProducts");
+            compact.put("engagement", engagement);
+        }
+        Map<String, Object> exposure = nestedMap(compact.get("exposure"));
+        if (!exposure.isEmpty()) {
+            exposure.remove("seasonMix");
+            exposure.remove("festivalMix");
+            exposure.remove("topProducts");
+            compact.put("exposure", exposure);
+        }
+        json = objectMapper.writeValueAsString(compact);
+        if (json.length() <= PROMPT_SIGNALS_LIMIT) {
+            return json;
+        }
+        Map<String, Object> minimal = new LinkedHashMap<>();
+        for (String key : List.of("scene", "sceneLabel", "days", "dataQuality",
+                "currentWeights", "business", "engagement", "exposure")) {
+            if (compact.containsKey(key)) {
+                minimal.put(key, compact.get(key));
+            }
+        }
+        String minimalJson = objectMapper.writeValueAsString(minimal);
+        log.warn("Recommendation advice signals exceeded prompt budget, using minimal payload: "
+                + "originalLength={}, minimalLength={}", originalLength, minimalJson.length());
+        return minimalJson;
     }
 
     private Map<String, Object> fallbackAdvice(Map<String, Double> current, String reason,
@@ -169,7 +236,7 @@ public class MerchantService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("suggestedWeights", suggested);
         result.put("reason", localizeAdviceText(
-                "AI 服务暂不可用，已基于窗口内订单、行为和推荐日志数据生成保守草稿，先观察 3-7 天点击率与加购率。"));
+                "AI 建议暂未生成，已基于窗口内订单、行为和推荐日志数据生成保守草稿，先观察 3-7 天点击率与加购率。"));
         result.put("confidence", 0.35);
         result.put("guardrails", localizeAdviceTexts(guardrails));
         result.put("evidence", localizeAdviceTexts(evidence));
@@ -245,6 +312,35 @@ public class MerchantService {
         } catch (NumberFormatException exception) {
             return 0;
         }
+    }
+
+    private static DeepSeekClient.Completion mergeUsage(DeepSeekClient.Completion first,
+                                                        DeepSeekClient.Completion second) {
+        return new DeepSeekClient.Completion(
+                second.content(),
+                first.promptTokens() + second.promptTokens(),
+                first.completionTokens() + second.completionTokens(),
+                second.model(),
+                first.cacheHitTokens() + second.cacheHitTokens(),
+                first.cacheMissTokens() + second.cacheMissTokens(),
+                first.estimatedCost().add(second.estimatedCost()),
+                second.finishReason());
+    }
+
+    private static boolean isTruncated(String finishReason) {
+        return "length".equalsIgnoreCase(finishReason);
+    }
+
+    private static int length(String content) {
+        return content == null ? 0 : content.length();
+    }
+
+    private static String preview(String content) {
+        if (content == null) {
+            return "";
+        }
+        String value = content.replace('\n', ' ').replace('\r', ' ').trim();
+        return value.length() <= 200 ? value : value.substring(0, 200) + "...";
     }
 
     private static void applyUsage(Map<String, Object> result, DeepSeekClient.Completion completion) {
@@ -343,16 +439,57 @@ public class MerchantService {
             return null;
         }
         String text = content.trim();
+        if (text.startsWith("```")) {
+            int firstLine = text.indexOf('\n');
+            text = firstLine >= 0 ? text.substring(firstLine + 1) : text.substring(3);
+            if (text.endsWith("```")) {
+                text = text.substring(0, text.length() - 3);
+            }
+            text = text.trim();
+        }
         int start = text.indexOf('{');
-        int end = text.lastIndexOf('}');
-        if (start < 0 || end <= start) {
+        if (start < 0) {
+            return null;
+        }
+        String candidate = balancedObject(text, start);
+        if (candidate == null) {
             return null;
         }
         try {
-            return objectMapper.readTree(text.substring(start, end + 1));
+            return objectMapper.readTree(candidate);
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    private static String balancedObject(String text, int start) {
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = start; i < text.length(); i++) {
+            char current = text.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (current == '"') {
+                inString = true;
+            } else if (current == '{') {
+                depth++;
+            } else if (current == '}') {
+                depth--;
+                if (depth == 0) {
+                    return text.substring(start, i + 1);
+                }
+            }
+        }
+        return null;
     }
 
     private static String localizeAdviceText(String text) {

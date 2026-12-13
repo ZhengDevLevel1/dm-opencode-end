@@ -167,7 +167,7 @@ public class AiMerchantService {
         body.put("weights", currentWeights);
         body.put("days", days);
         body.put("dataQuality", signals == null ? null : signals.getDataQuality());
-        body.put("signals", signals);
+        body.put("signals", compactSignals(signals));
         long startedAt = System.currentTimeMillis();
         try {
             JsonNode response = aiClient.post("/internal/ai/recommendation-advice", body,
@@ -265,6 +265,79 @@ public class AiMerchantService {
             log.warn("推荐调参数据聚合失败: {}", exception.getMessage());
             return null;
         }
+    }
+
+    private Map<String, Object> compactSignals(RecommendationAdviceMetricsVO signals) {
+        if (signals == null) {
+            return null;
+        }
+        Map<String, Object> compact = new LinkedHashMap<>();
+        compact.put("scene", signals.getScene());
+        compact.put("sceneLabel", signals.getSceneLabel());
+        compact.put("days", signals.getDays());
+        compact.put("dataQuality", signals.getDataQuality());
+        compact.put("dataNotes", signals.getDataNotes());
+        compact.put("currentWeights", signals.getCurrentWeights());
+        compact.put("maxPerCategory", signals.getMaxPerCategory());
+        compact.put("seedRequired", signals.isSeedRequired());
+        if (signals.getBusiness() != null) {
+            RecommendationAdviceMetricsVO.BusinessMetrics business = signals.getBusiness();
+            Map<String, Object> summary = new LinkedHashMap<>();
+            summary.put("orderCount", business.getOrderCount());
+            summary.put("paidOrderCount", business.getPaidOrderCount());
+            summary.put("gmv", business.getGmv());
+            summary.put("avgOrderValue", business.getAvgOrderValue());
+            summary.put("pendingFulfillment", business.getPendingFulfillment());
+            compact.put("business", summary);
+        }
+        if (signals.getEngagement() != null) {
+            RecommendationAdviceMetricsVO.EngagementMetrics engagement = signals.getEngagement();
+            Map<String, Object> summary = new LinkedHashMap<>();
+            summary.put("activeUsers", engagement.getActiveUsers());
+            summary.put("views", engagement.getViews());
+            summary.put("clicks", engagement.getClicks());
+            summary.put("clickViewRate", engagement.getClickViewRate());
+            summary.put("favoritesAdded", engagement.getFavoritesAdded());
+            summary.put("cartItems", engagement.getCartItems());
+            summary.put("cartQuantity", engagement.getCartQuantity());
+            summary.put("reviewsCreated", engagement.getReviewsCreated());
+            summary.put("averageRating", engagement.getAverageRating());
+            summary.put("lowRatingShare", engagement.getLowRatingShare());
+            compact.put("engagement", summary);
+        }
+        if (signals.getExposure() != null) {
+            RecommendationAdviceMetricsVO.ExposureMetrics exposure = signals.getExposure();
+            Map<String, Object> summary = new LinkedHashMap<>();
+            summary.put("source", exposure.getSource());
+            summary.put("requests", exposure.getRequests());
+            summary.put("distinctUsers", exposure.getDistinctUsers());
+            summary.put("distinctProducts", exposure.getDistinctProducts());
+            summary.put("onSaleProducts", exposure.getOnSaleProducts());
+            summary.put("coverage", exposure.getCoverage());
+            summary.put("coldStartRatio", exposure.getColdStartRatio());
+            summary.put("seasonMix", exposure.getSeasonMix());
+            summary.put("festivalMix", exposure.getFestivalMix());
+            summary.put("averageFactorScores", exposure.getAverageFactorScores());
+            compact.put("exposure", summary);
+        }
+        if (signals.getCatalog() != null) {
+            RecommendationAdviceMetricsVO.CatalogMetrics catalog = signals.getCatalog();
+            Map<String, Object> summary = new LinkedHashMap<>();
+            summary.put("onSaleProducts", catalog.getOnSaleProducts());
+            summary.put("lowStockProducts", catalog.getLowStockProducts());
+            summary.put("outOfStockProducts", catalog.getOutOfStockProducts());
+            compact.put("catalog", summary);
+        }
+        if (signals.getEvaluation() != null) {
+            RecommendationAdviceMetricsVO.EvaluationMetrics evaluation = signals.getEvaluation();
+            Map<String, Object> summary = new LinkedHashMap<>();
+            summary.put("hitRate", evaluation.getHitRate());
+            summary.put("precisionAt10", evaluation.getPrecisionAt10());
+            summary.put("recallAt10", evaluation.getRecallAt10());
+            summary.put("coverage", evaluation.getCoverage());
+            compact.put("evaluation", summary);
+        }
+        return compact;
     }
 
     private void requireMerchantEnabled() {

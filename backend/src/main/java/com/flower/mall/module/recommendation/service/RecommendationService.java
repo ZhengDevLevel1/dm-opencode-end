@@ -211,7 +211,7 @@ public class RecommendationService {
     }
 
     public List<RecommendationSceneWeightVO> getSceneWeights() {
-        return RecommendationScene.CONFIGURABLE.stream()
+        return Arrays.stream(RecommendationScene.values())
                 .map(this::toSceneWeightVO)
                 .toList();
     }
@@ -221,7 +221,7 @@ public class RecommendationService {
         Set<String> seen = new LinkedHashSet<>();
         for (RecommendationSceneWeightRequest item : request.getScenes()) {
             RecommendationScene scene = RecommendationScene.fromCode(item.getScene());
-            if (scene == null || !scene.configurable()) {
+            if (scene == null) {
                 throw BusinessException.of(ErrorCode.BAD_REQUEST, "推荐场景不合法");
             }
             if (!seen.add(scene.code())) {
@@ -261,9 +261,7 @@ public class RecommendationService {
     }
 
     public RecommendationWeights sceneWeights(RecommendationScene scene) {
-        RecommendationScene policy = scene == null
-                ? RecommendationScene.HOME
-                : scene.policyScene();
+        RecommendationScene policy = scene == null ? RecommendationScene.HOME : scene;
         RecommendationSceneWeight entity = sceneWeightMapper.selectById(policy.code());
         if (entity != null && Boolean.TRUE.equals(entity.getEnabled())) {
             return RecommendationWeights.from(entity);
@@ -293,8 +291,9 @@ public class RecommendationService {
     }
 
     public PageResult<RecommendationLogVO> pageLogs(long page, long size, Long userId, String keyword,
-                                                    LocalDateTime start, LocalDateTime end) {
+                                                    String scene, LocalDateTime start, LocalDateTime end) {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String sceneFilter = StringUtils.hasText(scene) ? scene.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
         List<String> sceneMatches = RecommendationLogLabels.matchingScenes(search);
         List<String> seasonMatches = RecommendationLogLabels.matchingSeasons(search);
@@ -302,6 +301,7 @@ public class RecommendationService {
                 new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), 100)),
                 Wrappers.<RecommendationLog>lambdaQuery()
                         .eq(userId != null, RecommendationLog::getUserId, userId)
+                        .eq(sceneFilter != null, RecommendationLog::getScene, sceneFilter)
                         .and(pattern != null, wrapper -> {
                             wrapper.like(RecommendationLog::getScene, search)
                                     .or().like(RecommendationLog::getSeason, search)
@@ -407,7 +407,7 @@ public class RecommendationService {
         List<PersonaDefinition> personas = buildPersonas(products);
 
         List<RecommendationEvaluationVO.SceneResult> scenes = new ArrayList<>();
-        for (RecommendationScene scene : RecommendationScene.CONFIGURABLE) {
+        for (RecommendationScene scene : RecommendationScene.values()) {
             scenes.add(evaluateScene(scene, products, documents, personas, candidateLimit));
         }
         return RecommendationEvaluationVO.builder()

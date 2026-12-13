@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-m
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, CheckCircle2, LogIn, Mail } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, LogIn, Mail } from "lucide-react";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { ApiError } from "@/lib/api-client";
@@ -276,11 +276,18 @@ export function LoginPage() {
                 ) : null}
               </div>
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground select-none">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-border accent-[var(--primary)]"
-                  {...passwordForm.register("remember")}
-                />
+                <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                  <input
+                    type="checkbox"
+                    className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-border bg-background transition-colors checked:border-[var(--primary)] checked:bg-[var(--primary)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    {...passwordForm.register("remember")}
+                  />
+                  <Check
+                    aria-hidden
+                    strokeWidth={3}
+                    className="pointer-events-none absolute h-3 w-3 text-white opacity-0 peer-checked:opacity-100"
+                  />
+                </span>
                 记住用户名（不会保存密码）
               </label>
               <Button

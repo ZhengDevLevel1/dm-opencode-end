@@ -10,7 +10,11 @@
   background: var(--back-to-top-image) no-repeat 0 var(--back-to-top-offset);
   background-size: 108px 450px;
   opacity: 0.65;
-  transition: opacity 0.3s, right 0.8s;
+  transform-origin: 100% 100%;
+  transition:
+    opacity 0.3s var(--ease-out-soft),
+    right 0.8s,
+    transform 0.8s;
 }
 
 .back-to-top:hover,
@@ -30,6 +34,31 @@
   right: 0;
 }
 
+.back-to-top.decorative {
+  opacity: 1;
+  cursor: default;
+}
+
+.back-to-top.decorative:hover {
+  opacity: 1;
+}
+
+.back-to-top.is-hidden,
+.back-to-top.decorative.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(calc(100% + 12px));
+  transition:
+    transform 0.8s,
+    visibility 0s 0.8s;
+}
+
+@media (max-width: 767px) {
+  .back-to-top.decorative {
+    display: none;
+  }
+}
+
 .back-to-top.ending {
   opacity: 1;
   pointer-events: none;
@@ -38,6 +67,10 @@
 
 .back-to-top.ending::after {
   opacity: 1;
+}
+
+html.reduce-motion .back-to-top {
+  transition: none;
 }
 
 .back-to-top::after {

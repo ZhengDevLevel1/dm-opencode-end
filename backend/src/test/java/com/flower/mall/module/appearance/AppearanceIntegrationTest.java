@@ -42,7 +42,9 @@ class AppearanceIntegrationTest {
                 .andExpect(jsonPath("$.data.accent").value("sky"))
                 .andExpect(jsonPath("$.data.customAccent").value("#38bdf8"))
                 .andExpect(jsonPath("$.data.fontFamily").value("default"))
-                .andExpect(jsonPath("$.data.fontSize").value(14.0));
+                .andExpect(jsonPath("$.data.fontSize").value(14.0))
+                .andExpect(jsonPath("$.data.showMascot").value(true))
+                .andExpect(jsonPath("$.data.showBackToTop").value(true));
     }
 
     @Test
@@ -56,7 +58,8 @@ class AppearanceIntegrationTest {
                                  "backgroundType":"IMAGE",
                                  "backgroundOpacity":0.62,"backgroundBlur":12,"componentOpacity":0.85,
                                  "palette":"rose-pine-dawn","accent":"custom","customAccent":"#B4637A",
-                                 "fontFamily":"rounded","fontSize":16.5}
+                                 "fontFamily":"rounded","fontSize":16.5,
+                                 "showMascot":false,"showBackToTop":false}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.backgroundType").value("IMAGE"))
@@ -69,7 +72,9 @@ class AppearanceIntegrationTest {
                 .andExpect(jsonPath("$.data.accent").value("custom"))
                 .andExpect(jsonPath("$.data.customAccent").value("#b4637a"))
                 .andExpect(jsonPath("$.data.fontFamily").value("rounded"))
-                .andExpect(jsonPath("$.data.fontSize").value(16.5));
+                .andExpect(jsonPath("$.data.fontSize").value(16.5))
+                .andExpect(jsonPath("$.data.showMascot").value(false))
+                .andExpect(jsonPath("$.data.showBackToTop").value(false));
 
         mockMvc.perform(get("/api/appearance/auth-background"))
                 .andExpect(status().isOk())
@@ -78,7 +83,9 @@ class AppearanceIntegrationTest {
                 .andExpect(jsonPath("$.data.palette").value("rose-pine-dawn"))
                 .andExpect(jsonPath("$.data.accent").value("custom"))
                 .andExpect(jsonPath("$.data.fontFamily").value("rounded"))
-                .andExpect(jsonPath("$.data.fontSize").value(16.5));
+                .andExpect(jsonPath("$.data.fontSize").value(16.5))
+                .andExpect(jsonPath("$.data.showMascot").value(false))
+                .andExpect(jsonPath("$.data.showBackToTop").value(false));
 
         // 只更新图片时保留已保存的配色
         mockMvc.perform(put("/api/admin/appearance/auth-background")
@@ -93,7 +100,9 @@ class AppearanceIntegrationTest {
                 .andExpect(jsonPath("$.data.accent").value("custom"))
                 .andExpect(jsonPath("$.data.customAccent").value("#b4637a"))
                 .andExpect(jsonPath("$.data.fontFamily").value("rounded"))
-                .andExpect(jsonPath("$.data.fontSize").value(16.5));
+                .andExpect(jsonPath("$.data.fontSize").value(16.5))
+                .andExpect(jsonPath("$.data.showMascot").value(false))
+                .andExpect(jsonPath("$.data.showBackToTop").value(false));
     }
 
     @Test

@@ -59,6 +59,12 @@ public class AppearanceService {
         if (request.getFontSize() != null) {
             setting.setAuthFontSize(request.getFontSize());
         }
+        if (request.getShowMascot() != null) {
+            setting.setAuthShowMascot(request.getShowMascot());
+        }
+        if (request.getShowBackToTop() != null) {
+            setting.setAuthShowBackToTop(request.getShowBackToTop());
+        }
         setting.setUpdatedBy(SecurityUtils.currentUserId());
         setting.setUpdatedAt(null);
         settingMapper.updateById(setting);

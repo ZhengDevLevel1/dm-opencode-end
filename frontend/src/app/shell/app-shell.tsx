@@ -32,6 +32,8 @@ export function AppShell() {
   const navLayout = useUiStore((state) => state.navLayout);
   const topbarVisible = useUiStore((state) => state.topbarVisible);
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
+  const hideBackToTop = useUiStore((state) => state.hideBackToTop);
+  const hideMascot = useUiStore((state) => state.hideMascot);
   const setCommandOpen = useUiStore((state) => state.setCommandOpen);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
 
@@ -119,8 +121,8 @@ export function AppShell() {
         </button>
       ) : null}
       <CommandMenu />
-      <BackToTop />
-      <FlowerMascot />
+      <BackToTop visible={!hideBackToTop} />
+      <FlowerMascot visible={!hideMascot} />
       <Toaster />
     </div>
   );

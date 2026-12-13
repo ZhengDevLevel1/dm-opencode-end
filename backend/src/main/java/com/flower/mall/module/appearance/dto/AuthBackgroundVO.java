@@ -26,6 +26,10 @@ public class AuthBackgroundVO {
     public static final String DEFAULT_FONT_FAMILY = "default";
     /** 默认字体大小（px） */
     public static final double DEFAULT_FONT_SIZE = 14.0;
+    /** 默认显示看板娘 */
+    public static final boolean DEFAULT_SHOW_MASCOT = true;
+    /** 默认显示装饰置顶按钮 */
+    public static final boolean DEFAULT_SHOW_BACK_TO_TOP = true;
 
     /** NONE / GRADIENT / IMAGE */
     private String backgroundType;
@@ -53,6 +57,12 @@ public class AuthBackgroundVO {
     /** 登录页字体大小（px） */
     private Double fontSize;
 
+    /** 登录页是否显示看板娘 */
+    private Boolean showMascot;
+
+    /** 登录页是否显示装饰置顶按钮 */
+    private Boolean showBackToTop;
+
     private LocalDateTime updatedAt;
 
     public static AuthBackgroundVO from(AppearanceSetting setting) {
@@ -66,6 +76,8 @@ public class AuthBackgroundVO {
         vo.setCustomAccent(DEFAULT_CUSTOM_ACCENT);
         vo.setFontFamily(DEFAULT_FONT_FAMILY);
         vo.setFontSize(DEFAULT_FONT_SIZE);
+        vo.setShowMascot(DEFAULT_SHOW_MASCOT);
+        vo.setShowBackToTop(DEFAULT_SHOW_BACK_TO_TOP);
         if (setting != null) {
             vo.setImageUrl(setting.getAuthBackgroundImage());
             vo.setUpdatedAt(setting.getUpdatedAt());
@@ -93,6 +105,12 @@ public class AuthBackgroundVO {
             }
             if (setting.getAuthFontSize() != null) {
                 vo.setFontSize(setting.getAuthFontSize());
+            }
+            if (setting.getAuthShowMascot() != null) {
+                vo.setShowMascot(setting.getAuthShowMascot());
+            }
+            if (setting.getAuthShowBackToTop() != null) {
+                vo.setShowBackToTop(setting.getAuthShowBackToTop());
             }
         }
         return vo;

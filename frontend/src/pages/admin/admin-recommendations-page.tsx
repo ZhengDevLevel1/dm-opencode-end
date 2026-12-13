@@ -45,6 +45,7 @@ import type {
 } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -61,6 +62,14 @@ import { TableCard } from "@/components/ui/table-toolbar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const LOG_PAGE_SIZE = 10;
+
+const LOG_SCENE_OPTIONS = [
+  { value: "home", label: "首页推荐" },
+  { value: "catalog", label: "全部花礼" },
+  { value: "recommendations", label: "智能推荐" },
+  { value: "product", label: "商品详情" },
+  { value: "garden", label: "花园推荐" },
+];
 
 const chartTooltipStyle = {
   background: "var(--popover)",
@@ -1275,6 +1284,7 @@ function LogsSection() {
   const keywordParam = searchParams.get("keyword") ?? "";
   const [draft, setDraft] = useState({
     keyword: keywordParam,
+    scene: "",
     start: "",
     end: "",
   });
@@ -1312,6 +1322,7 @@ function LogsSection() {
   const params = useMemo<RecommendationLogQuery>(() => {
     const query: RecommendationLogQuery = { page, size: pageSize };
     if (filters.keyword.trim()) query.keyword = filters.keyword.trim();
+    if (filters.scene) query.scene = filters.scene;
     if (filters.start) query.start = `${filters.start}T00:00:00`;
     if (filters.end) query.end = `${filters.end}T23:59:59`;
     return query;
@@ -1323,7 +1334,9 @@ function LogsSection() {
     placeholderData: (previous) => previous,
   });
 
-  const activeFilters = [filters.keyword, filters.start, filters.end].filter(Boolean).length;
+  const activeFilters = [filters.keyword, filters.scene, filters.start, filters.end].filter(
+    Boolean,
+  ).length;
   const records = query.data?.records ?? [];
 
   return (
@@ -1338,7 +1351,7 @@ function LogsSection() {
             syncKeywordParam(draft.keyword);
           }}
         >
-          <div className="xl:col-span-4">
+          <div className="xl:col-span-3">
             <Label htmlFor="log-keyword" className="sr-only">
               搜索推荐日志
             </Label>
@@ -1353,6 +1366,20 @@ function LogsSection() {
             />
           </div>
           <div className="xl:col-span-3">
+            <Label htmlFor="log-scene" className="sr-only">
+              推荐场景
+            </Label>
+            <CustomSelect
+              id="log-scene"
+              value={draft.scene}
+              onChange={(value) =>
+                setDraft((current) => ({ ...current, scene: value }))
+              }
+              options={LOG_SCENE_OPTIONS}
+              placeholder="全部场景"
+            />
+          </div>
+          <div className="xl:col-span-2">
             <Label htmlFor="log-start" className="sr-only">
               开始日期
             </Label>
@@ -1365,7 +1392,7 @@ function LogsSection() {
               aria-label="开始日期"
             />
           </div>
-          <div className="xl:col-span-3">
+          <div className="xl:col-span-2">
             <Label htmlFor="log-end" className="sr-only">
               结束日期
             </Label>
@@ -1387,7 +1414,7 @@ function LogsSection() {
               variant="secondary"
               className="h-9 shrink-0 px-4"
               onClick={() => {
-                const empty = { keyword: "", start: "", end: "" };
+                const empty = { keyword: "", scene: "", start: "", end: "" };
                 setDraft(empty);
                 setFilters(empty);
                 setPage(1);

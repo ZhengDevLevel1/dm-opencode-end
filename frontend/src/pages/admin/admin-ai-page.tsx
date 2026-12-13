@@ -23,6 +23,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Trash2,
   XCircle,
@@ -31,6 +32,7 @@ import { aiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatAiCost, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
+import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { toast } from "@/stores/toast";
 import type {
   AiCallLogVO,
@@ -48,6 +50,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { ListSearch } from "@/components/ui/list-search";
 import { Label } from "@/components/ui/label";
+import { Pagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -114,6 +117,16 @@ const sceneLabels: Record<string, string> = {
   TITLE: "AI 对话-标题生成",
   UNKNOWN: "未知场景",
 };
+
+const CALL_SCENE_OPTIONS = Object.entries(sceneLabels)
+  .filter(([value]) => value !== "UNKNOWN")
+  .map(([value, label]) => ({ value, label }));
+
+const CALL_STATUS_OPTIONS = [
+  { value: "SUCCESS", label: "成功" },
+  { value: "FALLBACK", label: "降级" },
+  { value: "FAILED", label: "失败" },
+];
 
 const degradedStageLabels: Record<string, string> = {
   "backend-fallback": "后端模板降级",
@@ -201,9 +214,24 @@ function StatusSection() {
     queryFn: () => aiService.adminMetrics(30),
     staleTime: 60_000,
   });
+  const [callDraft, setCallDraft] = useState({ scene: "", status: "" });
+  const [callFilters, setCallFilters] = useState(callDraft);
+  const [callsPage, setCallsPage] = useState(1);
+  const [callsPageSize, setCallsPageSize] = useState(20);
   const calls = useQuery({
-    queryKey: queryKeys.adminAiCalls({ page: 1, size: 10 }),
-    queryFn: () => aiService.adminCalls({ page: 1, size: 10 }),
+    queryKey: queryKeys.adminAiCalls({
+      page: callsPage,
+      size: callsPageSize,
+      scene: callFilters.scene || undefined,
+      status: callFilters.status || undefined,
+    }),
+    queryFn: () =>
+      aiService.adminCalls({
+        page: callsPage,
+        size: callsPageSize,
+        scene: callFilters.scene || undefined,
+        status: callFilters.status || undefined,
+      }),
     staleTime: 30_000,
   });
 
@@ -762,6 +790,65 @@ function StatusSection() {
         )}
       </section>
 
+      <div className="ui-card p-4">
+        <form
+          className="grid gap-2 sm:grid-cols-2 xl:grid-cols-12"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setCallFilters(callDraft);
+            setCallsPage(1);
+          }}
+        >
+          <div className="xl:col-span-4">
+            <Label htmlFor="ai-call-scene" className="sr-only">
+              调用场景
+            </Label>
+            <CustomSelect
+              id="ai-call-scene"
+              value={callDraft.scene}
+              onChange={(value) =>
+                setCallDraft((current) => ({ ...current, scene: value }))
+              }
+              options={CALL_SCENE_OPTIONS}
+              placeholder="全部场景"
+            />
+          </div>
+          <div className="xl:col-span-4">
+            <Label htmlFor="ai-call-status" className="sr-only">
+              调用状态
+            </Label>
+            <CustomSelect
+              id="ai-call-status"
+              value={callDraft.status}
+              onChange={(value) =>
+                setCallDraft((current) => ({ ...current, status: value }))
+              }
+              options={CALL_STATUS_OPTIONS}
+              placeholder="全部状态"
+            />
+          </div>
+          <div className="flex gap-2 xl:col-span-4">
+            <Button type="submit" className="h-9 w-full px-6 sm:w-auto">
+              筛选
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-9 shrink-0 px-4"
+              onClick={() => {
+                const empty = { scene: "", status: "" };
+                setCallDraft(empty);
+                setCallFilters(empty);
+                setCallsPage(1);
+              }}
+            >
+              <RotateCcw className="h-4 w-4" />
+              重置
+            </Button>
+          </div>
+        </form>
+      </div>
+
       <TableCard
         storageKey="admin-ai-call-logs"
         leading={
@@ -840,6 +927,22 @@ function StatusSection() {
             </Table>
           </TableWrap>
         )}
+        {calls.data?.total ? (
+          <div className="border-t border-border/60 px-4 py-3">
+            <Pagination
+              page={callsPage}
+              pages={calls.data.pages}
+              total={calls.data.total}
+              pageSize={callsPageSize}
+              pageSizeOptions={PAGE_SIZE_OPTIONS.standard}
+              onPageChange={setCallsPage}
+              onPageSizeChange={(next) => {
+                setCallsPageSize(next);
+                setCallsPage(1);
+              }}
+            />
+          </div>
+        ) : null}
       </TableCard>
     </div>
   );

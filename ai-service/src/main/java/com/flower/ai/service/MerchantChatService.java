@@ -147,7 +147,8 @@ public class MerchantChatService {
                 second.model(),
                 first.cacheHitTokens() + second.cacheHitTokens(),
                 first.cacheMissTokens() + second.cacheMissTokens(),
-                first.estimatedCost().add(second.estimatedCost()));
+                first.estimatedCost().add(second.estimatedCost()),
+                second.finishReason());
     }
 
     @SuppressWarnings("unchecked")

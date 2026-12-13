@@ -67,9 +67,6 @@ public class RecommendationAdviceMetricsService {
 
     public RecommendationAdviceMetricsVO build(String sceneCode, Integer requestedDays) {
         RecommendationScene scene = RecommendationScene.parse(sceneCode);
-        if (!scene.configurable()) {
-            throw BusinessException.of(ErrorCode.BAD_REQUEST, "推荐场景不合法");
-        }
         int days = requestedDays == null ? 30 : Math.max(1, Math.min(90, requestedDays));
         LocalDate windowEnd = LocalDate.now();
         LocalDate windowStart = windowEnd.minusDays(days - 1L);

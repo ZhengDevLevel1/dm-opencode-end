@@ -54,6 +54,14 @@ public class AppearanceSetting {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Double authFontSize;
 
+    /** 登录页是否显示看板娘 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Boolean authShowMascot;
+
+    /** 登录页是否显示装饰置顶按钮 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Boolean authShowBackToTop;
+
     private Long updatedBy;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
