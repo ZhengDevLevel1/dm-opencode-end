@@ -167,7 +167,6 @@ npm run dev
 | `catalog` | 全部花礼“综合推荐”排序 | 热度和评分权重更高，默认公开商品列表排序 |
 | `recommendations` | 智能推荐页 | 内容与行为偏好权重更高 |
 | `product` | 商品详情相似推荐 | 必须传 `productId`，种子商品自身不返回，每个品类最多 3 个 |
-| `garden` | 花园场景 | 复用 `home` 策略 |
 
 管理员可在后台按场景调整四维权重，并配置停用后的全局兜底权重；还可运行五类用户画像的 Top-10 评估。每次推荐可追溯场景、权重与最终结果。候选集大小由 `app.recommendation.candidate-limit` 控制，公开 `sort=recommend` 列表的扫描上限由 `app.recommendation.catalog-scan-limit` 控制。公开商品列表使用默认推荐排序时，会按当前页写入 `catalog` 推荐日志；分类、场合、节日、季节和价格筛选仍会记录，关键词搜索和显式排序不记录。
 

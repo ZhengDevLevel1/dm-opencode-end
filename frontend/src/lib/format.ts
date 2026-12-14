@@ -69,6 +69,16 @@ export function formatCurrency(value?: number | null): string {
   return currencyFormatter.format(value);
 }
 
+/** 金额拆分为整数与两位小数，便于价格排版时使用不同字号。 */
+export function formatMoneyParts(value?: number | null) {
+  const safe = value === undefined || value === null || Number.isNaN(value) ? 0 : value;
+  const [integer, decimal] = safe.toFixed(2).split(".");
+  return {
+    integer: Number(integer).toLocaleString("zh-CN"),
+    decimal,
+  };
+}
+
 const aiCostFormatter = new Intl.NumberFormat("zh-CN", {
   style: "currency",
   currency: "CNY",
@@ -89,6 +99,20 @@ export function formatMoney(value?: number | null): string {
 export function formatNumber(value?: number | null): string {
   if (value === undefined || value === null || Number.isNaN(value)) return "0";
   return new Intl.NumberFormat("zh-CN").format(value);
+}
+
+/** 销量展示：1.1万+、2.3万+，一万以下按原数字展示。 */
+export function formatSalesVolume(value?: number | null): string {
+  if (value === undefined || value === null || Number.isNaN(value) || value <= 0) return "0";
+  if (value >= 10000) {
+    const tenThousands = value / 10000;
+    const text =
+      tenThousands >= 100
+        ? Math.round(tenThousands).toString()
+        : tenThousands.toFixed(1).replace(/\.0$/, "");
+    return `${text}万+`;
+  }
+  return formatNumber(value);
 }
 
 export function formatPercent(value?: number | null, digits = 1): string {

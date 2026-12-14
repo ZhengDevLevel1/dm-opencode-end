@@ -19,7 +19,6 @@ import { PageTabs } from "./page-tabs";
 import { PageTransition } from "./page-transition";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { BackToTop } from "@/components/domain/back-to-top";
-import { FlowerMascot } from "@/components/domain/flower-mascot";
 import { Toaster } from "@/components/ui/toast";
 
 export function AppShell() {
@@ -33,7 +32,6 @@ export function AppShell() {
   const topbarVisible = useUiStore((state) => state.topbarVisible);
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
   const hideBackToTop = useUiStore((state) => state.hideBackToTop);
-  const hideMascot = useUiStore((state) => state.hideMascot);
   const setCommandOpen = useUiStore((state) => state.setCommandOpen);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
 
@@ -122,7 +120,6 @@ export function AppShell() {
       ) : null}
       <CommandMenu />
       <BackToTop visible={!hideBackToTop} />
-      <FlowerMascot visible={!hideMascot} />
       <Toaster />
     </div>
   );

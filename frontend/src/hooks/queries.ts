@@ -55,7 +55,7 @@ function cacheAuthBackground(data: AuthBackgroundVO) {
   }
 }
 
-export function useAuthBackgroundQuery() {
+export function useAuthBackgroundQuery(options: { enabled?: boolean } = {}) {
   const cached = readCachedAuthBackground();
   return useQuery({
     queryKey: queryKeys.authBackground,
@@ -64,6 +64,7 @@ export function useAuthBackgroundQuery() {
       cacheAuthBackground(data);
       return data;
     },
+    enabled: options.enabled ?? true,
     initialData: cached ?? undefined,
     initialDataUpdatedAt: 0,
     staleTime: AUTH_BACKGROUND_MAX_AGE,

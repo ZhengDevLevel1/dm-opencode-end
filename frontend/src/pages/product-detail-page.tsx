@@ -50,9 +50,14 @@ import {
   useStoresQuery,
   useWrapColorsQuery,
 } from "@/hooks/queries";
+import { useCouponChoices, useCouponPrice } from "@/hooks/use-coupon-price";
 import { useLoginGuard } from "@/hooks/use-login-guard";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { CustomerServiceChat } from "@/components/domain/customer-service-chat";
+import { CouponPickerSheet } from "@/components/domain/coupon-picker-sheet";
+import { CouponPricePanel } from "@/components/domain/coupon-price-panel";
+import { CouponBadge } from "@/components/domain/coupon-badge";
+import { bestCouponPrice } from "@/lib/coupon-price";
 import { trackProductView } from "@/lib/activity-tracker";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -62,7 +67,7 @@ import {
   readCheckoutText,
   writeCheckoutValue,
 } from "@/lib/checkout-session";
-import { formatMoney, formatNumber, splitTags } from "@/lib/format";
+import { formatMoney, formatMoneyParts, formatNumber, splitTags } from "@/lib/format";
 import { resolveImageUrl } from "@/lib/image";
 import { productImageLabel } from "@/lib/product-images";
 import { distanceKm, isExpressDelivery, nearestStoreId } from "@/lib/geo";
@@ -257,6 +262,8 @@ export function ProductDetailPage() {
     return hour?.enabled ? hour : null;
   }, [hoursQuery.data]);
   const [quantity, setQuantity] = useState(1);
+  const [couponChoiceId, setCouponChoiceId] = useState<number | null | undefined>(undefined);
+  const [couponPickerOpen, setCouponPickerOpen] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [specId, setSpecId] = useState<number | null>(null);
   const [wrapId, setWrapId] = useState<number | null>(null);
@@ -368,6 +375,14 @@ export function ProductDetailPage() {
       }));
   const totalStems = selectedSpec?.totalStems ?? 0;
   const unitPrice = selectedSpec?.effectivePrice ?? data?.price ?? 0;
+  const saleTotal = unitPrice * quantity;
+  const couponChoices = useCouponChoices(data?.id, Boolean(data) && !previewMode);
+  const couponPrice = useCouponPrice(
+    data?.id,
+    saleTotal,
+    Boolean(data) && !previewMode,
+    couponChoiceId,
+  );
   const deliveryError =
     deliveryDate && deliveryTime ? deliveryWindowError(deliveryDate, deliveryTime, hours) : null;
   const selectedStore = useMemo(
@@ -410,6 +425,7 @@ export function ProductDetailPage() {
     setTab("detail");
     setSpecId(null);
     setWrapId(null);
+    setCouponChoiceId(undefined);
   }, [id]);
 
   useEffect(() => {
@@ -514,6 +530,13 @@ export function ProductDetailPage() {
   useEffect(() => {
     writeCheckoutValue(CHECKOUT_SESSION_KEYS.greetingCard, greeting.trim() || null);
   }, [greeting]);
+
+  useEffect(() => {
+    if (previewMode) return;
+    const selectedId =
+      couponPrice && couponPrice.coupon.status === "UNUSED" ? couponPrice.coupon.id : null;
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.userCouponId, selectedId);
+  }, [couponPrice, previewMode]);
 
   useEffect(() => {
     const main = document.getElementById("main-content");
@@ -684,18 +707,17 @@ export function ProductDetailPage() {
   const strikePrice =
     selectedSpec?.originalPrice ?? (salePrice === data.price ? data.originalPrice : undefined);
   const hasDiscount = strikePrice !== undefined && strikePrice > salePrice;
-  const priceText = Number.isInteger(salePrice) ? formatNumber(salePrice) : formatMoney(salePrice);
-  const originalText = hasDiscount
-    ? Number.isInteger(strikePrice)
-      ? formatNumber(strikePrice)
-      : formatMoney(strikePrice)
-    : null;
-  const discountLabel = hasDiscount
-    ? `限时 ${((salePrice / strikePrice) * 10).toFixed(1).replace(/\.0$/, "")} 折`
-    : null;
-  const savedAmount = hasDiscount ? (strikePrice - salePrice) * quantity : 0;
+  const bestCoupon = bestCouponPrice(couponChoices, saleTotal)?.coupon ?? null;
+  const couponUnitPrice =
+    couponPrice && !soldOut ? couponPrice.finalCents / 100 / Math.max(1, quantity) : null;
+  const displayPrice = couponUnitPrice ?? salePrice;
+  const priceText = Number.isInteger(displayPrice)
+    ? formatNumber(displayPrice)
+    : formatMoney(displayPrice);
+  const displayParts = formatMoneyParts(displayPrice);
   const selectedSpecName = selectedSpec?.name ?? "基础款";
   const selectedWrapName = selectedWrap?.name ?? "花艺师搭配";
+  const selectedSummary = `${selectedSpecName} / ${selectedWrapName} / ×${quantity}`;
   const deliveryLabel = isExpress
     ? "快递发货"
     : deliveryDate
@@ -922,33 +944,19 @@ export function ProductDetailPage() {
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/[0.08] via-card to-card p-5 sm:p-6">
-            <div className="relative flex flex-wrap items-end gap-x-3 gap-y-2">
-              <span className="font-display text-[20px] leading-none text-flower-rose">¥</span>
-              <span className="font-display text-[54px] leading-[0.82] font-semibold tracking-[-0.04em] tabular text-foreground sm:text-[60px]">
-                {priceText}
-              </span>
-              {originalText ? (
-                <span className="pb-1.5 text-sm text-muted-foreground line-through tabular">
-                  ¥{originalText}
-                </span>
-              ) : null}
-              {discountLabel ? (
-                <span className="ml-auto rounded-full bg-primary-solid px-3 py-1 text-[10.5px] tracking-[0.14em] text-primary-solid-foreground">
-                  {discountLabel}
-                </span>
-              ) : null}
-            </div>
-            <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/50 pt-3 text-[11px] text-muted-foreground">
-              <span>
-                已选：{selectedSpecName} / {selectedWrapName} / ×{quantity}
-              </span>
-              <span className="text-foreground/75 tabular">
-                合计 ¥{formatMoney(unitPrice * quantity)}
-                {savedAmount > 0 ? ` · 省 ¥${formatMoney(savedAmount)}` : ""}
-              </span>
-            </div>
-          </div>
+          <CouponPricePanel
+            strikePrice={hasDiscount ? strikePrice : undefined}
+            salePrice={salePrice}
+            quantity={quantity}
+            couponPrice={couponPrice}
+            bestCoupon={bestCoupon}
+            selectedSummary={selectedSummary}
+            soldOut={soldOut}
+            onOpenCoupons={() => setCouponPickerOpen(true)}
+            onApplyBest={() => {
+              if (bestCoupon) setCouponChoiceId(bestCoupon.id);
+            }}
+          />
 
           {specs.length > 0 ? (
             <section>
@@ -1983,6 +1991,17 @@ export function ProductDetailPage() {
         </div>
       </footer>
 
+      <CouponPickerSheet
+        open={couponPickerOpen}
+        onOpenChange={setCouponPickerOpen}
+        productId={data.id}
+        totalOriginalPrice={saleTotal}
+        selectedCouponId={
+          couponChoiceId === null ? null : (couponChoiceId ?? couponPrice?.coupon.id ?? null)
+        }
+        onSelect={(choice) => setCouponChoiceId(choice ? choice.id : null)}
+      />
+
       {mainFrame
         ? createPortal(
             <div
@@ -2004,21 +2023,61 @@ export function ProductDetailPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-[13px] font-medium">{data.name}</p>
-                  <p className="mt-0.5 flex min-w-0 items-baseline gap-2 text-[10px] text-muted-foreground">
-                    <span className="shrink-0 font-display text-[13px] font-semibold text-foreground sm:hidden">
-                      ¥{priceText}
+                  <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[10px] text-muted-foreground">
+                    <span className="flex shrink-0 items-center gap-1 sm:hidden">
+                      {couponPrice && !soldOut ? (
+                        <CouponBadge
+                          label="券后"
+                          className="gap-0.5 px-1.5 py-0.5 text-[9px]"
+                          iconClassName="h-2 w-2"
+                        />
+                      ) : null}
+                      <span
+                        className={cn(
+                          "font-price text-[15px] font-semibold",
+                          couponPrice && !soldOut ? "text-destructive" : "text-foreground",
+                        )}
+                      >
+                        ¥{priceText}
+                      </span>
                     </span>
                     <span className="truncate">
                       {selectedSpecName} · {selectedWrapName} · ×{quantity} · {deliveryLabel}
                     </span>
                   </p>
                 </div>
-                <div className="hidden items-baseline gap-1.5 sm:flex">
-                  <span className="font-display text-xs text-flower-rose">¥</span>
-                  <span className="font-display text-xl font-semibold tabular">{priceText}</span>
+                <div className="hidden items-center gap-2 sm:flex">
+                  {couponPrice && !soldOut ? (
+                    <>
+                      <CouponBadge
+                        label="券后"
+                        className="gap-1 px-2 py-1 text-[10px]"
+                        iconClassName="h-3 w-3"
+                      />
+                      <span className="font-price inline-flex items-baseline gap-0.5 font-extrabold leading-none text-destructive tabular">
+                        <span className="text-[13px] font-bold">¥</span>
+                        <span className="text-[28px] tracking-[-0.02em]">
+                          {displayParts.integer}
+                        </span>
+                        <span className="text-[13px] font-bold">.{displayParts.decimal}</span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-price text-sm font-semibold text-flower-rose">¥</span>
+                      <span className="font-price text-xl font-semibold tabular">
+                        {priceText}
+                      </span>
+                    </>
+                  )}
                   {quantity > 1 ? (
                     <span className="text-[10px] text-muted-foreground tabular">
-                      ×{quantity} = ¥{formatMoney(unitPrice * quantity)}
+                      ×{quantity} = ¥
+                      {formatMoney(
+                        couponPrice && !soldOut
+                          ? couponPrice.finalCents / 100
+                          : unitPrice * quantity,
+                      )}
                     </span>
                   ) : null}
                 </div>

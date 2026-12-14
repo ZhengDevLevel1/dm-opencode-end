@@ -902,7 +902,13 @@ INSERT INTO product_spec (id, product_id, name, description, price, sort_order, 
 (3, 1, '至臻款 · 33枝', '33朵红玫瑰，仪式感十足的纪念日选择', 529.00, 30, 1),
 (4, 2, '经典款 · 99枝', '99朵香槟玫瑰，巨型花束手工包扎', 599.00, 10, 1),
 (5, 7, '日常款', '玫瑰、洋桔梗与满天星混搭', 189.00, 10, 1),
-(6, 7, '丰盛款', '加大花量，适合生日与探望', 269.00, 20, 1);
+(6, 7, '丰盛款', '加大花量，适合生日与探望', 269.00, 20, 1),
+(7, 13, '星河款 · 11枝', '蓝白玫瑰与满天星，轻巧日常款', 269.00, 10, 1),
+(8, 13, '璀璨款 · 19枝', '加量蓝白玫瑰，适合表白与纪念日', 399.00, 20, 1),
+(9, 14, '经典手捧款', '白玫瑰、洋桔梗与香水百合经典搭配', 399.00, 10, 1),
+(10, 14, '臻选定制款', '加量花材，支持预约色系搭配', 529.00, 20, 1),
+(11, 15, '测试款 · 6枝', '下架测试用百合花束', 99.00, 10, 1),
+(12, 16, '单支款', '单支康乃馨，日常表达感谢', 19.00, 10, 1);
 
 INSERT INTO product_spec_flower (spec_id, material_id, quantity) VALUES
 (1, 1, 11), (1, 2, 3),
@@ -910,7 +916,13 @@ INSERT INTO product_spec_flower (spec_id, material_id, quantity) VALUES
 (3, 1, 33), (3, 2, 8), (3, 4, 3),
 (4, 1, 99), (4, 2, 12),
 (5, 1, 6), (5, 3, 4), (5, 4, 2),
-(6, 1, 9), (6, 3, 6), (6, 4, 3);
+(6, 1, 9), (6, 3, 6), (6, 4, 3),
+(7, 1, 11), (7, 4, 2),
+(8, 1, 19), (8, 4, 3),
+(9, 1, 12), (9, 3, 6), (9, 6, 4),
+(10, 1, 18), (10, 3, 8), (10, 6, 6),
+(11, 6, 6),
+(12, 5, 1);
 
 INSERT INTO shop_order (id, order_no, user_id, total_amount, pay_amount, status, receiver_name, receiver_phone, receiver_address, receiver_longitude, receiver_latitude, remark, greeting_card, delivery_at, cancel_reason, payment_expire_at, paid_at, completed_at, version, created_at) VALUES
 (1, 'FL202605010001', 3, 358.00, 358.00, 'COMPLETED', '小玫', '13900000003', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, '请在工作日下午配送', '愿每一天都有花开的好心情。', DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),

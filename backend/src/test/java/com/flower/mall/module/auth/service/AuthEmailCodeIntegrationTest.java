@@ -14,12 +14,14 @@ import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.Properties;
 
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -90,6 +92,34 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(jsonPath("$.data.username").value("newbie"))
                 .andExpect(jsonPath("$.data.email").value("newbie@flower.test"))
                 .andExpect(jsonPath("$.data.role").value("CUSTOMER"));
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"newbie","password":"newbie123"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = objectMapper.readTree(loginResult.getResponse().getContentAsString())
+                .path("data").path("token").asText();
+        mockMvc.perform(get("/api/auth/preferences")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("light"))
+                .andExpect(jsonPath("$.data.palette").value("default"))
+                .andExpect(jsonPath("$.data.accent").value("emerald"))
+                .andExpect(jsonPath("$.data.customAccent").value("#38bdf8"))
+                .andExpect(jsonPath("$.data.fontFamily").value("default"))
+                .andExpect(jsonPath("$.data.fontSize").value(14.0))
+                .andExpect(jsonPath("$.data.radius").value("comfortable"))
+                .andExpect(jsonPath("$.data.density").value("comfortable"))
+                .andExpect(jsonPath("$.data.sidebarStyle").value("panel"))
+                .andExpect(jsonPath("$.data.scale").value(0.999))
+                .andExpect(jsonPath("$.data.highContrast").value(true))
+                .andExpect(jsonPath("$.data.background").value("gradient"))
+                .andExpect(jsonPath("$.data.backgroundOpacity").value(0.844))
+                .andExpect(jsonPath("$.data.backgroundBlur").value(0))
+                .andExpect(jsonPath("$.data.componentOpacity").value(0.999));
 
         // 邮箱已完成注册后不能再发送注册验证码
         mockMvc.perform(post("/api/auth/email-code")

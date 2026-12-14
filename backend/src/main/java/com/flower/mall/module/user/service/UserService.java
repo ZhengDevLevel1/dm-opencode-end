@@ -11,6 +11,7 @@ import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.auth.service.EmailCodeService;
+import com.flower.mall.module.preference.service.ThemePreferenceService;
 import com.flower.mall.module.store.entity.Store;
 import com.flower.mall.module.store.service.StoreService;
 import com.flower.mall.module.user.dto.AdminUserCreateRequest;
@@ -41,6 +42,7 @@ public class UserService {
     private final EmailCodeService emailCodeService;
     private final UserDetailsServiceImpl userDetailsService;
     private final StoreService storeService;
+    private final ThemePreferenceService themePreferenceService;
 
     public PageResult<UserVO> page(long page, long size, String keyword, String role, String status) {
         IPage<User> userPage = userMapper.selectPage(new Page<>(page, size), Wrappers.<User>lambdaQuery()
@@ -105,6 +107,7 @@ public class UserService {
             }
             throw BusinessException.of(ErrorCode.USERNAME_EXISTS);
         }
+        themePreferenceService.createDefaultForUser(user.getId());
         return toVO(userMapper.selectById(user.getId()));
     }
 

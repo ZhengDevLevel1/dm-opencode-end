@@ -162,9 +162,9 @@ export function ImageCropDialog({
     const srcX = clamp(-tx / scale, 0, image.naturalWidth - srcW);
     const srcY = clamp(-ty / scale, 0, image.naturalHeight - srcH);
 
-    const outScale = Math.min(1, MAX_OUTPUT_EDGE / Math.max(cw, ch));
-    const outW = Math.max(1, Math.round(cw * outScale));
-    const outH = Math.max(1, Math.round(ch * outScale));
+    const outScale = Math.min(1, MAX_OUTPUT_EDGE / Math.max(srcW, srcH));
+    const outW = Math.max(1, Math.round(srcW * outScale));
+    const outH = Math.max(1, Math.round(srcH * outScale));
     const canvas = document.createElement("canvas");
     canvas.width = outW;
     canvas.height = outH;

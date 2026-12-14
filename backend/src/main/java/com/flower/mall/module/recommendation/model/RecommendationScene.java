@@ -7,24 +7,21 @@ import java.util.Locale;
 
 public enum RecommendationScene {
 
-    HOME("home", "首页推荐", 2, false, "home"),
-    CATALOG("catalog", "全部花礼", 0, false, "catalog"),
-    RECOMMENDATIONS("recommendations", "智能推荐", 2, false, "recommendations"),
-    PRODUCT("product", "商品详情", 3, true, "product");
+    HOME("home", "首页推荐", 2, false),
+    CATALOG("catalog", "全部花礼", 0, false),
+    RECOMMENDATIONS("recommendations", "智能推荐", 2, false),
+    PRODUCT("product", "商品详情", 3, true);
 
     private final String code;
     private final String label;
     private final int maxPerCategory;
     private final boolean seedRequired;
-    private final String policyCode;
 
-    RecommendationScene(String code, String label, int maxPerCategory,
-                        boolean seedRequired, String policyCode) {
+    RecommendationScene(String code, String label, int maxPerCategory, boolean seedRequired) {
         this.code = code;
         this.label = label;
         this.maxPerCategory = maxPerCategory;
         this.seedRequired = seedRequired;
-        this.policyCode = policyCode;
     }
 
     public String code() {
@@ -49,10 +46,6 @@ public enum RecommendationScene {
             case CATALOG -> 0.90;
             default -> 0.85;
         };
-    }
-
-    public String policyCode() {
-        return policyCode;
     }
 
     public static RecommendationScene parse(String value) {

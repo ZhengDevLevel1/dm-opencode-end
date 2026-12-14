@@ -2,16 +2,15 @@ import { Flower2, Loader2, ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { trackProductClick } from "@/lib/activity-tracker";
 import { cn } from "@/lib/cn";
-import { formatNumber } from "@/lib/format";
-import { splitTags } from "@/lib/format";
+import { couponShortLabel } from "@/lib/coupon-price";
+import { formatSalesVolume } from "@/lib/format";
 import type { ProductVO } from "@/types/api";
+import { useCouponPrice } from "@/hooks/use-coupon-price";
 import { useDict } from "@/hooks/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProductImage } from "./product-image";
-import { Price } from "./price";
-import { Rating } from "./rating";
-import { TagList } from "./tag-list";
+import { ProductPriceBlock } from "./product-price-block";
 
 interface ProductCardProps {
   product: ProductVO;
@@ -35,10 +34,17 @@ export function ProductCard({
   const offShelf = product.status === "OFF_SHELF";
   const soldOut = product.stock <= 0;
   const unavailable = offShelf || soldOut;
-  const tags = splitTags(product.occasionTags);
   const dict = useDict();
   const stockLow = dict.data?.metrics?.stockLowThreshold ?? 10;
   const lowStock = !offShelf && product.stock > 0 && product.stock < stockLow;
+  const couponPrice = useCouponPrice(product.id, product.price, !unavailable);
+
+  const strikePrice =
+    product.originalPrice !== undefined && product.originalPrice > product.price
+      ? product.originalPrice
+      : undefined;
+  const couponUnit = couponPrice ? couponPrice.finalCents / 100 : null;
+  const couponDiscount = couponPrice ? couponPrice.discountCents / 100 : 0;
 
   return (
     <article
@@ -47,62 +53,84 @@ export function ProductCard({
         className,
       )}
     >
-      <Link
-        to={`/products/${product.id}`}
-        onClick={() => trackProductClick(product.id)}
-        className="block focus-visible:outline-none"
-      >
-        <ProductImage
-          src={product.imageUrl}
-          alt={product.name}
-          seed={product.name}
-          className="aspect-[4/5] w-full"
-          overlay={
-            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-2.5">
-              <Badge variant="overlay" className="text-[10px]">
-                {product.priceBand}
-              </Badge>
-              {offShelf ? (
-                <Badge variant="overlay" className="text-[10px]">
-                  已下架
-                </Badge>
-              ) : soldOut ? (
-                <span className="rounded-full bg-destructive/90 px-2 py-0.5 text-[10px] font-medium text-destructive-foreground">
-                  售罄
-                </span>
-              ) : null}
-            </div>
-          }
-        />
-      </Link>
+      <div className="relative">
+        <Link
+          to={`/products/${product.id}`}
+          onClick={() => trackProductClick(product.id)}
+          className="block overflow-hidden focus-visible:outline-none"
+        >
+          <ProductImage
+            src={product.imageUrl}
+            alt={product.name}
+            seed={product.name}
+            fit="contain"
+            className="aspect-[4/5] w-full bg-muted/20"
+            imageClassName="transition-transform duration-500 group-hover:scale-[1.02]"
+            overlay={
+              <>
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between p-2.5">
+                  <Badge variant="overlay" className="text-[10px]">
+                    {product.priceBand}
+                  </Badge>
+                  {offShelf ? (
+                    <Badge variant="overlay" className="text-[10px]">
+                      已下架
+                    </Badge>
+                  ) : soldOut ? (
+                    <span className="rounded-full bg-destructive/90 px-2 py-0.5 text-[10px] font-medium text-destructive-foreground">
+                      售罄
+                    </span>
+                  ) : lowStock ? (
+                    <Badge variant="warning" className="text-[10px]">
+                      仅剩 {product.stock} 件
+                    </Badge>
+                  ) : null}
+                </div>
+                {couponPrice ? (
+                  <span className="absolute bottom-2.5 left-2.5 z-10 rounded bg-gradient-to-r from-destructive to-[#ff5a36] px-2 py-0.5 text-[10px] font-semibold text-destructive-foreground shadow-sm">
+                    {couponShortLabel(couponPrice.coupon)}
+                  </span>
+                ) : null}
+              </>
+            }
+          />
+        </Link>
+      </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            to={`/products/${product.id}`}
-            onClick={() => trackProductClick(product.id)}
-            className="line-clamp-2 text-sm font-semibold tracking-tight hover:text-primary focus-visible:outline-none"
-          >
-            {product.name}
-          </Link>
-        </div>
-        <p className="line-clamp-1 text-xs text-muted-foreground">
-          {product.flowerMeaning || product.category}
+      <div className="flex flex-1 flex-col p-3">
+        <Link
+          to={`/products/${product.id}`}
+          onClick={() => trackProductClick(product.id)}
+          className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight hover:text-primary focus-visible:outline-none"
+        >
+          {product.name}
+        </Link>
+
+        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[12px] text-muted-foreground tabular">
+          <span>月销 {formatSalesVolume(product.salesCount)}</span>
+          {product.ratingCount > 0 ? (
+            <>
+              <span>·</span>
+              <span>好评 {product.ratingAvg.toFixed(1)}</span>
+            </>
+          ) : null}
+          {offShelf ? (
+            <span className="text-destructive">· 已下架</span>
+          ) : soldOut ? (
+            <span className="text-destructive">· 暂不可购买</span>
+          ) : lowStock ? (
+            <span className="text-warning">· 仅剩 {product.stock} 件</span>
+          ) : null}
         </p>
-        <TagList tags={tags} max={2} tone="flower" className="min-h-5" />
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
-          <div className="min-w-0">
-            <Price amount={product.price} originalAmount={product.originalPrice} size="md" />
-            <p className="mt-0.5 text-[10px] text-muted-foreground tabular">
-              已售 {formatNumber(product.salesCount)} ·{" "}
-              {offShelf
-                ? "暂不可购买"
-                : lowStock
-                  ? `仅剩 ${product.stock} 件`
-                  : `库存 ${product.stock}`}
-            </p>
-          </div>
+        <div className="mt-auto flex items-end justify-between gap-2 border-t border-border/60 pt-2.5">
+          <ProductPriceBlock
+            strikePrice={strikePrice}
+            salePrice={product.price}
+            couponFinalPrice={couponUnit}
+            couponDiscount={couponDiscount}
+          />
+
           <div className="flex shrink-0 items-center gap-1">
             {onFavorite ? (
               <Button
@@ -149,7 +177,6 @@ export function ProductCard({
             ) : null}
           </div>
         </div>
-        <Rating value={product.ratingAvg} count={product.ratingCount} compact className="pt-0.5" />
       </div>
     </article>
   );

@@ -98,7 +98,10 @@ export function CheckoutPage() {
   const [paying, setPaying] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<OrderVO | null>(null);
   const [paymentError, setPaymentError] = useState("");
-  const [selectedCouponId, setSelectedCouponId] = useState("");
+  const [selectedCouponId, setSelectedCouponId] = useState(() => {
+    const stored = readCheckoutNumber(CHECKOUT_SESSION_KEYS.userCouponId);
+    return stored ? String(stored) : "";
+  });
   const paymentRef = useRef<PaymentVO | null>(null);
   const pendingAddressId = useRef<number | null>(null);
   const initialStoreApplied = useRef(false);
@@ -290,7 +293,7 @@ export function CheckoutPage() {
   const totalCents = Math.max(0, subtotalCents - discountCents);
 
   useEffect(() => {
-    if (!selectedCouponId) return;
+    if (!selectedCouponId || couponsQuery.isLoading) return;
     const coupon = coupons.find((item) => String(item.id) === selectedCouponId);
     if (
       !coupon ||
@@ -299,7 +302,12 @@ export function CheckoutPage() {
     ) {
       setSelectedCouponId("");
     }
-  }, [coupons, productSubtotals, selectedCouponId, subtotalCents]);
+  }, [coupons, couponsQuery.isLoading, productSubtotals, selectedCouponId, subtotalCents]);
+
+  useEffect(() => {
+    if (couponsQuery.isLoading) return;
+    writeCheckoutValue(CHECKOUT_SESSION_KEYS.userCouponId, selectedCouponId || null);
+  }, [couponsQuery.isLoading, selectedCouponId]);
 
   const invalidateAfterOrder = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
@@ -355,6 +363,7 @@ export function CheckoutPage() {
       setCreatedOrder(order);
       writeCheckoutValue(CHECKOUT_SESSION_KEYS.greetingCard, null);
       writeCheckoutValue(CHECKOUT_SESSION_KEYS.deliveryAt, null);
+      writeCheckoutValue(CHECKOUT_SESSION_KEYS.userCouponId, null);
       invalidateAfterOrder();
       try {
         const paymentRecord = await paymentService.create(order.id);

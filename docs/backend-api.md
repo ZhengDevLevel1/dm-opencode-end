@@ -780,6 +780,30 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 - 只更新地图选点开关，不会覆盖用户的外观偏好；`snapToLandmark` 必填，缺失时返回 `400`。
 - 该开关控制地址选择器选点后是否自动跳转到最近地标。
 
+新注册用户（以及管理员新建用户）会自动写入以下默认外观偏好；已有偏好的用户不会被覆盖：
+
+```json
+{
+  "mode": "light",
+  "palette": "default",
+  "accent": "emerald",
+  "customAccent": "#38bdf8",
+  "fontFamily": "default",
+  "fontSize": 14,
+  "radius": "comfortable",
+  "density": "comfortable",
+  "sidebarStyle": "panel",
+  "scale": 0.999,
+  "reduceMotion": false,
+  "highContrast": true,
+  "background": "gradient",
+  "backgroundImage": "",
+  "backgroundOpacity": 0.844,
+  "backgroundBlur": 0,
+  "componentOpacity": 0.999
+}
+```
+
 表结构：`user_theme_preference`，主键 `user_id`，外键关联 `sys_user.id`；侧栏固定字段为 `sidebar_pinned` / `sidebar_locked`，导航布局字段为 `nav_layout`，顶部栏开关为 `topbar_visible`，地图选点偏好字段为 `map_snap_to_landmark`。
 - 最长 500 字符；更新会记录操作日志（模块「外观管理」）。
 - 数据保存在 `appearance_setting` 表单行记录（`id=1`），首次读取或更新时自动创建。
@@ -1292,12 +1316,12 @@ AFTER_SALE --店员拒绝--> COMPLETED
 | `limit` | number | `10` | 推荐数量，1-50 |
 | `festival` | string | 自动识别 | 节日名称，最长 20；不传时按当前日期识别 |
 | `season` | string | 当前月份季节 | `SPRING/SUMMER/AUTUMN/WINTER/ALL`；非法值会回退到当前月份季节，不报错 |
-| `scene` | string | `home` | 推荐场景：`home`、`catalog`、`recommendations`、`product`、`garden`；非法值返回 `400` |
+| `scene` | string | `home` | 推荐场景：`home`、`catalog`、`recommendations`、`product`；非法值返回 `400` |
 | `productId` | number |  | 种子商品 ID；`scene=product` 时必填 |
 
 说明：
 
-- 场景会影响权重、冷启动置信度、品类多样性和推荐理由：`home`/`recommendations` 每个品类最多 2 个，`product` 最多 3 个，`catalog` 不限制；`garden` 复用 `home` 的权重策略。
+- 场景会影响权重、冷启动置信度、品类多样性和推荐理由：`home`/`recommendations` 每个品类最多 2 个，`product` 最多 3 个，`catalog` 不限制。
 - `scene=product` 且未传 `productId` 返回 `400/7003`；种子商品不存在或已下架分别返回 `404/2001`、`409/2003`，推荐结果不会包含种子商品本身。
 - `weights` 返回当前场景实际生效的四维权重。场景权重由管理员在 `/api/admin/recommendations/scene-weights` 配置；场景行缺失或停用时回退到全局权重 `/api/admin/recommendations/weights`。
 - `mode` 可能为 `PERSONALIZED`、`CONTEXT_COLD_START`、`SEED_SIMILAR`、`CATALOG_POPULAR`；商品详情场景命中种子相似时优先返回 `SEED_SIMILAR`。
@@ -1864,7 +1888,7 @@ SSE 事件：
 4. 价格敏感型用户
 5. 夏季时令偏好用户
 
-场景为 `home`（首页推荐）、`catalog`（全部花礼）、`recommendations`（智能推荐）、`product`（商品详情），顺序固定。`garden` 是旧版入口，不参与评估，沿用 `home` 权重。每个场景使用当前保存的场景权重；场景停用时使用全局兜底权重。`product` 场景为每个画像选择第一个匹配其相关商品的在售商品作为种子，没有匹配时回退到第一个在售商品。
+场景为 `home`（首页推荐）、`catalog`（全部花礼）、`recommendations`（智能推荐）、`product`（商品详情），顺序固定。每个场景使用当前保存的场景权重；场景停用时使用全局兜底权重。`product` 场景为每个画像选择第一个匹配其相关商品的在售商品作为种子，没有匹配时回退到第一个在售商品。
 
 评估字段：
 
@@ -2818,7 +2842,7 @@ export interface OperationLog {
 ### 15.6 推荐
 
 ```ts
-export type RecommendationScene = 'home' | 'catalog' | 'recommendations' | 'product' | 'garden';
+export type RecommendationScene = 'home' | 'catalog' | 'recommendations' | 'product';
 
 export type RecommendationMode =
   | 'PERSONALIZED'
@@ -2852,7 +2876,7 @@ export interface RecommendationWeightRequest {
 }
 
 export interface RecommendationSceneWeightRequest extends RecommendationWeightRequest {
-  scene: Exclude<RecommendationScene, 'garden'>;
+  scene: RecommendationScene;
   enabled?: boolean;
 }
 
@@ -2861,7 +2885,7 @@ export interface RecommendationSceneWeightsRequest {
 }
 
 export interface RecommendationSceneWeightVO extends RecommendationWeightRequest {
-  scene: Exclude<RecommendationScene, 'garden'>;
+  scene: RecommendationScene;
   sceneLabel: string;
   maxPerCategory: number;
   seedRequired: boolean;

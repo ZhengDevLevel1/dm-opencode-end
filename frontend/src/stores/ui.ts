@@ -11,6 +11,8 @@ interface UiState {
   navLayout: NavLayout;
   mascotModel: MascotModel;
   mascotCollapsed: boolean;
+  authMascotModel: MascotModel;
+  authMascotCollapsed: boolean;
   hideBackToTop: boolean;
   hideMascot: boolean;
   couponAdminOverviewChart: boolean;
@@ -25,6 +27,8 @@ interface UiState {
   setNavLayout: (value: NavLayout) => void;
   setMascotModel: (value: MascotModel) => void;
   setMascotCollapsed: (value: boolean) => void;
+  setAuthMascotModel: (value: MascotModel) => void;
+  setAuthMascotCollapsed: (value: boolean) => void;
   setHideBackToTop: (value: boolean) => void;
   setHideMascot: (value: boolean) => void;
   setCouponAdminOverviewChart: (value: boolean) => void;
@@ -44,6 +48,8 @@ export const useUiStore = create<UiState>()(
       navLayout: "sidebar",
       mascotModel: "Diana",
       mascotCollapsed: false,
+      authMascotModel: "Diana",
+      authMascotCollapsed: false,
       hideBackToTop: false,
       hideMascot: false,
       couponAdminOverviewChart: true,
@@ -60,6 +66,8 @@ export const useUiStore = create<UiState>()(
       setNavLayout: (value) => set({ navLayout: value }),
       setMascotModel: (value) => set({ mascotModel: value }),
       setMascotCollapsed: (value) => set({ mascotCollapsed: value }),
+      setAuthMascotModel: (value) => set({ authMascotModel: value }),
+      setAuthMascotCollapsed: (value) => set({ authMascotCollapsed: value }),
       setHideBackToTop: (value) => set({ hideBackToTop: value }),
       setHideMascot: (value) => set({ hideMascot: value }),
       setCouponAdminOverviewChart: (value) => set({ couponAdminOverviewChart: value }),
@@ -71,13 +79,15 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "flower.ui",
-      version: 4,
+      version: 5,
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as {
           navLayout?: unknown;
           navLayouts?: Partial<Record<"mall" | "staff" | "admin", unknown>>;
           mascotModel?: unknown;
           mascotCollapsed?: unknown;
+          authMascotModel?: unknown;
+          authMascotCollapsed?: unknown;
           hideBackToTop?: unknown;
           hideMascot?: unknown;
         };
@@ -88,6 +98,8 @@ export const useUiStore = create<UiState>()(
           navLayout: previousLayout === "top" ? "top" : "sidebar",
           mascotModel: state.mascotModel === "Ava" ? "Ava" : "Diana",
           mascotCollapsed: Boolean(state.mascotCollapsed),
+          authMascotModel: state.authMascotModel === "Ava" ? "Ava" : "Diana",
+          authMascotCollapsed: Boolean(state.authMascotCollapsed),
           hideBackToTop: Boolean(state.hideBackToTop),
           hideMascot: Boolean(state.hideMascot),
         } as UiState;
@@ -99,6 +111,8 @@ export const useUiStore = create<UiState>()(
         navLayout: state.navLayout,
         mascotModel: state.mascotModel,
         mascotCollapsed: state.mascotCollapsed,
+        authMascotModel: state.authMascotModel,
+        authMascotCollapsed: state.authMascotCollapsed,
         hideBackToTop: state.hideBackToTop,
         hideMascot: state.hideMascot,
         couponAdminOverviewChart: state.couponAdminOverviewChart,

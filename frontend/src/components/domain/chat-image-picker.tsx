@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ImageCropDialog } from "@/components/domain/image-crop-dialog";
 import { getErrorMessage } from "@/lib/api-client";
 import { resolveImageUrl } from "@/lib/image";
 import { fileService } from "@/lib/services";
@@ -25,11 +26,17 @@ export function ChatImagePicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [broken, setBroken] = useState(false);
+  const [cropSource, setCropSource] = useState<{ file: File; url: string } | null>(null);
   const resolved = resolveImageUrl(value);
 
   useEffect(() => {
     setBroken(false);
   }, [value]);
+
+  useEffect(() => {
+    if (!cropSource) return;
+    return () => URL.revokeObjectURL(cropSource.url);
+  }, [cropSource]);
 
   const upload = async (file: File) => {
     setUploading(true);
@@ -54,8 +61,14 @@ export function ChatImagePicker({
       toast.error("图片过大", "单张图片不能超过 5MB。");
       return;
     }
-    void upload(file);
+    if (file.type === "image/gif") {
+      void upload(file);
+      return;
+    }
+    setCropSource({ file, url: URL.createObjectURL(file) });
   };
+
+  const closeCrop = () => setCropSource(null);
 
   if (value && resolved && !broken) {
     return (
@@ -107,6 +120,23 @@ export function ChatImagePicker({
           <ImagePlus className="h-4 w-4" />
         )}
       </Button>
+      <ImageCropDialog
+        open={cropSource !== null}
+        imageUrl={cropSource?.url ?? ""}
+        fileName={cropSource?.file.name ?? ""}
+        fileType={cropSource?.file.type ?? ""}
+        aspect={1}
+        onClose={closeCrop}
+        onUseOriginal={() => {
+          const file = cropSource?.file;
+          closeCrop();
+          if (file) void upload(file);
+        }}
+        onConfirm={(file) => {
+          closeCrop();
+          void upload(file);
+        }}
+      />
     </>
   );
 }

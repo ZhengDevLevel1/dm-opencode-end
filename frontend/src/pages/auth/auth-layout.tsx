@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { AuthThemeScope } from "@/components/domain/auth-theme-scope";
 import { AuthPetals } from "@/components/domain/auth-petals";
 import { BackToTop } from "@/components/domain/back-to-top";
-import { FlowerMascot } from "@/components/domain/flower-mascot";
 
 const STATS = [
   { label: "当季花礼", value: "9 大品类" },
@@ -271,8 +270,11 @@ export function AuthLayout({
           </motion.div>
         </div>
       </main>
-      <BackToTop decorative visible={authBackground?.showBackToTop ?? true} />
-      <FlowerMascot topLayout visible={authBackground?.showMascot ?? true} />
+      <BackToTop
+        decorative
+        mascotModel="Diana"
+        visible={authBackground?.showBackToTop ?? true}
+      />
     </AuthThemeScope>
   );
 }

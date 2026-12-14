@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { setMascotModel as publishMascotModel } from "@/lib/mascot-model";
 import { runWithThemeTransition } from "@/lib/theme-transition";
@@ -268,6 +268,7 @@ export function FlowerMascot({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const visibleRef = useRef(visible);
+  const topLayoutRef = useRef(topLayout);
   const pioRef = useRef<PioInstance | null>(null);
   const activeModelRef = useRef<"Diana" | "Ava">("Diana");
   const leftRef = useRef(0);
@@ -280,22 +281,30 @@ export function FlowerMascot({
   const sidebarPinned = useUiStore((state) => state.sidebarPinned);
   const mascotModel = useUiStore((state) => state.mascotModel);
   const mascotCollapsed = useUiStore((state) => state.mascotCollapsed);
+  const authMascotModel = useUiStore((state) => state.authMascotModel);
+  const authMascotCollapsed = useUiStore((state) => state.authMascotCollapsed);
+  const effectiveModel = topLayout ? authMascotModel : mascotModel;
+  const effectiveCollapsed = topLayout ? authMascotCollapsed : mascotCollapsed;
 
   useEffect(() => {
     navigateRef.current = navigate;
   }, [navigate]);
 
-  useEffect(() => {
-    if (!mascotReady || !pioRef.current) return;
-    if (activeModelRef.current === mascotModel) return;
-    pioRef.current.setModel?.(mascotModel === "Ava" ? 1 : 0);
-  }, [mascotModel, mascotReady]);
+  useLayoutEffect(() => {
+    topLayoutRef.current = topLayout;
+  }, [topLayout]);
 
   useEffect(() => {
     if (!mascotReady || !pioRef.current) return;
-    if (mascotCollapsed) pioRef.current.hide?.();
+    if (activeModelRef.current === effectiveModel) return;
+    pioRef.current.setModel?.(effectiveModel === "Ava" ? 1 : 0);
+  }, [effectiveModel, mascotReady]);
+
+  useEffect(() => {
+    if (!mascotReady || !pioRef.current) return;
+    if (effectiveCollapsed) pioRef.current.hide?.();
     else pioRef.current.show?.();
-  }, [mascotCollapsed, mascotReady]);
+  }, [effectiveCollapsed, mascotReady]);
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -396,9 +405,15 @@ export function FlowerMascot({
         if (disposed) return;
 
         const initialModel =
-          useUiStore.getState().mascotModel === "Ava" ? "Ava" : "Diana";
+          (topLayoutRef.current
+            ? useUiStore.getState().authMascotModel
+            : useUiStore.getState().mascotModel) === "Ava"
+            ? "Ava"
+            : "Diana";
         const initialCollapsed = Boolean(
-          useUiStore.getState().mascotCollapsed,
+          topLayoutRef.current
+            ? useUiStore.getState().authMascotCollapsed
+            : useUiStore.getState().mascotCollapsed,
         );
         activeModelRef.current = initialModel;
         try {
@@ -414,7 +429,7 @@ export function FlowerMascot({
         container.style.left = `${leftRef.current}px`;
         container.classList.toggle(
           "top-layout",
-          topLayout || useUiStore.getState().navLayout === "top",
+          topLayoutRef.current || useUiStore.getState().navLayout === "top",
         );
         container.classList.toggle("mascot-hidden", !visibleRef.current);
         container.toggleAttribute("inert", !visibleRef.current);
@@ -624,7 +639,11 @@ export function FlowerMascot({
 
           const resolvedModel = modelName === "Ava" ? "Ava" : "Diana";
           activeModelRef.current = resolvedModel;
-          useUiStore.getState().setMascotModel(resolvedModel);
+          if (topLayoutRef.current) {
+            useUiStore.getState().setAuthMascotModel(resolvedModel);
+          } else {
+            useUiStore.getState().setMascotModel(resolvedModel);
+          }
           publishMascotModel(resolvedModel);
 
           if (resolvedModel === "Diana") {
@@ -675,8 +694,13 @@ export function FlowerMascot({
           model: MODEL_URLS,
           tips: false,
           onModelLoad: (model) => handleModelLoad(model, config),
-          onHiddenChange: (hidden) =>
-            useUiStore.getState().setMascotCollapsed(hidden),
+          onHiddenChange: (hidden) => {
+            if (topLayoutRef.current) {
+              useUiStore.getState().setAuthMascotCollapsed(hidden);
+            } else {
+              useUiStore.getState().setMascotCollapsed(hidden);
+            }
+          },
           onHome: () => navigateRef.current("/"),
         };
 
@@ -774,6 +798,7 @@ export function FlowerMascot({
           throw new Error("Pio runtime is unavailable");
         }
         pio = new Pio(config);
+        pioRef.current = pio;
       } catch (error) {
         if (disposed) return;
         console.error("[FlowerMascot] Failed to initialize", error);
@@ -821,9 +846,10 @@ export function FlowerMascot({
       if (window.toggleNightMode === toggleNightMode) {
         delete window.toggleNightMode;
       }
+      pioRef.current = null;
       pio = null;
     };
-  }, [topLayout]);
+  }, []);
 
   return null;
 }

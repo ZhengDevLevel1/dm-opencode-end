@@ -3,6 +3,7 @@ export const CHECKOUT_SESSION_KEYS = {
   storeId: "flower.storeId",
   deliveryAt: "flower.deliveryAt",
   greetingCard: "flower.greetingCard",
+  userCouponId: "flower.userCouponId",
 } as const;
 
 export type CheckoutSessionKey =

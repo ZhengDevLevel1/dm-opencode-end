@@ -68,7 +68,6 @@ const LOG_SCENE_OPTIONS = [
   { value: "catalog", label: "全部花礼" },
   { value: "recommendations", label: "智能推荐" },
   { value: "product", label: "商品详情" },
-  { value: "garden", label: "花园推荐" },
 ];
 
 const chartTooltipStyle = {
@@ -128,7 +127,6 @@ const sceneDescriptions: Record<RecommendationScene, string> = {
   catalog: "全部花礼默认综合排序，突出内容、热度与评分平衡。",
   recommendations: "智能推荐页，更侧重用户长期行为与收藏偏好。",
   product: "商品详情相似推荐，以当前商品为种子并排除自身。",
-  garden: "旧版花园入口，沿用首页权重。",
 };
 
 function weightsSum(weights: RecommendationWeightRequest): number {

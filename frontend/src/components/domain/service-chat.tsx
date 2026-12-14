@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Flower2, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ChatImagePreview } from "@/components/domain/chat-image-preview";
 import { MarkdownMessage } from "@/components/domain/markdown-message";
 import { ProductImage } from "@/components/domain/product-image";
 import { UserAvatar } from "@/components/domain/user-avatar";
@@ -134,6 +136,7 @@ interface ServiceMessageBubbleProps {
 export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleProps) {
   const mine = message.senderRole === ownRole;
   const imageUrl = resolveImageUrl(message.imageUrl);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   return (
     <div className={cn("flex gap-2", mine ? "justify-end" : "justify-start")}>
       {!mine ? (
@@ -151,15 +154,15 @@ export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleP
           </div>
         ) : null}
         {imageUrl ? (
-          <a
-            href={imageUrl}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={() => setPreviewUrl(imageUrl)}
             className={cn(
-              "block overflow-hidden rounded-2xl border border-border/60",
+              "block cursor-zoom-in overflow-hidden rounded-2xl border border-border/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
               mine ? "rounded-br-md" : "rounded-bl-md",
             )}
             title="查看大图"
+            aria-label="查看聊天图片"
           >
             <img
               src={imageUrl}
@@ -167,7 +170,16 @@ export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleP
               className="max-h-56 w-auto max-w-[240px] object-cover"
               loading="lazy"
             />
-          </a>
+          </button>
+        ) : null}
+        {previewUrl ? (
+          <ChatImagePreview
+            open
+            imageUrl={previewUrl}
+            onOpenChange={(next) => {
+              if (!next) setPreviewUrl(null);
+            }}
+          />
         ) : null}
         {message.content ? (
           <div

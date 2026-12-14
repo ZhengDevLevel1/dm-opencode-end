@@ -8,6 +8,7 @@ interface ProductImageProps {
   alt: string;
   seed?: string;
   className?: string;
+  imageClassName?: string;
   iconClassName?: string;
   fit?: "cover" | "contain";
   overlay?: ReactNode;
@@ -18,6 +19,7 @@ export function ProductImage({
   alt,
   seed,
   className,
+  imageClassName,
   iconClassName,
   fit = "cover",
   overlay,
@@ -37,11 +39,15 @@ export function ProductImage({
           className={cn(
             "h-full w-full",
             fit === "contain" ? "object-contain" : "object-cover",
+            imageClassName,
           )}
         />
       ) : (
         <div
-          className="image-fallback flex h-full w-full items-center justify-center"
+          className={cn(
+            "image-fallback flex h-full w-full items-center justify-center",
+            imageClassName,
+          )}
           style={{ background: seed ? gradientFor(seed) : undefined }}
           role="img"
           aria-label={alt}

@@ -161,51 +161,49 @@ export function GreetingCardEditor({
       </div>
 
       {enabled ? (
-        <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/20 p-3">
+        <div className="space-y-3">
           <Textarea
             id="greeting-card"
             value={value}
             maxLength={maxLength}
-            rows={compact ? 2 : 3}
-            placeholder="也可以自己写一句祝福语"
+            rows={compact ? 5 : 4}
+            placeholder="写一句想对 TA 说的话，花艺师会替你手写…"
+            className="min-h-[150px] resize-none rounded-xl border-border/60 bg-muted/20 px-4 py-3 text-[13px] leading-7 shadow-none placeholder:text-muted-foreground/60 focus-visible:border-primary/45 focus-visible:ring-primary/15"
             onChange={(event) => onChange(event.target.value)}
           />
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground">不知道写什么？试试这些</span>
-              <Button
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] text-foreground/80">不知道写什么？试试这些句子</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-[12px] text-muted-foreground hover:text-foreground"
+              onClick={() => setQuotes(pickQuotes())}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              换一换
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {quotes.map((quote) => (
+              <button
+                key={quote}
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-[11px]"
-                onClick={() => setQuotes(pickQuotes())}
+                onClick={() => onChange(quote)}
+                className={cn(
+                  "rounded-full border px-4 py-2 text-[13px] leading-none transition-colors",
+                  value === quote
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border/70 bg-card text-muted-foreground hover:border-primary/35 hover:text-foreground",
+                )}
               >
-                <RefreshCw className="h-3 w-3" />
-                换一换
-              </Button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {quotes.map((quote) => (
-                <button
-                  key={quote}
-                  type="button"
-                  onClick={() => onChange(quote)}
-                  className={cn(
-                    "rounded-xl border px-3 py-2 text-left text-xs leading-relaxed transition-colors",
-                    value === quote
-                      ? "border-primary/45 bg-primary/10 text-foreground"
-                      : "border-border/60 bg-card text-muted-foreground hover:border-primary/35 hover:text-foreground",
-                  )}
-                >
-                  {quote}
-                </button>
-              ))}
-            </div>
+                {quote}
+              </button>
+            ))}
           </div>
-          <div className="flex justify-between text-[11px] text-muted-foreground">
-            <span>贺卡内容会随订单一起提交给花店</span>
-            <span className="tabular">{value.length}/{maxLength}</span>
-          </div>
+          <p className="text-[11px] leading-5 text-muted-foreground/80">
+            贺卡内容会随订单一起提交给花店，如需修改可在结算前返回此页调整。
+          </p>
         </div>
       ) : null}
     </div>

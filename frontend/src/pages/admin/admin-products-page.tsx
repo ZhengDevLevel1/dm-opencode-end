@@ -847,13 +847,19 @@ function ProductEditorDialog({
       if (prices.length === 0) {
         throw new Error("请至少填写一个规格售价");
       }
+      const primarySpec = specs.reduce(
+        (lowest, spec) =>
+          (spec.price ?? 0) < (lowest.price ?? 0) ? spec : lowest,
+        specs[0],
+      );
       const body: ProductSaveRequest = {
         name: values.name.trim(),
         category: values.category.trim(),
         flowerMeaning: values.flowerMeaning?.trim() || undefined,
         occasionTags: values.occasionTags?.trim() || undefined,
         festivalTags: values.festivalTags?.trim() || undefined,
-        price: Math.min(...prices),
+        price: primarySpec.price ?? 0,
+        originalPrice: primarySpec.originalPrice,
         stock: Number(values.stock),
         imageUrl: imageUrls[0],
         imageUrls,

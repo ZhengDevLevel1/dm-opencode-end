@@ -18,6 +18,23 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ThemePreferenceService {
 
+    private static final String DEFAULT_MODE = "light";
+    private static final String DEFAULT_PALETTE = "default";
+    private static final String DEFAULT_ACCENT = "emerald";
+    private static final String DEFAULT_CUSTOM_ACCENT = "#38bdf8";
+    private static final String DEFAULT_FONT_FAMILY = "default";
+    private static final double DEFAULT_FONT_SIZE = 14;
+    private static final String DEFAULT_RADIUS = "comfortable";
+    private static final String DEFAULT_DENSITY = "comfortable";
+    private static final String DEFAULT_SIDEBAR_STYLE = "panel";
+    private static final double DEFAULT_SCALE = 0.999;
+    private static final boolean DEFAULT_REDUCE_MOTION = false;
+    private static final boolean DEFAULT_HIGH_CONTRAST = true;
+    private static final String DEFAULT_BACKGROUND = "gradient";
+    private static final double DEFAULT_BACKGROUND_OPACITY = 0.844;
+    private static final int DEFAULT_BACKGROUND_BLUR = 0;
+    private static final double DEFAULT_COMPONENT_OPACITY = 0.999;
+
     private final UserThemePreferenceMapper preferenceMapper;
 
     public ThemePreferenceVO get() {
@@ -27,6 +44,53 @@ public class ThemePreferenceService {
 
     public MapPreferenceVO getMap() {
         return MapPreferenceVO.from(preferenceMapper.selectById(SecurityUtils.currentUserId()));
+    }
+
+    /**
+     * 新注册用户的外观与偏好默认值。
+     * 只初始化一次；已有记录的用户不会被覆盖。
+     */
+    @Transactional
+    public void createDefaultForUser(Long userId) {
+        if (userId == null || preferenceMapper.selectById(userId) != null) {
+            return;
+        }
+        UserThemePreference preference = new UserThemePreference();
+        preference.setUserId(userId);
+        preference.setMode(DEFAULT_MODE);
+        preference.setPalette(DEFAULT_PALETTE);
+        preference.setAccent(DEFAULT_ACCENT);
+        preference.setCustomAccent(DEFAULT_CUSTOM_ACCENT);
+        preference.setFontFamily(DEFAULT_FONT_FAMILY);
+        preference.setFontSize(DEFAULT_FONT_SIZE);
+        preference.setRadius(DEFAULT_RADIUS);
+        preference.setDensity(DEFAULT_DENSITY);
+        preference.setSidebarStyle(DEFAULT_SIDEBAR_STYLE);
+        preference.setScale(DEFAULT_SCALE);
+        preference.setReduceMotion(DEFAULT_REDUCE_MOTION);
+        preference.setHighContrast(DEFAULT_HIGH_CONTRAST);
+        preference.setBackground(DEFAULT_BACKGROUND);
+        preference.setBackgroundImage("");
+        preference.setBackgroundOpacity(DEFAULT_BACKGROUND_OPACITY);
+        preference.setBackgroundBlur(DEFAULT_BACKGROUND_BLUR);
+        preference.setComponentOpacity(DEFAULT_COMPONENT_OPACITY);
+        preference.setSidebarPinned(false);
+        preference.setSidebarLocked(false);
+        preference.setMapSnapToLandmark(true);
+        preference.setMapShowDeliveryRadius(true);
+        preference.setTopbarVisible(true);
+        preference.setNavLayout("sidebar");
+        preference.setMascotModel("Diana");
+        preference.setMascotCollapsed(false);
+        preference.setCouponAdminOverviewChart(true);
+        preference.setCouponAdminVisualStats(true);
+        preference.setCouponStaffOverview(false);
+        preference.setCouponStaffCardChart(false);
+        try {
+            preferenceMapper.insert(preference);
+        } catch (DuplicateKeyException ignored) {
+            // 并发注册/初始化时保留已有记录。
+        }
     }
 
     @Transactional

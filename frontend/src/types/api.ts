@@ -51,8 +51,7 @@ export type RecommendationScene =
   | "home"
   | "catalog"
   | "recommendations"
-  | "product"
-  | "garden";
+  | "product";
 
 export type RecommendationMode =
   | "PERSONALIZED"

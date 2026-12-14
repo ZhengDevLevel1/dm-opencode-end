@@ -279,7 +279,9 @@ export function AdminCatalogPage() {
                               {material.latinName}
                             </span>
                           ) : null}
-                          {!material.enabled ? <Badge variant="secondary">已停用</Badge> : null}
+                          <Badge variant={material.enabled ? "success" : "secondary"}>
+                            {material.enabled ? "启用中" : "已停用"}
+                          </Badge>
                         </div>
                         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                           {material.note || "暂无说明"}
@@ -367,7 +369,9 @@ export function AdminCatalogPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-medium">{color.name}</span>
-                        {!color.enabled ? <Badge variant="secondary">已停用</Badge> : null}
+                        <Badge variant={color.enabled ? "success" : "secondary"}>
+                          {color.enabled ? "启用中" : "已停用"}
+                        </Badge>
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                         {color.description || "暂无说明"}

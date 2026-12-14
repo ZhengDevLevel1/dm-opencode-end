@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import { useUiStore } from "@/stores/ui";
+import { useUiStore, type MascotModel } from "@/stores/ui";
 import "./back-to-top.css";
 
 const MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
@@ -26,11 +26,14 @@ function animateScroll(element: HTMLElement, duration: number) {
 export function BackToTop({
   decorative = false,
   visible = true,
+  mascotModel: mascotModelOverride,
 }: {
   decorative?: boolean;
   visible?: boolean;
+  mascotModel?: MascotModel;
 }) {
   const mascotModel = useUiStore((state) => state.mascotModel);
+  const resolvedMascotModel = mascotModelOverride ?? mascotModel;
   const [loaded, setLoaded] = useState(false);
   const [ending, setEnding] = useState(false);
   const mobileRef = useRef(false);
@@ -104,7 +107,7 @@ export function BackToTop({
     return (
       <div
         aria-hidden="true"
-        data-mascot-model={mascotModel}
+        data-mascot-model={resolvedMascotModel}
         className={cn("back-to-top load decorative", !visible && "is-hidden")}
       />
     );
@@ -116,7 +119,7 @@ export function BackToTop({
       aria-label="返回顶部"
       aria-hidden={visible ? undefined : true}
       tabIndex={visible ? undefined : -1}
-      data-mascot-model={mascotModel}
+      data-mascot-model={resolvedMascotModel}
       className={cn(
         "back-to-top",
         loaded && "load",
