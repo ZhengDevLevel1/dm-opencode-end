@@ -33,6 +33,7 @@ import { UserAvatar } from "@/components/domain/user-avatar";
 import { UserStatusBadge } from "@/components/domain/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
@@ -251,6 +252,13 @@ export function AdminUsersPage() {
           </>
         }
         description="没有删除用户接口，只能禁用账号"
+        actions={
+          <CsvExportButton
+            path="/admin/users/export"
+            query={params}
+            disabled={!query.data?.total}
+          />
+        }
         onRefresh={() => query.refetch()}
         refreshing={query.isFetching}
       >

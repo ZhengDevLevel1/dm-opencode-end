@@ -2,6 +2,7 @@ package com.flower.mall.module.product.controller;
 
 import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.common.api.PageResult;
+import com.flower.mall.module.export.DataExportService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.product.dto.ProductQuery;
 import com.flower.mall.module.product.dto.ProductSaveRequest;
@@ -9,6 +10,7 @@ import com.flower.mall.module.product.dto.ProductVO;
 import com.flower.mall.module.product.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,6 +30,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminProductController {
 
     private final ProductService productService;
+    private final DataExportService dataExportService;
+
+    @Operation(summary = "导出商品 CSV")
+    @GetMapping("/export")
+    public void export(ProductQuery query, HttpServletResponse response) {
+        dataExportService.exportProducts(response, query);
+    }
 
     @Operation(summary = "管理员分页查询商品（含下架）")
     @GetMapping

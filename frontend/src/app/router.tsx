@@ -57,6 +57,7 @@ const AdminAiPage = lazy(routeLoaders.adminAi);
 const AdminMerchantAiPage = lazy(routeLoaders.adminMerchantAi);
 const AdminStaffMenusPage = lazy(routeLoaders.adminStaffMenus);
 const AdminLogsPage = lazy(routeLoaders.adminLogs);
+const AdminMaintenancePage = lazy(routeLoaders.adminMaintenance);
 const StoreBoardPage = lazy(routeLoaders.storeBoard);
 
 function ScrollToTop() {
@@ -409,6 +410,14 @@ export function AppRoutes() {
             element={
               <RequireRole roles={["ADMIN"]}>
                 <AdminLogsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="admin/maintenance"
+            element={
+              <RequireRole roles={["ADMIN"]}>
+                <AdminMaintenancePage />
               </RequireRole>
             }
           />

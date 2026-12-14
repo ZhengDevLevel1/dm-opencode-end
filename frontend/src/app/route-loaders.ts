@@ -156,6 +156,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-logs-page").then((module) => ({
       default: module.AdminLogsPage,
     })),
+  adminMaintenance: () =>
+    import("@/pages/admin/admin-maintenance-page").then((module) => ({
+      default: module.AdminMaintenancePage,
+    })),
   storeBoard: () =>
     import("@/pages/admin/store-board-page").then((module) => ({
       default: module.StoreBoardPage,
@@ -205,6 +209,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin/merchant-ai": routeLoaders.adminMerchantAi,
   "/admin/staff-menus": routeLoaders.adminStaffMenus,
   "/admin/logs": routeLoaders.adminLogs,
+  "/admin/maintenance": routeLoaders.adminMaintenance,
   "/board": routeLoaders.storeBoard,
   "/login": routeLoaders.login,
   "/register": routeLoaders.register,

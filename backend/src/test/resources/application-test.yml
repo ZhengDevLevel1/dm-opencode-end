@@ -29,6 +29,12 @@ app:
     nacos-enabled: false
   minio:
     enabled: false
+  retention:
+    enabled: false
+    archive-dir: target/test-retention
+  export:
+    max-rows: 50000
+    batch-size: 100
 
 logging:
   level:

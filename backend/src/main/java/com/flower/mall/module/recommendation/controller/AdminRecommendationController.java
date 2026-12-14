@@ -2,6 +2,7 @@ package com.flower.mall.module.recommendation.controller;
 
 import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.common.api.PageResult;
+import com.flower.mall.module.export.DataExportService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.recommendation.dto.RecommendationEvaluationVO;
 import com.flower.mall.module.recommendation.dto.RecommendationLogVO;
@@ -13,6 +14,7 @@ import com.flower.mall.module.recommendation.dto.RecommendationWeightsVO;
 import com.flower.mall.module.recommendation.service.RecommendationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,6 +35,7 @@ import java.util.List;
 public class AdminRecommendationController {
 
     private final RecommendationService recommendationService;
+    private final DataExportService dataExportService;
 
     @Operation(summary = "查看推荐权重配置")
     @GetMapping("/weights")
@@ -60,6 +63,18 @@ public class AdminRecommendationController {
     public ApiResponse<List<RecommendationSceneWeightVO>> updateSceneWeights(
             @Valid @RequestBody RecommendationSceneWeightsRequest request) {
         return ApiResponse.ok(recommendationService.updateSceneWeights(request));
+    }
+
+    @Operation(summary = "导出推荐日志 CSV")
+    @GetMapping("/logs/export")
+    public void exportLogs(
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String scene,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
+            HttpServletResponse response) {
+        dataExportService.exportRecommendationLogs(response, userId, keyword, scene, start, end);
     }
 
     @Operation(summary = "分页查询推荐日志")

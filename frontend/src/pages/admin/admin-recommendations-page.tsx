@@ -45,6 +45,7 @@ import type {
 } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog } from "@/components/ui/dialog";
@@ -1435,6 +1436,13 @@ function LogsSection() {
           </>
         }
         description="匿名请求的 userId 为空"
+        actions={
+          <CsvExportButton
+            path="/admin/recommendations/logs/export"
+            query={params}
+            disabled={!query.data?.total}
+          />
+        }
         onRefresh={() => query.refetch()}
         refreshing={query.isFetching}
       >

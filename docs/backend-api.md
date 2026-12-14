@@ -369,6 +369,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/ai/status` | 公开 | `ApiResponse<AiStatusVO>` |
 | GET | `/api/ai/prompt-tags` | 公开 | `ApiResponse<AiPromptTagBundleVO>` |
 | GET | `/api/staff/orders` | 店员 | `ApiResponse<PageResult<OrderVO>>` |
+| GET | `/api/staff/orders/export` | 店员/管理员 | `text/csv` 文件流 |
 | GET | `/api/staff/orders/{id}` | 店员 | `ApiResponse<OrderVO>` |
 | POST | `/api/staff/orders/{id}/accept` | 店员 | `ApiResponse<FulfillmentVO[]>` |
 | POST | `/api/staff/orders/{id}/fulfillment` | 店员 | `ApiResponse<FulfillmentVO[]>` |
@@ -392,11 +393,13 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | POST | `/api/staff/catalog/wrap-colors` | 店员 | `ApiResponse<WrapColorVO>` |
 | PUT | `/api/staff/catalog/wrap-colors/{id}` | 店员 | `ApiResponse<WrapColorVO>` |
 | GET | `/api/admin/users` | 管理员 | `ApiResponse<PageResult<UserVO>>` |
+| GET | `/api/admin/users/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/users/{id}` | 管理员 | `ApiResponse<UserVO>` |
 | POST | `/api/admin/users` | 管理员 | `ApiResponse<UserVO>` |
 | PUT | `/api/admin/users/{id}` | 管理员 | `ApiResponse<UserVO>` |
 | PUT | `/api/admin/users/{id}/password` | 管理员 | `ApiResponse<Void>` |
 | GET | `/api/admin/products` | 管理员 | `ApiResponse<PageResult<ProductVO>>` |
+| GET | `/api/admin/products/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/products/{id}` | 管理员 | `ApiResponse<ProductVO>` |
 | POST | `/api/admin/products` | 管理员 | `ApiResponse<ProductVO>` |
 | PUT | `/api/admin/products/{id}` | 管理员 | `ApiResponse<ProductVO>` |
@@ -435,13 +438,21 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/reviews` | 管理员 | `ApiResponse<PageResult<ReviewVO>>` |
 | PUT | `/api/admin/reviews/{id}/status` | 管理员 | `ApiResponse<ReviewVO>` |
 | PUT | `/api/admin/reviews/{id}/reply` | 管理员 | `ApiResponse<ReviewVO>` |
+| GET | `/api/admin/reviews/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/operation-logs` | 管理员 | `ApiResponse<PageResult<OperationLog>>` |
+| GET | `/api/admin/operation-logs/export` | 管理员 | `text/csv` 文件流 |
+| GET | `/api/admin/maintenance/retention` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
+| GET | `/api/admin/maintenance/retention/preview` | 管理员 | `ApiResponse<RetentionPreviewVO>` |
+| POST | `/api/admin/maintenance/retention/run` | 管理员 | `ApiResponse<RetentionRunVO>` |
+| GET | `/api/admin/maintenance/archives` | 管理员 | `ApiResponse<RetentionArchiveVO[]>` |
+| GET | `/api/admin/maintenance/archives/{table}/{fileName}` | 管理员 | `text/csv` 文件流 |
 | PUT | `/api/admin/appearance/auth-background` | 管理员 | `ApiResponse<AuthBackgroundVO>` |
 | GET | `/api/admin/recommendations/weights` | 管理员 | `ApiResponse<RecommendationWeightsVO>` |
 | PUT | `/api/admin/recommendations/weights` | 管理员 | `ApiResponse<RecommendationWeightsVO>` |
 | GET | `/api/admin/recommendations/scene-weights` | 管理员 | `ApiResponse<RecommendationSceneWeightVO[]>` |
 | PUT | `/api/admin/recommendations/scene-weights` | 管理员 | `ApiResponse<RecommendationSceneWeightVO[]>` |
 | GET | `/api/admin/recommendations/logs` | 管理员 | `ApiResponse<PageResult<RecommendationLogVO>>` |
+| GET | `/api/admin/recommendations/logs/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/recommendations/evaluation` | 管理员 | `ApiResponse<RecommendationEvaluationVO>` |
 | GET | `/api/admin/recommendations/stats` | 管理员 | `ApiResponse<RecommendationStatsVO>` |
 | POST | `/api/admin/ai/care-guide` | 管理员 | `ApiResponse<AiCareGuideVO>` |
@@ -451,6 +462,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | DELETE | `/api/admin/ai/recommendation-advice/history` | 管理员 | `ApiResponse<Integer>` |
 | GET | `/api/admin/ai/metrics` | 管理员 | `ApiResponse<AiMetricsVO>` |
 | GET | `/api/admin/ai/calls` | 管理员 | `ApiResponse<PageResult<AiCallLogVO>>` |
+| GET | `/api/admin/ai/calls/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/ai/health` | 管理员 | `ApiResponse<AiHealthVO>` |
 | POST | `/api/admin/ai/reindex` | 管理员 | `ApiResponse<AiReindexVO>` |
 | GET | `/api/admin/ai/knowledge` | 管理员 | `ApiResponse<AiKnowledgeDocument[]>` |
@@ -2275,6 +2287,126 @@ SSE 事件：
 - 事件去重由前端 1.5 秒内相同 `eventType + productId` 控制；
 - 埋点失败不阻塞浏览；
 - 同一用户同一时间只保留一个有效在线会话。
+
+### 13.15 数据导出与维护
+
+#### CSV 导出
+
+以下接口返回 `text/csv;charset=UTF-8` 文件流，不包裹 `ApiResponse`；请求需携带 `Authorization: Bearer <token>`。前端应读取 `Content-Disposition` 获取文件名（接口同时返回 `filename*=UTF-8''...`，`Access-Control-Expose-Headers` 已包含 `Content-Disposition`）。
+
+| 方法 | 路径 | 权限 | 筛选参数 | 导出内容 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/operation-logs/export` | 管理员 | `module`、`username`、`start`、`end` | 操作日志 |
+| GET | `/api/admin/ai/calls/export` | 管理员 | `scene`、`status`、`start`、`end` | AI 调用日志 |
+| GET | `/api/admin/recommendations/logs/export` | 管理员 | `userId`、`keyword`、`scene`、`start`、`end` | 推荐日志 |
+| GET | `/api/admin/users/export` | 管理员 | `keyword`、`role`、`status` | 用户列表 |
+| GET | `/api/admin/products/export` | 管理员 | `ProductQuery` 的筛选字段 | 商品列表 |
+| GET | `/api/admin/reviews/export` | 管理员 | `productId`、`status`、`keyword` | 评价列表 |
+| GET | `/api/staff/orders/export` | 店员/管理员 | `status`、`keyword`、`start`、`end` | 订单列表（店员仅本店） |
+
+说明：
+
+- `start`、`end` 使用 ISO 日期时间，如 `2026-12-14T00:00:00`、`2026-12-14T23:59:59`；`end` 包含该秒。
+- 导出接口忽略前端传入的 `page`/`size`，直接导出全部筛选结果；单次最多 **50000** 行。超过上限返回 `400/9701`，不会生成文件。
+- CSV 带 UTF-8 BOM，兼容 Excel；逗号、双引号、换行会正确转义；以 `=`、`+`、`-`、`@` 开头的文本会加 `'` 前缀，避免公式注入。
+- 操作日志包含操作者、模块、方法、URI、请求参数、成功标记、异常、IP、耗时与创建时间。
+- AI 调用日志包含操作者、场景、状态、模型、延迟、Token、成本、异常与创建时间。
+- 推荐日志包含用户、场景、请求参数、推荐结果与创建时间；匿名请求的用户字段为空。
+- 用户导出不包含密码；商品、评价和订单导出沿用后台列表字段，订单额外包含门店、配送方式、收货信息、快递单号与时间信息。
+- 订单导出与 `GET /api/staff/orders` 一样受门店隔离限制：未绑定门店的店员可导出全部，已绑定门店的店员只能导出本店订单，管理员不受限。
+
+#### 保留策略与归档清理
+
+`GET /api/admin/maintenance/retention` · 管理员 · `ApiResponse<RetentionOverviewVO>`
+
+```json
+{
+  "enabled": true,
+  "schedule": "0 30 3 * * *",
+  "archiveDir": "archive/retention",
+  "batchSize": 1000,
+  "maxRowsPerRun": 100000,
+  "tables": [
+    {
+      "table": "OPERATION_LOG",
+      "tableName": "operation_log",
+      "label": "操作日志",
+      "timeColumn": "created_at",
+      "retentionDays": 180,
+      "cutoff": "2026-06-17T10:00:00"
+    }
+  ]
+}
+```
+
+清理表白名单与默认保留天数：
+
+| `table` | 物理表 | 时间列 | 默认保留 |
+| --- | --- | --- | --- |
+| `OPERATION_LOG` | `operation_log` | `created_at` | 180 天 |
+| `AI_CALL_LOG` | `ai_call_log` | `created_at` | 180 天 |
+| `RECOMMENDATION_LOG` | `recommendation_log` | `created_at` | 90 天 |
+| `CUSTOMER_ACTIVITY_EVENT` | `customer_activity_event` | `created_at` | 90 天 |
+| `CUSTOMER_ONLINE_SESSION` | `customer_online_session` | `last_heartbeat_at` | 30 天 |
+
+`GET /api/admin/maintenance/retention/preview?table=OPERATION_LOG&before=2026-06-01T00:00:00` · 管理员
+
+返回 `RetentionPreviewVO`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `table` | string | 枚举名 |
+| `label` | string | 中文表名 |
+| `before` | datetime | 截止时间 |
+| `count` | number | 待清理条数 |
+| `maxRowsPerRun` | number | 单次上限 |
+| `allowed` | boolean | 是否未超过上限 |
+
+`POST /api/admin/maintenance/retention/run` · 管理员 · `RetentionRunRequest`
+
+```json
+{
+  "table": "OPERATION_LOG",
+  "before": "2026-06-01T00:00:00"
+}
+```
+
+返回 `RetentionRunVO`：`table`、`label`、`before`、`archived`、`deleted`、`fileName`、`durationMs`。处理流程：
+
+1. 校验白名单表与截止时间；`table` 可传枚举名或物理表名，其他值返回 `400/9703`。
+2. `before` 不能晚于当前时间，否则返回 `400/9707`；待清理数超过单次上限返回 `400/9704`。
+3. 先把命中的全部列写入归档 CSV，再按 ID 每批（默认 1000 条）删除；归档与删除在同一事务内，归档失败返回 `500/9705` 且不删除任何数据。
+4. 定时任务默认每天 `03:30`（`Asia/Shanghai`）执行，受 `app.retention.enabled` 控制；与手动清理共用单实例运行锁，冲突时手动接口返回 `409/9702`，定时任务跳过本轮。
+5. 定时任务逐表执行，单表失败只记录日志并跳过该表；每张表单次最多处理 `app.retention.max-rows-per-run` 条，剩余数据留到下一次执行。
+6. 归档文件默认写到进程工作目录下的 `archive/retention/<table>/`，文件名为 `<table>-yyyyMMdd-HHmmss-SSS.csv`；本地开发从 `backend/` 启动即 `backend/archive/retention/...`，该目录已加入 `.gitignore`。
+
+`GET /api/admin/maintenance/archives` · 管理员 · `ApiResponse<RetentionArchiveVO[]>`
+
+返回最多 200 个归档文件，按修改时间倒序：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `table` | string | 表枚举名 |
+| `tableLabel` | string | 中文表名 |
+| `fileName` | string | CSV 文件名 |
+| `sizeBytes` | number | 文件大小 |
+| `modifiedAt` | datetime | 生成/修改时间 |
+
+`GET /api/admin/maintenance/archives/{table}/{fileName}` · 管理员 · `text/csv` 文件流
+
+`fileName` 不能包含 `/` 或 `\`，服务端会规范化路径并确认文件位于对应归档目录内，否则返回 `404`。归档下载同样通过 `Content-Disposition` 返回文件名。
+
+维护相关错误码：
+
+| 错误码 | HTTP | 说明 |
+| --- | --- | --- |
+| `EXPORT_TOO_LARGE` / `9701` | 400 | 导出结果超过 50000 行 |
+| `RETENTION_RUNNING` / `9702` | 409 | 已有清理任务在运行 |
+| `RETENTION_TABLE_INVALID` / `9703` | 400 | 表不在清理白名单 |
+| `RETENTION_LIMIT_EXCEEDED` / `9704` | 400 | 待清理条数超过单次上限 |
+| `RETENTION_ARCHIVE_FAILED` / `9705` | 500 | 归档失败，已回滚且未删除数据 |
+| `EXPORT_FAILED` / `9706` | 500 | 导出写入失败 |
+| `RETENTION_CUTOFF_INVALID` / `9707` | 400 | 截止时间晚于当前时间 |
 
 ## 14. 前端对接流程
 

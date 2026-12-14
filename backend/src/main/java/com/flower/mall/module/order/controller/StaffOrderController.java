@@ -3,6 +3,7 @@ package com.flower.mall.module.order.controller;
 import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.common.api.PageResult;
 import com.flower.mall.common.enums.FulfillmentNode;
+import com.flower.mall.module.export.DataExportService;
 import com.flower.mall.module.fulfillment.dto.FulfillmentRequest;
 import com.flower.mall.module.fulfillment.dto.FulfillmentVO;
 import com.flower.mall.module.fulfillment.service.FulfillmentService;
@@ -15,6 +16,7 @@ import com.flower.mall.module.order.dto.OrderVO;
 import com.flower.mall.module.order.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -38,6 +40,18 @@ public class StaffOrderController {
 
     private final OrderService orderService;
     private final FulfillmentService fulfillmentService;
+    private final DataExportService dataExportService;
+
+    @Operation(summary = "导出订单 CSV")
+    @GetMapping("/export")
+    public void export(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
+            HttpServletResponse response) {
+        dataExportService.exportOrders(response, status, keyword, start, end);
+    }
 
     @Operation(summary = "店员订单分页查询")
     @GetMapping

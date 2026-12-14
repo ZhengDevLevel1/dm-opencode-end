@@ -95,7 +95,15 @@ public enum ErrorCode {
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),
     AI_BUDGET_EXCEEDED(10003, 429, "AI 今日预算已用完"),
     AI_INVALID_RESPONSE(10004, 502, "AI 服务返回异常"),
-    AI_DISABLED(10005, 503, "AI 服务未启用");
+    AI_DISABLED(10005, 503, "AI 服务未启用"),
+
+    EXPORT_TOO_LARGE(9701, 400, "导出数据超过上限，请缩小筛选范围"),
+    RETENTION_RUNNING(9702, 409, "数据维护任务正在执行，请稍后重试"),
+    RETENTION_TABLE_INVALID(9703, 400, "不支持清理该数据表"),
+    RETENTION_LIMIT_EXCEEDED(9704, 400, "单次清理条数超过上限，请缩小截止时间范围"),
+    RETENTION_ARCHIVE_FAILED(9705, 500, "数据归档失败，未删除任何数据"),
+    EXPORT_FAILED(9706, 500, "数据导出失败，请稍后重试"),
+    RETENTION_CUTOFF_INVALID(9707, 400, "截止时间不能晚于当前时间");
 
     private final int code;
     private final int status;

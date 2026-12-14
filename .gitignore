@@ -35,6 +35,10 @@ logs/
 backend/logs/
 *.log
 
+# 数据保留归档（本地 CSV，默认不提交）
+backend/archive/
+archive/
+
 # 本地看板娘模型（受作者授权限制，不提交、不二次分发）
 frontend/public/models/*.vrm
 /糯糯VRM_*/

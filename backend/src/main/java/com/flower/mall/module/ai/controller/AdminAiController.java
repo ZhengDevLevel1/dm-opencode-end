@@ -24,11 +24,13 @@ import com.flower.mall.module.ai.service.AiKnowledgeService;
 import com.flower.mall.module.ai.service.AiMerchantService;
 import com.flower.mall.module.ai.service.AiPromptTagService;
 import com.flower.mall.module.ai.support.AiPromptTagScope;
+import com.flower.mall.module.export.DataExportService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.recommendation.dto.RecommendationAdviceHistoryVO;
 import com.flower.mall.module.recommendation.dto.RecommendationSceneWeightVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -43,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Tag(name = "管理端 AI 运营")
@@ -56,6 +59,7 @@ public class AdminAiController {
     private final AiKnowledgeService knowledgeService;
     private final AiHealthService healthService;
     private final AiPromptTagService promptTagService;
+    private final DataExportService dataExportService;
 
     @Operation(summary = "AI 生成商品养护指南（仅草稿）")
     @PostMapping("/care-guide")
@@ -108,14 +112,27 @@ public class AdminAiController {
         return ApiResponse.ok(callLogService.metrics(days));
     }
 
+    @Operation(summary = "导出 AI 调用日志 CSV")
+    @GetMapping("/calls/export")
+    public void exportCalls(
+            @RequestParam(required = false) String scene,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
+            HttpServletResponse response) {
+        dataExportService.exportAiCalls(response, scene, status, start, end);
+    }
+
     @Operation(summary = "AI 调用日志")
     @GetMapping("/calls")
     public ApiResponse<PageResult<AiCallLogVO>> calls(
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "20") long size,
             @RequestParam(required = false) String scene,
-            @RequestParam(required = false) String status) {
-        return ApiResponse.ok(callLogService.page(page, size, scene, status));
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
+        return ApiResponse.ok(callLogService.page(page, size, scene, status, start, end));
     }
 
     @Operation(summary = "AI 服务健康检查")

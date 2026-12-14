@@ -43,7 +43,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -214,24 +216,24 @@ function StatusSection() {
     queryFn: () => aiService.adminMetrics(30),
     staleTime: 60_000,
   });
-  const [callDraft, setCallDraft] = useState({ scene: "", status: "" });
+  const [callDraft, setCallDraft] = useState({ scene: "", status: "", start: "", end: "" });
   const [callFilters, setCallFilters] = useState(callDraft);
   const [callsPage, setCallsPage] = useState(1);
   const [callsPageSize, setCallsPageSize] = useState(20);
-  const calls = useQuery({
-    queryKey: queryKeys.adminAiCalls({
+  const callsQuery = useMemo(
+    () => ({
       page: callsPage,
       size: callsPageSize,
       scene: callFilters.scene || undefined,
       status: callFilters.status || undefined,
+      start: callFilters.start ? `${callFilters.start}T00:00:00` : undefined,
+      end: callFilters.end ? `${callFilters.end}T23:59:59` : undefined,
     }),
-    queryFn: () =>
-      aiService.adminCalls({
-        page: callsPage,
-        size: callsPageSize,
-        scene: callFilters.scene || undefined,
-        status: callFilters.status || undefined,
-      }),
+    [callsPage, callsPageSize, callFilters],
+  );
+  const calls = useQuery({
+    queryKey: queryKeys.adminAiCalls(callsQuery),
+    queryFn: () => aiService.adminCalls(callsQuery),
     staleTime: 30_000,
   });
 
@@ -799,7 +801,7 @@ function StatusSection() {
             setCallsPage(1);
           }}
         >
-          <div className="xl:col-span-4">
+          <div className="xl:col-span-3">
             <Label htmlFor="ai-call-scene" className="sr-only">
               调用场景
             </Label>
@@ -813,7 +815,7 @@ function StatusSection() {
               placeholder="全部场景"
             />
           </div>
-          <div className="xl:col-span-4">
+          <div className="xl:col-span-3">
             <Label htmlFor="ai-call-status" className="sr-only">
               调用状态
             </Label>
@@ -827,16 +829,46 @@ function StatusSection() {
               placeholder="全部状态"
             />
           </div>
-          <div className="flex gap-2 xl:col-span-4">
-            <Button type="submit" className="h-9 w-full px-6 sm:w-auto">
+          <div className="xl:col-span-2">
+            <Label htmlFor="ai-call-start" className="sr-only">
+              开始日期
+            </Label>
+            <DatePicker
+              id="ai-call-start"
+              value={callDraft.start}
+              onChange={(next) =>
+                setCallDraft((current) => ({ ...current, start: next }))
+              }
+              placeholder="开始日期"
+              className="h-9 text-xs"
+              aria-label="开始日期"
+            />
+          </div>
+          <div className="xl:col-span-2">
+            <Label htmlFor="ai-call-end" className="sr-only">
+              结束日期
+            </Label>
+            <DatePicker
+              id="ai-call-end"
+              value={callDraft.end}
+              onChange={(next) =>
+                setCallDraft((current) => ({ ...current, end: next }))
+              }
+              placeholder="结束日期"
+              className="h-9 text-xs"
+              aria-label="结束日期"
+            />
+          </div>
+          <div className="flex gap-2 xl:col-span-2">
+            <Button type="submit" className="h-9 w-full px-4 sm:w-auto">
               筛选
             </Button>
             <Button
               type="button"
               variant="secondary"
-              className="h-9 shrink-0 px-4"
+              className="h-9 shrink-0 px-3"
               onClick={() => {
-                const empty = { scene: "", status: "" };
+                const empty = { scene: "", status: "", start: "", end: "" };
                 setCallDraft(empty);
                 setCallFilters(empty);
                 setCallsPage(1);
@@ -856,6 +888,13 @@ function StatusSection() {
             <h2 className="text-sm font-semibold tracking-tight text-foreground">最近调用日志</h2>
             <Badge variant="outline">{formatNumber(calls.data?.total)} 条</Badge>
           </>
+        }
+        actions={
+          <CsvExportButton
+            path="/admin/ai/calls/export"
+            query={callsQuery}
+            disabled={!calls.data?.total}
+          />
         }
         onRefresh={() => calls.refetch()}
         refreshing={calls.isFetching}

@@ -4,6 +4,7 @@ import {
   Bot,
   Boxes,
   ClipboardList,
+  Database,
   Flower2,
   Gauge,
   Headset,
@@ -419,6 +420,12 @@ export const navGroups: NavGroup[] = [
         to: "/admin/logs",
         icon: ScrollText,
       },
+      {
+        label: "数据库维护",
+        description: "日志归档与自动清理",
+        to: "/admin/maintenance",
+        icon: Database,
+      },
     ],
   },
   {
@@ -586,6 +593,11 @@ const staticMeta: Record<string, RouteMeta> = {
     icon: ShieldCheck,
   },
   "/admin/logs": { title: "操作日志", description: "关键操作与异常追溯", icon: ScrollText },
+  "/admin/maintenance": {
+    title: "数据库维护",
+    description: "保留策略、归档清理与归档文件下载",
+    icon: Database,
+  },
 };
 
 export function normalizePageTabPath(pathname: string): string {
@@ -686,6 +698,9 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (pathname.startsWith("/admin/logs")) {
     return staticMeta["/admin/logs"];
+  }
+  if (pathname.startsWith("/admin/maintenance")) {
+    return staticMeta["/admin/maintenance"];
   }
   if (pathname.startsWith("/admin")) {
     return staticMeta["/admin"];

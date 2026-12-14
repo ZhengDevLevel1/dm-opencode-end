@@ -33,6 +33,7 @@ interface TableCardProps {
   storageKey: string;
   leading: ReactNode;
   description?: ReactNode;
+  actions?: ReactNode;
   onRefresh?: () => void | Promise<unknown>;
   refreshing?: boolean;
   className?: string;
@@ -143,6 +144,7 @@ export function TableCard({
   storageKey,
   leading,
   description,
+  actions,
   onRefresh,
   refreshing,
   className,
@@ -315,6 +317,7 @@ export function TableCard({
               {description}
             </p>
           ) : null}
+          {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
           <TableIconButton
             label="刷新"
             onClick={handleRefresh}

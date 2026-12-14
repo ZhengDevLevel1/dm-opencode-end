@@ -2,12 +2,14 @@ package com.flower.mall.module.review.controller;
 
 import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.common.api.PageResult;
+import com.flower.mall.module.export.DataExportService;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.review.dto.ReviewReplyRequest;
 import com.flower.mall.module.review.dto.ReviewVO;
 import com.flower.mall.module.review.service.ReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +27,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminReviewController {
 
     private final ReviewService reviewService;
+    private final DataExportService dataExportService;
+
+    @Operation(summary = "导出评价 CSV")
+    @GetMapping("/export")
+    public void export(
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            HttpServletResponse response) {
+        dataExportService.exportReviews(response, productId, status, keyword);
+    }
 
     @Operation(summary = "分页查询评价")
     @GetMapping

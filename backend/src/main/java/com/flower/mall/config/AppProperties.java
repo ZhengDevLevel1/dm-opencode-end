@@ -18,6 +18,8 @@ public class AppProperties {
     private Ai ai = new Ai();
     private Minio minio = new Minio();
     private Cors cors = new Cors();
+    private Export export = new Export();
+    private Retention retention = new Retention();
 
     @Data
     public static class Jwt {
@@ -98,5 +100,25 @@ public class AppProperties {
     @Data
     public static class Cors {
         private List<String> allowedOrigins = new ArrayList<>();
+    }
+
+    @Data
+    public static class Export {
+        private int maxRows = 50000;
+        private int batchSize = 100;
+    }
+
+    @Data
+    public static class Retention {
+        private boolean enabled = true;
+        private String cron = "0 30 3 * * *";
+        private String archiveDir = "archive/retention";
+        private int batchSize = 1000;
+        private int maxRowsPerRun = 100000;
+        private int recommendationLogDays = 90;
+        private int customerActivityDays = 90;
+        private int customerOnlineSessionDays = 30;
+        private int aiCallLogDays = 180;
+        private int operationLogDays = 180;
     }
 }

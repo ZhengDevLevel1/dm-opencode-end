@@ -22,6 +22,7 @@ import { ReviewStatusBadge } from "@/components/domain/status-badge";
 import { UserAvatar } from "@/components/domain/user-avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import {
@@ -180,6 +181,13 @@ export function AdminReviewsPage() {
           </>
         }
         description="隐藏评价不会删除内容"
+        actions={
+          <CsvExportButton
+            path="/admin/reviews/export"
+            query={params}
+            disabled={!query.data?.total}
+          />
+        }
         onRefresh={() => query.refetch()}
         refreshing={query.isFetching}
       >

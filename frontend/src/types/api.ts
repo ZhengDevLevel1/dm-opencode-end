@@ -1523,6 +1523,58 @@ export interface AiCallLogQuery {
   size?: number;
   scene?: string;
   status?: string;
+  start?: string;
+  end?: string;
+}
+
+export interface RetentionTableVO {
+  table: string;
+  tableName: string;
+  label: string;
+  timeColumn: string;
+  retentionDays: number;
+  cutoff: string;
+}
+
+export interface RetentionOverviewVO {
+  enabled: boolean;
+  schedule: string;
+  archiveDir: string;
+  batchSize: number;
+  maxRowsPerRun: number;
+  tables: RetentionTableVO[];
+}
+
+export interface RetentionPreviewVO {
+  table: string;
+  label: string;
+  before: string;
+  count: number;
+  maxRowsPerRun: number;
+  allowed: boolean;
+}
+
+export interface RetentionRunRequest {
+  table: string;
+  before: string;
+}
+
+export interface RetentionRunVO {
+  table: string;
+  label: string;
+  before: string;
+  archived: number;
+  deleted: number;
+  fileName?: string;
+  durationMs: number;
+}
+
+export interface RetentionArchiveVO {
+  table: string;
+  tableLabel: string;
+  fileName: string;
+  sizeBytes: number;
+  modifiedAt: string;
 }
 
 export interface AiKnowledgeDocument {

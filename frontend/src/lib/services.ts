@@ -104,6 +104,11 @@ import type {
   RecommendationEvaluationVO,
   RecommendationLogQuery,
   RecommendationLogVO,
+  RetentionArchiveVO,
+  RetentionOverviewVO,
+  RetentionPreviewVO,
+  RetentionRunRequest,
+  RetentionRunVO,
   RecommendationQueryParams,
   RecommendationResponse,
   RecommendationSceneWeightVO,
@@ -464,6 +469,15 @@ export const adminService = {
 
   logs: (query: OperationLogQuery) =>
     api.get<PageResult<OperationLog>>("/admin/operation-logs", { query }),
+  retention: () => api.get<RetentionOverviewVO>("/admin/maintenance/retention"),
+  retentionPreview: (table: string, before: string) =>
+    api.get<RetentionPreviewVO>("/admin/maintenance/retention/preview", {
+      query: { table, before },
+    }),
+  runRetention: (body: RetentionRunRequest) =>
+    api.post<RetentionRunVO>("/admin/maintenance/retention/run", body),
+  retentionArchives: () =>
+    api.get<RetentionArchiveVO[]>("/admin/maintenance/archives"),
 
   weights: () => api.get<RecommendationWeightsVO>("/admin/recommendations/weights"),
   saveWeights: (body: RecommendationWeightRequest) =>

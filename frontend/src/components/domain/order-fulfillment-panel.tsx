@@ -13,6 +13,7 @@ import { OrderStatusBadge } from "@/components/domain/status-badge";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { TableCard } from "@/components/ui/table-toolbar";
 import { Button } from "@/components/ui/button";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
@@ -254,6 +255,13 @@ export function OrderFulfillmentPanel({
               <ClipboardList className="h-3.5 w-3.5" />
               共 {formatNumber(orders.data?.total)} 个订单
             </>
+          }
+          actions={
+            <CsvExportButton
+              path="/staff/orders/export"
+              query={query}
+              disabled={!orders.data?.total}
+            />
           }
           onRefresh={() => orders.refetch()}
           refreshing={orders.isFetching}

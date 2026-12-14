@@ -146,6 +146,20 @@ app:
     public-read: ${MINIO_PUBLIC_READ:true}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  export:
+    max-rows: ${APP_EXPORT_MAX_ROWS:50000}
+    batch-size: ${APP_EXPORT_BATCH_SIZE:100}
+  retention:
+    enabled: ${APP_RETENTION_ENABLED:true}
+    cron: ${APP_RETENTION_CRON:0 30 3 * * *}
+    archive-dir: ${APP_RETENTION_ARCHIVE_DIR:archive/retention}
+    batch-size: ${APP_RETENTION_BATCH_SIZE:1000}
+    max-rows-per-run: ${APP_RETENTION_MAX_ROWS_PER_RUN:100000}
+    recommendation-log-days: ${APP_RETENTION_RECOMMENDATION_LOG_DAYS:90}
+    customer-activity-days: ${APP_RETENTION_CUSTOMER_ACTIVITY_DAYS:90}
+    customer-online-session-days: ${APP_RETENTION_CUSTOMER_ONLINE_SESSION_DAYS:30}
+    ai-call-log-days: ${APP_RETENTION_AI_CALL_LOG_DAYS:180}
+    operation-log-days: ${APP_RETENTION_OPERATION_LOG_DAYS:180}
 
 logging:
   config: classpath:logback-spring.xml

@@ -232,9 +232,16 @@ public class AiCallLogService {
     }
 
     public PageResult<AiCallLogVO> page(long page, long size, String scene, String status) {
+        return page(page, size, scene, status, null, null);
+    }
+
+    public PageResult<AiCallLogVO> page(long page, long size, String scene, String status,
+                                        LocalDateTime start, LocalDateTime end) {
         LambdaQueryWrapper<AiCallLog> wrapper = new LambdaQueryWrapper<AiCallLog>()
                 .eq(scene != null && !scene.isBlank(), AiCallLog::getScene, scene)
                 .eq(status != null && !status.isBlank(), AiCallLog::getStatus, status)
+                .ge(start != null, AiCallLog::getCreatedAt, start)
+                .le(end != null, AiCallLog::getCreatedAt, end)
                 .orderByDesc(AiCallLog::getId);
         Page<AiCallLog> result = mapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(result, AiCallLogVO::from);

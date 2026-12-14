@@ -16,6 +16,7 @@ import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import type { OperationLog, OperationLogQuery } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -168,6 +169,13 @@ export function AdminLogsPage() {
           </>
         }
         description="点击任意行查看请求参数与异常信息"
+        actions={
+          <CsvExportButton
+            path="/admin/operation-logs/export"
+            query={params}
+            disabled={!query.data?.total}
+          />
+        }
         onRefresh={() => query.refetch()}
         refreshing={query.isFetching}
       >

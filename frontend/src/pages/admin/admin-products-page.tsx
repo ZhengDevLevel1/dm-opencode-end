@@ -48,6 +48,7 @@ import { Rating } from "@/components/domain/rating";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import {
@@ -544,6 +545,15 @@ export function AdminProductsPage({ mode = "admin" }: { mode?: "admin" | "staff"
           </>
         }
         description="不选择状态时同时包含已上架与已下架商品"
+        actions={
+          staffMode ? undefined : (
+            <CsvExportButton
+              path="/admin/products/export"
+              query={params}
+              disabled={!query.data?.total}
+            />
+          )
+        }
         onRefresh={() => query.refetch()}
         refreshing={query.isFetching}
       >
