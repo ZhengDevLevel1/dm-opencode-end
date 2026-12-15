@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { useResolvedDark } from "@/app/providers/theme-provider";
 import { DEFAULT_FONT_SIZE, useThemeStore } from "@/stores/theme";
+import { useUiStore } from "@/stores/ui";
 import { runWithThemeTransition, nextThemeMode } from "@/lib/theme-transition";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { resolveImageUrl } from "@/lib/image";
@@ -49,6 +50,7 @@ export function AuthLayout({
   const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
   const reduced = Boolean(systemReducedMotion || reduceMotionSetting);
   const setTheme = useThemeStore((state) => state.set);
+  const authMascotModel = useUiStore((state) => state.authMascotModel);
   const { data: authBackground } = useAuthBackgroundQuery();
   const authFontSize = authBackground?.fontSize ?? DEFAULT_FONT_SIZE;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -272,7 +274,7 @@ export function AuthLayout({
       </main>
       <BackToTop
         decorative
-        mascotModel="Diana"
+        mascotModel={authMascotModel}
         visible={authBackground?.showBackToTop ?? true}
       />
     </AuthThemeScope>

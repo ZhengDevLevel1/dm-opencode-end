@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS ai_chat_message;
 DROP TABLE IF EXISTS ai_chat_conversation;
 DROP TABLE IF EXISTS ai_call_log;
 DROP TABLE IF EXISTS ai_knowledge_document;
+DROP TABLE IF EXISTS retention_setting;
 DROP TABLE IF EXISTS order_setting;
 DROP TABLE IF EXISTS metric_config;
 DROP TABLE IF EXISTS tag_option;
@@ -655,6 +656,20 @@ CREATE TABLE metric_config (
 CREATE TABLE order_setting (
     id TINYINT PRIMARY KEY,
     payment_timeout_minutes INT NOT NULL DEFAULT 30,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE retention_setting (
+    id TINYINT PRIMARY KEY,
+    cleanup_cron VARCHAR(64) NOT NULL DEFAULT '0 30 3 * * *',
+    auto_cleanup_enabled TINYINT NOT NULL DEFAULT 1,
+    auto_tables VARCHAR(255) NOT NULL DEFAULT 'OPERATION_LOG,AI_CALL_LOG,RECOMMENDATION_LOG,CUSTOMER_ACTIVITY_EVENT',
+    operation_log_days INT NOT NULL DEFAULT 180,
+    ai_call_log_days INT NOT NULL DEFAULT 180,
+    recommendation_log_days INT NOT NULL DEFAULT 90,
+    customer_activity_days INT NOT NULL DEFAULT 90,
+    customer_online_session_days INT NOT NULL DEFAULT 30,
+    coupon_distribution_days INT NOT NULL DEFAULT 180,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -90,8 +90,7 @@ export function AdminTagsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) 
 
   const meta = TYPE_META[activeType];
   const isCategory = activeType === "CATEGORY";
-  const supportsHome =
-    !staffMode && (activeType === "CATEGORY" || activeType === "OCCASION");
+  const supportsHome = activeType === "CATEGORY" || activeType === "OCCASION";
   const overview = useQuery({
     queryKey: staffMode ? queryKeys.staffTags : queryKeys.adminTags,
     queryFn: staffMode ? staffService.tagOverview : adminService.tagOverview,
@@ -204,7 +203,7 @@ export function AdminTagsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) 
 
   const homeMutation = useMutation({
     mutationFn: () =>
-      adminService.updateTagHomeDisplay(
+      (staffMode ? staffService : adminService).updateTagHomeDisplay(
         activeType,
         homeDraft.map((item) => ({ id: item.id, visible: item.visible })),
       ),
@@ -270,7 +269,7 @@ export function AdminTagsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) 
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
             {staffMode
-              ? "维护商品可选的品类、场景、节日与花语标签，操作范围由管理员配置。"
+              ? "维护商品可选的品类、场景、节日与花语标签，并配置首页品类与场景展示，操作范围由管理员配置。"
               : "维护商品可选的品类、场景、节日与花语标签，并配置首页品类与场景展示。"}
           </p>
         </div>
@@ -396,6 +395,7 @@ export function AdminTagsPage({ mode = "admin" }: { mode?: "admin" | "staff" }) 
               loading={overview.isLoading}
               dirty={homeDirty}
               saving={homeMutation.isPending}
+              editable={canUpdate}
               onToggle={toggleHomeItem}
               onReorder={(ordered) => setHomeDraft(ordered)}
               onSave={() => {
@@ -508,6 +508,7 @@ function HomeDisplayPanel({
   loading,
   dirty,
   saving,
+  editable,
   onToggle,
   onReorder,
   onSave,
@@ -517,6 +518,7 @@ function HomeDisplayPanel({
   loading: boolean;
   dirty: boolean;
   saving: boolean;
+  editable: boolean;
   onToggle: (id: number, visible: boolean) => void;
   onReorder: (items: HomeDraftItem[]) => void;
   onSave: () => void;
@@ -536,7 +538,7 @@ function HomeDisplayPanel({
   const homeSort = useLongPressSort({
     items,
     group: `tag-home-${type}`,
-    disabled: loading || Boolean(search),
+    disabled: loading || Boolean(search) || !editable,
     animation: reduceMotion ? 0 : 260,
     onCommit: onReorder,
   });
@@ -582,7 +584,11 @@ function HomeDisplayPanel({
             containerClassName="mt-3"
           />
           <p className="mt-1.5 text-[10px] text-muted-foreground">
-            {search ? "清空搜索后可拖动排序。" : "长按列表项拖动排序；聚焦后可用方向键调整。"}
+            {!editable
+              ? "当前账号只有查看权限，无法调整展示顺序。"
+              : search
+                ? "清空搜索后可拖动排序。"
+                : "长按列表项拖动排序；聚焦后可用方向键调整。"}
           </p>
           {indexedItems.length === 0 ? (
             <p className="mt-3 rounded-lg border border-dashed border-border py-6 text-center text-[11px] text-muted-foreground">
@@ -599,16 +605,18 @@ function HomeDisplayPanel({
                   data-sortable-id={item.id}
                   {...homeSort.getItemProps(item.id)}
                   title={
-                    search
-                      ? "清空搜索后可拖动排序"
-                      : "长按拖动排序；聚焦后可用方向键调整"
+                    !editable
+                      ? "当前账号只有查看权限"
+                      : search
+                        ? "清空搜索后可拖动排序"
+                        : "长按拖动排序；聚焦后可用方向键调整"
                   }
                   className={cn(
                     "flex items-center gap-1.5 rounded-lg border px-2 py-1.5 outline-none transition-[background-color,border-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30",
                     item.visible
                       ? "border-border/70 bg-muted/20"
                       : "border-dashed border-border/70 bg-transparent",
-                    !search && "cursor-grab touch-none",
+                    !search && editable && "cursor-grab touch-none",
                   )}
                 >
                   <span className="w-4 shrink-0 text-center text-[10px] tabular-nums text-muted-foreground">
@@ -628,6 +636,7 @@ function HomeDisplayPanel({
                   />
                   <Switch
                     checked={item.visible}
+                    disabled={!editable}
                     onCheckedChange={(checked) => onToggle(item.id, checked)}
                     label={`首页展示 ${item.name}`}
                   />
@@ -635,18 +644,24 @@ function HomeDisplayPanel({
               ))}
             </ul>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 w-full"
-            disabled={!dirty}
-            loading={saving}
-            onClick={onSave}
-          >
-            保存展示配置
-          </Button>
+          {editable ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3 w-full"
+              disabled={!dirty}
+              loading={saving}
+              onClick={onSave}
+            >
+              保存展示配置
+            </Button>
+          ) : null}
           <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-            {dirty ? "有未保存的修改，保存后商城首页立即生效。" : "当前配置已保存。"}
+            {!editable
+              ? "当前账号只有查看权限，无法保存展示配置。"
+              : dirty
+                ? "有未保存的修改，保存后商城首页立即生效。"
+                : "当前配置已保存。"}
           </p>
         </>
       )}

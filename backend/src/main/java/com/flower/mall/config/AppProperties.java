@@ -118,6 +118,7 @@ public class AppProperties {
         private int recommendationLogDays = 90;
         private int customerActivityDays = 90;
         private int customerOnlineSessionDays = 30;
+        private int couponDistributionDays = 180;
         private int aiCallLogDays = 180;
         private int operationLogDays = 180;
     }

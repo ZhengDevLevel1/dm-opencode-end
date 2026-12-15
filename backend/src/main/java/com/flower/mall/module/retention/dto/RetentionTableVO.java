@@ -19,4 +19,6 @@ public class RetentionTableVO {
     private String timeColumn;
     private int retentionDays;
     private LocalDateTime cutoff;
+    private long pendingCount;
+    private boolean autoSelected;
 }

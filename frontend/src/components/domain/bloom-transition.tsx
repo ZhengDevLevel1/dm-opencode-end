@@ -9,6 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  beginAppearanceCover,
+  endAppearanceCover,
+  markAppearanceCovered,
+  waitForAppearanceTasks,
+} from "@/lib/appearance-transition";
 import { useThemeStore } from "@/stores/theme";
 
 const PETAL_COLORS = [
@@ -50,42 +56,66 @@ export function BloomTransitionProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(false);
   const [lifting, setLifting] = useState(false);
   const runningRef = useRef(false);
+  const coverResolveRef = useRef<(() => void) | null>(null);
 
   useEffect(
-    () => () => document.documentElement.classList.remove("bloom-transition-active"),
+    () => () => {
+      document.documentElement.classList.remove("bloom-transition-active");
+      coverResolveRef.current?.();
+      coverResolveRef.current = null;
+      endAppearanceCover();
+    },
     [],
   );
+
+  const handleCovered = useCallback(() => {
+    coverResolveRef.current?.();
+    coverResolveRef.current = null;
+  }, []);
 
   const play = useCallback(
     (options: BloomTransitionOptions = {}) => {
       if (runningRef.current) return false;
       runningRef.current = true;
+      beginAppearanceCover();
+      let resolveCovered: () => void = () => {};
+      const covered = new Promise<void>((resolve) => {
+        resolveCovered = resolve;
+      });
+      coverResolveRef.current = resolveCovered;
       setActive(true);
       setLifting(false);
       // 冻结登录页的背景动画，避免遮罩期间全屏图层持续重绘。
       document.documentElement.classList.add("bloom-transition-active");
 
       void (async () => {
-        // 完整播放花绽开和深绿铺满的动画（约 1.5s），此时页面已被完全遮住。
-        await wait(reduced ? 200 : 1500);
         try {
-          await options.run?.();
-        } catch {
-          /* 路由或登出失败不阻塞转场，由调用方负责提示 */
+          // 等到深绿圆形真正铺满并显示居中图标，再切换外观偏好与路由。
+          await Promise.race([covered, wait(reduced ? 500 : 2600)]);
+          coverResolveRef.current = null;
+          markAppearanceCovered();
+          try {
+            await options.run?.();
+          } catch {
+            /* 路由或登出失败不阻塞转场，由调用方负责提示 */
+          }
+
+          // 幕布保持不动，等待目标页面挂载、外观偏好应用完成后再揭开。
+          await nextFrame();
+          await nextFrame();
+          await Promise.race([waitForAppearanceTasks(), wait(4000)]);
+          await wait(reduced ? 80 : 520);
+
+          setLifting(true);
+          await wait(reduced ? 180 : 980);
+        } finally {
+          endAppearanceCover();
+          setActive(false);
+          setLifting(false);
+          runningRef.current = false;
+          coverResolveRef.current = null;
+          document.documentElement.classList.remove("bloom-transition-active");
         }
-
-        // 幕布保持不动，等待目标页面挂载并完成首屏渲染后再揭开。
-        await nextFrame();
-        await nextFrame();
-        await wait(reduced ? 80 : 520);
-
-        setLifting(true);
-        await wait(reduced ? 180 : 980);
-
-        setActive(false);
-        setLifting(false);
-        runningRef.current = false;
-        document.documentElement.classList.remove("bloom-transition-active");
         options.onComplete?.();
       })();
       return true;
@@ -98,7 +128,12 @@ export function BloomTransitionProvider({ children }: { children: ReactNode }) {
       {children}
       <AnimatePresence>
         {active ? (
-          <BloomOverlay key="bloom-transition" lifting={lifting} reduced={reduced} />
+          <BloomOverlay
+            key="bloom-transition"
+            lifting={lifting}
+            reduced={reduced}
+            onCovered={handleCovered}
+          />
         ) : null}
       </AnimatePresence>
     </BloomTransitionContext.Provider>
@@ -113,7 +148,15 @@ export function useBloomTransition() {
   return context;
 }
 
-function BloomOverlay({ lifting, reduced }: { lifting: boolean; reduced: boolean }) {
+function BloomOverlay({
+  lifting,
+  reduced,
+  onCovered,
+}: {
+  lifting: boolean;
+  reduced: boolean;
+  onCovered: () => void;
+}) {
   return (
     <motion.div
       className="fixed inset-0 z-[300] overflow-hidden"
@@ -193,7 +236,12 @@ function BloomOverlay({ lifting, reduced }: { lifting: boolean; reduced: boolean
       <div className="absolute inset-0 flex items-center justify-center" aria-hidden>
         <motion.div
           className="shrink-0 rounded-full bg-bloom"
-          style={{ width: "130vmax", height: "130vmax", willChange: "transform" }}
+          style={{
+            width: "130vmax",
+            height: "130vmax",
+            willChange: "transform",
+            backgroundColor: "oklch(25.5% 0.048 168)",
+          }}
           initial={reduced ? { scale: 1, opacity: 0 } : { scale: 0, opacity: 1 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={
@@ -201,6 +249,7 @@ function BloomOverlay({ lifting, reduced }: { lifting: boolean; reduced: boolean
               ? { duration: 0.15 }
               : { delay: 0.66, duration: 0.85, ease: EASE_IN_OUT_QUINT }
           }
+          onAnimationComplete={onCovered}
         />
       </div>
 

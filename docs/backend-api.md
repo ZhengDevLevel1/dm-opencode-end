@@ -442,6 +442,10 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/operation-logs` | 管理员 | `ApiResponse<PageResult<OperationLog>>` |
 | GET | `/api/admin/operation-logs/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/maintenance/retention` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
+| PUT | `/api/admin/maintenance/retention/schedule` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
+| PUT | `/api/admin/maintenance/retention/days` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
+| PUT | `/api/admin/maintenance/retention/enabled` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
+| PUT | `/api/admin/maintenance/retention/auto-tables` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
 | GET | `/api/admin/maintenance/retention/preview` | 管理员 | `ApiResponse<RetentionPreviewVO>` |
 | POST | `/api/admin/maintenance/retention/run` | 管理员 | `ApiResponse<RetentionRunVO>` |
 | GET | `/api/admin/maintenance/archives` | 管理员 | `ApiResponse<RetentionArchiveVO[]>` |
@@ -1645,6 +1649,7 @@ SSE 事件：
 | GET | `/api/staff/coupons/quantity-limit` | 店员/管理员 | 无 | `ApiResponse<CouponQuantityLimitVO>` |
 | GET | `/api/staff/coupons/customers` | 店员/管理员 | `keyword` 可选 | `ApiResponse<UserVO[]>` |
 | GET | `/api/staff/coupon-distributions` | 店员/管理员 | 无 | `ApiResponse<CouponDistributionVO[]>` |
+| GET | `/api/staff/coupon-distributions/export` | 店员/管理员 | 无 | `text/csv` 文件流 |
 | POST | `/api/staff/coupon-distributions` | 店员/管理员 | `CouponDistributionSaveRequest` | `ApiResponse<CouponDistributionVO>` |
 | DELETE | `/api/staff/coupon-distributions/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
 
@@ -1671,6 +1676,7 @@ SSE 事件：
 - `CouponDistributionVO` 返回券快照、领取窗口、总库存 `quantity`、覆盖人数 `recipientCount`、发放总量 `issuedCount`（等于批次 `quantity`）、已领 `claimedCount`、已用 `usedCount`；券面字段 `couponName/thresholdAmount/discountAmount/couponScopeType/validFrom/validTo` 取该发放记录最早一张 `user_coupon` 的发放时快照，没有用户券时回退当前模板，再回退发放标题/`ALL`/`null`，因此编辑券模板不会改变已发放记录的展示。
 - 删除发放记录只移除尚未领取的券；已领取的券不受影响，并保留历史来源快照。
 - 发放与删除都会写入操作日志。
+- `GET /api/staff/coupon-distributions/export` 导出全部发放记录（不跟随页面关键字筛选），列为发放 ID、券 ID、券名称、券类型、门槛金额、优惠金额、有效期开始/结束、发放标题、发放对象、领取期限、发放数量、覆盖人数、已领取、已使用、备注、创建人、创建时间；超过 50000 行返回 `400/9701`。
 
 ## 13. 管理员端
 
@@ -2006,6 +2012,12 @@ SSE 事件：
 | DELETE | `/api/admin/tags/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
 | PUT | `/api/admin/tags/max-count` | 管理员 | `TagMaxCountRequest` | `ApiResponse<{ maxCount: number }>` |
 | PUT | `/api/admin/tags/home-display` | 管理员 | `TagHomeDisplayRequest` | `ApiResponse<Void>` |
+| GET | `/api/staff/tags` | 店员/管理员 | 无 | `ApiResponse<TagOverviewVO>` |
+| POST | `/api/staff/tags` | 店员/管理员 | `TagCreateRequest` | `ApiResponse<TagOptionVO>` |
+| PUT | `/api/staff/tags/{id}` | 店员/管理员 | `TagUpdateRequest` | `ApiResponse<TagOptionVO>` |
+| DELETE | `/api/staff/tags/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
+| PUT | `/api/staff/tags/max-count` | 店员/管理员 | `TagMaxCountRequest` | `ApiResponse<{ maxCount: number }>` |
+| PUT | `/api/staff/tags/home-display` | 店员/管理员 | `TagHomeDisplayRequest` | `ApiResponse<Void>` |
 
 `TagOverviewVO`
 
@@ -2031,6 +2043,7 @@ SSE 事件：
 - 首页「按品类挑花」读取 `homeCategories`，首页「把今天的花，送给在意的人」下方的场景标签读取 `homeOccasions`，二者只包含 `homeVisible=true` 的标签并按 `homeSortOrder` 升序排列。
 - 场景标签默认只展示前 6 个，品类标签默认全部展示；关闭首页展示不影响商品筛选、编辑与推荐匹配。
 - 删除标签不会清空商品中已保存的旧值。
+- 店员端接口受 `staff.tags` 菜单开关与操作权限控制：`POST` 需要 `CREATE`，`PUT`（含 `max-count` 与 `home-display`）需要 `UPDATE`，`DELETE` 需要 `DELETE`；管理员不受菜单限制。店员在「标签维护」中同样可以配置品类与场景标签的首页展示及顺序。
 
 ### 13.9 AI 运营
 
@@ -2323,6 +2336,7 @@ SSE 事件：
 {
   "enabled": true,
   "schedule": "0 30 3 * * *",
+  "nextRunAt": "2026-12-16T03:30:00",
   "archiveDir": "archive/retention",
   "batchSize": 1000,
   "maxRowsPerRun": 100000,
@@ -2333,21 +2347,87 @@ SSE 事件：
       "label": "操作日志",
       "timeColumn": "created_at",
       "retentionDays": 180,
-      "cutoff": "2026-06-17T10:00:00"
+      "cutoff": "2026-06-17T10:00:00",
+      "pendingCount": 0,
+      "autoSelected": true
+    }
+  ],
+  "manualTables": [
+    {
+      "table": "CUSTOMER_ONLINE_SESSION",
+      "tableName": "customer_online_session",
+      "label": "客户在线会话",
+      "timeColumn": "last_heartbeat_at",
+      "retentionDays": 30,
+      "cutoff": "2026-11-15T10:00:00",
+      "pendingCount": 0,
+      "autoSelected": false
     }
   ]
 }
 ```
 
-清理表白名单与默认保留天数：
+自动清理表（`tables`）与手动可选表（`manualTables`）及默认保留天数（保留天数均可在维护页修改并通过 `PUT /api/admin/maintenance/retention/days` 持久化；初始值来自 `app.retention.*`）：
 
-| `table` | 物理表 | 时间列 | 默认保留 |
-| --- | --- | --- | --- |
-| `OPERATION_LOG` | `operation_log` | `created_at` | 180 天 |
-| `AI_CALL_LOG` | `ai_call_log` | `created_at` | 180 天 |
-| `RECOMMENDATION_LOG` | `recommendation_log` | `created_at` | 90 天 |
-| `CUSTOMER_ACTIVITY_EVENT` | `customer_activity_event` | `created_at` | 90 天 |
-| `CUSTOMER_ONLINE_SESSION` | `customer_online_session` | `last_heartbeat_at` | 30 天 |
+| `table` | 物理表 | 时间列 | 默认保留 | 自动清理 |
+| --- | --- | --- | --- | --- |
+| `OPERATION_LOG` | `operation_log` | `created_at` | 180 天 | 是（可勾选，默认选中） |
+| `AI_CALL_LOG` | `ai_call_log` | `created_at` | 180 天 | 是（可勾选，默认选中） |
+| `RECOMMENDATION_LOG` | `recommendation_log` | `created_at` | 90 天 | 是（可勾选，默认选中） |
+| `CUSTOMER_ACTIVITY_EVENT` | `customer_activity_event` | `created_at` | 90 天 | 是（可勾选，默认选中） |
+| `CUSTOMER_ONLINE_SESSION` | `customer_online_session` | `last_heartbeat_at` | 30 天 | 是（可勾选，默认未选中） |
+| `COUPON_DISTRIBUTION` | `coupon_distribution` | `created_at` | 180 天 | 是（可勾选，默认未选中） |
+
+> 全部 6 张表都支持自动归档清理，也可通过手动清理接口按截止时间归档并删除；`tables` 返回全部 6 张自动清理表，`manualTables` 也返回全部 6 张可手动清理的表。`pendingCount` 为按该表当前 `cutoff` 统计的待清理条数，维护页自动清理表列表中的“待清理”列直接展示该值。
+> 自动清理表由 `retention_setting.auto_tables` 的已选集合决定，默认只选中前 4 张；`tables[].autoSelected` 表示该表是否参与定时清理。全部取消勾选时 `nextRunAt` 为 `null` 且调度器不执行，但手动清理仍可用。
+> `enabled` 为 `retention_setting.auto_cleanup_enabled` 开关状态（默认开启）；关闭时 `nextRunAt` 为 `null`、调度器取消后续自动执行，但周期、保留天数、自动表选择与手动清理仍可用。实际调度/执行还受 `app.retention.enabled` 总开关约束。
+
+`PUT /api/admin/maintenance/retention/schedule` · 管理员 · `RetentionScheduleRequest`
+
+```json
+{
+  "schedule": "0 30 3 * * *"
+}
+```
+
+`schedule` 为 Spring 6 段 Cron 表达式（秒 分 时 日 月 周），时区固定为 `Asia/Shanghai`，最长 64 个字符；保存后写入 `retention_setting` 单例表并立即按新周期重新调度，无需重启服务。返回最新的 `RetentionOverviewVO`（含重新计算的 `nextRunAt`）。表达式不合法或没有下一次执行时间返回 `400/9708`。
+
+`PUT /api/admin/maintenance/retention/days` · 管理员 · `RetentionDaysRequest`
+
+```json
+{
+  "days": {
+    "OPERATION_LOG": 180,
+    "AI_CALL_LOG": 180,
+    "RECOMMENDATION_LOG": 90,
+    "CUSTOMER_ACTIVITY_EVENT": 90,
+    "CUSTOMER_ONLINE_SESSION": 30,
+    "COUPON_DISTRIBUTION": 180
+  }
+}
+```
+
+`days` 为 `table` 枚举名到保留天数的映射，必须包含全部 6 张自动清理表且每项为 1–3650 的整数；保存后写入 `retention_setting`（含 `customer_online_session_days`/`coupon_distribution_days`）并返回最新 `RetentionOverviewVO`（各表 `cutoff` 按新的保留天数重新计算）。未知表返回 `400/9703`；缺少自动清理表或天数超出范围返回 `400/9709`。
+
+`PUT /api/admin/maintenance/retention/enabled` · 管理员 · `RetentionEnabledRequest`
+
+```json
+{
+  "enabled": false
+}
+```
+
+`enabled` 必填；保存 `retention_setting.auto_cleanup_enabled` 后立即刷新调度器并返回最新 `RetentionOverviewVO`。关闭时取消已调度的定时任务，`nextRunAt` 返回 `null`，保留的周期与保留天数不变，重新开启后按当前周期恢复；手动预览/归档清理不受影响。
+
+`PUT /api/admin/maintenance/retention/auto-tables` · 管理员 · `RetentionAutoTablesRequest`
+
+```json
+{
+  "tables": ["OPERATION_LOG", "RECOMMENDATION_LOG"]
+}
+```
+
+`tables` 必填，可传空数组表示不选择任何自动清理表；接受全部 6 张表（`OPERATION_LOG`、`AI_CALL_LOG`、`RECOMMENDATION_LOG`、`CUSTOMER_ACTIVITY_EVENT`、`CUSTOMER_ONLINE_SESSION`、`COUPON_DISTRIBUTION`），服务端按固定枚举顺序持久化到 `retention_setting.auto_tables`。未知表返回 `400/9703`。保存后立即刷新调度器并返回最新 `RetentionOverviewVO`；空选择时 `nextRunAt=null`，定时清理不执行，但总开关、周期和保留天数保持不变。
 
 `GET /api/admin/maintenance/retention/preview?table=OPERATION_LOG&before=2026-06-01T00:00:00` · 管理员
 
@@ -2376,9 +2456,10 @@ SSE 事件：
 1. 校验白名单表与截止时间；`table` 可传枚举名或物理表名，其他值返回 `400/9703`。
 2. `before` 不能晚于当前时间，否则返回 `400/9707`；待清理数超过单次上限返回 `400/9704`。
 3. 先把命中的全部列写入归档 CSV，再按 ID 每批（默认 1000 条）删除；归档与删除在同一事务内，归档失败返回 `500/9705` 且不删除任何数据。
-4. 定时任务默认每天 `03:30`（`Asia/Shanghai`）执行，受 `app.retention.enabled` 控制；与手动清理共用单实例运行锁，冲突时手动接口返回 `409/9702`，定时任务跳过本轮。
-5. 定时任务逐表执行，单表失败只记录日志并跳过该表；每张表单次最多处理 `app.retention.max-rows-per-run` 条，剩余数据留到下一次执行。
-6. 归档文件默认写到进程工作目录下的 `archive/retention/<table>/`，文件名为 `<table>-yyyyMMdd-HHmmss-SSS.csv`；本地开发从 `backend/` 启动即 `backend/archive/retention/...`，该目录已加入 `.gitignore`。
+4. `COUPON_DISTRIBUTION` 只归档 `coupon_distribution` 发放记录，删除时依次删除该批次中状态为 `UNCLAIMED` 的 `user_coupon_product`、同状态 `user_coupon`、`coupon_distribution_user`，最后删除 `coupon_distribution`；已领取/已使用的用户券保留，并允许保留其历史 `distribution_id` 快照。
+5. 定时任务默认每天 `03:30`（`Asia/Shanghai`）执行，周期优先读取 `retention_setting.cleanup_cron`（初始值来自 `app.retention.cron`），可通过 `PUT /api/admin/maintenance/retention/schedule` 在线调整；同时受 `app.retention.enabled`、`retention_setting.auto_cleanup_enabled`（`PUT /api/admin/maintenance/retention/enabled`）和 `retention_setting.auto_tables`（`PUT /api/admin/maintenance/retention/auto-tables`）控制，任一关闭或未选择任何自动表都不会调度/执行自动清理，但手动清理仍可用；与手动清理共用单实例运行锁，冲突时手动接口返回 `409/9702`，定时任务跳过本轮。
+6. 定时任务仅逐表处理 `auto_tables` 中已勾选的自动清理表（6 张表均可勾选，默认前 4 张），保留天数优先读取 `retention_setting` 中保存的 `operation_log_days`/`ai_call_log_days`/`recommendation_log_days`/`customer_activity_days`/`customer_online_session_days`/`coupon_distribution_days`（初始值来自 `app.retention.*`），可通过 `PUT /api/admin/maintenance/retention/days` 在线调整；单表失败只记录日志并跳过该表；每张表单次最多处理 `app.retention.max-rows-per-run` 条，剩余数据留到下一次执行。
+7. 归档文件默认写到进程工作目录下的 `archive/retention/<table>/`，文件名为 `<table>-yyyyMMdd-HHmmss-SSS.csv`；本地开发从 `backend/` 启动即 `backend/archive/retention/...`，该目录已加入 `.gitignore`。
 
 `GET /api/admin/maintenance/archives` · 管理员 · `ApiResponse<RetentionArchiveVO[]>`
 
@@ -2402,11 +2483,13 @@ SSE 事件：
 | --- | --- | --- |
 | `EXPORT_TOO_LARGE` / `9701` | 400 | 导出结果超过 50000 行 |
 | `RETENTION_RUNNING` / `9702` | 409 | 已有清理任务在运行 |
-| `RETENTION_TABLE_INVALID` / `9703` | 400 | 表不在清理白名单 |
+| `RETENTION_TABLE_INVALID` / `9703` | 400 | 表不在清理白名单，或自动表选择包含未知表 |
 | `RETENTION_LIMIT_EXCEEDED` / `9704` | 400 | 待清理条数超过单次上限 |
 | `RETENTION_ARCHIVE_FAILED` / `9705` | 500 | 归档失败，已回滚且未删除数据 |
 | `EXPORT_FAILED` / `9706` | 500 | 导出写入失败 |
 | `RETENTION_CUTOFF_INVALID` / `9707` | 400 | 截止时间晚于当前时间 |
+| `RETENTION_SCHEDULE_INVALID` / `9708` | 400 | 自动清理周期表达式不合法 |
+| `RETENTION_DAYS_INVALID` / `9709` | 400 | 保留天数不在 1–3650 天或缺少自动表 |
 
 ## 14. 前端对接流程
 

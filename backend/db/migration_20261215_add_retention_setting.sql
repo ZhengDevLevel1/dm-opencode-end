@@ -1,0 +1,10 @@
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS retention_setting (
+    id TINYINT NOT NULL DEFAULT 1,
+    cleanup_cron VARCHAR(64) NOT NULL DEFAULT '0 30 3 * * *',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据维护自动清理配置表';
+
+INSERT IGNORE INTO retention_setting (id, cleanup_cron) VALUES (1, '0 30 3 * * *');

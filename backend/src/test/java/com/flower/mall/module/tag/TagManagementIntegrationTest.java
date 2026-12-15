@@ -200,6 +200,39 @@ class TagManagementIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void staffCanConfigureHomeDisplay() throws Exception {
+        String token = login("staff", "staff123");
+
+        JsonNode overview = objectMapper.readTree(
+                mockMvc.perform(get("/api/staff/tags").header("Authorization", bearer(token)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .path("data");
+        JsonNode categories = overview.path("categories");
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int index = 0; index < categories.size(); index++) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", categories.get(index).path("id").asLong());
+            item.put("visible", index == categories.size() - 1);
+            items.add(item);
+        }
+        mockMvc.perform(put("/api/staff/tags/home-display")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("type", "CATEGORY", "items", items))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/dict/options"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.homeCategories.length()").value(1))
+                .andExpect(jsonPath("$.data.homeCategories[0]")
+                        .value(categories.get(categories.size() - 1).path("name").asText()));
+    }
+
     private String login(String username, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

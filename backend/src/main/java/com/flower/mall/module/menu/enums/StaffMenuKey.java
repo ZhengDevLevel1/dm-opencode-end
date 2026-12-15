@@ -17,7 +17,7 @@ public enum StaffMenuKey {
     CATALOG("staff.catalog", "花材与包装", "维护花材库与包装色系", "/staff/catalog", "商品运营",
             StaffMenuScope.MAINTAIN, false,
             StaffMenuAction.VIEW, StaffMenuAction.CREATE, StaffMenuAction.UPDATE, StaffMenuAction.DELETE),
-    TAGS("staff.tags", "标签管理", "维护品类、场景、节日与花语标签", "/staff/tags", "商品运营",
+    TAGS("staff.tags", "标签管理", "维护品类、场景、节日与花语标签及首页展示", "/staff/tags", "商品运营",
             StaffMenuScope.MAINTAIN, false,
             StaffMenuAction.VIEW, StaffMenuAction.CREATE, StaffMenuAction.UPDATE, StaffMenuAction.DELETE),
     METRICS("staff.metrics", "指标配置", "调整价格带与库存分档阈值", "/staff/metrics", "商品运营",

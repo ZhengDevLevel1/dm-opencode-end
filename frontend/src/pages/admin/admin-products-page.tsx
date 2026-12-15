@@ -544,7 +544,6 @@ export function AdminProductsPage({ mode = "admin" }: { mode?: "admin" | "staff"
             共 {formatNumber(query.data?.total)} 件商品
           </>
         }
-        description="不选择状态时同时包含已上架与已下架商品"
         actions={
           staffMode ? undefined : (
             <CsvExportButton

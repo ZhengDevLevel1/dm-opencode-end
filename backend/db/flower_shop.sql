@@ -27,6 +27,7 @@ DROP TABLE IF EXISTS ai_knowledge_document;
 DROP TABLE IF EXISTS ai_call_log;
 DROP TABLE IF EXISTS announcement;
 DROP TABLE IF EXISTS appearance_setting;
+DROP TABLE IF EXISTS retention_setting;
 DROP TABLE IF EXISTS order_setting;
 DROP TABLE IF EXISTS metric_config;
 DROP TABLE IF EXISTS tag_type_setting;
@@ -771,6 +772,21 @@ CREATE TABLE order_setting (
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单业务配置表';
 
+  CREATE TABLE retention_setting (
+      id TINYINT NOT NULL DEFAULT 1,
+      cleanup_cron VARCHAR(64) NOT NULL DEFAULT '0 30 3 * * *',
+      auto_cleanup_enabled TINYINT NOT NULL DEFAULT 1,
+      auto_tables VARCHAR(255) NOT NULL DEFAULT 'OPERATION_LOG,AI_CALL_LOG,RECOMMENDATION_LOG,CUSTOMER_ACTIVITY_EVENT',
+      operation_log_days INT NOT NULL DEFAULT 180,
+      ai_call_log_days INT NOT NULL DEFAULT 180,
+      recommendation_log_days INT NOT NULL DEFAULT 90,
+      customer_activity_days INT NOT NULL DEFAULT 90,
+      customer_online_session_days INT NOT NULL DEFAULT 30,
+      coupon_distribution_days INT NOT NULL DEFAULT 180,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据维护自动清理配置表';
+
 CREATE TABLE user_theme_preference (
     user_id BIGINT NOT NULL,
     mode VARCHAR(20) NOT NULL DEFAULT 'system',
@@ -1058,6 +1074,7 @@ INSERT INTO announcement
  'store', 0, 0, 1, 1880, DATE_SUB(NOW(), INTERVAL 193 HOUR));
 INSERT INTO metric_config (id) VALUES (1);
 INSERT INTO order_setting (id, payment_timeout_minutes) VALUES (1, 30);
+INSERT INTO retention_setting (id, cleanup_cron, auto_tables) VALUES (1, '0 30 3 * * *', 'OPERATION_LOG,AI_CALL_LOG,RECOMMENDATION_LOG,CUSTOMER_ACTIVITY_EVENT');
 
 INSERT INTO store (id, name, phone, province, city, district, detail_address, formatted_address, longitude, latitude, delivery_radius_km, enabled, sort_order) VALUES
 (1, '花间集·徐汇旗舰店', '021-64381234', '上海市', '上海市', '徐汇区', '衡山路88号', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 15.00, 1, 10);

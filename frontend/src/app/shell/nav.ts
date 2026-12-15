@@ -520,7 +520,7 @@ const staticMeta: Record<string, RouteMeta> = {
   },
   "/staff/tags": {
     title: "标签维护",
-    description: "维护品类、场景、节日与花语标签",
+    description: "维护品类、场景、节日与花语标签及首页展示",
     icon: Tags,
   },
   "/staff/metrics": {

@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -110,8 +111,11 @@ class AdminMaintenanceIntegrationTest {
         mockMvc.perform(get("/api/admin/maintenance/retention")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.tables.length()").value(5))
-                .andExpect(jsonPath("$.data.tables[0].retentionDays").value(180));
+                .andExpect(jsonPath("$.data.tables.length()").value(6))
+                .andExpect(jsonPath("$.data.tables[0].retentionDays").value(180))
+                .andExpect(jsonPath("$.data.tables[0].pendingCount").value(2))
+                .andExpect(jsonPath("$.data.schedule").value("0 30 3 * * *"))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
 
         mockMvc.perform(get("/api/admin/maintenance/retention/preview")
                         .header("Authorization", "Bearer " + token)
@@ -171,6 +175,488 @@ class AdminMaintenanceIntegrationTest {
                 .andExpect(jsonPath("$.code").value(9703));
     }
 
+    @Test
+    void adminCanUpdateRetentionScheduleAndInvalidCronIsRejected() throws Exception {
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.schedule").value("0 30 3 * * *"))
+                .andExpect(jsonPath("$.data.tables.length()").value(6))
+                .andExpect(jsonPath("$.data.tables[4].table").value("CUSTOMER_ONLINE_SESSION"))
+                .andExpect(jsonPath("$.data.tables[4].retentionDays").value(30))
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[5].table").value("COUPON_DISTRIBUTION"))
+                .andExpect(jsonPath("$.data.tables[5].retentionDays").value(180))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.manualTables.length()").value(6))
+                .andExpect(jsonPath("$.data.manualTables[4].table").value("CUSTOMER_ONLINE_SESSION"))
+                .andExpect(jsonPath("$.data.manualTables[4].retentionDays").value(30))
+                .andExpect(jsonPath("$.data.manualTables[5].table").value("COUPON_DISTRIBUTION"))
+                .andExpect(jsonPath("$.data.manualTables[5].retentionDays").value(180));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/schedule")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"schedule":" 0  0 4 * * * "}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.schedule").value("0 0 4 * * *"))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
+
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.schedule").value("0 0 4 * * *"));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/schedule")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"schedule":"not a cron"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9708));
+
+        String customerToken = login("customer", "customer123");
+        mockMvc.perform(put("/api/admin/maintenance/retention/schedule")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"schedule":"0 0 4 * * *"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanUpdateRetentionDaysAndInvalidValuesAreRejected() throws Exception {
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[0].retentionDays").value(180));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"OPERATION_LOG":30,"AI_CALL_LOG":60,
+                                "RECOMMENDATION_LOG":45,"CUSTOMER_ACTIVITY_EVENT":15,
+                                "CUSTOMER_ONLINE_SESSION":20,"COUPON_DISTRIBUTION":120}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[0].retentionDays").value(30))
+                .andExpect(jsonPath("$.data.tables[1].retentionDays").value(60))
+                .andExpect(jsonPath("$.data.tables[2].retentionDays").value(45))
+                .andExpect(jsonPath("$.data.tables[3].retentionDays").value(15))
+                .andExpect(jsonPath("$.data.tables[4].retentionDays").value(20))
+                .andExpect(jsonPath("$.data.tables[5].retentionDays").value(120))
+                .andExpect(jsonPath("$.data.manualTables[0].retentionDays").value(30))
+                .andExpect(jsonPath("$.data.manualTables[4].retentionDays").value(20))
+                .andExpect(jsonPath("$.data.manualTables[5].retentionDays").value(120))
+                .andExpect(jsonPath("$.data.schedule").value("0 30 3 * * *"));
+
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[0].retentionDays").value(30))
+                .andExpect(jsonPath("$.data.tables[1].retentionDays").value(60));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"OPERATION_LOG":0,"AI_CALL_LOG":60,
+                                "RECOMMENDATION_LOG":45,"CUSTOMER_ACTIVITY_EVENT":15,
+                                "CUSTOMER_ONLINE_SESSION":20,"COUPON_DISTRIBUTION":120}}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9709));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"OPERATION_LOG":3651,"AI_CALL_LOG":60,
+                                "RECOMMENDATION_LOG":45,"CUSTOMER_ACTIVITY_EVENT":15,
+                                "CUSTOMER_ONLINE_SESSION":20,"COUPON_DISTRIBUTION":120}}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9709));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"OPERATION_LOG":30}}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9709));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"OPERATION_LOG":30,"AI_CALL_LOG":60,
+                                "RECOMMENDATION_LOG":45,"CUSTOMER_ACTIVITY_EVENT":15,
+                                "CUSTOMER_ONLINE_SESSION":20}}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9709));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"UNKNOWN_TABLE":30}}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9703));
+
+        String customerToken = login("customer", "customer123");
+        mockMvc.perform(put("/api/admin/maintenance/retention/days")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"days":{"OPERATION_LOG":30,"AI_CALL_LOG":60,
+                                "RECOMMENDATION_LOG":45,"CUSTOMER_ACTIVITY_EVENT":15}}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanDisableAndEnableAutoCleanup() throws Exception {
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(true))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
+
+        MvcResult disabled = mockMvc.perform(put("/api/admin/maintenance/retention/enabled")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(false))
+                .andExpect(jsonPath("$.data.schedule").value("0 30 3 * * *"))
+                .andReturn();
+        JsonNode disabledData = objectMapper.readTree(
+                        disabled.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data");
+        assertThat(disabledData.path("nextRunAt").isMissingNode()
+                || disabledData.path("nextRunAt").isNull()).isTrue();
+
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(false));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/enabled")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(true))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/enabled")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        String customerToken = login("customer", "customer123");
+        mockMvc.perform(put("/api/admin/maintenance/retention/enabled")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled":false}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanSelectAutoCleanupTables() throws Exception {
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables.length()").value(6))
+                .andExpect(jsonPath("$.data.tables[0].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[1].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[2].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[3].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(false));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/auto-tables")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tables":["RECOMMENDATION_LOG","OPERATION_LOG"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[0].table").value("OPERATION_LOG"))
+                .andExpect(jsonPath("$.data.tables[0].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[1].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[2].table").value("RECOMMENDATION_LOG"))
+                .andExpect(jsonPath("$.data.tables[2].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[3].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
+
+        mockMvc.perform(get("/api/admin/maintenance/retention")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[0].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[1].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[2].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[3].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(false));
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/auto-tables")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tables":[]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(true))
+                .andExpect(jsonPath("$.data.tables[0].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[1].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[2].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[3].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(false))
+                .andExpect(jsonPath("$.data.nextRunAt").doesNotExist());
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/auto-tables")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tables":["CUSTOMER_ONLINE_SESSION","COUPON_DISTRIBUTION"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/auto-tables")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tables":["OPERATION_LOG","AI_CALL_LOG","RECOMMENDATION_LOG",
+                                "CUSTOMER_ACTIVITY_EVENT","CUSTOMER_ONLINE_SESSION","COUPON_DISTRIBUTION"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tables[0].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[1].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[2].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[3].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[4].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.tables[5].autoSelected").value(true))
+                .andExpect(jsonPath("$.data.nextRunAt").isNotEmpty());
+
+        mockMvc.perform(put("/api/admin/maintenance/retention/auto-tables")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tables":["UNKNOWN_TABLE"]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(9703));
+
+        String customerToken = login("customer", "customer123");
+        mockMvc.perform(put("/api/admin/maintenance/retention/auto-tables")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tables":["OPERATION_LOG"]}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void staffCanExportCouponDistributions() throws Exception {
+        jdbcTemplate.update("""
+                        INSERT INTO coupon_distribution
+                        (id, coupon_id, title, audience_type, claim_expire_minutes, quantity,
+                         remark, created_by, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                99003L, 1L, "retention-coupon-export", "ALL", 60, 1,
+                "export remark", 1L,
+                Timestamp.valueOf(LocalDateTime.now().minusDays(1)),
+                Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
+
+        String staffToken = login("staff", "staff123");
+        MvcResult result = mockMvc.perform(get("/api/staff/coupon-distributions/export")
+                        .header("Authorization", "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(result1 -> assertThat(result1.getResponse().getContentType())
+                        .contains("text/csv"))
+                .andExpect(result1 -> assertThat(result1.getResponse()
+                        .getHeader(HttpHeaders.CONTENT_DISPOSITION)).contains("attachment"))
+                .andReturn();
+        byte[] body = result.getResponse().getContentAsByteArray();
+        assertThat(body).startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF);
+        String csv = new String(body, StandardCharsets.UTF_8);
+        assertThat(csv).contains("优惠券名称", "retention-coupon-export", "export remark");
+
+        String customerToken = login("customer", "customer123");
+        mockMvc.perform(get("/api/staff/coupon-distributions/export")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void manualRetentionSupportsCouponDistribution() throws Exception {
+        LocalDateTime before = LocalDateTime.now().minusDays(150).withNano(0);
+        LocalDateTime createdAt = LocalDateTime.now().minusDays(200).withNano(0);
+        jdbcTemplate.update("""
+                        INSERT INTO coupon_distribution
+                        (id, coupon_id, title, audience_type, claim_expire_minutes, quantity,
+                         remark, created_by, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                99001L, 1L, "retention-coupon-old", "ALL", 60, 1,
+                "cleanup remark", 1L, Timestamp.valueOf(createdAt), Timestamp.valueOf(createdAt));
+        jdbcTemplate.update("""
+                        INSERT INTO coupon_distribution_user (distribution_id, user_id, created_at)
+                        VALUES (?, ?, ?), (?, ?, ?)
+                        """,
+                99001L, 3L, Timestamp.valueOf(createdAt),
+                99001L, 4L, Timestamp.valueOf(createdAt));
+        jdbcTemplate.update("""
+                        INSERT INTO user_coupon
+                        (id, coupon_id, user_id, name, threshold_amount, discount_amount, scope_type,
+                         claim_expire_at, source_type, distribution_id, status, issued_by, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                99001L, 1L, 3L, "retention-coupon-unclaimed", 99.00, 20.00, "ALL",
+                Timestamp.valueOf(createdAt.plusDays(1)), "DISTRIBUTION", 99001L, "UNCLAIMED",
+                1L, Timestamp.valueOf(createdAt));
+        jdbcTemplate.update("""
+                        INSERT INTO user_coupon
+                        (id, coupon_id, user_id, name, threshold_amount, discount_amount, scope_type,
+                         source_type, distribution_id, status, issued_by, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                99002L, 1L, 4L, "retention-coupon-kept", 99.00, 20.00, "ALL",
+                "DISTRIBUTION", 99001L, "UNUSED", 1L, Timestamp.valueOf(createdAt));
+        jdbcTemplate.update("""
+                        INSERT INTO user_coupon_product (user_coupon_id, product_id)
+                        VALUES (?, ?)
+                        """, 99001L, 1L);
+
+        String token = login("admin", "admin123");
+        mockMvc.perform(get("/api/admin/maintenance/retention/preview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("table", "COUPON_DISTRIBUTION")
+                        .param("before", before.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.label").value("优惠券发放数据"))
+                .andExpect(jsonPath("$.data.count").value(1))
+                .andExpect(jsonPath("$.data.allowed").value(true));
+
+        mockMvc.perform(post("/api/admin/maintenance/retention/run")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"table":"COUPON_DISTRIBUTION","before":"%s"}
+                                """.formatted(before)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.archived").value(1))
+                .andExpect(jsonPath("$.data.deleted").value(1))
+                .andExpect(jsonPath("$.data.fileName").isNotEmpty());
+
+        assertThat(countByTable("coupon_distribution", 99001L)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM coupon_distribution_user WHERE distribution_id = ?",
+                Long.class, 99001L)).isZero();
+        assertThat(countByTable("user_coupon", 99001L)).isZero();
+        assertThat(countByTable("user_coupon", 99002L)).isOne();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_coupon_product WHERE user_coupon_id = ?",
+                Long.class, 99001L)).isZero();
+
+        MvcResult archiveResult = mockMvc.perform(get("/api/admin/maintenance/archives")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].table").value("COUPON_DISTRIBUTION"))
+                .andReturn();
+        String fileName = objectMapper.readTree(
+                        archiveResult.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").get(0).path("fileName").asText();
+        MvcResult download = mockMvc.perform(get(
+                        "/api/admin/maintenance/archives/COUPON_DISTRIBUTION/{fileName}", fileName)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(download.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("retention-coupon-old");
+    }
+
+    @Test
+    void manualRetentionSupportsCustomerOnlineSession() throws Exception {
+        LocalDateTime before = LocalDateTime.now().minusDays(40).withNano(0);
+        Long userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM sys_user WHERE username = 'customer'", Long.class);
+        jdbcTemplate.update("""
+                        INSERT INTO customer_online_session
+                        (user_id, session_key, started_at, last_heartbeat_at, ended_at,
+                         duration_seconds, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                userId, "retention-online-session-old",
+                Timestamp.valueOf(before.minusHours(1)),
+                Timestamp.valueOf(before.minusMinutes(30)),
+                Timestamp.valueOf(before.minusMinutes(20)), 3600L,
+                Timestamp.valueOf(before.minusHours(1)),
+                Timestamp.valueOf(before.minusMinutes(30)));
+
+        String token = login("admin", "admin123");
+        mockMvc.perform(get("/api/admin/maintenance/retention/preview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("table", "CUSTOMER_ONLINE_SESSION")
+                        .param("before", before.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.label").value("客户在线会话"))
+                .andExpect(jsonPath("$.data.count").value(1))
+                .andExpect(jsonPath("$.data.allowed").value(true));
+
+        mockMvc.perform(post("/api/admin/maintenance/retention/run")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"table":"CUSTOMER_ONLINE_SESSION","before":"%s"}
+                                """.formatted(before)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.archived").value(1))
+                .andExpect(jsonPath("$.data.deleted").value(1))
+                .andExpect(jsonPath("$.data.fileName").isNotEmpty());
+
+        Long remaining = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM customer_online_session WHERE session_key = ?",
+                Long.class, "retention-online-session-old");
+        assertThat(remaining).isZero();
+
+        mockMvc.perform(get("/api/admin/maintenance/archives")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].table").value("CUSTOMER_ONLINE_SESSION"));
+    }
+
     private Long insertOperationLog(String username, LocalDateTime createdAt) {
         jdbcTemplate.update("""
                         INSERT INTO operation_log
@@ -186,6 +672,12 @@ class AdminMaintenanceIntegrationTest {
     private long countById(Long id) {
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM operation_log WHERE id = ?", Long.class, id);
+        return count == null ? 0 : count;
+    }
+
+    private long countByTable(String table, Long id) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM " + table + " WHERE id = ?", Long.class, id);
         return count == null ? 0 : count;
     }
 

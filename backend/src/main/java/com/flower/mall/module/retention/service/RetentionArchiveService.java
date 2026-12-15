@@ -164,6 +164,9 @@ public class RetentionArchiveService {
     }
 
     private int deleteByIds(RetentionTable table, List<Long> ids) {
+        if (table == RetentionTable.COUPON_DISTRIBUTION) {
+            return deleteCouponDistributions(ids);
+        }
         String sql = "DELETE FROM " + table.getTableName() + " WHERE id = ?";
         int batchSize = Math.max(1, properties.getRetention().getBatchSize());
         int deleted = 0;
@@ -174,6 +177,42 @@ public class RetentionArchiveService {
             for (int[] batch : results) {
                 for (int result : batch) {
                     deleted += Math.max(result, 0);
+                }
+            }
+        }
+        return deleted;
+    }
+
+    private int deleteCouponDistributions(List<Long> ids) {
+        String deleteProductLinks = """
+                DELETE FROM user_coupon_product
+                WHERE user_coupon_id IN (
+                    SELECT id FROM user_coupon
+                    WHERE distribution_id = ? AND status = 'UNCLAIMED'
+                )
+                """;
+        String deleteUnclaimedCoupons = """
+                DELETE FROM user_coupon
+                WHERE distribution_id = ? AND status = 'UNCLAIMED'
+                """;
+        String deleteRecipients = "DELETE FROM coupon_distribution_user WHERE distribution_id = ?";
+        String deleteDistributions = "DELETE FROM coupon_distribution WHERE id = ?";
+        int batchSize = Math.max(1, properties.getRetention().getBatchSize());
+        int deleted = 0;
+        for (int start = 0; start < ids.size(); start += batchSize) {
+            int end = Math.min(ids.size(), start + batchSize);
+            List<Long> batch = ids.subList(start, end);
+            jdbcTemplate.batchUpdate(deleteProductLinks, batch, batch.size(),
+                    (statement, id) -> statement.setLong(1, id));
+            jdbcTemplate.batchUpdate(deleteUnclaimedCoupons, batch, batch.size(),
+                    (statement, id) -> statement.setLong(1, id));
+            jdbcTemplate.batchUpdate(deleteRecipients, batch, batch.size(),
+                    (statement, id) -> statement.setLong(1, id));
+            int[][] results = jdbcTemplate.batchUpdate(deleteDistributions, batch, batch.size(),
+                    (statement, id) -> statement.setLong(1, id));
+            for (int[] result : results) {
+                for (int value : result) {
+                    deleted += Math.max(value, 0);
                 }
             }
         }

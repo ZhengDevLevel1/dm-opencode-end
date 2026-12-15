@@ -1435,7 +1435,6 @@ function LogsSection() {
             共 {formatNumber(query.data?.total)} 条推荐请求
           </>
         }
-        description="匿名请求的 userId 为空"
         actions={
           <CsvExportButton
             path="/admin/recommendations/logs/export"

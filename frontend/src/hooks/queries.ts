@@ -55,19 +55,23 @@ function cacheAuthBackground(data: AuthBackgroundVO) {
   }
 }
 
+export const authBackgroundQueryOptions = {
+  queryKey: queryKeys.authBackground,
+  queryFn: async (): Promise<AuthBackgroundVO> => {
+    const data = await appearanceService.authBackground();
+    cacheAuthBackground(data);
+    return data;
+  },
+  staleTime: AUTH_BACKGROUND_MAX_AGE,
+};
+
 export function useAuthBackgroundQuery(options: { enabled?: boolean } = {}) {
   const cached = readCachedAuthBackground();
   return useQuery({
-    queryKey: queryKeys.authBackground,
-    queryFn: async () => {
-      const data = await appearanceService.authBackground();
-      cacheAuthBackground(data);
-      return data;
-    },
+    ...authBackgroundQueryOptions,
     enabled: options.enabled ?? true,
     initialData: cached ?? undefined,
     initialDataUpdatedAt: 0,
-    staleTime: AUTH_BACKGROUND_MAX_AGE,
   });
 }
 

@@ -33,6 +33,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ChartSelectionPicker, CHART_SELECTION_LIMIT } from "@/components/domain/chart-selection-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CsvExportButton } from "@/components/ui/csv-export-button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -1033,6 +1034,11 @@ export function StaffCouponsPage() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <CsvExportButton
+            path="/staff/coupon-distributions/export"
+            disabled={distributions.length === 0}
+            className="h-10 rounded-2xl px-4"
+          />
           <div className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-card/80 px-4 py-2.5 shadow-sm">
             <span className="text-xs font-medium whitespace-nowrap text-muted-foreground select-none">
               {showCardChart ? "图表模式" : "数字模式"}

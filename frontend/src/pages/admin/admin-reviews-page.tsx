@@ -180,7 +180,6 @@ export function AdminReviewsPage() {
             共 {formatNumber(query.data?.total)} 条评价
           </>
         }
-        description="隐藏评价不会删除内容"
         actions={
           <CsvExportButton
             path="/admin/reviews/export"

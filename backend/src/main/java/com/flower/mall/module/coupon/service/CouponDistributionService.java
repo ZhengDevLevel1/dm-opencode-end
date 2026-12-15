@@ -1,7 +1,10 @@
 package com.flower.mall.module.coupon.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.flower.mall.common.api.PageResult;
 import com.flower.mall.common.enums.CouponScopeType;
 import com.flower.mall.common.enums.CouponStatus;
 import com.flower.mall.common.enums.DistributionAudienceType;
@@ -68,6 +71,19 @@ public class CouponDistributionService {
         List<CouponDistribution> distributions = distributionMapper.selectList(
                 Wrappers.<CouponDistribution>lambdaQuery()
                         .orderByDesc(CouponDistribution::getId));
+        return toVOs(distributions);
+    }
+
+    public PageResult<CouponDistributionVO> page(long page, long size) {
+        Page<CouponDistribution> request = new Page<>(Math.max(1, page), Math.max(1, size));
+        IPage<CouponDistribution> result = distributionMapper.selectPage(request,
+                Wrappers.<CouponDistribution>lambdaQuery()
+                        .orderByDesc(CouponDistribution::getId));
+        return new PageResult<>(toVOs(result.getRecords()), result.getTotal(),
+                result.getCurrent(), result.getSize(), result.getPages());
+    }
+
+    private List<CouponDistributionVO> toVOs(List<CouponDistribution> distributions) {
         if (distributions.isEmpty()) {
             return List.of();
         }
@@ -85,9 +101,12 @@ public class CouponDistributionService {
                 ? Map.of()
                 : userMapper.selectBatchIds(creatorIds).stream()
                         .collect(Collectors.toMap(User::getId, Function.identity()));
+        List<Long> distributionIds = distributions.stream()
+                .map(CouponDistribution::getId)
+                .toList();
         Map<Long, List<UserCoupon>> userCoupons = userCouponMapper.selectList(
                         Wrappers.<UserCoupon>lambdaQuery()
-                                .isNotNull(UserCoupon::getDistributionId))
+                                .in(UserCoupon::getDistributionId, distributionIds))
                 .stream()
                 .collect(Collectors.groupingBy(UserCoupon::getDistributionId,
                         LinkedHashMap::new, Collectors.toList()));

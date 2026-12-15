@@ -251,7 +251,6 @@ export function AdminUsersPage() {
             共 {formatNumber(query.data?.total)} 个账号
           </>
         }
-        description="没有删除用户接口，只能禁用账号"
         actions={
           <CsvExportButton
             path="/admin/users/export"

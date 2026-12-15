@@ -1,5 +1,11 @@
 import { useEffect, useRef } from "react";
+import { authBackgroundQueryOptions } from "@/hooks/queries";
 import { getErrorMessage } from "@/lib/api-client";
+import {
+  trackAppearanceTask,
+  whenAppearanceCovered,
+} from "@/lib/appearance-transition";
+import { queryClient } from "@/lib/query-client";
 import { preferenceService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { DEFAULT_FONT_SIZE, useThemeStore, type ThemeState } from "@/stores/theme";
@@ -127,35 +133,51 @@ export function ThemePreferenceSync() {
   useEffect(() => {
     const wasAnonymous = prevStatusRef.current === "anonymous";
     prevStatusRef.current = status;
+    let cancelled = false;
+
     if (status !== "authenticated" || userId === null) {
       if (userId === null && prevUserIdRef.current !== null) {
-        const raw = localStorage.getItem(GUEST_THEME_KEY);
-        applyingRef.current = true;
-        if (raw) {
+        const task = (async () => {
+          const backgroundReady = queryClient
+            .prefetchQuery(authBackgroundQueryOptions)
+            .catch(() => undefined);
+          await whenAppearanceCovered();
+          if (cancelled) return;
+          prevUserIdRef.current = null;
+          applyingRef.current = true;
           try {
-            const guest = JSON.parse(raw) as ThemePayload;
-            applyPayload(guest);
-            lastSyncedRef.current = serialize(guest);
-          } catch {
-            useThemeStore.getState().reset();
-            lastSyncedRef.current = "";
+            const raw = localStorage.getItem(GUEST_THEME_KEY);
+            if (raw) {
+              try {
+                const guest = JSON.parse(raw) as ThemePayload;
+                applyPayload(guest);
+                lastSyncedRef.current = serialize(guest);
+              } catch {
+                useThemeStore.getState().reset();
+                lastSyncedRef.current = "";
+              }
+            } else {
+              useThemeStore.getState().reset();
+              lastSyncedRef.current = "";
+            }
+            useUiStore.getState().setSidebarPinned(false);
+            useUiStore.getState().setSidebarLocked(false);
+            useUiStore.getState().setTopbarVisible(true);
+            useUiStore.getState().setNavLayout("sidebar");
+            useUiStore.getState().setMascotModel("Diana");
+            useUiStore.getState().setMascotCollapsed(false);
+          } finally {
+            window.setTimeout(() => {
+              applyingRef.current = false;
+            }, 0);
           }
-        } else {
-          useThemeStore.getState().reset();
-          lastSyncedRef.current = "";
-        }
-        useUiStore.getState().setSidebarPinned(false);
-        useUiStore.getState().setSidebarLocked(false);
-        useUiStore.getState().setTopbarVisible(true);
-        useUiStore.getState().setNavLayout("sidebar");
-        useUiStore.getState().setMascotModel("Diana");
-        useUiStore.getState().setMascotCollapsed(false);
-        prevUserIdRef.current = null;
-        window.setTimeout(() => {
-          applyingRef.current = false;
-        }, 0);
+          await backgroundReady;
+        })();
+        trackAppearanceTask(task);
       }
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (prevUserIdRef.current === null && wasAnonymous) {
@@ -164,13 +186,14 @@ export function ThemePreferenceSync() {
     prevUserIdRef.current = userId;
     failedRef.current = false;
 
-    let cancelled = false;
-    void (async () => {
+    const task = (async () => {
       try {
         const preference = await preferenceService.get();
         if (cancelled) return;
         if (preference) {
           const payload = normalize(preference);
+          await whenAppearanceCovered();
+          if (cancelled) return;
           applyingRef.current = true;
           lastSyncedRef.current = serialize(payload);
           applyPayload(payload);
@@ -181,13 +204,18 @@ export function ThemePreferenceSync() {
         }
         const payload = toPayload(useThemeStore.getState());
         lastSyncedRef.current = serialize(payload);
-        const saved = await preferenceService.save(payload);
-        if (!cancelled) lastSyncedRef.current = serialize(normalize(saved));
+        void preferenceService
+          .save(payload)
+          .then((saved) => {
+            if (!cancelled) lastSyncedRef.current = serialize(normalize(saved));
+          })
+          .catch(() => undefined);
       } catch {
         // 偏好接口不可用时保留本地主题，不阻断页面使用。
         applyingRef.current = false;
       }
     })();
+    trackAppearanceTask(task);
 
     return () => {
       cancelled = true;

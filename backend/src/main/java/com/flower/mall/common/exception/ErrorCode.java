@@ -103,7 +103,9 @@ public enum ErrorCode {
     RETENTION_LIMIT_EXCEEDED(9704, 400, "单次清理条数超过上限，请缩小截止时间范围"),
     RETENTION_ARCHIVE_FAILED(9705, 500, "数据归档失败，未删除任何数据"),
     EXPORT_FAILED(9706, 500, "数据导出失败，请稍后重试"),
-    RETENTION_CUTOFF_INVALID(9707, 400, "截止时间不能晚于当前时间");
+    RETENTION_CUTOFF_INVALID(9707, 400, "截止时间不能晚于当前时间"),
+    RETENTION_SCHEDULE_INVALID(9708, 400, "自动清理周期表达式不合法"),
+    RETENTION_DAYS_INVALID(9709, 400, "保留天数需在 1 到 3650 天之间");
 
     private final int code;
     private final int status;

@@ -168,7 +168,6 @@ export function AdminLogsPage() {
             共 {formatNumber(query.data?.total)} 条日志
           </>
         }
-        description="点击任意行查看请求参数与异常信息"
         actions={
           <CsvExportButton
             path="/admin/operation-logs/export"

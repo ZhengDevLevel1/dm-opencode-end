@@ -2,6 +2,8 @@ package com.flower.mall.module.export;
 
 import com.flower.mall.common.export.CsvExportService;
 import com.flower.mall.module.ai.dto.AiCallLogVO;
+import com.flower.mall.module.coupon.dto.CouponDistributionVO;
+import com.flower.mall.module.coupon.service.CouponDistributionService;
 import com.flower.mall.module.ai.service.AiCallLogService;
 import com.flower.mall.module.log.entity.OperationLog;
 import com.flower.mall.module.log.service.OperationLogService;
@@ -40,6 +42,7 @@ public class DataExportService {
     private final ProductService productService;
     private final ReviewService reviewService;
     private final OrderService orderService;
+    private final CouponDistributionService couponDistributionService;
 
     public void exportOperationLogs(HttpServletResponse response, String module, String username,
                                     LocalDateTime start, LocalDateTime end) {
@@ -112,6 +115,28 @@ public class DataExportService {
                         "支付截止时间", "支付时间", "完成时间", "创建时间", "商品明细"),
                 (page, size) -> orderService.pageForStaff(page, size, status, keyword, start, end),
                 this::orderRow);
+    }
+
+    public void exportCouponDistributions(HttpServletResponse response) {
+        csvExportService.export(response, "coupon-distributions", List.of(
+                        "ID", "优惠券ID", "优惠券名称", "优惠券类型", "门槛金额", "优惠金额",
+                        "有效期开始", "有效期结束", "发放标题", "发放对象", "领取期限(分钟)",
+                        "发放数量", "覆盖人数", "已领取", "已使用", "备注", "创建人", "创建时间"),
+                couponDistributionService::page,
+                this::couponDistributionRow);
+    }
+
+    private Object[] couponDistributionRow(CouponDistributionVO distribution) {
+        return new Object[]{
+                distribution.getId(), distribution.getCouponId(), distribution.getCouponName(),
+                distribution.getCouponScopeTypeLabel(), distribution.getThresholdAmount(),
+                distribution.getDiscountAmount(), distribution.getValidFrom(), distribution.getValidTo(),
+                distribution.getTitle(), distribution.getAudienceTypeLabel(),
+                distribution.getClaimExpireMinutes(), distribution.getQuantity(),
+                distribution.getRecipientCount(), distribution.getClaimedCount(),
+                distribution.getUsedCount(), distribution.getRemark(),
+                distribution.getCreatedByName(), distribution.getCreatedAt()
+        };
     }
 
     private Object[] operationLogRow(OperationLog log) {

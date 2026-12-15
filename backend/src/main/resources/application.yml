@@ -158,6 +158,7 @@ app:
     recommendation-log-days: ${APP_RETENTION_RECOMMENDATION_LOG_DAYS:90}
     customer-activity-days: ${APP_RETENTION_CUSTOMER_ACTIVITY_DAYS:90}
     customer-online-session-days: ${APP_RETENTION_CUSTOMER_ONLINE_SESSION_DAYS:30}
+    coupon-distribution-days: ${APP_RETENTION_COUPON_DISTRIBUTION_DAYS:180}
     ai-call-log-days: ${APP_RETENTION_AI_CALL_LOG_DAYS:180}
     operation-log-days: ${APP_RETENTION_OPERATION_LOG_DAYS:180}
 

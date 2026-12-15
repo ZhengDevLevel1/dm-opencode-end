@@ -2,6 +2,7 @@ package com.flower.mall.module.coupon.controller;
 
 import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.module.coupon.dto.CouponDistributionSaveRequest;
+import com.flower.mall.module.export.DataExportService;
 import com.flower.mall.module.coupon.dto.CouponDistributionVO;
 import com.flower.mall.module.coupon.dto.CouponIssueRequest;
 import com.flower.mall.module.coupon.dto.CouponQuantityLimitVO;
@@ -15,6 +16,7 @@ import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.module.user.dto.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,6 +39,7 @@ public class StaffCouponController {
 
     private final StaffCouponService staffCouponService;
     private final CouponDistributionService couponDistributionService;
+    private final DataExportService dataExportService;
 
     @Operation(summary = "可发放优惠券")
     @GetMapping("/coupons/options")
@@ -72,6 +75,12 @@ public class StaffCouponController {
     @GetMapping("/coupon-distributions")
     public ApiResponse<List<CouponDistributionVO>> distributions() {
         return ApiResponse.ok(couponDistributionService.list());
+    }
+
+    @Operation(summary = "导出优惠券发放记录 CSV")
+    @GetMapping("/coupon-distributions/export")
+    public void exportDistributions(HttpServletResponse response) {
+        dataExportService.exportCouponDistributions(response);
     }
 
     @Operation(summary = "创建优惠券发放")

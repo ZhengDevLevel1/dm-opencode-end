@@ -11,12 +11,17 @@ import com.flower.mall.module.retention.dto.RetentionRunVO;
 import com.flower.mall.module.retention.dto.RetentionTableVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
@@ -24,32 +29,56 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequiredArgsConstructor
 public class RetentionService {
 
+    private static final ZoneId SCHEDULE_ZONE = ZoneId.of("Asia/Shanghai");
+
     private final RetentionArchiveService archiveService;
+    private final RetentionSettingService settingService;
     private final AppProperties properties;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public RetentionOverviewVO overview() {
         LocalDateTime now = LocalDateTime.now();
-        List<RetentionTableVO> tables = Arrays.stream(RetentionTable.values())
-                .map(table -> {
-                    int days = retentionDays(table);
-                    return RetentionTableVO.builder()
-                            .table(table.name())
-                            .tableName(table.getTableName())
-                            .label(table.getLabel())
-                            .timeColumn(table.getTimeColumn())
-                            .retentionDays(days)
-                            .cutoff(now.minusDays(days))
-                            .build();
-                })
+        Map<RetentionTable, Integer> retentionDays = settingService.retentionDays();
+        Set<RetentionTable> selectedAutoTables =
+                new HashSet<>(settingService.selectedAutoTables());
+        Map<RetentionTable, Long> pendingCounts = new EnumMap<>(RetentionTable.class);
+        for (RetentionTable table : RetentionTable.values()) {
+            int days = retentionDays.getOrDefault(table, 1);
+            pendingCounts.put(table, archiveService.count(table, now.minusDays(days)));
+        }
+        List<RetentionTableVO> tables = RetentionTable.autoTables().stream()
+                .map(table -> toTableVO(table, now, retentionDays.getOrDefault(table, 1),
+                        pendingCounts.getOrDefault(table, 0L), selectedAutoTables.contains(table)))
                 .toList();
+        List<RetentionTableVO> manualTables = Arrays.stream(RetentionTable.values())
+                .map(table -> toTableVO(table, now, retentionDays.getOrDefault(table, 1),
+                        pendingCounts.getOrDefault(table, 0L), selectedAutoTables.contains(table)))
+                .toList();
+        String schedule = settingService.schedule();
+        boolean enabled = settingService.autoCleanupEnabled();
         return RetentionOverviewVO.builder()
-                .enabled(properties.getRetention().isEnabled())
-                .schedule(properties.getRetention().getCron())
+                .enabled(enabled)
+                .schedule(schedule)
+                .nextRunAt(enabled && !selectedAutoTables.isEmpty() ? nextRunAt(schedule) : null)
                 .archiveDir(archiveService.archiveDirectory())
                 .batchSize(properties.getRetention().getBatchSize())
                 .maxRowsPerRun(properties.getRetention().getMaxRowsPerRun())
                 .tables(tables)
+                .manualTables(manualTables)
+                .build();
+    }
+
+    private RetentionTableVO toTableVO(RetentionTable table, LocalDateTime now, int days,
+                                       long pendingCount, boolean autoSelected) {
+        return RetentionTableVO.builder()
+                .table(table.name())
+                .tableName(table.getTableName())
+                .label(table.getLabel())
+                .timeColumn(table.getTimeColumn())
+                .retentionDays(days)
+                .cutoff(now.minusDays(days))
+                .pendingCount(pendingCount)
+                .autoSelected(autoSelected)
                 .build();
     }
 
@@ -108,9 +137,8 @@ public class RetentionService {
         }
     }
 
-    @Scheduled(cron = "${app.retention.cron:0 30 3 * * *}", zone = "Asia/Shanghai")
     public void scheduledCleanup() {
-        if (!properties.getRetention().isEnabled()) {
+        if (!settingService.runtimeAutoCleanupEnabled()) {
             return;
         }
         if (!running.compareAndSet(false, true)) {
@@ -120,8 +148,13 @@ public class RetentionService {
         try {
             LocalDateTime now = LocalDateTime.now();
             int maxRows = Math.max(1, properties.getRetention().getMaxRowsPerRun());
-            for (RetentionTable table : RetentionTable.values()) {
-                LocalDateTime before = now.minusDays(retentionDays(table));
+            Map<RetentionTable, Integer> retentionDays = settingService.retentionDays();
+            List<RetentionTable> autoTables = settingService.selectedAutoTables();
+            if (autoTables.isEmpty()) {
+                return;
+            }
+            for (RetentionTable table : autoTables) {
+                LocalDateTime before = now.minusDays(retentionDays.getOrDefault(table, 1));
                 try {
                     long count = archiveService.count(table, before);
                     if (count == 0) {
@@ -158,15 +191,11 @@ public class RetentionService {
         }
     }
 
-    private int retentionDays(RetentionTable table) {
-        AppProperties.Retention retention = properties.getRetention();
-        int days = switch (table) {
-            case OPERATION_LOG -> retention.getOperationLogDays();
-            case AI_CALL_LOG -> retention.getAiCallLogDays();
-            case RECOMMENDATION_LOG -> retention.getRecommendationLogDays();
-            case CUSTOMER_ACTIVITY_EVENT -> retention.getCustomerActivityDays();
-            case CUSTOMER_ONLINE_SESSION -> retention.getCustomerOnlineSessionDays();
-        };
-        return Math.max(1, days);
+    private LocalDateTime nextRunAt(String schedule) {
+        try {
+            return CronExpression.parse(schedule).next(LocalDateTime.now(SCHEDULE_ZONE));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 }

@@ -105,6 +105,9 @@ import type {
   RecommendationLogQuery,
   RecommendationLogVO,
   RetentionArchiveVO,
+  RetentionAutoTablesRequest,
+  RetentionDaysRequest,
+  RetentionEnabledRequest,
   RetentionOverviewVO,
   RetentionPreviewVO,
   RetentionRunRequest,
@@ -318,6 +321,10 @@ export const staffService = {
   deleteTag: (id: number) => api.delete<void>(`/staff/tags/${id}`),
   updateTagMaxCount: (type: TagType, maxCount: number) =>
     api.put<{ maxCount: number }>("/staff/tags/max-count", { type, maxCount }),
+  updateTagHomeDisplay: (
+    type: TagType,
+    items: Array<{ id: number; visible: boolean }>,
+  ) => api.put<void>("/staff/tags/home-display", { type, items }),
   metricConfig: () => api.get<MetricConfig>("/staff/metrics"),
   metricDistribution: () => api.get<MetricDistribution>("/staff/metrics/distribution"),
   updateMetricConfig: (body: Omit<MetricConfig, "updatedAt">) =>
@@ -476,6 +483,20 @@ export const adminService = {
     }),
   runRetention: (body: RetentionRunRequest) =>
     api.post<RetentionRunVO>("/admin/maintenance/retention/run", body),
+  updateRetentionSchedule: (schedule: string) =>
+    api.put<RetentionOverviewVO>("/admin/maintenance/retention/schedule", { schedule }),
+  updateRetentionDays: (days: Record<string, number>) =>
+    api.put<RetentionOverviewVO>("/admin/maintenance/retention/days", {
+      days,
+    } satisfies RetentionDaysRequest),
+  updateRetentionAutoTables: (tables: string[]) =>
+    api.put<RetentionOverviewVO>("/admin/maintenance/retention/auto-tables", {
+      tables,
+    } satisfies RetentionAutoTablesRequest),
+  updateRetentionEnabled: (enabled: boolean) =>
+    api.put<RetentionOverviewVO>("/admin/maintenance/retention/enabled", {
+      enabled,
+    } satisfies RetentionEnabledRequest),
   retentionArchives: () =>
     api.get<RetentionArchiveVO[]>("/admin/maintenance/archives"),
 

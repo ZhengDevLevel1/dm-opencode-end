@@ -1534,15 +1534,31 @@ export interface RetentionTableVO {
   timeColumn: string;
   retentionDays: number;
   cutoff: string;
+  pendingCount: number;
+  autoSelected: boolean;
 }
 
 export interface RetentionOverviewVO {
   enabled: boolean;
   schedule: string;
+  nextRunAt?: string;
   archiveDir: string;
   batchSize: number;
   maxRowsPerRun: number;
   tables: RetentionTableVO[];
+  manualTables: RetentionTableVO[];
+}
+
+export interface RetentionDaysRequest {
+  days: Record<string, number>;
+}
+
+export interface RetentionAutoTablesRequest {
+  tables: string[];
+}
+
+export interface RetentionEnabledRequest {
+  enabled: boolean;
 }
 
 export interface RetentionPreviewVO {
