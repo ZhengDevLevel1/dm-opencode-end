@@ -7,7 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { SPRING_POP, exitTransition } from "@/lib/motion";
 
 interface DropdownMenuProps {
   trigger: ReactNode;
@@ -30,6 +32,7 @@ export function DropdownMenu({
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
 
   const computePosition = useCallback(() => {
     const rect = rootRef.current?.getBoundingClientRect();
@@ -97,27 +100,52 @@ export function DropdownMenu({
       >
         {trigger}
       </button>
-      {open && position
-        ? createPortal(
-            <div
+      {createPortal(
+        <AnimatePresence>
+          {open && position ? (
+            <motion.div
+              key="dropdown-panel"
               ref={panelRef}
               role="menu"
               style={position}
+              initial={
+                reduceMotion
+                  ? false
+                  : {
+                      opacity: 0,
+                      y: position.top !== undefined ? -6 : 6,
+                      scale: 0.98,
+                    }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : {
+                      opacity: 0,
+                      y: position.top !== undefined ? -4 : 4,
+                      scale: 0.98,
+                      transition: exitTransition,
+                    }
+              }
+              transition={reduceMotion ? { duration: 0 } : SPRING_POP}
               onClick={(event) => {
                 if ((event.target as HTMLElement).closest("[data-dropdown-item]")) {
                   setOpen(false);
                 }
               }}
               className={cn(
-                "pop-in fixed z-50 max-h-[min(24rem,calc(100vh-1rem))] min-w-48 overflow-y-auto rounded-lg border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl",
+                "fixed z-50 max-h-[min(24rem,calc(100vh-1rem))] min-w-48 origin-top overflow-y-auto rounded-lg border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl",
+                position.top === undefined && "origin-bottom",
                 contentClassName,
               )}
             >
               {children}
-            </div>,
-            document.body,
-          )
-        : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

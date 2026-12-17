@@ -5,8 +5,16 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import {
+  DURATION,
+  EASE_OUT_SOFT,
+  SPRING_MODAL,
+  exitTransition,
+  overlayTransition,
+} from "@/lib/motion";
 import { Button } from "./button";
 
 interface DialogProps {
@@ -54,6 +62,7 @@ export function Dialog({
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
+  const reduceMotion = useReducedMotion();
   const titleId = useId();
   const descriptionId = useId();
 
@@ -107,27 +116,49 @@ export function Dialog({
     };
   }, [open, titleId]);
 
-  if (!open) return null;
-
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div
-        className="fade-in absolute inset-0 bg-foreground/25 backdrop-blur-[2px]"
-        onClick={() => onOpenChange(false)}
-        aria-hidden
-      />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        className={cn(
-          "pop-in relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl sm:rounded-xl",
-          sizeClass[size],
-          className,
-        )}
-      >
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="dialog"
+          className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={reduceMotion ? { duration: 0 } : overlayTransition}
+        >
+          <div
+            className="absolute inset-0 bg-foreground/25 backdrop-blur-[2px]"
+            onClick={() => onOpenChange(false)}
+            aria-hidden
+          />
+          <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              reduceMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { opacity: 0, y: 12, scale: 0.98, transition: exitTransition }
+            }
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : {
+                    ...SPRING_MODAL,
+                    opacity: { duration: DURATION.fast, ease: EASE_OUT_SOFT },
+                  }
+            }
+            className={cn(
+              "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl sm:rounded-xl",
+              sizeClass[size],
+              className,
+            )}
+          >
         {topAccentClassName ? (
           <div
             className={cn("h-1 w-full shrink-0", topAccentClassName)}
@@ -167,18 +198,20 @@ export function Dialog({
         >
           {children}
         </div>
-        {footer ? (
-          <footer
-            className={cn(
-              "flex flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3.5",
-              footerClassName,
-            )}
-          >
-            {footer}
-          </footer>
-        ) : null}
-      </div>
-    </div>,
+          {footer ? (
+            <footer
+              className={cn(
+                "flex flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3.5",
+                footerClassName,
+              )}
+            >
+              {footer}
+            </footer>
+          ) : null}
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   );
 }

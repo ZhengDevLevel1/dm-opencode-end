@@ -250,7 +250,7 @@ export function RecommendationsPage() {
           description="暂时没有可推荐的花礼。换一个季节或节日试试，或直接浏览全部花礼。"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger-list grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {data?.items.map((item) => (
             <RecommendationCard
               key={item.productId}
@@ -272,7 +272,7 @@ export function RecommendationsPage() {
             title="本轮推荐权重"
             description="权重由管理员配置，可解释、可追溯。"
           />
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="stagger-list mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {weightLabels.map((item) => {
               const value = data.weights[item.key];
               return (

@@ -12,8 +12,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { SPRING_POP, exitTransition } from "@/lib/motion";
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
@@ -357,9 +358,11 @@ export function DatePicker({
         <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
 
-      {isOpen && panelPosition
-        ? createPortal(
+      {createPortal(
+        <AnimatePresence>
+          {isOpen && panelPosition ? (
             <motion.div
+              key="date-picker-panel"
               ref={panelRef}
               id={panelId}
               role="dialog"
@@ -375,11 +378,17 @@ export function DatePicker({
                     }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={
+              exit={
                 reduceMotion
-                  ? { duration: 0 }
-                  : { type: "spring", stiffness: 520, damping: 34, mass: 0.7 }
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : {
+                      opacity: 0,
+                      y: panelPosition.placement === "bottom" ? -4 : 4,
+                      scale: 0.98,
+                      transition: exitTransition,
+                    }
               }
+              transition={reduceMotion ? { duration: 0 } : SPRING_POP}
               className={cn(
                 "fixed z-[70] overflow-y-auto overscroll-contain rounded-xl border border-border/70 bg-popover p-3 text-popover-foreground shadow-xl",
                 panelPosition.placement === "bottom"
@@ -480,10 +489,11 @@ export function DatePicker({
               今天
             </button>
           </div>
-            </motion.div>,
-            document.body,
-          )
-        : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

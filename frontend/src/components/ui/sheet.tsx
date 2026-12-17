@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { SPRING_MODAL, exitTransition, overlayTransition } from "@/lib/motion";
 import { Button } from "./button";
 
 interface SheetProps {
@@ -29,6 +31,7 @@ export function Sheet({
   className,
 }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
   const titleId = useId();
 
   useEffect(() => {
@@ -71,28 +74,56 @@ export function Sheet({
     };
   }, [open, onOpenChange]);
 
-  if (!open) return null;
-
   return createPortal(
-    <div className="fixed inset-0 z-50 flex">
-      <div
-        className="fade-in absolute inset-0 bg-foreground/25 backdrop-blur-[2px]"
-        onClick={() => onOpenChange(false)}
-        aria-hidden
-      />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className={cn(
-          "relative flex h-full w-full flex-col border-border/60 bg-popover text-popover-foreground shadow-2xl",
-          side === "right" && "ml-auto border-l sm:w-[min(640px,92vw)]",
-          side === "left" && "mr-auto border-r sm:w-[min(420px,92vw)]",
-          side === "bottom" && "mt-auto h-auto max-h-[88vh] rounded-t-2xl border-t",
-          className,
-        )}
-      >
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="sheet"
+          className="fixed inset-0 z-50 flex"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={reduceMotion ? { duration: 0 } : overlayTransition}
+        >
+          <div
+            className="absolute inset-0 bg-foreground/25 backdrop-blur-[2px]"
+            onClick={() => onOpenChange(false)}
+            aria-hidden
+          />
+          <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            initial={
+              reduceMotion
+                ? false
+                : {
+                    opacity: 0,
+                    x: side === "right" ? 48 : side === "left" ? -48 : 0,
+                    y: side === "bottom" ? 56 : 0,
+                  }
+            }
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            exit={
+              reduceMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : {
+                    opacity: 0,
+                    x: side === "right" ? 36 : side === "left" ? -36 : 0,
+                    y: side === "bottom" ? 40 : 0,
+                    transition: exitTransition,
+                  }
+            }
+            transition={reduceMotion ? { duration: 0 } : SPRING_MODAL}
+            className={cn(
+              "relative flex h-full w-full flex-col border-border/60 bg-popover text-popover-foreground shadow-2xl",
+              side === "right" && "ml-auto border-l sm:w-[min(640px,92vw)]",
+              side === "left" && "mr-auto border-r sm:w-[min(420px,92vw)]",
+              side === "bottom" && "mt-auto h-auto max-h-[88vh] rounded-t-2xl border-t",
+              className,
+            )}
+          >
         <header className="flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold tracking-tight">
@@ -117,8 +148,10 @@ export function Sheet({
             {footer}
           </footer>
         ) : null}
-      </div>
-    </div>,
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   );
 }

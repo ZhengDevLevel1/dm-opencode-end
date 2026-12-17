@@ -53,7 +53,7 @@ export function RecommendationCard({
   const couponDiscount = couponPrice ? couponPrice.discountCents / 100 : 0;
 
   return (
-    <article className="ui-card flex flex-col overflow-hidden transition-[border-color,box-shadow,transform,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-primary/30 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <article className="ui-card flex flex-col overflow-hidden hover:border-primary/30">
       <div className="relative">
         <Link to={`/products/${item.productId}`} className="group block overflow-hidden">
           <ProductImage

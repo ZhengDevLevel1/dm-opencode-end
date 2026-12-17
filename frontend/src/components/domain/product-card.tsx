@@ -56,7 +56,7 @@ function ProductCardView({
   return (
     <article
       className={cn(
-        "ui-card group relative flex flex-col overflow-hidden transition-[border-color,box-shadow,transform,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-primary/30 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        "ui-card group relative flex flex-col overflow-hidden hover:border-primary/30",
         className,
       )}
     >
@@ -168,6 +168,7 @@ function ProductCardView({
                 variant="ghost"
                 size="icon-sm"
                 aria-label="加入购物车"
+                aria-busy={addPending}
                 disabled={unavailable || addPending}
                 onClick={(event) => {
                   event.preventDefault();

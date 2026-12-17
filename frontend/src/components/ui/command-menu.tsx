@@ -415,15 +415,19 @@ export function CommandMenu() {
                     {collapsed ? null : (
                       <motion.div
                         key="section-entries"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
+                        initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          reduceMotion
+                            ? { opacity: 0, transition: { duration: 0 } }
+                            : { opacity: 0, y: -4, transition: { duration: 0.15 } }
+                        }
                         transition={
                           reduceMotion
                             ? { duration: 0 }
                             : { duration: 0.22, ease: [0.4, 0, 0.2, 1] }
                         }
-                        className="overflow-hidden"
+                        className="will-change-transform"
                       >
                         {section.entries.map((entry) => {
                           flatIndex += 1;

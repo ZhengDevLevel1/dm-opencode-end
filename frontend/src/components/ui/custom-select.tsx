@@ -10,8 +10,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { SPRING_POP, exitTransition } from "@/lib/motion";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 
@@ -370,9 +371,11 @@ export function CustomSelect({
           )}
         />
       </button>
-      {isOpen && panelPosition
-        ? createPortal(
+      {createPortal(
+        <AnimatePresence>
+          {isOpen && panelPosition ? (
             <motion.div
+              key="custom-select-panel"
               ref={panelRef}
               style={panelStyle}
               initial={
@@ -385,11 +388,17 @@ export function CustomSelect({
                     }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={
+              exit={
                 reduceMotion
-                  ? { duration: 0 }
-                  : { type: "spring", stiffness: 520, damping: 34, mass: 0.7 }
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : {
+                      opacity: 0,
+                      y: panelPosition.placement === "bottom" ? -4 : 4,
+                      scale: 0.98,
+                      transition: exitTransition,
+                    }
               }
+              transition={reduceMotion ? { duration: 0 } : SPRING_POP}
               className={cn(
                 "fixed z-[70] flex flex-col overflow-hidden rounded-lg border border-border/70 bg-popover p-1 text-popover-foreground shadow-xl",
                 panelPosition.placement === "bottom" ? "origin-top" : "origin-bottom",
@@ -472,10 +481,11 @@ export function CustomSelect({
                   })
                 )}
               </ul>
-            </motion.div>,
-            document.body,
-          )
-        : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

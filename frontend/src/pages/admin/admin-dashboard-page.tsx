@@ -342,7 +342,7 @@ export function AdminDashboardPage() {
             display: widgetHidden("metrics") ? "none" : undefined,
           }}
         >
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="stagger-list grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           icon={CircleDollarSign}
           label="总销售额"
@@ -399,7 +399,7 @@ export function AdminDashboardPage() {
       </div>
 
       {moreMetricsOpen ? (
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <section className="stagger-list grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <MiniStat
             icon={CircleDollarSign}
             label="今日销售额"

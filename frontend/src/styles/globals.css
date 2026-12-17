@@ -184,6 +184,9 @@
   --shadow-card:
     0 1px 2px oklch(20% 0.03 250 / 0.05),
     0 12px 32px -22px oklch(20% 0.03 250 / 0.28);
+  --shadow-card-hover:
+    0 2px 4px oklch(20% 0.03 250 / 0.06),
+    0 22px 46px -24px oklch(20% 0.03 250 / 0.36);
 
   --flower-rose: oklch(63% 0.21 18);
   --flower-leaf: oklch(64% 0.16 162);
@@ -196,6 +199,8 @@
   --duration-fast: 150ms;
   --duration-base: 220ms;
   --duration-slow: 260ms;
+  --motion-stagger-step: 32ms;
+  --motion-enter-distance: 10px;
 
   --table-row-height: 54px;
   --ui-scale: 1;
@@ -242,6 +247,10 @@
     0 1px 2px oklch(0% 0 0 / 0.36),
     0 16px 38px -24px oklch(0% 0 0 / 0.72),
     inset 0 1px oklch(100% 0 0 / 0.025);
+  --shadow-card-hover:
+    0 2px 4px oklch(0% 0 0 / 0.42),
+    0 24px 50px -24px oklch(0% 0 0 / 0.82),
+    inset 0 1px oklch(100% 0 0 / 0.04);
 
   --flower-rose: oklch(72% 0.18 18);
   --flower-leaf: oklch(74% 0.15 162);
@@ -715,8 +724,10 @@
 :root.reduce-motion *,
 :root.reduce-motion *::before,
 :root.reduce-motion *::after {
+  animation-delay: 0ms !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
+  transition-delay: 0ms !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
@@ -724,8 +735,10 @@
   *,
   *::before,
   *::after {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -966,6 +979,100 @@ h1, h2, h3, h4, h5, h6 {
   background: color-mix(in oklab, var(--card) calc(var(--ui-surface-opacity, 1) * 100%), transparent);
   color: var(--card-foreground);
   box-shadow: var(--shadow-card);
+  animation: motion-card-in var(--duration-base) var(--ease-out-soft) backwards;
+  transition:
+    transform var(--duration-base) var(--ease-out-soft),
+    opacity var(--duration-base) var(--ease-out-soft);
+}
+
+@keyframes motion-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--motion-enter-distance), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.ui-card:hover,
+  button.ui-card:hover,
+  article.ui-card:hover,
+  [role="button"].ui-card:hover,
+  .motion-lift:hover {
+    transform: translate3d(0, -3px, 0);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+button.ui-card:active,
+[role="button"].ui-card:active,
+.motion-lift:active {
+  transform: translate3d(0, -1px, 0) scale(0.995);
+}
+
+.stagger-list > * {
+  animation: motion-item-in var(--duration-base) var(--ease-out-soft) backwards;
+  animation-delay: 0ms;
+}
+
+.stagger-list > :nth-child(2) { animation-delay: calc(var(--motion-stagger-step) * 1); }
+.stagger-list > :nth-child(3) { animation-delay: calc(var(--motion-stagger-step) * 2); }
+.stagger-list > :nth-child(4) { animation-delay: calc(var(--motion-stagger-step) * 3); }
+.stagger-list > :nth-child(5) { animation-delay: calc(var(--motion-stagger-step) * 4); }
+.stagger-list > :nth-child(6) { animation-delay: calc(var(--motion-stagger-step) * 5); }
+.stagger-list > :nth-child(7) { animation-delay: calc(var(--motion-stagger-step) * 6); }
+.stagger-list > :nth-child(8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
+.stagger-list > :nth-child(9) { animation-delay: calc(var(--motion-stagger-step) * 8); }
+.stagger-list > :nth-child(10) { animation-delay: calc(var(--motion-stagger-step) * 9); }
+.stagger-list > :nth-child(11) { animation-delay: calc(var(--motion-stagger-step) * 10); }
+.stagger-list > :nth-child(n + 12) { animation-delay: calc(var(--motion-stagger-step) * 11); }
+
+@keyframes motion-item-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ui-button {
+  isolation: isolate;
+  transform: translateZ(0);
+  transition:
+    transform var(--duration-fast) var(--ease-out-soft),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.ui-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: white;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.ui-button:not([data-variant="link"])::after {
+  background: color-mix(in oklab, white 80%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-button:not([data-variant="link"]):hover::after {
+    opacity: 0.14;
+  }
+}
+
+.ui-button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .page-enter {

@@ -1,8 +1,10 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useToastStore } from "@/stores/toast";
 import { Button } from "./button";
 import { cn } from "@/lib/cn";
+import { DURATION, EASE_OUT_SOFT, SPRING_POP, exitTransition } from "@/lib/motion";
 
 const icons = {
   success: CheckCircle2,
@@ -19,18 +21,40 @@ const tone = {
 export function Toaster() {
   const toasts = useToastStore((state) => state.toasts);
   const dismiss = useToastStore((state) => state.dismiss);
+  const reduceMotion = useReducedMotion();
   if (typeof document === "undefined") return null;
 
   return createPortal(
     <div className="pointer-events-none fixed right-4 bottom-4 z-[80] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
-      {toasts.map((item) => {
-        const Icon = icons[item.variant];
-        return (
-          <div
-            key={item.id}
-            role={item.variant === "error" ? "alert" : "status"}
-            className="list-enter pointer-events-auto flex items-start gap-3 rounded-xl border border-border/60 bg-popover p-3.5 text-popover-foreground shadow-xl"
-          >
+      <AnimatePresence initial={false}>
+        {toasts.map((item) => {
+          const Icon = icons[item.variant];
+          return (
+            <motion.div
+              key={item.id}
+              role={item.variant === "error" ? "alert" : "status"}
+              initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : {
+                      opacity: 0,
+                      x: 24,
+                      scale: 0.97,
+                      transition: exitTransition,
+                    }
+              }
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : {
+                      ...SPRING_POP,
+                      opacity: { duration: DURATION.fast, ease: EASE_OUT_SOFT },
+                    }
+              }
+              className="pointer-events-auto flex items-start gap-3 rounded-xl border border-border/60 bg-popover p-3.5 text-popover-foreground shadow-xl"
+            >
             <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", tone[item.variant])} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{item.title}</p>
@@ -49,9 +73,10 @@ export function Toaster() {
             >
               <X className="h-3.5 w-3.5" />
             </Button>
-          </div>
-        );
-      })}
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
     </div>,
     document.body,
   );

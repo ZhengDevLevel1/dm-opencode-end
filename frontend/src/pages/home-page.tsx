@@ -467,7 +467,7 @@ export function HomePage() {
             首页暂未配置品类展示，可在「标签管理 → 品类标签」中开启。
           </p>
         ) : (
-          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
+          <div className="stagger-list mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
             {categories.map((category, index) => (
               <button
                 key={category}
@@ -532,7 +532,7 @@ export function HomePage() {
             }
           />
         ) : (
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger-list mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {recommendationCards.map((item) => (
               <RecommendationCard
                 key={item.productId}
@@ -568,7 +568,7 @@ export function HomePage() {
         ) : (hot.data?.length ?? 0) === 0 ? (
           <EmptyState className="mt-4" title="热销花礼正在补货" />
         ) : (
-          <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          <div className="stagger-list mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {hot.data?.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}
@@ -613,7 +613,7 @@ export function HomePage() {
         ) : (newest.data?.records.length ?? 0) === 0 ? (
           <EmptyState className="mt-4" title="新品正在整理中" />
         ) : (
-          <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          <div className="stagger-list mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {newest.data?.records.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}
@@ -629,7 +629,7 @@ export function HomePage() {
         )}
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="stagger-list grid gap-4 md:grid-cols-3">
         {[
           {
             icon: Leaf,

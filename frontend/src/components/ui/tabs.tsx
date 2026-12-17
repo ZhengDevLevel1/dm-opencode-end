@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { DURATION, EASE_OUT_SOFT } from "@/lib/motion";
 
 interface TabsContextValue {
   value: string;
@@ -87,10 +89,22 @@ export function TabsContent({
   className?: string;
 }) {
   const { value: active } = useTabs();
+  const reduceMotion = useReducedMotion();
   if (active !== value) return null;
   return (
-    <div role="tabpanel" className={cn("pop-in", className)}>
+    <motion.div
+      key={value}
+      role="tabpanel"
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        reduceMotion
+          ? { duration: 0 }
+          : { duration: DURATION.base, ease: EASE_OUT_SOFT }
+      }
+      className={className}
+    >
       {children}
-    </div>
+    </motion.div>
   );
 }

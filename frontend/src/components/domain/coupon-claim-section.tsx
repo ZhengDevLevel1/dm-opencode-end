@@ -241,7 +241,7 @@ export function CouponClaimSection({
         <div className="mt-5 -mx-3 overflow-x-auto px-3 pb-3">
           <div
             className={cn(
-              "grid grid-flow-col gap-4 auto-cols-[100%] md:auto-cols-[calc((100%_-_1rem)/2)] xl:auto-cols-[calc((100%_-_2rem)/3)]",
+              "stagger-list grid grid-flow-col gap-4 auto-cols-[100%] md:auto-cols-[calc((100%_-_1rem)/2)] xl:auto-cols-[calc((100%_-_2rem)/3)]",
               rowCount === 1 ? "grid-rows-1" : "grid-rows-2",
             )}
           >

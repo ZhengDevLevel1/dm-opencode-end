@@ -198,7 +198,7 @@ export function AdminOrdersPage() {
         </div>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="stagger-list grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           icon={ClipboardList}
           label="订单总数"

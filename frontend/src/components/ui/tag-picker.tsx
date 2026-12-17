@@ -10,8 +10,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
+import { SPRING_POP, exitTransition } from "@/lib/motion";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 
 const PANEL_GAP = 6;
@@ -287,9 +288,11 @@ export function TagPicker({
         </button>
       </div>
 
-      {isOpen && panelPosition
-        ? createPortal(
+      {createPortal(
+        <AnimatePresence>
+          {isOpen && panelPosition ? (
             <motion.div
+              key="tag-picker-panel"
               ref={panelRef}
               id={panelId}
               role="dialog"
@@ -305,11 +308,17 @@ export function TagPicker({
                     }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={
+              exit={
                 reduceMotion
-                  ? { duration: 0 }
-                  : { type: "spring", stiffness: 520, damping: 34, mass: 0.7 }
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : {
+                      opacity: 0,
+                      y: panelPosition.placement === "bottom" ? -4 : 4,
+                      scale: 0.98,
+                      transition: exitTransition,
+                    }
               }
+              transition={reduceMotion ? { duration: 0 } : SPRING_POP}
               onKeyDown={handlePanelKeyDown}
               className={cn(
                 "fixed z-[80] flex flex-col overflow-hidden rounded-xl border border-border/70 bg-popover text-popover-foreground shadow-xl",
@@ -404,10 +413,11 @@ export function TagPicker({
                   </button>
                 </div>
               </div>
-            </motion.div>,
-            document.body,
-          )
-        : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }
