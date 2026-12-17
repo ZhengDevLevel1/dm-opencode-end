@@ -48,7 +48,7 @@ import { roleLabelOf } from "@/lib/permissions";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { resolveImageUrl } from "@/lib/image";
-import { AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
+import { AUTH_AMBIENT_BACKGROUND, AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
 import { runWithThemeTransition } from "@/lib/theme-transition";
 import { themeAccents as accents, themePalettes as palettes } from "@/lib/theme-options";
 import { toast } from "@/stores/toast";
@@ -1484,6 +1484,7 @@ function AuthBackgroundPreview({
   const image = resolveImageUrl(draft.image) ?? "";
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const hasImage = type === "image" && image.length > 0 && image !== brokenUrl;
+  const showAmbient = type === "none" || (type === "image" && !hasImage);
   const label =
     type === "none"
       ? "纯色"
@@ -1501,6 +1502,12 @@ function AuthBackgroundPreview({
       fontFamily={draft.font}
       className="relative h-40 overflow-hidden rounded-xl border border-border/60 bg-background"
     >
+      {showAmbient ? (
+        <div
+          className="absolute inset-0"
+          style={{ background: AUTH_AMBIENT_BACKGROUND }}
+        />
+      ) : null}
       {type === "gradient" ? (
         <div
           className="absolute inset-0"
@@ -1508,22 +1515,22 @@ function AuthBackgroundPreview({
         />
       ) : null}
       {hasImage ? (
-        <img
-          src={image}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{
-            filter: `blur(${draft.blur}px)`,
-            transform: draft.blur > 0 ? "scale(1.08)" : undefined,
-          }}
-          onError={() => setBrokenUrl(image)}
-        />
-      ) : null}
-      {type === "image" ? (
-        <div
-          className="absolute inset-0"
-          style={{ backgroundColor: "var(--background)", opacity: draft.opacity }}
-        />
+        <>
+          <img
+            src={image}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{
+              filter: `blur(${draft.blur}px)`,
+              transform: draft.blur > 0 ? "scale(1.08)" : undefined,
+            }}
+            onError={() => setBrokenUrl(image)}
+          />
+          <div
+            className="absolute inset-0"
+            style={{ backgroundColor: "var(--background)", opacity: draft.opacity }}
+          />
+        </>
       ) : null}
       <div className="relative z-10 flex h-full flex-col justify-between p-3">
         <div className="flex items-start justify-between gap-3">

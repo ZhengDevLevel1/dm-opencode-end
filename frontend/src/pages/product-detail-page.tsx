@@ -285,6 +285,7 @@ export function ProductDetailPage() {
   const [consultOpen, setConsultOpen] = useState(false);
   const [legalDoc, setLegalDoc] = useState<"privacy" | "terms" | null>(null);
   const [mainFrame, setMainFrame] = useState<{ left: number; width: number } | null>(null);
+  const stickyBarRef = useRef<HTMLDivElement>(null);
 
   const product = useQuery({
     queryKey: previewMode
@@ -572,6 +573,29 @@ export function ProductDetailPage() {
   useEffect(() => {
     setShowStickyBar(false);
   }, [id]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!showStickyBar) {
+      root.style.setProperty("--sticky-buy-bar-offset", "0px");
+      return;
+    }
+    const bar = stickyBarRef.current;
+    if (!bar) return;
+    const update = () => {
+      root.style.setProperty(
+        "--sticky-buy-bar-offset",
+        `${Math.ceil(bar.getBoundingClientRect().height)}px`,
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.setProperty("--sticky-buy-bar-offset", "0px");
+    };
+  }, [showStickyBar]);
 
   const buildCartPayload = () => ({
     productId: id,
@@ -2005,6 +2029,7 @@ export function ProductDetailPage() {
       {mainFrame
         ? createPortal(
             <div
+              ref={stickyBarRef}
               className={cn(
                 "fixed bottom-0 z-40 border-t border-border/60 bg-background/95 shadow-[0_-10px_30px_-22px_rgb(0_0_0/0.45)] backdrop-blur-xl transition-all duration-300",
                 showStickyBar

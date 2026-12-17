@@ -8,7 +8,7 @@ import { useUiStore } from "@/stores/ui";
 import { runWithThemeTransition, nextThemeMode } from "@/lib/theme-transition";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { resolveImageUrl } from "@/lib/image";
-import { AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
+import { AUTH_AMBIENT_BACKGROUND, AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
 import { Button } from "@/components/ui/button";
 import { AuthThemeScope } from "@/components/domain/auth-theme-scope";
 import { AuthPetals } from "@/components/domain/auth-petals";
@@ -111,10 +111,7 @@ export function AuthLayout({
         {!hasBackdrop ? (
           <div
             className="absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(120% 120% at 10% 0%, color-mix(in oklab, var(--flower-rose) 14%, transparent), transparent 55%), radial-gradient(100% 100% at 100% 100%, color-mix(in oklab, var(--flower-leaf) 13%, transparent), transparent 58%), linear-gradient(160deg, color-mix(in oklab, var(--primary) 5%, var(--background)), var(--background))",
-            }}
+            style={{ background: AUTH_AMBIENT_BACKGROUND }}
           />
         ) : null}
       </div>

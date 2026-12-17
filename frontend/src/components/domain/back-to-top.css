@@ -4,7 +4,7 @@
   position: fixed;
   z-index: 2;
   right: -108px;
-  bottom: 0;
+  bottom: var(--sticky-buy-bar-offset, 0px);
   width: 108px;
   height: 150px;
   background: var(--back-to-top-image) no-repeat 0 var(--back-to-top-offset);
@@ -14,6 +14,7 @@
   transition:
     opacity 0.3s var(--ease-out-soft),
     right 0.8s,
+    bottom 0.3s var(--ease-out-soft),
     transform 0.8s;
 }
 
@@ -78,7 +79,7 @@ html.reduce-motion .back-to-top {
   position: fixed;
   z-index: 2;
   right: 0;
-  bottom: 0;
+  bottom: var(--sticky-buy-bar-offset, 0px);
   width: 108px;
   height: 150px;
   background: var(--back-to-top-image) no-repeat 0 0;

@@ -247,7 +247,7 @@ html.reduce-motion .pio-action .pio-night::after {
 #pio-container {
   bottom: -0.3rem;
   z-index: 1;
-  translate: 0 0;
+  translate: 0 calc(-1 * var(--sticky-buy-bar-offset, 0px) - min(0.8rem, var(--sticky-buy-bar-offset, 0px)));
   transform-origin: 0 100%;
   transition:
     transform 0.3s,

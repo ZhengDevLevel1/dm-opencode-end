@@ -73,7 +73,13 @@ export function CouponPricePanel({
   const discountRate = !soldOut && hasStrike && rate < 9.95 ? formatRate(rate) : null;
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-[#d8ebe0] bg-card bg-[radial-gradient(120%_140%_at_0%_0%,#e4f5ec_0%,#f3fbf7_45%,#ffffff_100%)] shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:border-emerald-900/40 dark:bg-card dark:bg-[radial-gradient(120%_140%_at_0%_0%,rgba(52,211,153,0.14)_0%,rgba(52,211,153,0.04)_45%,transparent_100%)] dark:shadow-none">
+    <div
+      className="overflow-hidden rounded-[20px] border border-primary/20 bg-card shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:border-primary/25 dark:shadow-none"
+      style={{
+        backgroundImage:
+          "radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--primary) 12%, var(--card)) 0%, color-mix(in oklab, var(--primary) 4%, var(--card)) 45%, var(--card) 100%)",
+      }}
+    >
       <div className="px-5 pb-4 pt-5 sm:px-6">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -106,7 +112,7 @@ export function CouponPricePanel({
             </div>
 
             {discountRate ? (
-              <span className="shrink-0 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive ring-1 ring-destructive/20">
+              <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary ring-1 ring-primary/20">
                 {discountRate}折
               </span>
             ) : null}
@@ -119,14 +125,14 @@ export function CouponPricePanel({
             <span
               className={cn(
                 "w-[52px] shrink-0 text-[11px] font-semibold",
-                hasCoupon ? "text-destructive" : "text-muted-foreground",
+                hasCoupon ? "text-primary" : "text-muted-foreground",
               )}
             >
               {hasCoupon ? "券后价" : "到手价"}
             </span>
             <div
               key={`${unitPrice.toFixed(2)}-${discount}`}
-              className="animate-price-pop font-price flex items-baseline gap-0.5 text-destructive"
+              className="animate-price-pop font-price flex items-baseline gap-0.5 text-primary"
             >
               <span className="text-xl font-bold">¥</span>
               <span className="text-[48px] font-extrabold leading-none tracking-[-0.03em] sm:text-[56px]">
@@ -148,16 +154,16 @@ export function CouponPricePanel({
             <button
               type="button"
               onClick={onOpenCoupons}
-              className="group flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/20 bg-destructive/[0.06] px-3.5 py-2.5 text-left text-xs transition hover:border-destructive/35 hover:bg-destructive/10 sm:text-[13px]"
+              className="group flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-3.5 py-2.5 text-left text-xs transition hover:border-primary/35 hover:bg-primary/10 sm:text-[13px]"
             >
               <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-foreground/75">
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground">
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
                   <Ticket className="h-3 w-3" />
                   已用券
                 </span>
                 <span className="truncate">使用「{couponPrice.coupon.name}」</span>
                 <span className="text-border">·</span>
-                <span className="font-semibold text-destructive">
+                <span className="font-semibold text-primary">
                   已减 ¥{discount.toFixed(2)}
                 </span>
                 <span className="text-border">·</span>
@@ -165,23 +171,23 @@ export function CouponPricePanel({
                   {safeQuantity === 1 ? "单件估算" : `共${safeQuantity}件估算`}
                 </span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-destructive">
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-primary">
                 换券
                 <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </span>
             </button>
           ) : availableCoupon ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning/[0.08] px-3.5 py-2.5 text-xs text-foreground/80 sm:text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3.5 py-2.5 text-xs text-foreground/80 sm:text-[13px]">
               <span className="min-w-0">
                 可用「{couponShortLabel(availableCoupon)}」再省{" "}
-                <span className="font-price font-semibold text-destructive">
+                <span className="font-price font-semibold text-primary">
                   ¥{formatDiscount(bestDiscount)}
                 </span>
               </span>
               <button
                 type="button"
                 onClick={onApplyBest}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-destructive px-3 py-1 text-[11px] font-semibold text-destructive-foreground transition hover:bg-destructive/90"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90"
               >
                 一键用券
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -218,7 +224,7 @@ export function CouponPricePanel({
             {hasCoupon ? (
               <>
                 <span className="text-border">→</span>
-                <span className="font-price font-bold text-destructive">
+                <span className="font-price font-bold text-primary">
                   券后 ¥{finalTotalParts.full}
                 </span>
                 <span className="text-muted-foreground/70">· 估算</span>
