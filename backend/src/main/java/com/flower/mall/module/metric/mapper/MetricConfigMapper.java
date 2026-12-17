@@ -21,7 +21,7 @@ public interface MetricConfigMapper extends BaseMapper<MetricConfig> {
                    COUNT(CASE WHEN stock >= #{stockLow} AND stock < #{stockHigh} THEN 1 END) AS stockSufficient,
                    COUNT(CASE WHEN stock >= #{stockHigh} THEN 1 END) AS stockOverstock
             FROM product
-            WHERE deleted = 0
+            WHERE deleted_at IS NULL
             """)
     MetricDistributionVO distribution(@Param("priceMid") BigDecimal priceMid,
                                       @Param("priceHigh") BigDecimal priceHigh,

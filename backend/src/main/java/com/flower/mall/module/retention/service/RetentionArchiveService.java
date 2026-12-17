@@ -61,7 +61,7 @@ public class RetentionArchiveService {
             Path archiveFile = file;
             String sql = "SELECT * FROM " + table.getTableName()
                     + " WHERE " + table.getTimeColumn() + " < ?" + filterClause(table)
-                    + " ORDER BY id LIMIT ?";
+                    + " ORDER BY " + table.getTimeColumn() + ", id LIMIT ?";
             List<Long> ids = jdbcTemplate.query(
                     connection -> {
                         var statement = connection.prepareStatement(sql);

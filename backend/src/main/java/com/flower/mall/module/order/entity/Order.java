@@ -86,6 +86,6 @@ public class Order {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 
-    @TableLogic
-    private Integer deleted;
+    @TableLogic(value = "null", delval = "now()")
+    private LocalDateTime deletedAt;
 }

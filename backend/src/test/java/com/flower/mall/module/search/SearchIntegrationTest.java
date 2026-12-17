@@ -232,7 +232,7 @@ class SearchIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.records[0].userNickname").value("小玫"))
-                .andExpect(jsonPath("$.data.records[0].sceneLabel").value("生日"))
+                .andExpect(jsonPath("$.data.records[0].sceneLabel").value("首页推荐"))
                 .andExpect(jsonPath("$.data.records[0].seasonLabel").value("夏季"));
 
         mockMvc.perform(get("/api/admin/recommendations/logs")
@@ -246,18 +246,18 @@ class SearchIntegrationTest {
                         .header("Authorization", bearer(token))
                         .param("keyword", "首页推荐"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(0));
-
-        mockMvc.perform(get("/api/admin/recommendations/logs")
-                        .header("Authorization", bearer(token))
-                        .param("scene", "生日"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.records[0].scene").value("生日"));
+                .andExpect(jsonPath("$.data.total").value(1));
 
         mockMvc.perform(get("/api/admin/recommendations/logs")
                         .header("Authorization", bearer(token))
                         .param("scene", "home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].scene").value("home"));
+
+        mockMvc.perform(get("/api/admin/recommendations/logs")
+                        .header("Authorization", bearer(token))
+                        .param("scene", "生日"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(0));
     }

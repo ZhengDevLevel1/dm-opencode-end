@@ -17,10 +17,10 @@ public interface RecommendationLogMapper extends BaseMapper<RecommendationLog> {
             SELECT *
             FROM recommendation_log
             WHERE 1 = 1
-              <if test="scene != null and scene != ''">AND LOWER(scene) = #{scene}</if>
+              <if test="scene != null and scene != ''">AND scene = #{scene}</if>
               <if test="start != null">AND created_at &gt;= #{start}</if>
               <if test="end != null">AND created_at &lt; #{end}</if>
-            ORDER BY id DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT #{limit}
             </script>
             """)

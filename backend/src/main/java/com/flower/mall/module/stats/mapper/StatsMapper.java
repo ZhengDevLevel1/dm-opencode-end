@@ -20,7 +20,7 @@ public interface StatsMapper {
             <script>
             SELECT COALESCE(SUM(pay_amount), 0)
             FROM shop_order
-            WHERE deleted = 0
+            WHERE deleted_at IS NULL
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
               <if test="start != null">AND created_at &gt;= #{start}</if>
               <if test="end != null">AND created_at &lt; #{end}</if>
@@ -31,7 +31,7 @@ public interface StatsMapper {
     @Select("""
             SELECT COALESCE(SUM(pay_amount), 0)
             FROM shop_order
-            WHERE deleted = 0
+            WHERE deleted_at IS NULL
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
               AND CAST(created_at AS DATE) = CURRENT_DATE
             """)
@@ -40,20 +40,20 @@ public interface StatsMapper {
     @Select("""
             <script>
             SELECT COUNT(*) FROM shop_order
-            WHERE deleted = 0
+            WHERE deleted_at IS NULL
               <if test="start != null">AND created_at &gt;= #{start}</if>
               <if test="end != null">AND created_at &lt; #{end}</if>
             </script>
             """)
     long totalOrders(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    @Select("SELECT COUNT(*) FROM shop_order WHERE deleted = 0 AND CAST(created_at AS DATE) = CURRENT_DATE")
+    @Select("SELECT COUNT(*) FROM shop_order WHERE deleted_at IS NULL AND CAST(created_at AS DATE) = CURRENT_DATE")
     long todayOrders();
 
     @Select("""
             <script>
             SELECT COUNT(*) FROM shop_order
-            WHERE deleted = 0 AND status = 'PAID'
+            WHERE deleted_at IS NULL AND status = 'PAID'
               <if test="start != null">AND created_at &gt;= #{start}</if>
               <if test="end != null">AND created_at &lt; #{end}</if>
             </script>
@@ -62,26 +62,26 @@ public interface StatsMapper {
 
     @Select("""
             SELECT COUNT(*) FROM product
-            WHERE deleted = 0 AND status = 'ON_SALE' AND stock < #{threshold}
+            WHERE deleted_at IS NULL AND status = 'ON_SALE' AND stock < #{threshold}
             """)
     long lowStockProducts(@Param("threshold") int threshold);
 
     @Select("""
             SELECT COUNT(*) FROM product
-            WHERE deleted = 0 AND status = 'ON_SALE' AND stock >= #{threshold}
+            WHERE deleted_at IS NULL AND status = 'ON_SALE' AND stock >= #{threshold}
             """)
     long overstockProducts(@Param("threshold") int threshold);
 
-    @Select("SELECT COUNT(*) FROM product WHERE deleted = 0 AND status = 'ON_SALE'")
+    @Select("SELECT COUNT(*) FROM product WHERE deleted_at IS NULL AND status = 'ON_SALE'")
     long onSaleProducts();
 
     @Select("""
             SELECT COUNT(*) FROM product
-            WHERE deleted = 0 AND status = 'ON_SALE' AND stock <= 0
+            WHERE deleted_at IS NULL AND status = 'ON_SALE' AND stock <= 0
             """)
     long outOfStockProducts();
 
-    @Select("SELECT COUNT(*) FROM sys_user WHERE deleted = 0 AND role = 'CUSTOMER'")
+    @Select("SELECT COUNT(*) FROM sys_user WHERE deleted_at IS NULL AND role = 'CUSTOMER'")
     long customerCount();
 
     @Select("SELECT COUNT(*) FROM review WHERE status = 'VISIBLE'")
@@ -96,7 +96,7 @@ public interface StatsMapper {
                    COALESCE(SUM(pay_amount), 0) AS amount,
                    COUNT(*) AS order_count
             FROM shop_order
-            WHERE deleted = 0
+            WHERE deleted_at IS NULL
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
               <if test="start != null">AND created_at &gt;= #{start}</if>
               <if test="end != null">AND created_at &lt; #{end}</if>
@@ -115,7 +115,7 @@ public interface StatsMapper {
             FROM order_item oi
             JOIN shop_order o ON oi.order_id = o.id
             JOIN product p ON oi.product_id = p.id
-            WHERE o.deleted = 0
+            WHERE o.deleted_at IS NULL
               AND o.status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
               <if test="start != null">AND o.created_at &gt;= #{start}</if>
               <if test="end != null">AND o.created_at &lt; #{end}</if>
@@ -130,7 +130,7 @@ public interface StatsMapper {
             <script>
             SELECT status, COUNT(*) AS order_count
             FROM shop_order
-            WHERE deleted = 0
+            WHERE deleted_at IS NULL
               <if test="start != null">AND created_at &gt;= #{start}</if>
               <if test="end != null">AND created_at &lt; #{end}</if>
             GROUP BY status
@@ -147,7 +147,7 @@ public interface StatsMapper {
                    COALESCE(SUM(oi.subtotal), 0) AS amount
             FROM order_item oi
             JOIN shop_order o ON oi.order_id = o.id
-            WHERE o.deleted = 0
+            WHERE o.deleted_at IS NULL
               AND o.status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
               <if test="start != null">AND o.created_at &gt;= #{start}</if>
               <if test="end != null">AND o.created_at &lt; #{end}</if>
@@ -180,8 +180,8 @@ public interface StatsMapper {
                 GROUP BY order_id
             ) first_accepted ON first_accepted.order_id = signed.order_id
             JOIN fulfillment_record accepted ON accepted.id = first_accepted.accepted_id
-            JOIN shop_order o ON o.id = signed.order_id AND o.deleted = 0
-            JOIN sys_user u ON u.id = accepted.operator_id AND u.deleted = 0 AND u.role = 'STAFF'
+            JOIN shop_order o ON o.id = signed.order_id AND o.deleted_at IS NULL
+            JOIN sys_user u ON u.id = accepted.operator_id AND u.deleted_at IS NULL AND u.role = 'STAFF'
             LEFT JOIN sys_user signer ON signer.id = signed.operator_id
             WHERE signed.node = 'SIGNED'
               <if test="start != null">AND signed.created_at &gt;= #{start}</if>

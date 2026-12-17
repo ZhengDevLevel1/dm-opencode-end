@@ -24,8 +24,11 @@ public class SiliconFlowClient {
     }
 
     public boolean available() {
-        String key = properties.getSiliconflow().getApiKey();
-        return key != null && !key.isBlank();
+        return hasText(apiKey());
+    }
+
+    public boolean rerankAvailable() {
+        return hasText(rerankApiKey());
     }
 
     public List<List<Double>> embed(List<String> texts) {
@@ -39,7 +42,7 @@ public class SiliconFlowClient {
             body.put("model", properties.getSiliconflow().getEmbeddingModel());
             body.put("input", batch);
             body.put("encoding_format", "float");
-            JsonNode response = http.post(base() + "/embeddings", headers(), body, Duration.ofSeconds(60));
+            JsonNode response = http.post(base() + "/embeddings", headers(apiKey()), body, Duration.ofSeconds(60));
             for (JsonNode item : response.path("data")) {
                 List<Double> vector = new ArrayList<>();
                 item.path("embedding").forEach(value -> vector.add(value.asDouble()));
@@ -55,7 +58,7 @@ public class SiliconFlowClient {
     }
 
     public List<RerankResult> rerank(String query, List<String> documents, int topN) {
-        if (!available() || documents.isEmpty()) {
+        if (!rerankAvailable() || documents.isEmpty()) {
             return List.of();
         }
         Map<String, Object> body = new LinkedHashMap<>();
@@ -63,7 +66,7 @@ public class SiliconFlowClient {
         body.put("query", query);
         body.put("documents", documents);
         body.put("top_n", Math.min(Math.max(topN, 1), documents.size()));
-        JsonNode response = http.post(base() + "/rerank", headers(), body, Duration.ofSeconds(30));
+        JsonNode response = http.post(base() + "/rerank", headers(rerankApiKey()), body, Duration.ofSeconds(30));
         List<RerankResult> results = new ArrayList<>();
         for (JsonNode item : response.path("results")) {
             results.add(new RerankResult(item.path("index").asInt(), item.path("relevance_score").asDouble()));
@@ -71,8 +74,21 @@ public class SiliconFlowClient {
         return results;
     }
 
-    private Map<String, String> headers() {
-        return Map.of("Authorization", "Bearer " + properties.getSiliconflow().getApiKey());
+    private String apiKey() {
+        return properties.getSiliconflow().getApiKey();
+    }
+
+    private String rerankApiKey() {
+        String rerankKey = properties.getSiliconflow().getRerankApiKey();
+        return hasText(rerankKey) ? rerankKey : apiKey();
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private Map<String, String> headers(String apiKey) {
+        return Map.of("Authorization", "Bearer " + apiKey);
     }
 
     private String base() {

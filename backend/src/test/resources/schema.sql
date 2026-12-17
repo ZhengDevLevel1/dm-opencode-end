@@ -68,7 +68,7 @@ CREATE TABLE store (
     sort_order INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0
+    deleted_at DATETIME
 );
 
 CREATE TABLE sys_user (
@@ -84,7 +84,7 @@ CREATE TABLE sys_user (
     store_id BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME,
     CONSTRAINT uk_user_username UNIQUE (username),
     CONSTRAINT uk_user_email UNIQUE (email)
 );
@@ -105,7 +105,7 @@ CREATE TABLE user_address (
     is_default TINYINT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME,
     CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );
 
@@ -118,7 +118,7 @@ CREATE TABLE map_annotation (
     latitude DECIMAL(10,7) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME,
     CONSTRAINT fk_map_annotation_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );
 
@@ -146,7 +146,7 @@ CREATE TABLE product (
     version INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0
+    deleted_at DATETIME
 );
 
 CREATE TABLE flower_material (
@@ -364,7 +364,7 @@ CREATE TABLE shop_order (
     version INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME,
     CONSTRAINT uk_order_no UNIQUE (order_no),
     CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );

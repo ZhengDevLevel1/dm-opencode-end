@@ -51,6 +51,8 @@ $env:AI_SERVICE_BIND_ADDRESS="127.0.0.1"
 $env:AI_INTERNAL_TOKEN="flower-ai-internal-dev-token"
 $env:QDRANT_URL="http://127.0.0.1:6333"
 $env:SILICONFLOW_API_KEY="你的硅基流动 Key"
+# 可选：重排序使用独立 Key，留空时复用 SILICONFLOW_API_KEY
+$env:SILICONFLOW_RERANK_API_KEY="你的重排序 Key"
 $env:DEEPSEEK_API_KEY="你的 DeepSeek Key"
 $env:AI_DB_URL="jdbc:mysql://localhost:3306/flower_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
 $env:AI_DB_USERNAME="flower_ai_ro"
@@ -104,6 +106,6 @@ curl -H "X-AI-Internal-Token: flower-ai-internal-dev-token" http://localhost:808
 
 - Nacos 启动慢：等待健康检查通过后再启动 AI 服务。
 - Qdrant 连接失败：确认 `6333` 端口和 `QDRANT_URL`。
-- embedding/rerank 失败：检查 SiliconFlow Key、模型名和账户余额。
+- embedding/rerank 失败：检查 SiliconFlow Key（重排序可单独配置 `SILICONFLOW_RERANK_API_KEY`）、模型名和账户余额。
 - AI 服务启动时索引失败：先确认 MySQL 可读、Qdrant 正常，再调用 `POST /api/admin/ai/reindex`。
 - 不想启用 AI：设置 `APP_AI_ENABLED=false`，聊天和商家助手会走降级逻辑。

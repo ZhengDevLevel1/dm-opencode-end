@@ -148,7 +148,7 @@ public class RetrievalService {
     }
 
     private List<CatalogRepository.ProductRow> rerank(String query, List<CatalogRepository.ProductRow> rows) {
-        if (query == null || query.isBlank() || rows.size() <= 1 || !siliconFlowClient.available()) {
+        if (query == null || query.isBlank() || rows.size() <= 1 || !siliconFlowClient.rerankAvailable()) {
             return rows;
         }
         try {

@@ -75,7 +75,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 CREATE TABLE store (
     id BIGINT NOT NULL AUTO_INCREMENT COMMENT '店铺ID',
     name VARCHAR(60) NOT NULL COMMENT '店铺名称',
-    phone VARCHAR(30) DEFAULT NULL COMMENT '店铺电话',
+    phone VARCHAR(30) NOT NULL COMMENT '店铺电话',
     province VARCHAR(30) DEFAULT NULL,
     city VARCHAR(30) DEFAULT NULL,
     district VARCHAR(30) DEFAULT NULL,
@@ -86,11 +86,16 @@ CREATE TABLE store (
     delivery_radius_km DECIMAL(6,2) NOT NULL DEFAULT 20.00 COMMENT '同城配送半径（公里）',
     enabled TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
     sort_order INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) DEFAULT NULL COMMENT '逻辑删除时间，NULL 表示未删除',
     PRIMARY KEY (id),
-    KEY idx_store_enabled_sort (enabled, sort_order)
+    KEY idx_store_enabled_deleted_sort (enabled, deleted_at, sort_order),
+    CONSTRAINT ck_store_enabled CHECK (enabled IN (0, 1)),
+    CONSTRAINT ck_store_sort_order CHECK (sort_order >= 0),
+    CONSTRAINT ck_store_radius CHECK (delivery_radius_km > 0 AND delivery_radius_km <= 1000),
+    CONSTRAINT ck_store_longitude CHECK (longitude BETWEEN -180 AND 180),
+    CONSTRAINT ck_store_latitude CHECK (latitude BETWEEN -90 AND 90)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店铺表';
 
 CREATE TABLE sys_user (
@@ -104,14 +109,18 @@ CREATE TABLE sys_user (
     role VARCHAR(20) NOT NULL COMMENT 'CUSTOMER/STAFF/ADMIN',
     status VARCHAR(20) NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
     store_id BIGINT DEFAULT NULL COMMENT '店员所属店铺',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) DEFAULT NULL COMMENT '逻辑删除时间，NULL 表示未删除',
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_username (username),
     UNIQUE KEY uk_user_email (email),
-    KEY idx_user_role_status (role, status),
-    KEY idx_user_store (store_id)
+    KEY idx_user_role_status_deleted (role, status, deleted_at),
+    KEY idx_user_deleted (deleted_at),
+    KEY idx_user_store (store_id),
+    CONSTRAINT fk_user_store FOREIGN KEY (store_id) REFERENCES store (id) ON DELETE SET NULL,
+    CONSTRAINT ck_user_role CHECK (role IN ('CUSTOMER', 'STAFF', 'ADMIN')),
+    CONSTRAINT ck_user_status CHECK (status IN ('ENABLED', 'DISABLED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 
 CREATE TABLE user_address (
@@ -128,12 +137,15 @@ CREATE TABLE user_address (
     longitude DECIMAL(10,7) DEFAULT NULL,
     latitude DECIMAL(10,7) DEFAULT NULL,
     is_default TINYINT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) DEFAULT NULL COMMENT '逻辑删除时间，NULL 表示未删除',
     PRIMARY KEY (id),
-    KEY idx_address_user_default (user_id, is_default),
-    CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    KEY idx_address_user_default (user_id, deleted_at, is_default, updated_at),
+    CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_address_default CHECK (is_default IN (0, 1)),
+    CONSTRAINT ck_address_longitude CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180),
+    CONSTRAINT ck_address_latitude CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户地址簿';
 
 CREATE TABLE map_annotation (
@@ -143,12 +155,14 @@ CREATE TABLE map_annotation (
     note VARCHAR(255) DEFAULT NULL,
     longitude DECIMAL(10,7) NOT NULL,
     latitude DECIMAL(10,7) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) DEFAULT NULL COMMENT '逻辑删除时间，NULL 表示未删除',
     PRIMARY KEY (id),
-    KEY idx_map_annotation_user_updated (user_id, updated_at),
-    CONSTRAINT fk_map_annotation_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    KEY idx_map_annotation_user_updated (user_id, deleted_at, updated_at),
+    CONSTRAINT fk_map_annotation_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_map_annotation_longitude CHECK (longitude BETWEEN -180 AND 180),
+    CONSTRAINT ck_map_annotation_latitude CHECK (latitude BETWEEN -90 AND 90)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户地图标注';
 
 CREATE TABLE product (
@@ -173,13 +187,25 @@ CREATE TABLE product (
     rating_count INT NOT NULL DEFAULT 0 COMMENT '评价数量',
     status VARCHAR(20) NOT NULL DEFAULT 'OFF_SHELF' COMMENT 'ON_SALE/OFF_SHELF',
     version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) DEFAULT NULL COMMENT '逻辑删除时间，NULL 表示未删除',
     PRIMARY KEY (id),
-    KEY idx_product_status_category (status, category),
-    KEY idx_product_price (price),
-    KEY idx_product_sales (sales_count)
+    KEY idx_product_category_sales (deleted_at, category, sales_count),
+    KEY idx_product_price (deleted_at, price),
+    KEY idx_product_sales (deleted_at, sales_count),
+    KEY idx_product_rating (deleted_at, rating_avg),
+    KEY idx_product_created (deleted_at, created_at),
+    KEY idx_product_stock (deleted_at, stock),
+    CONSTRAINT ck_product_price CHECK (price >= 0),
+    CONSTRAINT ck_product_original_price CHECK (original_price IS NULL OR original_price >= 0),
+    CONSTRAINT ck_product_stock CHECK (stock >= 0),
+    CONSTRAINT ck_product_sales CHECK (sales_count >= 0),
+    CONSTRAINT ck_product_rating CHECK (rating_avg BETWEEN 0 AND 5),
+    CONSTRAINT ck_product_rating_count CHECK (rating_count >= 0),
+    CONSTRAINT ck_product_status CHECK (status IN ('ON_SALE', 'OFF_SHELF')),
+    CONSTRAINT ck_product_season CHECK (season_suitability IN ('ALL', 'SPRING', 'SUMMER', 'AUTUMN', 'WINTER')),
+    CONSTRAINT ck_product_version CHECK (version >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品表';
 
 CREATE TABLE flower_material (
@@ -191,10 +217,13 @@ CREATE TABLE flower_material (
     image_url VARCHAR(500) DEFAULT NULL COMMENT '花材图片',
     enabled TINYINT NOT NULL DEFAULT 1,
     sort_order INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    UNIQUE KEY uk_flower_material_name (name)
+    UNIQUE KEY uk_flower_material_name (name),
+    KEY idx_flower_material_enabled_sort (enabled, sort_order),
+    CONSTRAINT ck_flower_material_enabled CHECK (enabled IN (0, 1)),
+    CONSTRAINT ck_flower_material_sort CHECK (sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='花材库';
 
 CREATE TABLE wrap_color (
@@ -205,10 +234,13 @@ CREATE TABLE wrap_color (
     description VARCHAR(200) DEFAULT NULL,
     enabled TINYINT NOT NULL DEFAULT 1,
     sort_order INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    UNIQUE KEY uk_wrap_color_name (name)
+    UNIQUE KEY uk_wrap_color_name (name),
+    KEY idx_wrap_color_enabled_sort (enabled, sort_order),
+    CONSTRAINT ck_wrap_color_enabled CHECK (enabled IN (0, 1)),
+    CONSTRAINT ck_wrap_color_sort CHECK (sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='包装色系库';
 
 CREATE TABLE business_hour (
@@ -217,7 +249,12 @@ CREATE TABLE business_hour (
     close_time TIME NOT NULL,
     enabled TINYINT NOT NULL DEFAULT 1,
     note VARCHAR(100) DEFAULT NULL,
-    PRIMARY KEY (day_of_week)
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (day_of_week),
+    CONSTRAINT ck_business_hour_day CHECK (day_of_week BETWEEN 1 AND 7),
+    CONSTRAINT ck_business_hour_enabled CHECK (enabled IN (0, 1)),
+    CONSTRAINT ck_business_hour_range CHECK (close_time > open_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='营业时间';
 
 CREATE TABLE product_image (
@@ -225,10 +262,11 @@ CREATE TABLE product_image (
     product_id BIGINT NOT NULL,
     image_url VARCHAR(500) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_product_image_product (product_id),
-    CONSTRAINT fk_product_image_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_product_image_product (product_id, sort_order),
+    CONSTRAINT fk_product_image_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE,
+    CONSTRAINT ck_product_image_sort CHECK (sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品多图';
 
 CREATE TABLE product_flower_material (
@@ -236,10 +274,15 @@ CREATE TABLE product_flower_material (
     product_id BIGINT NOT NULL,
     material_id BIGINT NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_product_flower_material (product_id, material_id),
-    CONSTRAINT fk_pfm_product FOREIGN KEY (product_id) REFERENCES product (id),
-    CONSTRAINT fk_pfm_material FOREIGN KEY (material_id) REFERENCES flower_material (id)
+    KEY idx_pfm_product_sort (product_id, sort_order),
+    KEY idx_pfm_material (material_id),
+    CONSTRAINT fk_pfm_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE,
+    CONSTRAINT fk_pfm_material FOREIGN KEY (material_id) REFERENCES flower_material (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_pfm_sort CHECK (sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品选用花材';
 
 CREATE TABLE product_spec (
@@ -251,12 +294,16 @@ CREATE TABLE product_spec (
     original_price DECIMAL(10,2) DEFAULT NULL COMMENT '规格划线价',
     sort_order INT NOT NULL DEFAULT 0,
     enabled TINYINT NOT NULL DEFAULT 1,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_product_spec_name (product_id, name),
-    KEY idx_product_spec_product (product_id),
-    CONSTRAINT fk_product_spec_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_product_spec_product_sort (product_id, sort_order),
+    CONSTRAINT fk_product_spec_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE,
+    CONSTRAINT ck_product_spec_price CHECK (price IS NULL OR price >= 0),
+    CONSTRAINT ck_product_spec_original_price CHECK (original_price IS NULL OR original_price >= 0),
+    CONSTRAINT ck_product_spec_sort CHECK (sort_order >= 0),
+    CONSTRAINT ck_product_spec_enabled CHECK (enabled IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品规格';
 
 CREATE TABLE product_spec_flower (
@@ -264,10 +311,14 @@ CREATE TABLE product_spec_flower (
     spec_id BIGINT NOT NULL,
     material_id BIGINT NOT NULL,
     quantity INT NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_product_spec_flower (spec_id, material_id),
-    CONSTRAINT fk_psf_spec FOREIGN KEY (spec_id) REFERENCES product_spec (id),
-    CONSTRAINT fk_psf_material FOREIGN KEY (material_id) REFERENCES flower_material (id)
+    KEY idx_psf_material (material_id),
+    CONSTRAINT fk_psf_spec FOREIGN KEY (spec_id) REFERENCES product_spec (id) ON DELETE CASCADE,
+    CONSTRAINT fk_psf_material FOREIGN KEY (material_id) REFERENCES flower_material (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_psf_quantity CHECK (quantity > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='规格花材用量';
 
 CREATE TABLE inventory_record (
@@ -282,12 +333,20 @@ CREATE TABLE inventory_record (
     operator_id BIGINT DEFAULT NULL,
     operator_name VARCHAR(50) DEFAULT NULL,
     remark VARCHAR(200) DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_inventory_product (product_id),
-    KEY idx_inventory_order_no (order_no),
+    KEY idx_inventory_product_time (product_id, created_at),
+    KEY idx_inventory_order_no_time (order_no, created_at),
+    KEY idx_inventory_type_time (change_type, created_at),
     KEY idx_inventory_created (created_at),
-    CONSTRAINT fk_inventory_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_inventory_operator (operator_id),
+    CONSTRAINT fk_inventory_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_inventory_operator FOREIGN KEY (operator_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_inventory_type CHECK (change_type IN ('STOCK_IN', 'ORDER_DEDUCT', 'ORDER_CANCEL', 'MANUAL_ADJUST', 'AFTER_SALE_RESTORE')),
+    CONSTRAINT ck_inventory_quantity CHECK (change_quantity <> 0),
+    CONSTRAINT ck_inventory_before CHECK (stock_before >= 0),
+    CONSTRAINT ck_inventory_after CHECK (stock_after >= 0),
+    CONSTRAINT ck_inventory_balance CHECK (stock_after = stock_before + change_quantity)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='库存变动记录表';
 
 CREATE TABLE cart_item (
@@ -297,23 +356,29 @@ CREATE TABLE cart_item (
     spec_id BIGINT NOT NULL DEFAULT 0,
     wrap_id BIGINT NOT NULL DEFAULT 0,
     quantity INT NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_cart_user_product (user_id, product_id, spec_id, wrap_id),
-    CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
-    CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_cart_user (user_id),
+    KEY idx_cart_product (product_id),
+    CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE,
+    CONSTRAINT ck_cart_quantity CHECK (quantity BETWEEN 1 AND 99)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='购物车表';
 
 CREATE TABLE user_favorite (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_favorite_user_product (user_id, product_id),
-    CONSTRAINT fk_favorite_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
-    CONSTRAINT fk_favorite_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_favorite_user (user_id),
+    KEY idx_favorite_product (product_id),
+    KEY idx_favorite_created (created_at),
+    CONSTRAINT fk_favorite_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT fk_favorite_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收藏表';
 
 CREATE TABLE customer_online_session (
@@ -324,13 +389,17 @@ CREATE TABLE customer_online_session (
     last_heartbeat_at DATETIME(3) NOT NULL,
     ended_at DATETIME(3) DEFAULT NULL,
     duration_seconds BIGINT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_online_session_key (session_key),
     KEY idx_online_session_user_time (user_id, last_heartbeat_at),
     KEY idx_online_session_open (ended_at, last_heartbeat_at),
-    CONSTRAINT fk_online_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    KEY idx_online_session_heartbeat (last_heartbeat_at),
+    CONSTRAINT fk_online_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_online_session_duration CHECK (duration_seconds >= 0),
+    CONSTRAINT ck_online_session_time CHECK (ended_at IS NULL OR ended_at >= started_at),
+    CONSTRAINT ck_online_session_heartbeat CHECK (last_heartbeat_at >= started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户在线会话表';
 
 CREATE TABLE customer_activity_event (
@@ -344,8 +413,10 @@ CREATE TABLE customer_activity_event (
     KEY idx_activity_event_user_time (user_id, created_at),
     KEY idx_activity_event_product_time (product_id, created_at),
     KEY idx_activity_event_type_time (event_type, created_at),
-    CONSTRAINT fk_activity_event_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
-    CONSTRAINT fk_activity_event_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_activity_event_created (created_at),
+    CONSTRAINT fk_activity_event_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT fk_activity_event_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE,
+    CONSTRAINT ck_activity_event_type CHECK (event_type IN ('VIEW_PRODUCT', 'CLICK_PRODUCT'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户商品行为事件表';
 
 CREATE TABLE coupon_festival (
@@ -355,9 +426,11 @@ CREATE TABLE coupon_festival (
     start_day INT NOT NULL COMMENT '开始日期',
     end_month INT NOT NULL COMMENT '结束月份',
     end_day INT NOT NULL COMMENT '结束日期',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    CONSTRAINT ck_coupon_festival_month CHECK (start_month BETWEEN 1 AND 12 AND end_month BETWEEN 1 AND 12),
+    CONSTRAINT ck_coupon_festival_day CHECK (start_day BETWEEN 1 AND 31 AND end_day BETWEEN 1 AND 31)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券节日表';
 
 CREATE TABLE coupon (
@@ -369,26 +442,33 @@ CREATE TABLE coupon (
     validity_type VARCHAR(20) NOT NULL DEFAULT 'FIXED' COMMENT 'FIXED固定/REGISTRATION注册后/FESTIVAL节日',
     festival_id BIGINT DEFAULT NULL COMMENT '节日ID',
     registration_valid_days INT DEFAULT NULL COMMENT '注册后有效天数',
-    valid_from DATETIME DEFAULT NULL,
-    valid_to DATETIME DEFAULT NULL,
+    valid_from DATETIME(3) DEFAULT NULL,
+    valid_to DATETIME(3) DEFAULT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_coupon_status (status),
     KEY idx_coupon_festival (festival_id),
-    CONSTRAINT fk_coupon_festival FOREIGN KEY (festival_id) REFERENCES coupon_festival (id)
+    CONSTRAINT fk_coupon_festival FOREIGN KEY (festival_id) REFERENCES coupon_festival (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_coupon_amount CHECK (threshold_amount >= 0 AND discount_amount >= 0),
+    CONSTRAINT ck_coupon_scope CHECK (scope_type IN ('ALL', 'PRODUCT')),
+    CONSTRAINT ck_coupon_validity CHECK (validity_type IN ('FIXED', 'REGISTRATION', 'FESTIVAL')),
+    CONSTRAINT ck_coupon_registration_days CHECK (registration_valid_days IS NULL OR registration_valid_days > 0),
+    CONSTRAINT ck_coupon_valid_range CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to > valid_from),
+    CONSTRAINT ck_coupon_status CHECK (status IN ('ENABLED', 'DISABLED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券模板表';
 
 CREATE TABLE coupon_product (
     id BIGINT NOT NULL AUTO_INCREMENT,
     coupon_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_coupon_product (coupon_id, product_id),
     KEY idx_coupon_product_product (product_id),
-    CONSTRAINT fk_coupon_product_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
-    CONSTRAINT fk_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
+    CONSTRAINT fk_coupon_product_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id) ON DELETE CASCADE,
+    CONSTRAINT fk_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券适用商品表';
 
 CREATE TABLE shop_order (
@@ -416,23 +496,38 @@ CREATE TABLE shop_order (
     tracking_no VARCHAR(50) DEFAULT NULL COMMENT '快递单号',
     remark VARCHAR(255) DEFAULT NULL,
     greeting_card VARCHAR(100) DEFAULT NULL COMMENT '手写贺卡内容',
-    delivery_at DATETIME DEFAULT NULL COMMENT '预约送达时间',
+    delivery_at DATETIME(3) DEFAULT NULL COMMENT '预约送达时间',
     cancel_reason VARCHAR(200) DEFAULT NULL,
     after_sale_reason VARCHAR(500) DEFAULT NULL,
     payment_expire_at DATETIME(3) DEFAULT NULL COMMENT '支付截止时间',
-    paid_at DATETIME DEFAULT NULL,
-    completed_at DATETIME DEFAULT NULL,
+    paid_at DATETIME(3) DEFAULT NULL,
+    completed_at DATETIME(3) DEFAULT NULL,
     version INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) DEFAULT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_order_no (order_no),
-    KEY idx_order_user_status (user_id, status),
-    KEY idx_order_status_created (status, created_at),
-    KEY idx_order_status_payment_expire (status, payment_expire_at),
-    KEY idx_order_store_status (store_id, status),
-    CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    KEY idx_order_user_deleted (user_id, deleted_at),
+    KEY idx_order_user_status_deleted (user_id, status, deleted_at),
+    KEY idx_order_store_deleted (store_id, deleted_at),
+    KEY idx_order_store_status_deleted (store_id, status, deleted_at),
+    KEY idx_order_status_deleted_created (status, deleted_at, created_at),
+    KEY idx_order_status_deleted_payment_expire (status, deleted_at, payment_expire_at),
+    KEY idx_order_deleted_created (deleted_at, created_at),
+    KEY idx_order_user_coupon (user_coupon_id),
+    CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_order_store FOREIGN KEY (store_id) REFERENCES store (id) ON DELETE SET NULL,
+    CONSTRAINT ck_order_amount CHECK (total_amount >= 0 AND discount_amount >= 0 AND pay_amount >= 0),
+    CONSTRAINT ck_order_pay_amount CHECK (pay_amount = total_amount - discount_amount),
+    CONSTRAINT ck_order_status CHECK (status IN ('PENDING_PAYMENT', 'PAID', 'FULFILLING', 'COMPLETED', 'CANCELLED', 'AFTER_SALE', 'REFUNDED')),
+    CONSTRAINT ck_order_delivery_type CHECK (delivery_type IN ('DELIVERY', 'EXPRESS')),
+    CONSTRAINT ck_order_distance CHECK (delivery_distance_km IS NULL OR delivery_distance_km >= 0),
+    CONSTRAINT ck_order_receiver_longitude CHECK (receiver_longitude IS NULL OR receiver_longitude BETWEEN -180 AND 180),
+    CONSTRAINT ck_order_receiver_latitude CHECK (receiver_latitude IS NULL OR receiver_latitude BETWEEN -90 AND 90),
+    CONSTRAINT ck_order_store_longitude CHECK (store_longitude IS NULL OR store_longitude BETWEEN -180 AND 180),
+    CONSTRAINT ck_order_store_latitude CHECK (store_latitude IS NULL OR store_latitude BETWEEN -90 AND 90),
+    CONSTRAINT ck_order_version CHECK (version >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表';
 
 CREATE TABLE user_coupon (
@@ -443,10 +538,10 @@ CREATE TABLE user_coupon (
     threshold_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '门槛快照',
     discount_amount DECIMAL(10,2) NOT NULL COMMENT '优惠金额快照',
     scope_type VARCHAR(20) NOT NULL DEFAULT 'ALL' COMMENT '范围快照',
-    valid_from DATETIME DEFAULT NULL,
-    valid_to DATETIME DEFAULT NULL,
-    claim_expire_at DATETIME DEFAULT NULL COMMENT '待领取券的领取截止时间',
-    claimed_at DATETIME DEFAULT NULL COMMENT '领取时间',
+    valid_from DATETIME(3) DEFAULT NULL,
+    valid_to DATETIME(3) DEFAULT NULL,
+    claim_expire_at DATETIME(3) DEFAULT NULL COMMENT '待领取券的领取截止时间',
+    claimed_at DATETIME(3) DEFAULT NULL COMMENT '领取时间',
     source_type VARCHAR(20) DEFAULT NULL COMMENT 'ORDER/DISTRIBUTION',
     distribution_id BIGINT DEFAULT NULL COMMENT '优惠券发放记录ID',
     issue_seq INT NOT NULL DEFAULT 1 COMMENT '同一来源发放序号',
@@ -454,32 +549,43 @@ CREATE TABLE user_coupon (
     source_order_id BIGINT DEFAULT NULL COMMENT '发放来源订单',
     issued_by BIGINT DEFAULT NULL COMMENT '发放人',
     used_order_id BIGINT DEFAULT NULL COMMENT '使用订单',
-    used_at DATETIME DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    used_at DATETIME(3) DEFAULT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_coupon_source (user_id, source_order_id, coupon_id, issue_seq),
     UNIQUE KEY uk_user_coupon_distribution (distribution_id, user_id, issue_seq),
     KEY idx_user_coupon_user_status (user_id, status),
     KEY idx_user_coupon_claim_expire (status, claim_expire_at),
-    KEY idx_user_coupon_distribution (distribution_id),
+    KEY idx_user_coupon_source_order (source_order_id),
     KEY idx_user_coupon_used_order (used_order_id),
-    CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
-    CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
-    CONSTRAINT fk_user_coupon_source_order FOREIGN KEY (source_order_id) REFERENCES shop_order (id),
-    CONSTRAINT fk_user_coupon_issued_by FOREIGN KEY (issued_by) REFERENCES sys_user (id),
-    CONSTRAINT fk_user_coupon_used_order FOREIGN KEY (used_order_id) REFERENCES shop_order (id)
+    KEY idx_user_coupon_issued_by (issued_by),
+    CONSTRAINT fk_user_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_user_coupon_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_user_coupon_source_order FOREIGN KEY (source_order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_user_coupon_issued_by FOREIGN KEY (issued_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT fk_user_coupon_used_order FOREIGN KEY (used_order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_user_coupon_amount CHECK (threshold_amount >= 0 AND discount_amount >= 0),
+    CONSTRAINT ck_user_coupon_scope CHECK (scope_type IN ('ALL', 'PRODUCT')),
+    CONSTRAINT ck_user_coupon_source_type CHECK (source_type IS NULL OR source_type IN ('ORDER', 'DISTRIBUTION')),
+    CONSTRAINT ck_user_coupon_status CHECK (status IN ('UNCLAIMED', 'UNUSED', 'USED', 'EXPIRED')),
+    CONSTRAINT ck_user_coupon_issue_seq CHECK (issue_seq >= 1),
+    CONSTRAINT ck_user_coupon_valid_range CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to > valid_from)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户优惠券表';
+
+ALTER TABLE shop_order
+    ADD CONSTRAINT fk_order_user_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id) ON DELETE SET NULL;
 
 CREATE TABLE user_coupon_product (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_coupon_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_coupon_product (user_coupon_id, product_id),
     KEY idx_user_coupon_product_product (product_id),
-    CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id),
-    CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
+    CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户优惠券适用商品表';
 
 CREATE TABLE coupon_distribution (
@@ -491,25 +597,30 @@ CREATE TABLE coupon_distribution (
     quantity INT NOT NULL DEFAULT 1 COMMENT '发放总数量',
     remark VARCHAR(200) DEFAULT NULL,
     created_by BIGINT DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_coupon_distribution_audience (audience_type),
+    KEY idx_coupon_distribution_audience (audience_type, created_at),
     KEY idx_coupon_distribution_coupon (coupon_id),
-    CONSTRAINT fk_coupon_distribution_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
-    CONSTRAINT fk_coupon_distribution_creator FOREIGN KEY (created_by) REFERENCES sys_user (id)
+    KEY idx_coupon_distribution_created (created_at),
+    KEY idx_coupon_distribution_creator (created_by),
+    CONSTRAINT fk_coupon_distribution_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_coupon_distribution_creator FOREIGN KEY (created_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_coupon_distribution_audience CHECK (audience_type IN ('ALL', 'NEW', 'SPECIFIED')),
+    CONSTRAINT ck_coupon_distribution_claim_expire CHECK (claim_expire_minutes BETWEEN 1 AND 43200),
+    CONSTRAINT ck_coupon_distribution_quantity CHECK (quantity BETWEEN 1 AND 100000000)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券发放记录表';
 
 CREATE TABLE coupon_distribution_user (
     id BIGINT NOT NULL AUTO_INCREMENT,
     distribution_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_coupon_distribution_user (distribution_id, user_id),
     KEY idx_coupon_distribution_user_user (user_id),
-    CONSTRAINT fk_coupon_distribution_user_distribution FOREIGN KEY (distribution_id) REFERENCES coupon_distribution (id),
-    CONSTRAINT fk_coupon_distribution_user_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    CONSTRAINT fk_coupon_distribution_user_distribution FOREIGN KEY (distribution_id) REFERENCES coupon_distribution (id) ON DELETE CASCADE,
+    CONSTRAINT fk_coupon_distribution_user_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券发放对象表';
 
 CREATE TABLE order_item (
@@ -529,11 +640,17 @@ CREATE TABLE order_item (
     quantity INT NOT NULL,
     subtotal DECIMAL(10,2) NOT NULL,
     reviewed TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_order_item_order (order_id),
     KEY idx_order_item_product (product_id),
-    CONSTRAINT fk_order_item_order FOREIGN KEY (order_id) REFERENCES shop_order (id),
-    CONSTRAINT fk_order_item_product FOREIGN KEY (product_id) REFERENCES product (id)
+    CONSTRAINT fk_order_item_order FOREIGN KEY (order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_order_item_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_order_item_price CHECK (unit_price >= 0 AND subtotal >= 0),
+    CONSTRAINT ck_order_item_quantity CHECK (quantity > 0),
+    CONSTRAINT ck_order_item_subtotal CHECK (subtotal = unit_price * quantity),
+    CONSTRAINT ck_order_item_reviewed CHECK (reviewed IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单明细表';
 
 CREATE TABLE payment_record (
@@ -545,15 +662,19 @@ CREATE TABLE payment_record (
     amount DECIMAL(10,2) NOT NULL,
     channel VARCHAR(20) NOT NULL DEFAULT 'MOCK',
     status VARCHAR(20) NOT NULL COMMENT 'PENDING/SUCCESS/FAILED/REFUNDED',
-    paid_at DATETIME DEFAULT NULL,
-    callback_at DATETIME DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    paid_at DATETIME(3) DEFAULT NULL,
+    callback_at DATETIME(3) DEFAULT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_payment_no (payment_no),
     KEY idx_payment_order (order_id),
-    KEY idx_payment_status (status),
-    CONSTRAINT fk_payment_order FOREIGN KEY (order_id) REFERENCES shop_order (id),
-    CONSTRAINT fk_payment_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    KEY idx_payment_status (status, created_at),
+    KEY idx_payment_user (user_id),
+    CONSTRAINT fk_payment_order FOREIGN KEY (order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_payment_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_payment_amount CHECK (amount >= 0),
+    CONSTRAINT ck_payment_status CHECK (status IN ('PENDING', 'SUCCESS', 'FAILED', 'REFUNDED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付记录表';
 
 CREATE TABLE fulfillment_record (
@@ -564,10 +685,14 @@ CREATE TABLE fulfillment_record (
     operator_id BIGINT DEFAULT NULL,
     operator_name VARCHAR(50) DEFAULT NULL,
     remark VARCHAR(200) DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_fulfillment_order (order_id),
-    CONSTRAINT fk_fulfillment_order FOREIGN KEY (order_id) REFERENCES shop_order (id)
+    KEY idx_fulfillment_node_order (node, order_id),
+    KEY idx_fulfillment_operator (operator_id),
+    CONSTRAINT fk_fulfillment_order FOREIGN KEY (order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_fulfillment_operator FOREIGN KEY (operator_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_fulfillment_node CHECK (node IN ('ACCEPTED', 'PREPARING', 'DELIVERING', 'SIGNED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='履约记录表';
 
 CREATE TABLE review (
@@ -579,19 +704,22 @@ CREATE TABLE review (
     rating TINYINT NOT NULL,
     content VARCHAR(500) DEFAULT NULL,
     reply VARCHAR(500) DEFAULT NULL,
-    reply_read_at DATETIME DEFAULT NULL COMMENT '商家回复已读时间',
+    reply_read_at DATETIME(3) DEFAULT NULL COMMENT '商家回复已读时间',
     status VARCHAR(20) NOT NULL DEFAULT 'VISIBLE' COMMENT 'VISIBLE/HIDDEN',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_review_order_item (order_item_id),
-    KEY idx_review_product_status (product_id, status),
-    KEY idx_review_user (user_id),
+    KEY idx_review_product_status (product_id, status, created_at),
+    KEY idx_review_status_created (status, created_at),
     KEY idx_review_user_reply_read (user_id, reply_read_at),
-    CONSTRAINT fk_review_order FOREIGN KEY (order_id) REFERENCES shop_order (id),
-    CONSTRAINT fk_review_order_item FOREIGN KEY (order_item_id) REFERENCES order_item (id),
-    CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
-    CONSTRAINT fk_review_product FOREIGN KEY (product_id) REFERENCES product (id)
+    KEY idx_review_order (order_id),
+    CONSTRAINT fk_review_order FOREIGN KEY (order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_review_order_item FOREIGN KEY (order_item_id) REFERENCES order_item (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_review_product FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_review_rating CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT ck_review_status CHECK (status IN ('VISIBLE', 'HIDDEN'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='售后评价表';
 
 CREATE TABLE review_image (
@@ -599,10 +727,11 @@ CREATE TABLE review_image (
     review_id BIGINT NOT NULL,
     image_url VARCHAR(500) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_review_image_review (review_id),
-    CONSTRAINT fk_review_image_review FOREIGN KEY (review_id) REFERENCES review (id)
+    KEY idx_review_image_review (review_id, sort_order),
+    CONSTRAINT fk_review_image_review FOREIGN KEY (review_id) REFERENCES review (id) ON DELETE CASCADE,
+    CONSTRAINT ck_review_image_sort CHECK (sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评价图片';
 
 CREATE TABLE recommendation_scene_weight (
@@ -613,22 +742,39 @@ CREATE TABLE recommendation_scene_weight (
     rating_weight DECIMAL(4,3) NOT NULL DEFAULT 0.150,
     enabled TINYINT NOT NULL DEFAULT 1,
     updated_by BIGINT DEFAULT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (scene),
+    KEY idx_rec_scene_weight_updater (updated_by),
+    CONSTRAINT fk_rec_scene_weight_updater FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_rec_scene_weight_scene CHECK (scene IN ('home', 'catalog', 'recommendations', 'product')),
+    CONSTRAINT ck_rec_scene_weight_enabled CHECK (enabled IN (0, 1)),
+    CONSTRAINT ck_rec_scene_weight_values CHECK (
+        content_weight BETWEEN 0 AND 1 AND popularity_weight BETWEEN 0 AND 1
+        AND festival_weight BETWEEN 0 AND 1 AND rating_weight BETWEEN 0 AND 1
+    ),
     CONSTRAINT ck_recommendation_scene_weight_sum CHECK (
         ABS(content_weight + popularity_weight + festival_weight + rating_weight - 1.000) <= 0.001
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推荐场景权重配置表';
 
 CREATE TABLE recommendation_weight (
-    id BIGINT NOT NULL AUTO_INCREMENT,
+    id BIGINT NOT NULL COMMENT '全局兜底权重单例，固定为 1',
     content_weight DECIMAL(4,3) NOT NULL DEFAULT 0.400,
     popularity_weight DECIMAL(4,3) NOT NULL DEFAULT 0.200,
     festival_weight DECIMAL(4,3) NOT NULL DEFAULT 0.250,
     rating_weight DECIMAL(4,3) NOT NULL DEFAULT 0.150,
     updated_by BIGINT DEFAULT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
+    KEY idx_rec_weight_updater (updated_by),
+    CONSTRAINT fk_rec_weight_updater FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_rec_weight_singleton CHECK (id = 1),
+    CONSTRAINT ck_rec_weight_values CHECK (
+        content_weight BETWEEN 0 AND 1 AND popularity_weight BETWEEN 0 AND 1
+        AND festival_weight BETWEEN 0 AND 1 AND rating_weight BETWEEN 0 AND 1
+    ),
     CONSTRAINT ck_recommendation_weight_sum CHECK (
         ABS(content_weight + popularity_weight + festival_weight + rating_weight - 1.000) <= 0.001
     )
@@ -644,11 +790,14 @@ CREATE TABLE recommendation_log (
     weights_json VARCHAR(500) DEFAULT NULL,
     product_ids VARCHAR(1000) DEFAULT NULL,
     detail_json TEXT,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_rec_log_user (user_id),
+    KEY idx_rec_log_user (user_id, created_at),
+    KEY idx_rec_log_scene_created (scene, created_at),
     KEY idx_rec_log_created (created_at),
-    CONSTRAINT fk_rec_log_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    CONSTRAINT fk_rec_log_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_rec_log_cold_start CHECK (cold_start IN (0, 1)),
+    CONSTRAINT ck_rec_log_scene CHECK (scene IS NULL OR scene IN ('home', 'catalog', 'recommendations', 'product'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推荐日志表';
 
 CREATE TABLE recommendation_advice_log (
@@ -668,14 +817,25 @@ CREATE TABLE recommendation_advice_log (
     degraded TINYINT NOT NULL DEFAULT 0,
     fallback_reason VARCHAR(255) DEFAULT NULL,
     created_by BIGINT DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     applied TINYINT NOT NULL DEFAULT 0,
-    applied_at DATETIME DEFAULT NULL,
+    applied_at DATETIME(3) DEFAULT NULL,
     applied_by BIGINT DEFAULT NULL,
     PRIMARY KEY (id),
     KEY idx_rec_advice_scene (scene, created_at),
+    KEY idx_rec_advice_created (created_at),
     KEY idx_rec_advice_creator (created_by, created_at),
-    CONSTRAINT fk_rec_advice_creator FOREIGN KEY (created_by) REFERENCES sys_user (id)
+    KEY idx_rec_advice_applied_by (applied_by),
+    CONSTRAINT fk_rec_advice_creator FOREIGN KEY (created_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT fk_rec_advice_applied_by FOREIGN KEY (applied_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_rec_advice_scene CHECK (scene IN ('home', 'catalog', 'recommendations', 'product')),
+    CONSTRAINT ck_rec_advice_days CHECK (days > 0),
+    CONSTRAINT ck_rec_advice_window CHECK (window_end IS NULL OR window_start IS NULL OR window_end >= window_start),
+    CONSTRAINT ck_rec_advice_confidence CHECK (confidence IS NULL OR confidence BETWEEN 0 AND 1),
+    CONSTRAINT ck_rec_advice_status CHECK (status IN ('SUCCESS', 'FALLBACK')),
+    CONSTRAINT ck_rec_advice_degraded CHECK (degraded IN (0, 1)),
+    CONSTRAINT ck_rec_advice_applied CHECK (applied IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推荐调参建议历史表';
 
 CREATE TABLE operation_log (
@@ -692,30 +852,44 @@ CREATE TABLE operation_log (
     error_message VARCHAR(500) DEFAULT NULL,
     ip VARCHAR(64) DEFAULT NULL,
     duration_ms BIGINT DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_op_log_created (created_at),
-    KEY idx_op_log_module (module),
-    KEY idx_op_log_user (user_id)
+    KEY idx_op_log_module (module, created_at),
+    KEY idx_op_log_user (user_id, created_at),
+    CONSTRAINT fk_op_log_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_op_log_success CHECK (success IN (0, 1)),
+    CONSTRAINT ck_op_log_duration CHECK (duration_ms IS NULL OR duration_ms >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
 
 CREATE TABLE appearance_setting (
     id BIGINT NOT NULL,
     auth_background_image VARCHAR(500) DEFAULT NULL,
     background_type VARCHAR(20) DEFAULT NULL COMMENT 'NONE/GRADIENT/IMAGE',
-    background_opacity DOUBLE NOT NULL DEFAULT 0.78,
+    background_opacity DECIMAL(4,3) NOT NULL DEFAULT 0.780,
     background_blur INT NOT NULL DEFAULT 0,
-    component_opacity DOUBLE NOT NULL DEFAULT 1,
+    component_opacity DECIMAL(4,3) NOT NULL DEFAULT 1.000,
     auth_palette VARCHAR(32) NOT NULL DEFAULT 'default' COMMENT '默认表面配色',
     auth_accent VARCHAR(32) NOT NULL DEFAULT 'sky' COMMENT '登录页强调色',
     auth_custom_accent VARCHAR(16) NOT NULL DEFAULT '#38bdf8' COMMENT '自定义强调色 #RRGGBB',
     auth_font_family VARCHAR(20) NOT NULL DEFAULT 'default' COMMENT '登录页字体风格：default/serif/rounded/kai',
-    auth_font_size DOUBLE NOT NULL DEFAULT 14 COMMENT '登录页字体大小（px）',
+    auth_font_size DECIMAL(5,2) NOT NULL DEFAULT 14.00 COMMENT '登录页字体大小（px）',
     auth_show_mascot TINYINT NOT NULL DEFAULT 1 COMMENT '登录页是否显示看板娘',
     auth_show_back_to_top TINYINT NOT NULL DEFAULT 1 COMMENT '登录页是否显示装饰置顶按钮',
     updated_by BIGINT DEFAULT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    KEY idx_appearance_updater (updated_by),
+    CONSTRAINT fk_appearance_updater FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_appearance_singleton CHECK (id = 1),
+    CONSTRAINT ck_appearance_bg_type CHECK (background_type IS NULL OR background_type IN ('NONE', 'GRADIENT', 'IMAGE')),
+    CONSTRAINT ck_appearance_opacity CHECK (
+        background_opacity BETWEEN 0 AND 1 AND component_opacity BETWEEN 0 AND 1
+    ),
+    CONSTRAINT ck_appearance_blur CHECK (background_blur >= 0),
+    CONSTRAINT ck_appearance_font_size CHECK (auth_font_size > 0),
+    CONSTRAINT ck_appearance_booleans CHECK (auth_show_mascot IN (0, 1) AND auth_show_back_to_top IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='外观设置表';
 
 CREATE TABLE announcement (
@@ -728,15 +902,20 @@ CREATE TABLE announcement (
     hot TINYINT NOT NULL DEFAULT 0 COMMENT '是否热门',
     enabled TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用',
     view_count INT NOT NULL DEFAULT 0 COMMENT '浏览量',
-    published_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
+    published_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '发布时间',
     updated_by BIGINT DEFAULT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_announcement_enabled_published (enabled, published_at)
+    KEY idx_announcement_enabled_published (enabled, published_at),
+    KEY idx_announcement_updater (updated_by),
+    CONSTRAINT fk_announcement_updater FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_announcement_booleans CHECK (pinned IN (0, 1) AND hot IN (0, 1) AND enabled IN (0, 1)),
+    CONSTRAINT ck_announcement_view_count CHECK (view_count >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='首页公告栏';
 CREATE TABLE user_feedback (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    user_id BIGINT NOT NULL,
+    user_id BIGINT DEFAULT NULL,
     username VARCHAR(50) NOT NULL,
     nickname VARCHAR(60) DEFAULT NULL,
     role VARCHAR(20) NOT NULL,
@@ -745,12 +924,17 @@ CREATE TABLE user_feedback (
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     handled_by BIGINT DEFAULT NULL,
     handled_by_name VARCHAR(60) DEFAULT NULL,
-    handled_at DATETIME DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    handled_at DATETIME(3) DEFAULT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_feedback_status_created (status, created_at),
-    KEY idx_feedback_user_created (user_id, created_at)
+    KEY idx_feedback_user_created (user_id, created_at),
+    KEY idx_feedback_handled_by (handled_by),
+    CONSTRAINT fk_feedback_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT fk_feedback_handler FOREIGN KEY (handled_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_feedback_role CHECK (role IN ('CUSTOMER', 'STAFF', 'ADMIN')),
+    CONSTRAINT ck_feedback_status CHECK (status IN ('PENDING', 'HANDLED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户反馈';
 
 
@@ -761,19 +945,23 @@ CREATE TABLE tag_option (
     sort_order INT NOT NULL DEFAULT 0,
     home_visible TINYINT NOT NULL DEFAULT 1 COMMENT '是否在商城首页展示',
     home_sort_order INT NOT NULL DEFAULT 0 COMMENT '商城首页展示排序',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_tag_type_name (tag_type, name),
     KEY idx_tag_type_sort (tag_type, sort_order),
-    KEY idx_tag_home (tag_type, home_visible, home_sort_order)
+    KEY idx_tag_home (tag_type, home_visible, home_sort_order),
+    CONSTRAINT ck_tag_option_home_visible CHECK (home_visible IN (0, 1)),
+    CONSTRAINT ck_tag_option_sort CHECK (sort_order >= 0 AND home_sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品标签选项表';
 
 CREATE TABLE tag_type_setting (
     tag_type VARCHAR(20) NOT NULL,
     max_select_count INT NOT NULL DEFAULT 8,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (tag_type)
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (tag_type),
+    CONSTRAINT ck_tag_type_max_select CHECK (max_select_count BETWEEN 1 AND 30)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='标签类型配置表';
 
 CREATE TABLE metric_config (
@@ -782,15 +970,22 @@ CREATE TABLE metric_config (
     price_high_threshold DECIMAL(10,2) NOT NULL DEFAULT 300.00,
     stock_low_threshold INT NOT NULL DEFAULT 10,
     stock_high_threshold INT NOT NULL DEFAULT 50,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    CONSTRAINT ck_metric_config_singleton CHECK (id = 1),
+    CONSTRAINT ck_metric_config_price CHECK (price_mid_threshold >= 0 AND price_high_threshold >= price_mid_threshold),
+    CONSTRAINT ck_metric_config_stock CHECK (stock_low_threshold >= 0 AND stock_high_threshold >= stock_low_threshold)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='价格带与库存指标配置表';
 
 CREATE TABLE order_setting (
     id TINYINT NOT NULL DEFAULT 1,
     payment_timeout_minutes INT NOT NULL DEFAULT 30,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    CONSTRAINT ck_order_setting_singleton CHECK (id = 1),
+    CONSTRAINT ck_order_setting_timeout CHECK (payment_timeout_minutes BETWEEN 1 AND 1440)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单业务配置表';
 
   CREATE TABLE retention_setting (
@@ -805,8 +1000,20 @@ CREATE TABLE order_setting (
       customer_activity_days INT NOT NULL DEFAULT 90,
       customer_online_session_days INT NOT NULL DEFAULT 30,
       coupon_distribution_days INT NOT NULL DEFAULT 180,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (id)
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (id),
+      CONSTRAINT ck_retention_setting_singleton CHECK (id = 1),
+      CONSTRAINT ck_retention_auto_enabled CHECK (auto_cleanup_enabled IN (0, 1)),
+      CONSTRAINT ck_retention_days CHECK (
+          operation_log_days BETWEEN 1 AND 3650
+          AND staff_menu_operation_log_days BETWEEN 1 AND 3650
+          AND ai_call_log_days BETWEEN 1 AND 3650
+          AND recommendation_log_days BETWEEN 1 AND 3650
+          AND customer_activity_days BETWEEN 1 AND 3650
+          AND customer_online_session_days BETWEEN 1 AND 3650
+          AND coupon_distribution_days BETWEEN 1 AND 3650
+      )
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据维护自动清理配置表';
 
 CREATE TABLE user_theme_preference (
@@ -816,18 +1023,18 @@ CREATE TABLE user_theme_preference (
     accent VARCHAR(20) NOT NULL DEFAULT 'sky',
     custom_accent VARCHAR(20) NOT NULL DEFAULT '#38bdf8',
     font_family VARCHAR(20) NOT NULL DEFAULT 'default',
-    font_size DOUBLE NOT NULL DEFAULT 14,
+    font_size DECIMAL(5,2) NOT NULL DEFAULT 14.00,
     radius VARCHAR(20) NOT NULL DEFAULT 'default',
     density VARCHAR(20) NOT NULL DEFAULT 'comfortable',
     sidebar_style VARCHAR(20) NOT NULL DEFAULT 'follow',
-    scale DOUBLE NOT NULL DEFAULT 1,
+    scale DECIMAL(5,3) NOT NULL DEFAULT 1.000,
     reduce_motion TINYINT NOT NULL DEFAULT 0,
     high_contrast TINYINT NOT NULL DEFAULT 0,
     background VARCHAR(20) NOT NULL DEFAULT 'solid',
     background_image VARCHAR(500) DEFAULT NULL,
-    background_opacity DOUBLE NOT NULL DEFAULT 0.82,
+    background_opacity DECIMAL(4,3) NOT NULL DEFAULT 0.820,
     background_blur INT NOT NULL DEFAULT 0,
-    component_opacity DOUBLE NOT NULL DEFAULT 1,
+    component_opacity DECIMAL(4,3) NOT NULL DEFAULT 1.000,
     sidebar_pinned TINYINT NOT NULL DEFAULT 0,
     sidebar_locked TINYINT NOT NULL DEFAULT 0,
     map_snap_to_landmark TINYINT NOT NULL DEFAULT 0,
@@ -840,9 +1047,23 @@ CREATE TABLE user_theme_preference (
     coupon_admin_visual_stats TINYINT NOT NULL DEFAULT 1,
     coupon_staff_overview TINYINT NOT NULL DEFAULT 0,
     coupon_staff_card_chart TINYINT NOT NULL DEFAULT 0,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (user_id),
-    CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+    CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_theme_pref_nav_layout CHECK (nav_layout IN ('sidebar', 'top')),
+    CONSTRAINT ck_theme_pref_opacity CHECK (
+        background_opacity BETWEEN 0 AND 1 AND component_opacity BETWEEN 0 AND 1
+    ),
+    CONSTRAINT ck_theme_pref_scale CHECK (font_size > 0 AND scale > 0 AND background_blur >= 0),
+    CONSTRAINT ck_theme_pref_booleans CHECK (
+        reduce_motion IN (0, 1) AND high_contrast IN (0, 1) AND sidebar_pinned IN (0, 1)
+        AND sidebar_locked IN (0, 1) AND map_snap_to_landmark IN (0, 1)
+        AND map_show_delivery_radius IN (0, 1) AND topbar_visible IN (0, 1)
+        AND mascot_collapsed IN (0, 1) AND coupon_admin_overview_chart IN (0, 1)
+        AND coupon_admin_visual_stats IN (0, 1) AND coupon_staff_overview IN (0, 1)
+        AND coupon_staff_card_chart IN (0, 1)
+    )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户外观偏好表';
 
 CREATE TABLE staff_user_menu_config (
@@ -852,13 +1073,16 @@ CREATE TABLE staff_user_menu_config (
     enabled TINYINT NOT NULL DEFAULT 1,
     scope VARCHAR(16) NOT NULL DEFAULT 'MAINTAIN',
     updated_by BIGINT DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_staff_user_menu (user_id, menu_key),
     KEY idx_staff_user_menu_updated (updated_at),
-    CONSTRAINT fk_staff_user_menu_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
-    CONSTRAINT fk_staff_user_menu_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id)
+    KEY idx_staff_user_menu_updater (updated_by),
+    CONSTRAINT fk_staff_user_menu_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT fk_staff_user_menu_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_staff_user_menu_enabled CHECK (enabled IN (0, 1)),
+    CONSTRAINT ck_staff_user_menu_scope CHECK (scope IN ('FULL', 'MAINTAIN', 'READ_ONLY'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店员菜单与操作范围配置';
 
 CREATE TABLE staff_menu_template (
@@ -870,12 +1094,14 @@ CREATE TABLE staff_menu_template (
     menus_json TEXT NOT NULL,
     created_by BIGINT DEFAULT NULL,
     updated_by BIGINT DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_staff_menu_template_name (name),
-    CONSTRAINT fk_staff_menu_template_created_by FOREIGN KEY (created_by) REFERENCES sys_user (id),
-    CONSTRAINT fk_staff_menu_template_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id)
+    KEY idx_staff_menu_template_created_by (created_by),
+    KEY idx_staff_menu_template_updated_by (updated_by),
+    CONSTRAINT fk_staff_menu_template_created_by FOREIGN KEY (created_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT fk_staff_menu_template_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店员角色模板';
 
 INSERT INTO sys_user (id, username, password, nickname, phone, email, role, status, created_at) VALUES
@@ -1088,8 +1314,8 @@ INSERT INTO recommendation_weight (id, content_weight, popularity_weight, festiv
 (1, 0.400, 0.200, 0.250, 0.150, 1, DATE_SUB(NOW(), INTERVAL 30 DAY));
 
 INSERT INTO recommendation_log (id, user_id, scene, festival, season, cold_start, weights_json, product_ids, detail_json, created_at) VALUES
-(1, 3, '生日', '情人节', 'SUMMER', 0, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '1,6,8,13', '[{"productId":1,"score":0.93},{"productId":8,"score":0.89}]', DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(2, 5, '日常', '无', 'SPRING', 1, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '7,9,10,3', '[{"productId":7,"score":0.81},{"productId":9,"score":0.78}]', DATE_SUB(NOW(), INTERVAL 1 DAY));
+(1, 3, 'home', '情人节', 'SUMMER', 0, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '1,6,8,13', '[{"productId":1,"score":0.93},{"productId":8,"score":0.89}]', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(2, 5, 'catalog', '无', 'SPRING', 1, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '7,9,10,3', '[{"productId":7,"score":0.81},{"productId":9,"score":0.78}]', DATE_SUB(NOW(), INTERVAL 1 DAY));
 
 INSERT INTO operation_log (id, user_id, username, module, operation, method, request_uri, request_method, request_params, success, error_message, ip, duration_ms, created_at) VALUES
 (1, 1, 'admin', '认证', '用户登录', 'AuthController.login', '/api/auth/login', 'POST', '{"username":"admin"}', 1, NULL, '127.0.0.1', 42, DATE_SUB(NOW(), INTERVAL 1 DAY)),
@@ -1160,12 +1386,21 @@ CREATE TABLE ai_call_log (
     response_chars INT NOT NULL DEFAULT 0,
     session_id VARCHAR(64) DEFAULT NULL,
     error_code INT DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_ai_log_created (created_at),
     KEY idx_ai_log_scene (scene, created_at),
     KEY idx_ai_log_status (status, created_at),
-    KEY idx_ai_log_user (user_id, created_at)
+    KEY idx_ai_log_user (user_id, created_at),
+    CONSTRAINT fk_ai_log_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_ai_log_status CHECK (status IN ('SUCCESS', 'FALLBACK', 'FAILED')),
+    CONSTRAINT ck_ai_log_degraded CHECK (degraded IN (0, 1)),
+    CONSTRAINT ck_ai_log_metrics CHECK (
+        latency_ms >= 0 AND (first_token_ms IS NULL OR first_token_ms >= 0)
+        AND prompt_tokens >= 0 AND completion_tokens >= 0 AND total_tokens >= 0
+        AND llm_calls >= 0 AND embedding_calls >= 0 AND rerank_calls >= 0
+        AND estimated_cost >= 0 AND request_chars >= 0 AND response_chars >= 0
+    )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用日志表';
 
 CREATE TABLE ai_chat_conversation (
@@ -1175,15 +1410,20 @@ CREATE TABLE ai_chat_conversation (
     scene VARCHAR(20) NOT NULL DEFAULT 'FLORIST',
     title VARCHAR(120) NOT NULL DEFAULT '新的对话',
     pinned TINYINT NOT NULL DEFAULT 0,
-    pinned_at DATETIME DEFAULT NULL,
+    pinned_at DATETIME(3) DEFAULT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    last_message_at DATETIME DEFAULT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    last_message_at DATETIME(3) DEFAULT NULL,
     PRIMARY KEY (id),
-    KEY idx_ai_conv_user (user_id, status, pinned, last_message_at),
-    KEY idx_ai_conv_session (session_key, status, pinned, last_message_at),
-    KEY idx_ai_conv_scene (scene, user_id, status, pinned, last_message_at)
+    KEY idx_ai_conv_user (user_id, status, pinned, updated_at),
+    KEY idx_ai_conv_session (session_key, status, pinned, updated_at),
+    KEY idx_ai_conv_scene (scene, user_id, status, pinned, updated_at),
+    CONSTRAINT fk_ai_conv_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_ai_conv_scene CHECK (scene IN ('FLORIST', 'FULFILLMENT', 'MERCHANT')),
+    CONSTRAINT ck_ai_conv_status CHECK (status IN ('ACTIVE', 'DELETED')),
+    CONSTRAINT ck_ai_conv_owner CHECK (user_id IS NOT NULL OR session_key IS NOT NULL),
+    CONSTRAINT ck_ai_conv_pinned CHECK (pinned IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 对话会话表';
 
 CREATE TABLE ai_chat_message (
@@ -1199,9 +1439,14 @@ CREATE TABLE ai_chat_message (
     model VARCHAR(80) DEFAULT NULL,
     degraded TINYINT NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'COMPLETE',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_ai_msg_conversation (conversation_id, id)
+    KEY idx_ai_msg_conversation (conversation_id, id),
+    CONSTRAINT fk_ai_msg_conversation FOREIGN KEY (conversation_id) REFERENCES ai_chat_conversation (id) ON DELETE CASCADE,
+    CONSTRAINT ck_ai_msg_role CHECK (role IN ('user', 'assistant')),
+    CONSTRAINT ck_ai_msg_status CHECK (status IN ('COMPLETE', 'ABORTED', 'FAILED')),
+    CONSTRAINT ck_ai_msg_degraded CHECK (degraded IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 对话消息表';
 
 CREATE TABLE ai_prompt_tag (
@@ -1210,11 +1455,14 @@ CREATE TABLE ai_prompt_tag (
     category VARCHAR(20) NOT NULL COMMENT 'SCENE/AUDIENCE/NEED/PROMPT',
     word VARCHAR(40) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_ai_prompt_tag_scope_category_word (assistant_scope, category, word),
-    KEY idx_ai_prompt_tag_scope_category_sort (assistant_scope, category, sort_order)
+    KEY idx_ai_prompt_tag_scope_category_sort (assistant_scope, category, sort_order),
+    CONSTRAINT ck_ai_prompt_tag_scope CHECK (assistant_scope IN ('MALL', 'FULFILLMENT', 'MERCHANT')),
+    CONSTRAINT ck_ai_prompt_tag_category CHECK (category IN ('SCENE', 'AUDIENCE', 'NEED', 'PROMPT')),
+    CONSTRAINT ck_ai_prompt_tag_sort CHECK (sort_order >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 快捷提问标签表';
 
 CREATE TABLE ai_knowledge_document (
@@ -1225,45 +1473,60 @@ CREATE TABLE ai_knowledge_document (
     content TEXT NOT NULL,
     source VARCHAR(200) DEFAULT NULL,
     enabled TINYINT NOT NULL DEFAULT 1,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     KEY idx_ai_knowledge_category (category),
-    KEY idx_ai_knowledge_enabled (enabled)
+    KEY idx_ai_knowledge_enabled (enabled),
+    CONSTRAINT ck_ai_knowledge_category CHECK (category IN (
+        '选花搭配', '订单服务', '配送签收', '花材验收', '制作打包',
+        '异常处理', '商品运营', '花材知识', '经营分析', '合规话术'
+    )),
+    CONSTRAINT ck_ai_knowledge_scopes CHECK (CHAR_LENGTH(assistant_scopes) > 0),
+    CONSTRAINT ck_ai_knowledge_enabled CHECK (enabled IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 知识库文档表';
 
 CREATE TABLE customer_service_conversation (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
     last_message_preview VARCHAR(140) DEFAULT NULL,
-    last_message_at DATETIME DEFAULT NULL,
+    last_message_at DATETIME(3) DEFAULT NULL,
     last_sender_role VARCHAR(16) DEFAULT NULL,
     customer_unread INT NOT NULL DEFAULT 0,
     staff_unread INT NOT NULL DEFAULT 0,
     locked_by BIGINT DEFAULT NULL,
     locked_by_name VARCHAR(60) DEFAULT NULL,
-    locked_at DATETIME DEFAULT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    locked_at DATETIME(3) DEFAULT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_cs_conv_user (user_id),
     KEY idx_cs_conv_last (last_message_at),
-    KEY idx_cs_conv_lock (locked_by, locked_at)
+    KEY idx_cs_conv_lock (locked_by, locked_at),
+    CONSTRAINT fk_cs_conv_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_conv_locked_by FOREIGN KEY (locked_by) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_cs_conv_unread CHECK (customer_unread >= 0 AND staff_unread >= 0),
+    CONSTRAINT ck_cs_conv_last_sender CHECK (last_sender_role IS NULL OR last_sender_role IN ('CUSTOMER', 'STAFF'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客服会话表';
 
 CREATE TABLE customer_service_message (
     id BIGINT NOT NULL AUTO_INCREMENT,
     conversation_id BIGINT NOT NULL,
-    sender_id BIGINT NOT NULL,
+    sender_id BIGINT DEFAULT NULL,
     sender_role VARCHAR(16) NOT NULL,
     sender_name VARCHAR(60) NOT NULL,
     message_type VARCHAR(20) NOT NULL DEFAULT 'TEXT',
     content TEXT NOT NULL,
     image_url VARCHAR(500) DEFAULT NULL COMMENT '图片消息地址',
     context_json TEXT,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_cs_msg_conversation (conversation_id, id)
+    KEY idx_cs_msg_conversation (conversation_id, id),
+    KEY idx_cs_msg_sender (sender_id),
+    CONSTRAINT fk_cs_msg_conversation FOREIGN KEY (conversation_id) REFERENCES customer_service_conversation (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_msg_sender FOREIGN KEY (sender_id) REFERENCES sys_user (id) ON DELETE SET NULL,
+    CONSTRAINT ck_cs_msg_sender_role CHECK (sender_role IN ('CUSTOMER', 'STAFF')),
+    CONSTRAINT ck_cs_msg_type CHECK (message_type IN ('TEXT', 'PRODUCT', 'ORDER'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客服消息表';
 
 INSERT INTO ai_prompt_tag (category, word, sort_order) VALUES

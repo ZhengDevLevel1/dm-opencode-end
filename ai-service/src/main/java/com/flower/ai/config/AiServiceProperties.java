@@ -111,6 +111,7 @@ public class AiServiceProperties {
     public static class Siliconflow {
         private String baseUrl = "https://api.siliconflow.cn/v1";
         private String apiKey = "";
+        private String rerankApiKey = "";
         private String embeddingModel = "BAAI/bge-m3";
         private String rerankModel = "BAAI/bge-reranker-v2-m3";
 
@@ -128,6 +129,14 @@ public class AiServiceProperties {
 
         public void setApiKey(String apiKey) {
             this.apiKey = apiKey;
+        }
+
+        public String getRerankApiKey() {
+            return rerankApiKey;
+        }
+
+        public void setRerankApiKey(String rerankApiKey) {
+            this.rerankApiKey = rerankApiKey;
         }
 
         public String getEmbeddingModel() {

@@ -190,7 +190,7 @@ INSERT INTO recommendation_weight (id, content_weight, popularity_weight, festiv
 (1, 0.400, 0.200, 0.250, 0.150, 1, DATEADD('DAY', -30, CURRENT_TIMESTAMP));
 
 INSERT INTO recommendation_log (id, user_id, scene, festival, season, cold_start, weights_json, product_ids, detail_json, created_at) VALUES
-(1, 3, '生日', '情人节', 'SUMMER', 0, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '1,6,8,13', '[{"productId":1,"score":0.93},{"productId":8,"score":0.89}]', DATEADD('DAY', -2, CURRENT_TIMESTAMP)),
+(1, 3, 'home', '情人节', 'SUMMER', 0, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '1,6,8,13', '[{"productId":1,"score":0.93},{"productId":8,"score":0.89}]', DATEADD('DAY', -2, CURRENT_TIMESTAMP)),
 (2, 5, '日常', '无', 'SPRING', 1, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '7,9,10,3', '[{"productId":7,"score":0.81},{"productId":9,"score":0.78}]', DATEADD('DAY', -1, CURRENT_TIMESTAMP));
 
 INSERT INTO operation_log (id, user_id, username, module, operation, method, request_uri, request_method, request_params, success, error_message, ip, duration_ms, created_at) VALUES
