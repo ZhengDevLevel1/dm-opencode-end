@@ -432,10 +432,7 @@ function CreateUserDialog({
   const role = useWatch({ control, name: "role" });
   const { data: stores = [] } = useAdminStoresQuery(open);
   const storeOptions = useMemo(
-    () => [
-      { value: "", label: "不绑定店铺" },
-      ...stores.map((store) => ({ value: String(store.id), label: store.name })),
-    ],
+    () => stores.map((store) => ({ value: String(store.id), label: store.name })),
     [stores],
   );
 
@@ -616,10 +613,7 @@ function EditUserDialog({
   const role = useWatch({ control, name: "role" });
   const { data: stores = [] } = useAdminStoresQuery(Boolean(user));
   const storeOptions = useMemo(
-    () => [
-      { value: "", label: "不绑定店铺" },
-      ...stores.map((store) => ({ value: String(store.id), label: store.name })),
-    ],
+    () => stores.map((store) => ({ value: String(store.id), label: store.name })),
     [stores],
   );
 

@@ -21,10 +21,12 @@ DROP TABLE IF EXISTS customer_activity_event;
 DROP TABLE IF EXISTS customer_online_session;
 DROP TABLE IF EXISTS customer_service_message;
 DROP TABLE IF EXISTS customer_service_conversation;
+DROP TABLE IF EXISTS staff_menu_template;
 DROP TABLE IF EXISTS staff_user_menu_config;
 DROP TABLE IF EXISTS user_theme_preference;
 DROP TABLE IF EXISTS ai_knowledge_document;
 DROP TABLE IF EXISTS ai_call_log;
+DROP TABLE IF EXISTS user_feedback;
 DROP TABLE IF EXISTS announcement;
 DROP TABLE IF EXISTS appearance_setting;
 DROP TABLE IF EXISTS retention_setting;
@@ -732,6 +734,25 @@ CREATE TABLE announcement (
     PRIMARY KEY (id),
     KEY idx_announcement_enabled_published (enabled, published_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='首页公告栏';
+CREATE TABLE user_feedback (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    username VARCHAR(50) NOT NULL,
+    nickname VARCHAR(60) DEFAULT NULL,
+    role VARCHAR(20) NOT NULL,
+    content VARCHAR(1000) NOT NULL,
+    contact VARCHAR(100) DEFAULT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    handled_by BIGINT DEFAULT NULL,
+    handled_by_name VARCHAR(60) DEFAULT NULL,
+    handled_at DATETIME DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_feedback_status_created (status, created_at),
+    KEY idx_feedback_user_created (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户反馈';
+
 
 CREATE TABLE tag_option (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -778,6 +799,7 @@ CREATE TABLE order_setting (
       auto_cleanup_enabled TINYINT NOT NULL DEFAULT 1,
       auto_tables VARCHAR(255) NOT NULL DEFAULT 'OPERATION_LOG,AI_CALL_LOG,RECOMMENDATION_LOG,CUSTOMER_ACTIVITY_EVENT',
       operation_log_days INT NOT NULL DEFAULT 180,
+      staff_menu_operation_log_days INT NOT NULL DEFAULT 180,
       ai_call_log_days INT NOT NULL DEFAULT 180,
       recommendation_log_days INT NOT NULL DEFAULT 90,
       customer_activity_days INT NOT NULL DEFAULT 90,
@@ -839,6 +861,23 @@ CREATE TABLE staff_user_menu_config (
     CONSTRAINT fk_staff_user_menu_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店员菜单与操作范围配置';
 
+CREATE TABLE staff_menu_template (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(30) NOT NULL,
+    description VARCHAR(200) NOT NULL DEFAULT '',
+    icon VARCHAR(30) NOT NULL DEFAULT 'shield',
+    tone VARCHAR(20) NOT NULL DEFAULT 'sage',
+    menus_json TEXT NOT NULL,
+    created_by BIGINT DEFAULT NULL,
+    updated_by BIGINT DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_staff_menu_template_name (name),
+    CONSTRAINT fk_staff_menu_template_created_by FOREIGN KEY (created_by) REFERENCES sys_user (id),
+    CONSTRAINT fk_staff_menu_template_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店员角色模板';
+
 INSERT INTO sys_user (id, username, password, nickname, phone, email, role, status, created_at) VALUES
 (1, 'admin', '$2a$10$35/6kxXtuaL1EReRCGBtkOJLxqGRTaneTZfa2a9J/7LDnOOMfYsb2', '系统管理员', '13800000001', 'admin@flower.local', 'ADMIN', 'ENABLED', DATE_SUB(NOW(), INTERVAL 180 DAY)),
 (2, 'staff', '$2a$10$uTa4iQ7rC4shnrvDBGtjTeg40A3TRTfAWzSq8sSVTEryfxRCXF9ka', '花艺店员', '13800000002', 'staff@flower.local', 'STAFF', 'ENABLED', DATE_SUB(NOW(), INTERVAL 150 DAY)),
@@ -846,6 +885,21 @@ INSERT INTO sys_user (id, username, password, nickname, phone, email, role, stat
 (4, 'alice', '$2a$10$0tqIg0C4j23jTHWxyU5JQObjXiseEH6hQf8kq9eAYs9C04f/AfH0O', '爱丽丝', '13900000004', 'alice@flower.local', 'CUSTOMER', 'ENABLED', DATE_SUB(NOW(), INTERVAL 90 DAY)),
 (5, 'bob', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '新用户鲍勃', '13900000005', 'bob@flower.local', 'CUSTOMER', 'ENABLED', DATE_SUB(NOW(), INTERVAL 1 DAY)),
 (6, 'disabled', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '已停用用户', '13900000006', 'disabled@flower.local', 'CUSTOMER', 'DISABLED', DATE_SUB(NOW(), INTERVAL 30 DAY));
+
+INSERT INTO staff_menu_template
+(id, name, description, icon, tone, menus_json, created_by, updated_by, created_at, updated_at) VALUES
+(1, '门店店长', '覆盖商品、订单、客户与门店协作，适合负责整店运营的伙伴。', 'shield', 'sage',
+ '[{"key":"staff.products","enabled":true,"scope":"FULL"},{"key":"staff.catalog","enabled":true,"scope":"FULL"},{"key":"staff.tags","enabled":true,"scope":"FULL"},{"key":"staff.metrics","enabled":true,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"MAINTAIN"},{"key":"staff.inventory","enabled":true,"scope":"MAINTAIN"},{"key":"staff.service","enabled":true,"scope":"MAINTAIN"},{"key":"staff.insights","enabled":true,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":true,"scope":"FULL"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATE_SUB(NOW(), INTERVAL 120 DAY), DATE_SUB(NOW(), INTERVAL 120 DAY)),
+(2, '花艺师', '专注商品维护、库存准备与订单制作，减少日常操作干扰。', 'flower', 'sand',
+ '[{"key":"staff.products","enabled":true,"scope":"MAINTAIN"},{"key":"staff.catalog","enabled":true,"scope":"MAINTAIN"},{"key":"staff.tags","enabled":true,"scope":"MAINTAIN"},{"key":"staff.metrics","enabled":true,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"MAINTAIN"},{"key":"staff.inventory","enabled":true,"scope":"MAINTAIN"},{"key":"staff.service","enabled":true,"scope":"MAINTAIN"},{"key":"staff.insights","enabled":false,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":false,"scope":"READ_ONLY"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATE_SUB(NOW(), INTERVAL 120 DAY), DATE_SUB(NOW(), INTERVAL 120 DAY)),
+(3, '客户顾问', '负责订单咨询、售后沟通与优惠券发放，及时照顾客户体验。', 'headset', 'lavender',
+ '[{"key":"staff.products","enabled":false,"scope":"MAINTAIN"},{"key":"staff.catalog","enabled":false,"scope":"MAINTAIN"},{"key":"staff.tags","enabled":false,"scope":"MAINTAIN"},{"key":"staff.metrics","enabled":false,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"FULL"},{"key":"staff.inventory","enabled":false,"scope":"MAINTAIN"},{"key":"staff.service","enabled":true,"scope":"FULL"},{"key":"staff.insights","enabled":true,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":true,"scope":"FULL"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATE_SUB(NOW(), INTERVAL 120 DAY), DATE_SUB(NOW(), INTERVAL 120 DAY)),
+(4, '配送专员', '查看配送订单、更新库存并跟踪送达，聚焦履约链路。', 'truck', 'blue',
+ '[{"key":"staff.products","enabled":false,"scope":"MAINTAIN"},{"key":"staff.catalog","enabled":false,"scope":"MAINTAIN"},{"key":"staff.tags","enabled":false,"scope":"MAINTAIN"},{"key":"staff.metrics","enabled":false,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"MAINTAIN"},{"key":"staff.inventory","enabled":true,"scope":"MAINTAIN"},{"key":"staff.service","enabled":false,"scope":"MAINTAIN"},{"key":"staff.insights","enabled":false,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":false,"scope":"READ_ONLY"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATE_SUB(NOW(), INTERVAL 120 DAY), DATE_SUB(NOW(), INTERVAL 120 DAY));
 
 INSERT INTO user_address (id, user_id, receiver_name, receiver_phone, label, province, city, district, detail_address, formatted_address, longitude, latitude, is_default, created_at) VALUES
 (1, 3, '小玫', '13900000003', '家', '上海市', '上海市', '徐汇区', '衡山路88号1号楼502', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 1, DATE_SUB(NOW(), INTERVAL 100 DAY)),

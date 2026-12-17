@@ -317,3 +317,22 @@ html.auth-route .pio-show,
 html.auth-route .pio-container.hidden .pio-show:hover {
   opacity: 1;
 }
+/* Mascot transitions and edge dock */
+.pio-container.model-leaving #pio,
+.pio-container.model-enter-prep #pio,
+.pio-container.model-entering #pio {
+  pointer-events: none;
+}
+
+.pio-container.model-leaving .pio-action,
+.pio-container.model-enter-prep .pio-action,
+.pio-container.model-entering .pio-action {
+  pointer-events: none;
+}
+
+.pio-container.avatar-switching .pio-show,
+.pio-container.avatar-switching #pio,
+.pio-container.avatar-switching .pio-action {
+  pointer-events: none !important;
+}
+

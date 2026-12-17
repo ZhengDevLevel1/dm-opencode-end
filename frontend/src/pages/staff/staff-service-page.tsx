@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Headset, Send, ShieldCheck, UserCheck } from "lucide-react";
 import { ChatImagePicker } from "@/components/domain/chat-image-picker";
+import { ChatScrollControls } from "@/components/domain/chat-scroll-controls";
 import { ServiceMessageBubble } from "@/components/domain/service-chat";
 import { UserAvatar } from "@/components/domain/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { ListSearch } from "@/components/ui/list-search";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useChatScroll } from "@/hooks/use-chat-scroll";
 import { useStaffServiceConversationsQuery } from "@/hooks/queries";
 import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
@@ -21,6 +23,7 @@ import { groupServiceConversations } from "@/lib/service-chat";
 import { staffCustomerService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
+import { useUiStore } from "@/stores/ui";
 import type { ServiceMessageRequest } from "@/types/api";
 
 const HEARTBEAT_INTERVAL = 60_000;
@@ -37,7 +40,10 @@ export function StaffServicePage() {
   const [input, setInput] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [imageUploading, setImageUploading] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const staffChatScrollCollapsed = useUiStore((state) => state.staffChatScrollCollapsed);
+  const setStaffChatScrollCollapsed = useUiStore(
+    (state) => state.setStaffChatScrollCollapsed,
+  );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const conversationsQuery = useStaffServiceConversationsQuery(keyword.trim() || undefined);
@@ -156,11 +162,6 @@ export function StaffServicePage() {
   }, [lockedId, queryClient]);
 
   useEffect(() => {
-    if (activeId == null) return;
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [activeId, activeDetailQuery.data?.messages.length, sendMutation.isPending]);
-
-  useEffect(() => {
     if (activeId == null || lockedId !== activeId) return;
     const timer = window.setTimeout(() => textareaRef.current?.focus(), 80);
     return () => window.clearTimeout(timer);
@@ -197,6 +198,12 @@ export function StaffServicePage() {
   const activeConversation =
     detail?.conversation ?? conversations.find((item) => item.id === activeId);
   const messages = detail?.messages ?? [];
+  const { scrollRef, scrollState, updateScrollState, scrollTo } = useChatScroll({
+    conversationKey: activeId,
+    messageCount: messages.length,
+    loading: activeDetailQuery.isLoading,
+    sending: sendMutation.isPending,
+  });
   const lockLost = detailQuery.error instanceof ApiError && detailQuery.error.status === 409;
   const readOnly = activeId != null && (!canReply || lockedId !== activeId);
   const lockPending = lockMutation.isPending;
@@ -398,37 +405,55 @@ export function StaffServicePage() {
               </div>
             ) : null}
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-              {activeDetailQuery.isLoading ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-14 w-2/3 rounded-xl" />
-                  <Skeleton className="ml-auto h-14 w-1/2 rounded-xl" />
-                  <Skeleton className="h-20 w-3/4 rounded-xl" />
-                </div>
-              ) : activeDetailQuery.isError && !lockLost ? (
-                <ErrorState
-                  compact
-                  title="会话加载失败"
-                  description={getErrorMessage(activeDetailQuery.error)}
-                  onRetry={() => activeDetailQuery.refetch()}
-                />
-              ) : messages.length === 0 ? (
-                <EmptyState
-                  bare
-                  icon={Headset}
-                  title="开始接待"
-                  description="客户还没有发送消息，可以先问候一句。"
-                />
-              ) : (
-                messages.map((message) => (
-                  <ServiceMessageBubble
-                    key={message.id}
-                    message={message}
-                    ownRole="STAFF"
+            <div className="relative min-h-0 flex-1">
+              <div
+                ref={scrollRef}
+                onScroll={updateScrollState}
+                className={cn(
+                  "h-full space-y-4 overflow-y-auto px-4 pt-4",
+                  scrollState.canScroll
+                    ? staffChatScrollCollapsed
+                      ? "pb-16"
+                      : "pb-36"
+                    : "pb-4",
+                )}
+              >
+                {activeDetailQuery.isLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-14 w-2/3 rounded-xl" />
+                    <Skeleton className="ml-auto h-14 w-1/2 rounded-xl" />
+                    <Skeleton className="h-20 w-3/4 rounded-xl" />
+                  </div>
+                ) : activeDetailQuery.isError && !lockLost ? (
+                  <ErrorState
+                    compact
+                    title="会话加载失败"
+                    description={getErrorMessage(activeDetailQuery.error)}
+                    onRetry={() => activeDetailQuery.refetch()}
                   />
-                ))
-              )}
-              <div ref={bottomRef} />
+                ) : messages.length === 0 ? (
+                  <EmptyState
+                    bare
+                    icon={Headset}
+                    title="开始接待"
+                    description="客户还没有发送消息，可以先问候一句。"
+                  />
+                ) : (
+                  messages.map((message) => (
+                    <ServiceMessageBubble
+                      key={message.id}
+                      message={message}
+                      ownRole="STAFF"
+                    />
+                  ))
+                )}
+              </div>
+              <ChatScrollControls
+                state={scrollState}
+                collapsed={staffChatScrollCollapsed}
+                onCollapsedChange={setStaffChatScrollCollapsed}
+                onScrollTo={scrollTo}
+              />
             </div>
 
             <div className="border-t border-border/60 p-3">

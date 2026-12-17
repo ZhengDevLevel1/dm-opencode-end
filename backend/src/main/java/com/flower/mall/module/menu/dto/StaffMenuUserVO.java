@@ -13,6 +13,7 @@ public class StaffMenuUserVO {
     private Long userId;
     private String username;
     private String nickname;
+    private String avatarUrl;
     private Long storeId;
     private String storeName;
     private List<StaffMenuVO> menus;

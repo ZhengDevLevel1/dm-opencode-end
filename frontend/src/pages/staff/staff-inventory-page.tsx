@@ -1081,7 +1081,6 @@ function InventoryCardsSection({
                   },
                   { value: "LOW", label: `低库存 (< ${stockLow})` },
                 ]}
-                placeholder="全部库存"
                 className={FILTER_SELECT_CLASS}
               />
             </div>

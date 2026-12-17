@@ -32,8 +32,24 @@ export function AppShell() {
   const topbarVisible = useUiStore((state) => state.topbarVisible);
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
   const hideBackToTop = useUiStore((state) => state.hideBackToTop);
+  const hideMascot = useUiStore((state) => state.hideMascot);
+  const mascotCollapsed = useUiStore((state) => state.mascotCollapsed);
   const setCommandOpen = useUiStore((state) => state.setCommandOpen);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
+  const normalizedPath = location.pathname.replace(/\/+$/, "") || "/";
+  const isFullHeightPage = [
+    "/ai",
+    "/staff/ai",
+    "/admin/merchant-ai",
+    "/messages",
+    "/staff/service",
+  ].includes(normalizedPath);
+  const mascotClearanceClass =
+    hideMascot || isFullHeightPage
+      ? null
+      : mascotCollapsed
+        ? "pb-32"
+        : "pb-[17rem]";
 
   useEffect(() => {
     if (!user) return;
@@ -88,7 +104,10 @@ export function AppShell() {
         <PageTabs />
         <main
           id="main-content"
-          className="app-canvas relative z-[1] min-h-0 flex-1 overflow-y-auto bg-transparent"
+          className={cn(
+            "app-canvas relative z-[1] min-h-0 flex-1 overflow-y-auto bg-transparent",
+            mascotClearanceClass,
+          )}
         >
           <div
             className={cn(

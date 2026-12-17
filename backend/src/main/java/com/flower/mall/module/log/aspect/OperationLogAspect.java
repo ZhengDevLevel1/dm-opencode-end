@@ -6,6 +6,7 @@ import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.log.entity.OperationLog;
 import com.flower.mall.module.log.service.OperationLogService;
+import com.flower.mall.module.log.support.OperationLogContext;
 import com.flower.mall.security.AuthUser;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -65,6 +66,12 @@ public class OperationLogAspect {
             operationLog.setErrorMessage(truncate(throwable.getMessage(), 500));
             throw throwable;
         } finally {
+            if (request != null) {
+                Object detail = request.getAttribute(OperationLogContext.DETAIL_ATTRIBUTE);
+                if (detail instanceof String text && !text.isBlank()) {
+                    operationLog.setRequestParams(truncate(text, MAX_PARAM_LENGTH));
+                }
+            }
             operationLog.setDurationMs(System.currentTimeMillis() - startedAt);
             operationLogService.record(operationLog);
         }

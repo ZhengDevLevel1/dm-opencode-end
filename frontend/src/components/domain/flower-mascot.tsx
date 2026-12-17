@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { setMascotModel as publishMascotModel } from "@/lib/mascot-model";
+import {
+  notifyMascotModelSwitch,
+  setMascotModel as publishMascotModel,
+} from "@/lib/mascot-model";
 import { runWithThemeTransition } from "@/lib/theme-transition";
 import { useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
@@ -210,6 +213,11 @@ const WELCOME_LINES = [
 ];
 const MASCOT_LEFT_GAP = 14;
 const MASCOT_BOTTOM_KEY = "flower.mascot.bottom";
+const MODEL_LEAVE_MS = 420;
+const MODEL_ENTER_MS = 560;
+const MODEL_LOAD_TIMEOUT_MS = 2500;
+const AVATAR_LEAVE_MS = 420;
+const AVATAR_ENTER_MS = 560;
 
 function readStoredMascotBottom(): number | null {
   try {
@@ -277,6 +285,10 @@ export function FlowerMascot({
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
   const [mascotReady, setMascotReady] = useState(false);
+  const modelSwitchRef = useRef<{
+    phase: "idle" | "leaving" | "loading" | "entering";
+    timer: number | null;
+  }>({ phase: "idle", timer: null });
   const navLayout = useUiStore((state) => state.navLayout);
   const sidebarPinned = useUiStore((state) => state.sidebarPinned);
   const mascotModel = useUiStore((state) => state.mascotModel);
@@ -327,9 +339,10 @@ export function FlowerMascot({
   useEffect(() => {
     const applyLeft = (offset: number) => {
       leftRef.current = offset;
-      if (containerRef.current) {
-        containerRef.current.style.left = `${offset}px`;
-        containerRef.current.classList.toggle(
+      const container = containerRef.current;
+      if (container) {
+        container.style.left = `${offset}px`;
+        container.classList.toggle(
           "top-layout",
           topLayout || navLayout === "top",
         );
@@ -480,6 +493,8 @@ export function FlowerMascot({
           moved: boolean;
         } | null = null;
         let clearClickBlocker: (() => void) | null = null;
+        let avatarSwitching = false;
+        const avatarTimers: number[] = [];
 
         const blockNextClick = () => {
           clearClickBlocker?.();
@@ -587,6 +602,97 @@ export function FlowerMascot({
           autoDensity: false,
         });
 
+        let modelSwitchCanvas: HTMLCanvasElement | null = null;
+        let modelRestY = 8;
+        let modelExitY = 8;
+        let modelLeaveAnimation: Animation | null = null;
+        let modelEnterAnimation: Animation | null = null;
+
+        const readCanvasRestY = (target: HTMLCanvasElement) => {
+          const transform = window.getComputedStyle(target).transform;
+          if (!transform || transform === "none") return 8;
+          try {
+            return new DOMMatrixReadOnly(transform).m42;
+          } catch {
+            return 8;
+          }
+        };
+
+        const cancelModelAnimations = () => {
+          modelLeaveAnimation?.cancel();
+          modelLeaveAnimation = null;
+          modelEnterAnimation?.cancel();
+          modelEnterAnimation = null;
+          modelSwitchCanvas = null;
+        };
+
+        const playModelEnter = () => {
+          if (disposed) return;
+          if (modelSwitchRef.current.timer !== null) {
+            window.clearTimeout(modelSwitchRef.current.timer);
+            modelSwitchRef.current.timer = null;
+          }
+          const activeCanvas =
+            modelSwitchCanvas ??
+            container.querySelector<HTMLCanvasElement>("#pio");
+          const fromY = modelExitY;
+          const toY = modelRestY;
+
+          const complete = (animation?: Animation) => {
+            if (disposed) return;
+            if (modelSwitchRef.current.phase !== "entering") return;
+            if (modelSwitchRef.current.timer !== null) {
+              window.clearTimeout(modelSwitchRef.current.timer);
+              modelSwitchRef.current.timer = null;
+            }
+            animation?.cancel();
+            modelLeaveAnimation?.cancel();
+            modelLeaveAnimation = null;
+            if (modelEnterAnimation === animation) {
+              modelEnterAnimation = null;
+            }
+            modelSwitchCanvas = null;
+            container.classList.remove("model-enter-prep", "model-entering");
+            modelSwitchRef.current = { phase: "idle", timer: null };
+          };
+
+          container.classList.remove("model-enter-prep");
+          modelSwitchRef.current = { phase: "entering", timer: null };
+
+          if (!activeCanvas || typeof activeCanvas.animate !== "function") {
+            cancelModelAnimations();
+            complete();
+            return;
+          }
+
+          container.classList.add("model-entering");
+          modelEnterAnimation?.cancel();
+          const animation = activeCanvas.animate(
+            [
+              { transform: `translateY(${fromY}px)` },
+              { transform: `translateY(${toY}px)` },
+            ],
+            {
+              duration: MODEL_ENTER_MS,
+              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              fill: "forwards",
+            },
+          );
+          modelEnterAnimation = animation;
+
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            complete(animation);
+          };
+          animation.finished.then(finish).catch(() => {});
+          modelSwitchRef.current.timer = window.setTimeout(
+            finish,
+            MODEL_ENTER_MS + 100,
+          );
+        };
+
         const handleModelLoad = (
           loaded: Live2DModel,
           activeConfig: PioConfig,
@@ -639,10 +745,12 @@ export function FlowerMascot({
 
           const resolvedModel = modelName === "Ava" ? "Ava" : "Diana";
           activeModelRef.current = resolvedModel;
-          if (topLayoutRef.current) {
-            useUiStore.getState().setAuthMascotModel(resolvedModel);
-          } else {
-            useUiStore.getState().setMascotModel(resolvedModel);
+          if (modelSwitchRef.current.phase === "loading") {
+            if (topLayoutRef.current) {
+              useUiStore.getState().setAuthMascotModel(resolvedModel);
+            } else {
+              useUiStore.getState().setMascotModel(resolvedModel);
+            }
           }
           publishMascotModel(resolvedModel);
 
@@ -669,6 +777,10 @@ export function FlowerMascot({
             };
             loaded.internalModel.on("beforeModelUpdate", enforceHiddenParts);
             enforceHiddenParts();
+          }
+
+          if (modelSwitchRef.current.phase === "loading") {
+            playModelEnter();
           }
 
           setMascotReady(true);
@@ -799,6 +911,319 @@ export function FlowerMascot({
         }
         pio = new Pio(config);
         pioRef.current = pio;
+
+        const originalSetModel = pio.setModel?.bind(pio);
+        const originalShow = pio.show?.bind(pio);
+        const originalHide = pio.hide?.bind(pio);
+
+        let avatarLeaveAnimation: Animation | null = null;
+        let avatarEnterAnimation: Animation | null = null;
+
+        const cancelAvatarAnimations = () => {
+          avatarLeaveAnimation?.cancel();
+          avatarLeaveAnimation = null;
+          avatarEnterAnimation?.cancel();
+          avatarEnterAnimation = null;
+        };
+
+        const finishAvatarSwitch = () => {
+          if (disposed) return;
+          avatarEnterAnimation?.cancel();
+          avatarEnterAnimation = null;
+          container.classList.remove("avatar-switching");
+          avatarSwitching = false;
+        };
+
+        const avatarExitX = (target: HTMLElement) => {
+          const rect = target.getBoundingClientRect();
+          return -(rect.right + 24);
+        };
+
+        const playAvatarLeave = (
+          target: HTMLElement,
+          endTransform: string,
+          after: () => void,
+        ) => {
+          const computed = window.getComputedStyle(target).transform;
+          const startTransform =
+            computed && computed !== "none"
+              ? computed
+              : "translateX(0px)";
+          let finished = false;
+          let timer = 0;
+          let animation: Animation | null = null;
+          const complete = () => {
+            if (finished || disposed) return;
+            finished = true;
+            window.clearTimeout(timer);
+            if (avatarLeaveAnimation === animation) {
+              avatarLeaveAnimation = null;
+            }
+            after();
+            animation?.cancel();
+          };
+          if (typeof target.animate !== "function") {
+            complete();
+            return;
+          }
+          animation = target.animate(
+            [{ transform: startTransform }, { transform: endTransform }],
+            {
+              duration: AVATAR_LEAVE_MS,
+              easing: "cubic-bezier(0.4, 0, 1, 1)",
+              fill: "forwards",
+            },
+          );
+          avatarLeaveAnimation = animation;
+          animation.finished.then(complete).catch(() => {});
+          timer = window.setTimeout(complete, AVATAR_LEAVE_MS + 80);
+          avatarTimers.push(timer);
+        };
+
+        const playAvatarEnter = (
+          target: HTMLElement,
+          fromTransform: string,
+          toTransform: string,
+          after: () => void,
+        ) => {
+          let finished = false;
+          let timer = 0;
+          let animation: Animation | null = null;
+          const complete = () => {
+            if (finished || disposed) return;
+            finished = true;
+            window.clearTimeout(timer);
+            animation?.cancel();
+            if (avatarEnterAnimation === animation) {
+              avatarEnterAnimation = null;
+            }
+            after();
+          };
+          if (typeof target.animate !== "function") {
+            complete();
+            return;
+          }
+          animation = target.animate(
+            [{ transform: fromTransform }, { transform: toTransform }],
+            {
+              duration: AVATAR_ENTER_MS,
+              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              fill: "both",
+            },
+          );
+          avatarEnterAnimation = animation;
+          animation.finished.then(complete).catch(() => {});
+          timer = window.setTimeout(complete, AVATAR_ENTER_MS + 80);
+          avatarTimers.push(timer);
+        };
+
+        const animateToHidden = () => {
+          if (
+            disposed ||
+            avatarSwitching ||
+            container.classList.contains("hidden") ||
+            !originalHide
+          ) {
+            return;
+          }
+          const canvas = container.querySelector<HTMLCanvasElement>("#pio");
+          if (!canvas) {
+            originalHide();
+            return;
+          }
+          avatarSwitching = true;
+          container.classList.add("avatar-switching");
+          const restY = readCanvasRestY(canvas);
+          const exitX = avatarExitX(canvas);
+          playAvatarLeave(
+            canvas,
+            `translate(${exitX}px, ${restY}px)`,
+            () => {
+              if (disposed) return;
+              originalHide();
+              const avatar =
+                container.querySelector<HTMLElement>(".pio-show");
+              if (!avatar) {
+                finishAvatarSwitch();
+                return;
+              }
+              const enterX = avatarExitX(avatar);
+              playAvatarEnter(
+                avatar,
+                `translateX(${enterX}px)`,
+                "translateX(0px)",
+                finishAvatarSwitch,
+              );
+            },
+          );
+        };
+
+        const animateToVisible = () => {
+          if (
+            disposed ||
+            avatarSwitching ||
+            !container.classList.contains("hidden") ||
+            !originalShow
+          ) {
+            return;
+          }
+          const avatar = container.querySelector<HTMLElement>(".pio-show");
+          if (!avatar) {
+            originalShow();
+            return;
+          }
+          avatarSwitching = true;
+          container.classList.add("avatar-switching");
+          const exitX = avatarExitX(avatar);
+          playAvatarLeave(avatar, `translateX(${exitX}px)`, () => {
+            if (disposed) return;
+            originalShow();
+            const canvas = container.querySelector<HTMLCanvasElement>("#pio");
+            if (!canvas) {
+              finishAvatarSwitch();
+              return;
+            }
+            const enterX = avatarExitX(canvas);
+            const restY = readCanvasRestY(canvas);
+            playAvatarEnter(
+              canvas,
+              `translate(${enterX}px, ${restY}px)`,
+              `translate(0px, ${restY}px)`,
+              finishAvatarSwitch,
+            );
+          });
+        };
+
+        if (originalShow) {
+          pio.show = () => {
+            if (container.classList.contains("hidden")) animateToVisible();
+          };
+        }
+        if (originalHide) {
+          pio.hide = () => {
+            if (!container.classList.contains("hidden")) animateToHidden();
+          };
+        }
+        const runModelSwitch = (index: number) => {
+          if (disposed || avatarSwitching || !originalSetModel) return;
+          const targetModel = index === 1 ? "Ava" : "Diana";
+          if (activeModelRef.current === targetModel) return;
+          if (modelSwitchRef.current.phase !== "idle") return;
+          if (modelSwitchRef.current.timer !== null) {
+            window.clearTimeout(modelSwitchRef.current.timer);
+            modelSwitchRef.current.timer = null;
+          }
+          const switchCanvas =
+            container.querySelector<HTMLCanvasElement>("#pio");
+          if (!switchCanvas) return;
+
+          const restY = readCanvasRestY(switchCanvas);
+          const rect = switchCanvas.getBoundingClientRect();
+          const exitY = restY + Math.max(0, window.innerHeight - rect.top + 24);
+          modelSwitchCanvas = switchCanvas;
+          modelRestY = restY;
+          modelExitY = exitY;
+          modelSwitchRef.current = { phase: "leaving", timer: null };
+          container.classList.add("model-leaving");
+          notifyMascotModelSwitch(targetModel);
+
+          const beginLoad = () => {
+            if (disposed) return;
+            if (modelSwitchRef.current.phase !== "leaving") return;
+            if (modelSwitchRef.current.timer !== null) {
+              window.clearTimeout(modelSwitchRef.current.timer);
+              modelSwitchRef.current.timer = null;
+            }
+            container.classList.remove("model-leaving");
+            container.classList.add("model-enter-prep");
+            modelSwitchRef.current.phase = "loading";
+            modelSwitchRef.current.timer = window.setTimeout(() => {
+              if (disposed) return;
+              if (modelSwitchRef.current.phase !== "loading") return;
+              playModelEnter();
+            }, MODEL_LOAD_TIMEOUT_MS);
+            originalSetModel(index);
+          };
+
+          if (typeof switchCanvas.animate !== "function") {
+            beginLoad();
+            return;
+          }
+
+          modelLeaveAnimation?.cancel();
+          const animation = switchCanvas.animate(
+            [
+              { transform: `translateY(${restY}px)` },
+              { transform: `translateY(${exitY}px)` },
+            ],
+            {
+              duration: MODEL_LEAVE_MS,
+              easing: "cubic-bezier(0.4, 0, 1, 1)",
+              fill: "forwards",
+            },
+          );
+          modelLeaveAnimation = animation;
+
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            beginLoad();
+          };
+          animation.finished.then(finish).catch(() => {});
+          modelSwitchRef.current.timer = window.setTimeout(
+            finish,
+            MODEL_LEAVE_MS + 80,
+          );
+        };
+
+        if (originalSetModel) {
+          pio.setModel = (index: number) => runModelSwitch(index);
+        }
+
+        const handleAvatarClickCapture = (event: MouseEvent) => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          const trigger = target.closest(".pio-close, .pio-show");
+          if (!trigger) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (trigger.classList.contains("pio-close")) animateToHidden();
+          else animateToVisible();
+        };
+        container.addEventListener("click", handleAvatarClickCapture, true);
+
+        const handleModelSwitchClickCapture = (event: MouseEvent) => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          if (!target.closest(".pio-action .pio-skin")) return;
+          if (disposed || avatarSwitching || modelSwitchRef.current.phase !== "idle") {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        };
+        container.addEventListener("click", handleModelSwitchClickCapture, true);
+
+        const previousCleanup = dragCleanupRef.current;
+        dragCleanupRef.current = () => {
+          previousCleanup?.();
+          container.removeEventListener("click", handleAvatarClickCapture, true);
+          container.removeEventListener("click", handleModelSwitchClickCapture, true);
+          avatarTimers.forEach((timer) => window.clearTimeout(timer));
+          avatarTimers.length = 0;
+          if (modelSwitchRef.current.timer !== null) {
+            window.clearTimeout(modelSwitchRef.current.timer);
+          }
+          cancelAvatarAnimations();
+          cancelModelAnimations();
+          modelSwitchRef.current = { phase: "idle", timer: null };
+          container.classList.remove(
+            "avatar-switching",
+            "model-leaving",
+            "model-enter-prep",
+            "model-entering",
+          );
+        };
       } catch (error) {
         if (disposed) return;
         console.error("[FlowerMascot] Failed to initialize", error);

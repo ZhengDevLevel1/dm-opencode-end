@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -22,6 +23,7 @@ public class CouponDistributionVO {
     private String title;
     private String audienceType;
     private String audienceTypeLabel;
+    private List<CouponDistributionUserVO> specifiedUsers;
     private Integer claimExpireMinutes;
     private Integer quantity;
     private String remark;

@@ -121,5 +121,6 @@ public class AppProperties {
         private int couponDistributionDays = 180;
         private int aiCallLogDays = 180;
         private int operationLogDays = 180;
+        private int staffMenuOperationLogDays = 180;
     }
 }

@@ -15,6 +15,7 @@ import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.coupon.dto.CouponDistributionSaveRequest;
+import com.flower.mall.module.coupon.dto.CouponDistributionUserVO;
 import com.flower.mall.module.coupon.dto.CouponDistributionVO;
 import com.flower.mall.module.coupon.entity.Coupon;
 import com.flower.mall.module.coupon.entity.CouponDistribution;
@@ -110,13 +111,47 @@ public class CouponDistributionService {
                 .stream()
                 .collect(Collectors.groupingBy(UserCoupon::getDistributionId,
                         LinkedHashMap::new, Collectors.toList()));
+        Map<Long, List<User>> specifiedUsers = loadSpecifiedUsers(distributions);
         LocalDateTime now = LocalDateTime.now();
         List<CouponDistributionVO> result = new ArrayList<>();
         for (CouponDistribution distribution : distributions) {
             Coupon coupon = coupons.get(distribution.getCouponId());
             User creator = creators.get(distribution.getCreatedBy());
             result.add(toVO(distribution, coupon, creator,
-                    userCoupons.getOrDefault(distribution.getId(), List.of()), now));
+                    userCoupons.getOrDefault(distribution.getId(), List.of()), now,
+                    specifiedUsers.getOrDefault(distribution.getId(), List.of())));
+        }
+        return result;
+    }
+
+    private Map<Long, List<User>> loadSpecifiedUsers(List<CouponDistribution> distributions) {
+        List<Long> specifiedIds = distributions.stream()
+                .filter(distribution -> DistributionAudienceType.SPECIFIED.name()
+                        .equals(distribution.getAudienceType()))
+                .map(CouponDistribution::getId)
+                .toList();
+        if (specifiedIds.isEmpty()) {
+            return Map.of();
+        }
+        List<CouponDistributionUser> links = distributionUserMapper.selectList(
+                Wrappers.<CouponDistributionUser>lambdaQuery()
+                        .in(CouponDistributionUser::getDistributionId, specifiedIds)
+                        .orderByAsc(CouponDistributionUser::getId));
+        Set<Long> userIds = links.stream()
+                .map(CouponDistributionUser::getUserId)
+                .collect(Collectors.toSet());
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, User> users = userMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, List<User>> result = new LinkedHashMap<>();
+        for (CouponDistributionUser link : links) {
+            User user = users.get(link.getUserId());
+            if (user == null) {
+                continue;
+            }
+            result.computeIfAbsent(link.getDistributionId(), key -> new ArrayList<>()).add(user);
         }
         return result;
     }
@@ -162,8 +197,17 @@ public class CouponDistributionService {
 
         List<User> recipients = resolveRecipients(audience, request.getUserIds());
         List<UserCoupon> issued = issueForUsers(distribution, coupon, recipients, now);
+        Set<Long> issuedUserIds = issued.stream()
+                .map(UserCoupon::getUserId)
+                .collect(Collectors.toSet());
+        List<User> specifiedUsers = audience == DistributionAudienceType.SPECIFIED
+                ? recipients.stream()
+                        .filter(user -> issuedUserIds.contains(user.getId()))
+                        .toList()
+                : List.of();
         return toVO(distributionMapper.selectById(distribution.getId()),
-                coupon, userMapper.selectById(distribution.getCreatedBy()), issued, LocalDateTime.now());
+                coupon, userMapper.selectById(distribution.getCreatedBy()), issued, LocalDateTime.now(),
+                specifiedUsers);
     }
 
     @Transactional
@@ -315,7 +359,8 @@ public class CouponDistributionService {
     }
 
     private CouponDistributionVO toVO(CouponDistribution distribution, Coupon coupon, User creator,
-                                      Collection<UserCoupon> userCoupons, LocalDateTime now) {
+                                      Collection<UserCoupon> userCoupons, LocalDateTime now,
+                                      List<User> specifiedUsers) {
         UserCoupon snapshot = userCoupons.stream()
                 .min(Comparator.comparing(UserCoupon::getId))
                 .orElse(null);
@@ -364,6 +409,9 @@ public class CouponDistributionService {
                 .title(distribution.getTitle())
                 .audienceType(audience.name())
                 .audienceTypeLabel(audience.getLabel())
+                .specifiedUsers(audience == DistributionAudienceType.SPECIFIED
+                        ? specifiedUsers.stream().map(CouponDistributionUserVO::from).toList()
+                        : List.of())
                 .claimExpireMinutes(distribution.getClaimExpireMinutes())
                 .quantity(distribution.getQuantity())
                 .remark(distribution.getRemark())

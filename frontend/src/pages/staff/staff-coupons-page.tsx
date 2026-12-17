@@ -10,7 +10,6 @@ import {
   PieChart as PieChartIcon,
   Plus,
   Search,
-  Send,
   Sparkles,
   TicketPercent,
   Trash2,
@@ -30,6 +29,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChartSelectionPicker, CHART_SELECTION_LIMIT } from "@/components/domain/chart-selection-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -43,6 +43,8 @@ import { Label } from "@/components/ui/label";
 import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 import { Textarea } from "@/components/ui/textarea";
 import { useStaffCouponCustomersQuery, useCouponQuantityLimitQuery } from "@/hooks/queries";
 import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
@@ -191,6 +193,64 @@ function audienceBadgeClass(audience: CouponDistributionAudience) {
   return "bg-primary/10 text-primary ring-primary/15";
 }
 
+function specifiedUserNames(distribution: CouponDistributionVO) {
+  if (distribution.audienceType !== "SPECIFIED") {
+    return [];
+  }
+  return (distribution.specifiedUsers ?? [])
+    .map((user) => user.nickname?.trim() || user.username)
+    .filter(Boolean);
+}
+
+function specifiedUserSummary(distribution: CouponDistributionVO) {
+  const names = specifiedUserNames(distribution);
+  if (names.length <= 3) {
+    return names.join("、");
+  }
+  return `${names.slice(0, 3).join("、")} 等 ${names.length} 人`;
+}
+
+function specifiedUserDetail(distribution: CouponDistributionVO) {
+  return (distribution.specifiedUsers ?? [])
+    .map((user) => {
+      const name = user.nickname?.trim() || user.username;
+      return user.phone ? `${name}（${user.phone}）` : name;
+    })
+    .filter(Boolean)
+    .join("、");
+}
+
+function AudienceInfo({
+  distribution,
+  align = "start",
+}: {
+  distribution: CouponDistributionVO;
+  align?: "start" | "end";
+}) {
+  const summary = specifiedUserSummary(distribution);
+  return (
+    <div
+      className={`flex max-w-[170px] shrink-0 flex-col gap-1 ${
+        align === "end" ? "items-end text-right" : "items-start"
+      }`}
+    >
+      <span
+        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${audienceBadgeClass(distribution.audienceType)}`}
+      >
+        {distribution.audienceTypeLabel}
+      </span>
+      {summary ? (
+        <span
+          className="max-w-full truncate text-[10px] leading-4 text-muted-foreground"
+          title={specifiedUserDetail(distribution)}
+        >
+          {summary}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function SummaryStatCard({
   icon,
   label,
@@ -227,12 +287,10 @@ function SummaryStatCard({
 
 function DistributionCard({
   distribution,
-  showChart,
   canDelete,
   onDelete,
 }: {
   distribution: CouponDistributionVO;
-  showChart: boolean;
   canDelete: boolean;
   onDelete: (distribution: CouponDistributionVO) => void;
 }) {
@@ -249,10 +307,10 @@ function DistributionCard({
     {
       label: "已发",
       value: distribution.issuedCount,
-      dot: "bg-amber-500",
-      text: "text-amber-500",
-      bar: "from-amber-400 to-amber-500",
-      track: "bg-amber-50 dark:bg-amber-400/10",
+      dot: "bg-primary",
+      text: "text-primary",
+      bar: "from-primary-solid to-primary",
+      track: "bg-primary/10",
     },
     {
       label: "已领",
@@ -265,10 +323,10 @@ function DistributionCard({
     {
       label: "已用",
       value: distribution.usedCount,
-      dot: "bg-purple-500",
-      text: "text-purple-500",
-      bar: "from-purple-400 to-purple-500",
-      track: "bg-purple-50 dark:bg-purple-400/10",
+      dot: "bg-amber-500",
+      text: "text-amber-500",
+      bar: "from-amber-400 to-amber-500",
+      track: "bg-amber-50 dark:bg-amber-400/10",
     },
   ];
   const cardTotal = Math.max(
@@ -278,40 +336,13 @@ function DistributionCard({
       distribution.claimedCount +
       distribution.usedCount,
   );
-  const statItems = [
-    {
-      label: "覆盖用户",
-      value: distribution.recipientCount,
-      icon: <UsersRound className="h-3 w-3" />,
-      color: "bg-blue-500/10 text-blue-500",
-    },
-    {
-      label: "已发",
-      value: distribution.issuedCount,
-      icon: <Send className="h-3 w-3" />,
-      color: "bg-amber-500/10 text-amber-500",
-    },
-    {
-      label: "已领",
-      value: distribution.claimedCount,
-      icon: <CheckCircle2 className="h-3 w-3" />,
-      color: "bg-emerald-500/10 text-emerald-500",
-    },
-    {
-      label: "已用",
-      value: distribution.usedCount,
-      icon: <TicketPercent className="h-3 w-3" />,
-      color: "bg-purple-500/10 text-purple-500",
-    },
-  ];
-
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10">
       <div className="h-1 w-full bg-gradient-to-r from-primary via-cyan-400 to-teal-400" />
       <div className="flex flex-1 flex-col p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-cyan-400/10 text-primary">
+            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
               <TicketPercent className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -323,11 +354,7 @@ function DistributionCard({
               </p>
             </div>
           </div>
-          <span
-            className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${audienceBadgeClass(distribution.audienceType)}`}
-          >
-            {distribution.audienceTypeLabel}
-          </span>
+          <AudienceInfo distribution={distribution} align="end" />
         </div>
 
         <div className="mb-4 flex items-end justify-between gap-3 border-b border-dashed border-border/60 pb-4">
@@ -352,8 +379,7 @@ function DistributionCard({
         </div>
 
         <div className="mb-4">
-          {showChart ? (
-            <div className="overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-muted/40 to-muted/20 p-3.5">
+          <div className="overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-muted/40 to-muted/20 p-3.5">
               <div className="space-y-2.5">
                 {visualStats.map((stat, index) => {
                   const percentage =
@@ -403,28 +429,6 @@ function DistributionCard({
                 })}
               </div>
             </div>
-          ) : (
-            <div className="grid h-32 grid-cols-4 gap-2">
-              {statItems.map((stat) => (
-                <div
-                  key={stat.label}
-                  className="flex flex-col items-center justify-center rounded-xl bg-muted/40 px-1 py-2.5 transition-colors hover:bg-muted/60"
-                >
-                  <span
-                    className={`mb-1 flex h-6 w-6 items-center justify-center rounded-lg ${stat.color}`}
-                  >
-                    {stat.icon}
-                  </span>
-                  <span className="text-lg font-bold tabular">
-                    {formatNumber(stat.value)}
-                  </span>
-                  <span className="text-[10px] font-medium text-muted-foreground">
-                    {stat.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="mt-auto pt-4">
@@ -456,6 +460,80 @@ function DistributionCard({
         </div>
       ) : null}
     </article>
+  );
+}
+
+function DistributionListItem({
+  distribution,
+  canDelete,
+  onDelete,
+}: {
+  distribution: CouponDistributionVO;
+  canDelete: boolean;
+  onDelete: (distribution: CouponDistributionVO) => void;
+}) {
+  return (
+    <TR>
+      <TD className="min-w-[200px] py-3 pl-4">
+        <p className="truncate text-[13px] font-medium">
+          {distribution.title ?? distribution.couponName}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+          {distribution.couponName} · {distribution.couponScopeTypeLabel}
+        </p>
+      </TD>
+      <TD>
+        <AudienceInfo distribution={distribution} />
+      </TD>
+      <TD className="whitespace-nowrap">
+        <span className="text-[13px] font-medium tabular">
+          ¥{Number(distribution.discountAmount ?? 0).toFixed(2)}
+        </span>
+        <span className="ml-1.5 text-[11px] text-muted-foreground">
+          {distribution.thresholdAmount && distribution.thresholdAmount > 0
+            ? `满 ${formatCurrency(distribution.thresholdAmount)} 可用`
+            : "无门槛"}
+        </span>
+      </TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(distribution.recipientCount)}</TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(distribution.issuedCount)}</TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(distribution.claimedCount)}</TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(distribution.usedCount)}</TD>
+      <TD className="whitespace-nowrap py-3 text-[11px] text-muted-foreground">
+        {formatClaimWindow(distribution.claimExpireMinutes)}
+      </TD>
+      <TD className="py-3 text-[11px] text-muted-foreground">
+        <p className="max-w-[140px] truncate">{distribution.createdByName ?? "店员"}</p>
+        <p className="mt-0.5 max-w-[140px] truncate text-[10px] text-muted-foreground/80">
+          {formatDateTime(distribution.createdAt)}
+        </p>
+      </TD>
+      <TD className="py-3 align-top text-[11px] text-muted-foreground">
+        {distribution.remark ? (
+          <p className="line-clamp-2 max-w-[180px] break-words" title={distribution.remark}>
+            {distribution.remark}
+          </p>
+        ) : (
+          <span className="text-muted-foreground/60">—</span>
+        )}
+      </TD>
+      <TD className="whitespace-nowrap py-3 pr-4">
+        <div className="flex justify-end">
+          {canDelete ? (
+            <button
+              type="button"
+              onClick={() => onDelete(distribution)}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-destructive hover:underline"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              删除发放
+            </button>
+          ) : (
+            <span className="text-[11px] text-muted-foreground">—</span>
+          )}
+        </div>
+      </TD>
+    </TR>
   );
 }
 
@@ -534,6 +612,11 @@ export function StaffCouponsPage() {
         distribution.couponName,
         distribution.couponScopeTypeLabel,
         distribution.audienceTypeLabel,
+        ...(distribution.specifiedUsers ?? []).flatMap((user) => [
+          user.nickname,
+          user.username,
+          user.phone,
+        ]),
         distribution.createdByName,
         distribution.remark,
       ].some((value) => value?.toLowerCase().includes(query)),
@@ -572,7 +655,7 @@ export function StaffCouponsPage() {
   );
   const summaryData = useMemo(
     () => [
-      { name: "已使用", value: totals.used, color: "#a855f7" },
+      { name: "已使用", value: totals.used, color: "#f59e0b" },
       { name: "已领取", value: totals.claimed, color: "#10b981" },
       { name: "覆盖用户", value: totals.recipients, color: "#3b82f6" },
     ],
@@ -778,7 +861,7 @@ export function StaffCouponsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-500 text-primary-foreground shadow-lg shadow-primary/25">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-solid to-primary text-primary-foreground shadow-lg shadow-primary/25">
             <TicketPercent className="h-6 w-6" />
           </span>
           <div>
@@ -805,7 +888,7 @@ export function StaffCouponsPage() {
           {canCreate ? (
             <Button
               onClick={openCreate}
-              className="h-12 rounded-2xl bg-gradient-to-r from-primary to-cyan-500 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+              className="h-12 rounded-2xl bg-gradient-to-r from-primary-solid to-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
             >
               <Plus className="h-4 w-4" />
               新建发放
@@ -948,7 +1031,7 @@ export function StaffCouponsPage() {
                     <Bar
                       dataKey="issued"
                       name="已发"
-                      fill="#f59e0b"
+                      fill="var(--primary)"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={32}
                     />
@@ -962,7 +1045,7 @@ export function StaffCouponsPage() {
                     <Bar
                       dataKey="used"
                       name="已用"
-                      fill="#a855f7"
+                      fill="#f59e0b"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={32}
                     />
@@ -1041,13 +1124,13 @@ export function StaffCouponsPage() {
           />
           <div className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-card/80 px-4 py-2.5 shadow-sm">
             <span className="text-xs font-medium whitespace-nowrap text-muted-foreground select-none">
-              {showCardChart ? "图表模式" : "数字模式"}
+              {showCardChart ? "图表模式" : "列表模式"}
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={showCardChart}
-              aria-label="切换数字模式与图表模式"
+              aria-label="切换列表模式与图表模式"
               onClick={() => setShowCardChart(!showCardChart)}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-300 ${
                 showCardChart ? "bg-primary" : "bg-muted"
@@ -1067,9 +1150,18 @@ export function StaffCouponsPage() {
       </div>
 
       {distributionsQuery.isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton key={index} className="h-52 w-full rounded-xl" />
+        <div
+          className={
+            showCardChart ? "grid gap-4 md:grid-cols-2 xl:grid-cols-3" : "space-y-2"
+          }
+        >
+          {Array.from({ length: showCardChart ? 3 : 5 }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className={
+                showCardChart ? "h-52 w-full rounded-xl" : "h-20 w-full rounded-xl"
+              }
+            />
           ))}
         </div>
       ) : distributionsQuery.isError ? (
@@ -1105,17 +1197,62 @@ export function StaffCouponsPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {records.map((distribution) => (
-              <DistributionCard
-                key={distribution.id}
-                distribution={distribution}
-                showChart={showCardChart}
-                canDelete={canDelete}
-                onDelete={setDeleting}
-              />
-            ))}
-          </div>
+          {showCardChart ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {records.map((distribution) => (
+                <DistributionCard
+                  key={distribution.id}
+                  distribution={distribution}
+                  canDelete={canDelete}
+                  onDelete={setDeleting}
+                />
+              ))}
+            </div>
+          ) : (
+            <TableCard
+              storageKey="staff-coupon-distributions-list"
+              leading={
+                <>
+                  <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                    发放记录
+                  </h2>
+                  <Badge variant="outline">{formatNumber(total)} 个</Badge>
+                </>
+              }
+              onRefresh={() => distributionsQuery.refetch()}
+              refreshing={distributionsQuery.isFetching}
+            >
+              <TableWrap>
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH className="pl-4">发放记录</TH>
+                      <TH>人群</TH>
+                      <TH>优惠内容</TH>
+                      <TH>覆盖</TH>
+                      <TH>已发</TH>
+                      <TH>已领</TH>
+                      <TH>已用</TH>
+                      <TH>领取窗口</TH>
+                      <TH>创建</TH>
+                      <TH>备注</TH>
+                      <TH className="pr-4 text-right">操作</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {records.map((distribution) => (
+                      <DistributionListItem
+                        key={distribution.id}
+                        distribution={distribution}
+                        canDelete={canDelete}
+                        onDelete={setDeleting}
+                      />
+                    ))}
+                  </TBody>
+                </Table>
+              </TableWrap>
+            </TableCard>
+          )}
           <Pagination
             page={page}
             pages={pages}
@@ -1138,13 +1275,13 @@ export function StaffCouponsPage() {
         title="新建优惠券发放"
         description="发放数量为所有用户共享的总库存，每人限领 1 张，领完即止；未在领取截止前领取的优惠券会自动过期。"
         icon={
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-500 text-primary-foreground shadow-lg shadow-primary/25">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-solid to-primary text-primary-foreground shadow-lg shadow-primary/25">
             <Sparkles className="h-5 w-5" />
           </span>
         }
         size="lg"
         className="max-w-3xl rounded-3xl sm:rounded-3xl"
-        headerClassName="items-center bg-gradient-to-r from-primary/[0.07] via-transparent to-cyan-500/[0.06] px-6 py-5 [&_h2]:text-xl [&_h2]:font-bold [&_p]:mt-1 [&_p]:text-sm"
+        headerClassName="items-center bg-gradient-to-r from-primary/[0.08] via-primary/[0.04] to-primary/[0.02] px-6 py-5 [&_h2]:text-xl [&_h2]:font-bold [&_p]:mt-1 [&_p]:text-sm"
         contentClassName="space-y-6 px-6 py-6"
         footerClassName="justify-between gap-3 border-border/60 bg-muted/20 px-6 py-4"
         footer={
@@ -1163,7 +1300,7 @@ export function StaffCouponsPage() {
                 取消
               </Button>
               <Button
-                className="h-11 rounded-xl bg-gradient-to-r from-primary to-cyan-500 px-6 font-semibold text-primary-foreground shadow-lg shadow-primary/20"
+                className="h-11 rounded-xl bg-gradient-to-r from-primary-solid to-primary px-6 font-semibold text-primary-foreground shadow-lg shadow-primary/20"
                 onClick={submit}
                 loading={createMutation.isPending}
               >
@@ -1304,7 +1441,7 @@ export function StaffCouponsPage() {
                   </p>
                 ) : null}
                 {form.claimExpireMinutes === CUSTOM_CLAIM_VALUE ? (
-                  <div className="mt-1 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card to-cyan-500/[0.04] p-4">
+                  <div className="mt-1 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card to-primary/[0.03] p-4">
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-primary" />

@@ -161,6 +161,7 @@ app:
     coupon-distribution-days: ${APP_RETENTION_COUPON_DISTRIBUTION_DAYS:180}
     ai-call-log-days: ${APP_RETENTION_AI_CALL_LOG_DAYS:180}
     operation-log-days: ${APP_RETENTION_OPERATION_LOG_DAYS:180}
+    staff-menu-operation-log-days: ${APP_RETENTION_STAFF_MENU_OPERATION_LOG_DAYS:180}
 
 logging:
   config: classpath:logback-spring.xml

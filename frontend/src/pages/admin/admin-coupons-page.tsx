@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock3,
   Loader2,
+  MoreHorizontal,
   Pause,
   Pencil,
   Percent,
@@ -54,9 +55,11 @@ import type {
 } from "@/types/api";
 import { CouponFestivalManager } from "@/components/domain/coupon-festival-manager";
 import { ChartSelectionPicker, CHART_SELECTION_LIMIT } from "@/components/domain/chart-selection-picker";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -64,6 +67,8 @@ import { Label } from "@/components/ui/label";
 import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard } from "@/components/ui/table-toolbar";
 import { useClientPagination } from "@/hooks/use-client-pagination";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 
@@ -179,7 +184,7 @@ const chartTooltipStyle = {
 };
 
 const statTones = {
-  blue: "from-primary to-cyan-500",
+  blue: "from-primary-solid to-primary",
   teal: "from-teal-400 to-teal-600",
   emerald: "from-emerald-400 to-emerald-600",
   amber: "from-amber-400 to-amber-600",
@@ -480,7 +485,6 @@ function AdminCouponCard({
   coupon,
   stats,
   index,
-  showVisualStats,
   globalMax,
   toggling,
   onEdit,
@@ -489,7 +493,6 @@ function AdminCouponCard({
   coupon: CouponVO;
   stats?: CouponStatsItem;
   index: number;
-  showVisualStats: boolean;
   globalMax: number;
   toggling: boolean;
   onEdit: (coupon: CouponVO) => void;
@@ -512,7 +515,7 @@ function AdminCouponCard({
       label: "发放",
       value: issued,
       dot: "bg-primary",
-      bar: "from-primary to-cyan-500",
+      bar: "from-primary-solid to-primary",
       track: "bg-primary/10",
     },
     {
@@ -564,7 +567,7 @@ function AdminCouponCard({
             <span
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 isActive
-                  ? "bg-gradient-to-br from-primary/10 to-cyan-400/10 text-primary"
+                  ? "bg-gradient-to-br from-primary/15 to-primary/5 text-primary"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -628,16 +631,7 @@ function AdminCouponCard({
           }
           className="mb-4 overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-muted/40 to-muted/20 p-3.5"
         >
-          <AnimatePresence initial={false} mode="wait">
-            {showVisualStats ? (
-              <motion.div
-                key="visual"
-                initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: reduceMotion ? 0 : 0.18 }}
-                className="space-y-2.5"
-              >
+          <div className="space-y-2.5">
                 {visualStats.map((stat, index) => {
                   const percentage =
                     globalMax > 0 ? (stat.value / globalMax) * 100 : 0;
@@ -701,7 +695,7 @@ function AdminCouponCard({
                       transition={
                         reduceMotion ? { duration: 0 } : { duration: 0.6, delay: 0.3 }
                       }
-                      className="h-full rounded-full bg-gradient-to-r from-primary to-cyan-500"
+                      className="h-full rounded-full bg-gradient-to-r from-primary-solid to-primary"
                     />
                   </div>
                 </div>
@@ -726,49 +720,7 @@ function AdminCouponCard({
                   </div>
                 </div>
               </div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="numeric"
-                initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: reduceMotion ? 0 : 0.18 }}
-              >
-                <div className="grid grid-cols-4 gap-2 text-center">
-                {[
-                  { label: "发放", value: issued },
-                  { label: "领取", value: claimed },
-                  { label: "使用", value: used },
-                  { label: "过期", value: expired },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <p className="mb-0.5 text-[11px] text-muted-foreground">
-                      {item.label}
-                    </p>
-                    <p className="text-sm font-bold tabular">
-                      {formatNumber(item.value)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px]">
-                <span className="text-muted-foreground">
-                  领取率{" "}
-                  <span className="font-semibold text-foreground">
-                    {rateLabel(claimRate)}
-                  </span>
-                </span>
-                <span className="text-muted-foreground">
-                  使用率{" "}
-                  <span className="font-semibold text-foreground">
-                    {rateLabel(useRate)}
-                  </span>
-                </span>
-              </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          </div>
         </motion.div>
 
         <div className="mt-auto flex items-center justify-end gap-2">
@@ -805,9 +757,85 @@ function AdminCouponCard({
   );
 }
 
+function AdminCouponListItem({
+  coupon,
+  stats,
+  toggling,
+  onEdit,
+  onToggle,
+}: {
+  coupon: CouponVO;
+  stats?: CouponStatsItem;
+  toggling: boolean;
+  onEdit: (coupon: CouponVO) => void;
+  onToggle: (coupon: CouponVO) => void;
+}) {
+  const isActive = coupon.status === "ENABLED";
+  const scopeLabel =
+    coupon.scopeType === "PRODUCT"
+      ? coupon.productNames.join("、") || "指定商品"
+      : "全场商品可用";
+  return (
+    <TR>
+      <TD className="min-w-[180px] py-3 pl-4">
+        <p className="truncate text-[13px] font-medium">{coupon.name}</p>
+        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+          {coupon.scopeType === "PRODUCT" ? `指定商品 · ${scopeLabel}` : scopeLabel}
+        </p>
+      </TD>
+      <TD>
+        <Badge variant={isActive ? "success" : "secondary"}>{coupon.statusLabel}</Badge>
+      </TD>
+      <TD className="whitespace-nowrap">
+        <span className="text-[13px] font-medium tabular">
+          {formatCurrency(coupon.discountAmount)}
+        </span>
+        <span className="ml-1.5 text-[11px] text-muted-foreground">
+          {coupon.thresholdAmount > 0
+            ? `满 ${formatCurrency(coupon.thresholdAmount)} 可用`
+            : "无门槛"}
+        </span>
+      </TD>
+      <TD className="whitespace-nowrap py-3 text-[11px] text-muted-foreground">
+        {couponValidityLabel(coupon)}
+      </TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(stats?.issuedCount ?? 0)}</TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(stats?.claimedCount ?? 0)}</TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(stats?.usedCount ?? 0)}</TD>
+      <TD className="py-3 text-[11px] tabular">{formatNumber(stats?.expiredCount ?? 0)}</TD>
+      <TD className="py-3 text-[11px] tabular">{rateLabel(stats?.claimRate)}</TD>
+      <TD className="py-3 text-[11px] tabular">{rateLabel(stats?.useRate)}</TD>
+      <TD className="whitespace-nowrap py-3 pr-4 text-right">
+        <DropdownMenu
+          triggerLabel={`${coupon.name} 操作`}
+          trigger={
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted">
+              <MoreHorizontal className="h-4 w-4" />
+            </span>
+          }
+        >
+          <DropdownItem onClick={() => onEdit(coupon)}>
+            <Pencil className="h-3.5 w-3.5" />
+            编辑优惠券
+          </DropdownItem>
+          <DropdownItem disabled={toggling} onClick={() => onToggle(coupon)}>
+            {isActive ? (
+              <Pause className="h-3.5 w-3.5" />
+            ) : (
+              <Play className="h-3.5 w-3.5" />
+            )}
+            {toggling ? "处理中" : isActive ? "停用优惠券" : "启用优惠券"}
+          </DropdownItem>
+        </DropdownMenu>
+      </TD>
+    </TR>
+  );
+}
+
 export function AdminCouponsPage() {
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [editing, setEditing] = useState<CouponVO | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<CouponFormState>(EMPTY_FORM);
@@ -945,24 +973,25 @@ export function AdminCouponsPage() {
   );
   const search = keyword.trim().toLowerCase();
   const filteredCoupons = useMemo(() => {
-    if (!search) return coupons;
-    return coupons.filter((coupon) =>
-      [
+    return coupons.filter((coupon) => {
+      if (statusFilter && coupon.status !== statusFilter) return false;
+      if (!search) return true;
+      return [
         coupon.name,
         coupon.scopeTypeLabel,
         coupon.statusLabel,
         coupon.validityTypeLabel,
         coupon.festivalName,
         ...coupon.productNames,
-      ].some((value) => value?.toLowerCase().includes(search)),
-    );
-  }, [coupons, search]);
+      ].some((value) => value?.toLowerCase().includes(search));
+    });
+  }, [coupons, search, statusFilter]);
   const { page, pages, total, pageSize, records, setPage, setPageSize, resetPage } =
     useClientPagination(filteredCoupons, 6);
 
   useEffect(() => {
     resetPage();
-  }, [search, resetPage]);
+  }, [search, statusFilter, resetPage]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminCoupons });
@@ -1105,7 +1134,7 @@ export function AdminCouponsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-500 text-primary-foreground shadow-lg shadow-primary/25">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-solid to-primary text-primary-foreground shadow-lg shadow-primary/25">
             <TicketPercent className="h-6 w-6" />
           </span>
           <div>
@@ -1131,7 +1160,7 @@ export function AdminCouponsPage() {
           </button>
           <Button
             onClick={openCreate}
-            className="h-12 rounded-2xl bg-gradient-to-r from-primary to-cyan-500 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+            className="h-12 rounded-2xl bg-gradient-to-r from-primary-solid to-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
           >
             <Plus className="h-4 w-4" />
             新建发放
@@ -1206,13 +1235,26 @@ export function AdminCouponsPage() {
       <CouponFestivalManager />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="w-full sm:w-96">
-          <ListSearch
-            value={keyword}
-            onChange={setKeyword}
-            placeholder="搜索名称、范围、状态或商品"
-            aria-label="搜索优惠券"
-            className="h-12 rounded-2xl border-border/60 bg-card/80 pl-11 text-sm shadow-sm"
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <div className="w-full sm:w-96">
+            <ListSearch
+              value={keyword}
+              onChange={setKeyword}
+              placeholder="搜索名称、范围、状态或商品"
+              aria-label="搜索优惠券"
+              className="h-12 rounded-2xl border-border/60 bg-card/80 pl-11 text-sm shadow-sm"
+            />
+          </div>
+          <CustomSelect
+            options={[
+              { value: "ENABLED", label: "启用" },
+              { value: "DISABLED", label: "停用" },
+            ]}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            placeholder="全部状态"
+            aria-label="按状态筛选优惠券"
+            className="h-12 w-full rounded-2xl border-border/60 bg-card/80 px-4 text-sm shadow-sm sm:w-32"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -1220,9 +1262,10 @@ export function AdminCouponsPage() {
             type="button"
             onClick={() => setShowVisualStats(!showVisualStats)}
             aria-pressed={showVisualStats}
+            aria-label="切换列表模式与图表模式"
             className="inline-flex cursor-pointer items-center gap-3 rounded-2xl border border-white/70 bg-white/80 px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/95 dark:border-border/60 dark:bg-card/80 dark:text-foreground dark:hover:bg-card"
           >
-            <span>{showVisualStats ? "图表模式" : "数字模式"}</span>
+            <span>{showVisualStats ? "图表模式" : "列表模式"}</span>
             <span
               className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-300 ${
                 showVisualStats ? "bg-primary" : "bg-muted"
@@ -1242,9 +1285,20 @@ export function AdminCouponsPage() {
       </div>
 
       {couponsQuery.isLoading ? (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton key={index} className="h-[320px] w-full rounded-2xl" />
+        <div
+          className={
+            showVisualStats
+              ? "grid gap-5 md:grid-cols-2 xl:grid-cols-3"
+              : "space-y-2"
+          }
+        >
+          {Array.from({ length: showVisualStats ? 3 : 5 }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className={
+                showVisualStats ? "h-[320px] w-full rounded-2xl" : "h-20 w-full rounded-xl"
+              }
+            />
           ))}
         </div>
       ) : couponsQuery.isError ? (
@@ -1256,12 +1310,14 @@ export function AdminCouponsPage() {
       ) : filteredCoupons.length === 0 ? (
         <EmptyState
           icon={TicketPercent}
-          title={search ? "没有匹配的优惠券" : "还没有优惠券"}
+          title={search || statusFilter ? "没有匹配的优惠券" : "还没有优惠券"}
           description={
-            search ? "换个关键词再试试。" : "创建第一张优惠券，配置门槛与适用范围。"
+            search || statusFilter
+              ? "调整筛选条件后再试试。"
+              : "创建一个优惠券来设置门槛、有效期与适用范围。"
           }
           action={
-            search ? undefined : (
+            search || statusFilter ? undefined : (
               <Button onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 新建优惠券
@@ -1271,23 +1327,72 @@ export function AdminCouponsPage() {
         />
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {records.map((coupon, index) => (
-              <AdminCouponCard
-                key={coupon.id}
-                coupon={coupon}
-                stats={statsByCoupon.get(coupon.id)}
-                index={index}
-                showVisualStats={showVisualStats}
-                globalMax={globalMax}
-                toggling={
-                  statusMutation.isPending && statusMutation.variables?.id === coupon.id
-                }
-                onEdit={openEdit}
-                onToggle={(target) => statusMutation.mutate(target)}
-              />
-            ))}
-          </div>
+          {showVisualStats ? (
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {records.map((coupon, index) => (
+                <AdminCouponCard
+                  key={coupon.id}
+                  coupon={coupon}
+                  stats={statsByCoupon.get(coupon.id)}
+                  index={index}
+                  globalMax={globalMax}
+                  toggling={
+                    statusMutation.isPending && statusMutation.variables?.id === coupon.id
+                  }
+                  onEdit={openEdit}
+                  onToggle={(target) => statusMutation.mutate(target)}
+                />
+              ))}
+            </div>
+          ) : (
+            <TableCard
+              storageKey="admin-coupons-list"
+              leading={
+                <>
+                  <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                    优惠券列表
+                  </h2>
+                  <Badge variant="outline">{formatNumber(total)} 张</Badge>
+                </>
+              }
+              onRefresh={() => couponsQuery.refetch()}
+              refreshing={couponsQuery.isFetching}
+            >
+              <TableWrap>
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH className="pl-4">优惠券</TH>
+                      <TH>状态</TH>
+                      <TH>优惠内容</TH>
+                      <TH>有效期</TH>
+                      <TH>发放</TH>
+                      <TH>领取</TH>
+                      <TH>使用</TH>
+                      <TH>过期</TH>
+                      <TH>领取率</TH>
+                      <TH>使用率</TH>
+                      <TH className="pr-4 text-right">操作</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {records.map((coupon) => (
+                      <AdminCouponListItem
+                        key={coupon.id}
+                        coupon={coupon}
+                        stats={statsByCoupon.get(coupon.id)}
+                        toggling={
+                          statusMutation.isPending && statusMutation.variables?.id === coupon.id
+                        }
+                        onEdit={openEdit}
+                        onToggle={(target) => statusMutation.mutate(target)}
+                      />
+                    ))}
+                  </TBody>
+                </Table>
+              </TableWrap>
+            </TableCard>
+          )}
           <Pagination
             page={page}
             pages={pages}
@@ -1311,13 +1416,13 @@ export function AdminCouponsPage() {
         description="优惠金额会从订单商品金额中抵扣，指定商品券仅统计适用商品小计。"
         size="lg"
         className="shadow-none!"
-        topAccentClassName="bg-gradient-to-r from-primary via-cyan-400 to-teal-400"
+        topAccentClassName="bg-gradient-to-r from-primary-solid to-primary"
         icon={
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-500 text-primary-foreground shadow-lg shadow-primary/25">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-solid to-primary text-primary-foreground shadow-lg shadow-primary/25">
             <Ticket className="h-5 w-5" />
           </span>
         }
-        headerClassName="border-b border-border/60 bg-gradient-to-r from-primary/[0.07] via-transparent to-cyan-500/[0.06] px-6 py-5"
+        headerClassName="border-b border-border/60 bg-gradient-to-r from-primary/[0.08] via-primary/[0.04] to-primary/[0.02] px-6 py-5"
         contentClassName="px-6 py-5"
         footerClassName="border-t border-border/60 bg-muted/20 px-6 py-4"
         footer={
@@ -1334,7 +1439,7 @@ export function AdminCouponsPage() {
               type="button"
               onClick={submit}
               disabled={saveMutation.isPending}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-500 px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-primary-solid to-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saveMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

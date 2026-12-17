@@ -98,6 +98,7 @@ export interface StaffMenuUserVO {
   userId: number;
   username: string;
   nickname?: string;
+  avatarUrl?: string;
   storeId?: number;
   storeName?: string;
   menus: StaffMenuVO[];
@@ -111,6 +112,42 @@ export interface StaffMenuConfigItem {
 }
 
 export interface StaffMenuConfigRequest {
+  menus: StaffMenuConfigItem[];
+}
+
+export type StaffMenuTemplateIcon =
+  | "shield"
+  | "flower"
+  | "headset"
+  | "truck"
+  | "package"
+  | "leaf"
+  | "tags"
+  | "sliders"
+  | "clipboard"
+  | "chart"
+  | "ticket"
+  | "sparkles"
+  | "store"
+  | "users";
+
+export type StaffMenuTemplateTone = "sage" | "sand" | "lavender" | "rose" | "blue";
+
+export interface StaffMenuTemplateVO {
+  id: number;
+  name: string;
+  description: string;
+  icon: StaffMenuTemplateIcon;
+  tone: StaffMenuTemplateTone;
+  menus: StaffMenuConfigItem[];
+  updatedAt?: string;
+}
+
+export interface StaffMenuTemplateSaveRequest {
+  name: string;
+  description: string;
+  icon: StaffMenuTemplateIcon;
+  tone: StaffMenuTemplateTone;
   menus: StaffMenuConfigItem[];
 }
 
@@ -795,6 +832,13 @@ export interface CouponDistributionSaveRequest {
   remark?: string;
 }
 
+export interface CouponDistributionUserVO {
+  id: number;
+  username: string;
+  nickname?: string;
+  phone?: string;
+}
+
 export interface CouponDistributionVO {
   id: number;
   couponId: number;
@@ -808,6 +852,7 @@ export interface CouponDistributionVO {
   title?: string;
   audienceType: CouponDistributionAudience;
   audienceTypeLabel: string;
+  specifiedUsers?: CouponDistributionUserVO[];
   claimExpireMinutes: number;
   quantity: number;
   remark?: string;
@@ -2016,4 +2061,34 @@ export interface ServiceContextRequest {
   specName?: string;
   wrapName?: string;
   quantity?: number;
+}
+
+export type FeedbackStatus = "PENDING" | "HANDLED";
+
+export interface FeedbackCreateRequest {
+  content: string;
+  contact?: string;
+}
+
+export interface FeedbackVO {
+  id: number;
+  userId: number;
+  username: string;
+  nickname?: string;
+  role: string;
+  content: string;
+  contact?: string;
+  status: FeedbackStatus;
+  handledBy?: number;
+  handledByName?: string;
+  handledAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AdminFeedbackQuery {
+  page: number;
+  size: number;
+  keyword?: string;
+  status?: FeedbackStatus;
 }

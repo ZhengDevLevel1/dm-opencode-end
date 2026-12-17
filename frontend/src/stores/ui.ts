@@ -15,6 +15,8 @@ interface UiState {
   authMascotCollapsed: boolean;
   hideBackToTop: boolean;
   hideMascot: boolean;
+  chatScrollCollapsed: boolean;
+  staffChatScrollCollapsed: boolean;
   couponAdminOverviewChart: boolean;
   couponAdminVisualStats: boolean;
   couponStaffOverview: boolean;
@@ -31,6 +33,8 @@ interface UiState {
   setAuthMascotCollapsed: (value: boolean) => void;
   setHideBackToTop: (value: boolean) => void;
   setHideMascot: (value: boolean) => void;
+  setChatScrollCollapsed: (value: boolean) => void;
+  setStaffChatScrollCollapsed: (value: boolean) => void;
   setCouponAdminOverviewChart: (value: boolean) => void;
   setCouponAdminVisualStats: (value: boolean) => void;
   setCouponStaffOverview: (value: boolean) => void;
@@ -52,6 +56,8 @@ export const useUiStore = create<UiState>()(
       authMascotCollapsed: false,
       hideBackToTop: false,
       hideMascot: false,
+      chatScrollCollapsed: false,
+      staffChatScrollCollapsed: false,
       couponAdminOverviewChart: true,
       couponAdminVisualStats: true,
       couponStaffOverview: false,
@@ -70,6 +76,8 @@ export const useUiStore = create<UiState>()(
       setAuthMascotCollapsed: (value) => set({ authMascotCollapsed: value }),
       setHideBackToTop: (value) => set({ hideBackToTop: value }),
       setHideMascot: (value) => set({ hideMascot: value }),
+      setChatScrollCollapsed: (value) => set({ chatScrollCollapsed: value }),
+      setStaffChatScrollCollapsed: (value) => set({ staffChatScrollCollapsed: value }),
       setCouponAdminOverviewChart: (value) => set({ couponAdminOverviewChart: value }),
       setCouponAdminVisualStats: (value) => set({ couponAdminVisualStats: value }),
       setCouponStaffOverview: (value) => set({ couponStaffOverview: value }),
@@ -79,7 +87,7 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "flower.ui",
-      version: 5,
+      version: 6,
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as {
           navLayout?: unknown;
@@ -90,6 +98,8 @@ export const useUiStore = create<UiState>()(
           authMascotCollapsed?: unknown;
           hideBackToTop?: unknown;
           hideMascot?: unknown;
+          chatScrollCollapsed?: unknown;
+          staffChatScrollCollapsed?: unknown;
         };
         const previousLayout =
           version < 3 ? state.navLayouts?.mall ?? state.navLayout : state.navLayout;
@@ -102,6 +112,8 @@ export const useUiStore = create<UiState>()(
           authMascotCollapsed: Boolean(state.authMascotCollapsed),
           hideBackToTop: Boolean(state.hideBackToTop),
           hideMascot: Boolean(state.hideMascot),
+          chatScrollCollapsed: Boolean(state.chatScrollCollapsed),
+          staffChatScrollCollapsed: Boolean(state.staffChatScrollCollapsed),
         } as UiState;
       },
       partialize: (state) => ({
@@ -115,6 +127,8 @@ export const useUiStore = create<UiState>()(
         authMascotCollapsed: state.authMascotCollapsed,
         hideBackToTop: state.hideBackToTop,
         hideMascot: state.hideMascot,
+        chatScrollCollapsed: state.chatScrollCollapsed,
+        staffChatScrollCollapsed: state.staffChatScrollCollapsed,
         couponAdminOverviewChart: state.couponAdminOverviewChart,
         couponAdminVisualStats: state.couponAdminVisualStats,
         couponStaffOverview: state.couponStaffOverview,

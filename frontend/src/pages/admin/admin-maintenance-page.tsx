@@ -10,6 +10,7 @@ import {
   FolderArchive,
   ListFilter,
   Loader2,
+  RotateCcw,
   Save,
   ShieldCheck,
   TriangleAlert,
@@ -71,6 +72,16 @@ function formatBytes(bytes: number) {
 function tableOption(table: RetentionTableVO) {
   return { value: table.table, label: table.label };
 }
+
+const DEFAULT_RETENTION_DAYS: Record<string, number> = {
+  OPERATION_LOG: 180,
+  AI_CALL_LOG: 180,
+  RECOMMENDATION_LOG: 90,
+  CUSTOMER_ACTIVITY_EVENT: 90,
+  CUSTOMER_ONLINE_SESSION: 30,
+  COUPON_DISTRIBUTION: 180,
+  STAFF_MENU_OPERATION_LOG: 180,
+};
 
 export function AdminMaintenancePage() {
   const queryClient = useQueryClient();
@@ -207,14 +218,7 @@ export function AdminMaintenancePage() {
     onSuccess: (updated: RetentionOverviewVO) => {
       queryClient.setQueryData(queryKeys.adminRetention, updated);
       setSchedule(updated.schedule);
-      toast.success(
-        "自动清理周期已保存",
-        updated.nextRunAt
-          ? `下次执行：${formatDateTime(updated.nextRunAt)}`
-          : updated.enabled
-            ? updated.schedule
-            : "自动清理当前已关闭，开启后生效。",
-      );
+      toast.success("自动清理周期已保存");
     },
     onError: (error) => toast.error("保存失败", getErrorMessage(error)),
   });
@@ -283,6 +287,27 @@ export function AdminMaintenancePage() {
     },
     onError: (error) => toast.error("保存失败", getErrorMessage(error)),
   });
+
+  const resetDays = () => {
+    setDayDrafts(
+      Object.fromEntries(
+        tables.map((table) => [
+          table.table,
+          String(DEFAULT_RETENTION_DAYS[table.table] ?? table.retentionDays),
+        ]),
+      ),
+    );
+    toast.info("已填入默认保留天数", "点击“保存保留天数”后生效。");
+  };
+
+  const resetDaysDisabled =
+    !tables.length ||
+    saveDays.isPending ||
+    tables.every(
+      (table) =>
+        dayValue(table).trim() ===
+        String(DEFAULT_RETENTION_DAYS[table.table] ?? table.retentionDays),
+    );
 
   const changeTable = (value: string) => {
     setSelectedTable(value);
@@ -592,6 +617,15 @@ export function AdminMaintenancePage() {
               {invalidDays ? (
                 <span className="text-[11px] text-destructive">保留天数需为 1–3650 的整数</span>
               ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={resetDaysDisabled}
+                onClick={resetDays}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重置保留天数
+              </Button>
               <Button
                 size="sm"
                 variant="outline"

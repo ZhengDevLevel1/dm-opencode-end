@@ -156,6 +156,7 @@ public class RetentionSettingService {
         RetentionSetting patch = new RetentionSetting();
         patch.setId(CONFIG_ID);
         patch.setOperationLogDays(resolved.get(RetentionTable.OPERATION_LOG));
+        patch.setStaffMenuOperationLogDays(resolved.get(RetentionTable.STAFF_MENU_OPERATION_LOG));
         patch.setAiCallLogDays(resolved.get(RetentionTable.AI_CALL_LOG));
         patch.setRecommendationLogDays(resolved.get(RetentionTable.RECOMMENDATION_LOG));
         patch.setCustomerActivityDays(resolved.get(RetentionTable.CUSTOMER_ACTIVITY_EVENT));
@@ -201,6 +202,8 @@ public class RetentionSettingService {
         setting.setAutoTables(DEFAULT_AUTO_TABLES.stream().map(RetentionTable::name)
                 .collect(Collectors.joining(",")));
         setting.setOperationLogDays(Math.max(MIN_RETENTION_DAYS, retention.getOperationLogDays()));
+        setting.setStaffMenuOperationLogDays(Math.max(MIN_RETENTION_DAYS,
+                retention.getStaffMenuOperationLogDays()));
         setting.setAiCallLogDays(Math.max(MIN_RETENTION_DAYS, retention.getAiCallLogDays()));
         setting.setRecommendationLogDays(Math.max(MIN_RETENTION_DAYS, retention.getRecommendationLogDays()));
         setting.setCustomerActivityDays(Math.max(MIN_RETENTION_DAYS, retention.getCustomerActivityDays()));
@@ -221,6 +224,8 @@ public class RetentionSettingService {
         int days = switch (table) {
             case OPERATION_LOG -> setting.getOperationLogDays() != null
                     ? setting.getOperationLogDays() : retention.getOperationLogDays();
+            case STAFF_MENU_OPERATION_LOG -> setting.getStaffMenuOperationLogDays() != null
+                    ? setting.getStaffMenuOperationLogDays() : retention.getStaffMenuOperationLogDays();
             case AI_CALL_LOG -> setting.getAiCallLogDays() != null
                     ? setting.getAiCallLogDays() : retention.getAiCallLogDays();
             case RECOMMENDATION_LOG -> setting.getRecommendationLogDays() != null

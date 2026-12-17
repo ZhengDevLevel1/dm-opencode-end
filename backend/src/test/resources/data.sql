@@ -7,6 +7,21 @@ INSERT INTO sys_user (id, username, password, nickname, phone, email, role, stat
 (6, 'disabled', '$2a$10$UOWDZ803o1iJSyi9sC2D3.ZlTtg2qIYK0E8lZ9TaRLYe0OiV5w2CO', '已停用用户', '13900000006', 'disabled@flower.local', 'CUSTOMER', 'DISABLED', DATEADD('DAY', -30, CURRENT_TIMESTAMP)),
 (7, 'staff2', '$2a$10$uTa4iQ7rC4shnrvDBGtjTeg40A3TRTfAWzSq8sSVTEryfxRCXF9ka', '花艺店员二号', '13800000007', 'staff2@flower.local', 'STAFF', 'ENABLED', DATEADD('DAY', -140, CURRENT_TIMESTAMP));
 
+INSERT INTO staff_menu_template
+(id, name, description, icon, tone, menus_json, created_by, updated_by, created_at, updated_at) VALUES
+(1, '门店店长', '覆盖商品、订单、客户与门店协作，适合负责整店运营的伙伴。', 'shield', 'sage',
+ '[{"key":"staff.products","enabled":true,"scope":"FULL"},{"key":"staff.catalog","enabled":true,"scope":"FULL"},{"key":"staff.tags","enabled":true,"scope":"FULL"},{"key":"staff.metrics","enabled":true,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"MAINTAIN"},{"key":"staff.inventory","enabled":true,"scope":"MAINTAIN"},{"key":"staff.service","enabled":true,"scope":"MAINTAIN"},{"key":"staff.insights","enabled":true,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":true,"scope":"FULL"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATEADD('DAY', -120, CURRENT_TIMESTAMP), DATEADD('DAY', -120, CURRENT_TIMESTAMP)),
+(2, '花艺师', '专注商品维护、库存准备与订单制作，减少日常操作干扰。', 'flower', 'sand',
+ '[{"key":"staff.products","enabled":true,"scope":"MAINTAIN"},{"key":"staff.catalog","enabled":true,"scope":"MAINTAIN"},{"key":"staff.tags","enabled":true,"scope":"MAINTAIN"},{"key":"staff.metrics","enabled":true,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"MAINTAIN"},{"key":"staff.inventory","enabled":true,"scope":"MAINTAIN"},{"key":"staff.service","enabled":true,"scope":"MAINTAIN"},{"key":"staff.insights","enabled":false,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":false,"scope":"READ_ONLY"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATEADD('DAY', -120, CURRENT_TIMESTAMP), DATEADD('DAY', -120, CURRENT_TIMESTAMP)),
+(3, '客户顾问', '负责订单咨询、售后沟通与优惠券发放，及时照顾客户体验。', 'headset', 'lavender',
+ '[{"key":"staff.products","enabled":false,"scope":"MAINTAIN"},{"key":"staff.catalog","enabled":false,"scope":"MAINTAIN"},{"key":"staff.tags","enabled":false,"scope":"MAINTAIN"},{"key":"staff.metrics","enabled":false,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"FULL"},{"key":"staff.inventory","enabled":false,"scope":"MAINTAIN"},{"key":"staff.service","enabled":true,"scope":"FULL"},{"key":"staff.insights","enabled":true,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":true,"scope":"FULL"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATEADD('DAY', -120, CURRENT_TIMESTAMP), DATEADD('DAY', -120, CURRENT_TIMESTAMP)),
+(4, '配送专员', '查看配送订单、更新库存并跟踪送达，聚焦履约链路。', 'truck', 'blue',
+ '[{"key":"staff.products","enabled":false,"scope":"MAINTAIN"},{"key":"staff.catalog","enabled":false,"scope":"MAINTAIN"},{"key":"staff.tags","enabled":false,"scope":"MAINTAIN"},{"key":"staff.metrics","enabled":false,"scope":"MAINTAIN"},{"key":"staff.orders","enabled":true,"scope":"MAINTAIN"},{"key":"staff.inventory","enabled":true,"scope":"MAINTAIN"},{"key":"staff.service","enabled":false,"scope":"MAINTAIN"},{"key":"staff.insights","enabled":false,"scope":"READ_ONLY"},{"key":"staff.coupons","enabled":false,"scope":"READ_ONLY"},{"key":"staff.store","enabled":true,"scope":"READ_ONLY"},{"key":"staff.ai","enabled":true,"scope":"FULL"}]',
+ 1, 1, DATEADD('DAY', -120, CURRENT_TIMESTAMP), DATEADD('DAY', -120, CURRENT_TIMESTAMP));
+
 INSERT INTO user_address (id, user_id, receiver_name, receiver_phone, label, province, city, district, detail_address, formatted_address, longitude, latitude, is_default, created_at) VALUES
 (1, 3, '小玫', '13900000003', '家', '上海市', '上海市', '徐汇区', '衡山路88号1号楼502', '上海市徐汇区衡山路88号', 121.4468000, 31.2043000, 1, DATEADD('DAY', -100, CURRENT_TIMESTAMP)),
 (2, 3, '小玫', '13900000003', '公司', '上海市', '上海市', '静安区', '南京西路1266号恒隆广场20层', '上海市静安区南京西路1266号', 121.4539000, 31.2279000, 0, DATEADD('DAY', -80, CURRENT_TIMESTAMP)),

@@ -1,6 +1,7 @@
 package com.flower.mall.module.menu.controller;
 
 import com.flower.mall.common.api.ApiResponse;
+import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.menu.dto.StaffMenuConfigRequest;
 import com.flower.mall.module.menu.dto.StaffMenuUserVO;
 import com.flower.mall.module.menu.service.StaffMenuService;
@@ -38,6 +39,7 @@ public class AdminStaffMenuController {
     }
 
     @Operation(summary = "保存指定店员的菜单配置")
+    @OperationLogRecord(module = "店员菜单权限", operation = "保存菜单权限", saveParams = true)
     @PutMapping("/{userId}")
     public ApiResponse<StaffMenuUserVO> save(@PathVariable Long userId,
                                              @Valid @RequestBody StaffMenuConfigRequest request) {

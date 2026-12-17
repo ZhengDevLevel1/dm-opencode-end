@@ -52,6 +52,7 @@ const AdminStoresPage = lazy(routeLoaders.adminStores);
 const AdminCouponsPage = lazy(routeLoaders.adminCoupons);
 const AdminAnnouncementPage = lazy(routeLoaders.adminAnnouncement);
 const AdminReviewsPage = lazy(routeLoaders.adminReviews);
+const AdminFeedbackPage = lazy(routeLoaders.adminFeedback);
 const AdminRecommendationsPage = lazy(routeLoaders.adminRecommendations);
 const AdminAiPage = lazy(routeLoaders.adminAi);
 const AdminMerchantAiPage = lazy(routeLoaders.adminMerchantAi);
@@ -418,6 +419,14 @@ export function AppRoutes() {
             element={
               <RequireRole roles={["ADMIN"]}>
                 <AdminMaintenancePage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="admin/feedback"
+            element={
+              <RequireRole roles={["ADMIN"]}>
+                <AdminFeedbackPage />
               </RequireRole>
             }
           />

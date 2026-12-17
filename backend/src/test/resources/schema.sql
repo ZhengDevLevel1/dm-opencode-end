@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS user_feedback;
 DROP TABLE IF EXISTS customer_activity_event;
 DROP TABLE IF EXISTS customer_online_session;
 DROP TABLE IF EXISTS customer_service_message;
@@ -46,6 +47,7 @@ DROP TABLE IF EXISTS wrap_color;
 DROP TABLE IF EXISTS flower_material;
 DROP TABLE IF EXISTS user_address;
 DROP TABLE IF EXISTS map_annotation;
+DROP TABLE IF EXISTS staff_menu_template;
 DROP TABLE IF EXISTS staff_user_menu_config;
 DROP TABLE IF EXISTS sys_user;
 DROP TABLE IF EXISTS store;
@@ -665,6 +667,7 @@ CREATE TABLE retention_setting (
     auto_cleanup_enabled TINYINT NOT NULL DEFAULT 1,
     auto_tables VARCHAR(255) NOT NULL DEFAULT 'OPERATION_LOG,AI_CALL_LOG,RECOMMENDATION_LOG,CUSTOMER_ACTIVITY_EVENT',
     operation_log_days INT NOT NULL DEFAULT 180,
+    staff_menu_operation_log_days INT NOT NULL DEFAULT 180,
     ai_call_log_days INT NOT NULL DEFAULT 180,
     recommendation_log_days INT NOT NULL DEFAULT 90,
     customer_activity_days INT NOT NULL DEFAULT 90,
@@ -829,3 +832,38 @@ CREATE TABLE staff_user_menu_config (
     CONSTRAINT uk_staff_user_menu UNIQUE (user_id, menu_key),
     CONSTRAINT fk_staff_user_menu_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );
+
+CREATE TABLE staff_menu_template (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(30) NOT NULL,
+    description VARCHAR(200) NOT NULL DEFAULT '',
+    icon VARCHAR(30) NOT NULL DEFAULT 'shield',
+    tone VARCHAR(20) NOT NULL DEFAULT 'sage',
+    menus_json TEXT NOT NULL,
+    created_by BIGINT,
+    updated_by BIGINT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_staff_menu_template_name UNIQUE (name),
+    CONSTRAINT fk_staff_menu_template_created_by FOREIGN KEY (created_by) REFERENCES sys_user (id),
+    CONSTRAINT fk_staff_menu_template_updated_by FOREIGN KEY (updated_by) REFERENCES sys_user (id)
+);
+
+CREATE TABLE user_feedback (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    username VARCHAR(50) NOT NULL,
+    nickname VARCHAR(60),
+    role VARCHAR(20) NOT NULL,
+    content VARCHAR(1000) NOT NULL,
+    contact VARCHAR(100),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    handled_by BIGINT,
+    handled_by_name VARCHAR(60),
+    handled_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_feedback_status_created ON user_feedback (status, created_at);
+CREATE INDEX idx_feedback_user_created ON user_feedback (user_id, created_at);

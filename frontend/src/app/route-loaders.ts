@@ -139,6 +139,10 @@ export const routeLoaders = {
     import("@/pages/admin/admin-reviews-page").then((module) => ({
       default: module.AdminReviewsPage,
     })),
+  adminFeedback: () =>
+    import("@/pages/admin/admin-feedback-page").then((module) => ({
+      default: module.AdminFeedbackPage,
+    })),
   adminRecommendations: () =>
     import("@/pages/admin/admin-recommendations-page").then((module) => ({
       default: module.AdminRecommendationsPage,
@@ -204,6 +208,7 @@ const exactRoutes: Record<string, () => Promise<unknown>> = {
   "/admin/coupons": routeLoaders.adminCoupons,
   "/admin/announcement": routeLoaders.adminAnnouncement,
   "/admin/reviews": routeLoaders.adminReviews,
+  "/admin/feedback": routeLoaders.adminFeedback,
   "/admin/recommendations": routeLoaders.adminRecommendations,
   "/admin/ai": routeLoaders.adminAi,
   "/admin/merchant-ai": routeLoaders.adminMerchantAi,

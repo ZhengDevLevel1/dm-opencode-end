@@ -85,13 +85,19 @@ export function CustomSelect({
   const listboxId = useId();
   const reduceMotion = useReducedMotion();
 
-  const baseOptions: readonly CustomSelectOption[] =
+  const rawOptions: readonly CustomSelectOption[] =
     placeholder === undefined
       ? options
       : [
           { value: "", label: placeholder, disabled: !placeholderSelectable },
           ...options,
         ];
+  const seenValues = new Set<string>();
+  const baseOptions = rawOptions.filter((option) => {
+    if (seenValues.has(option.value)) return false;
+    seenValues.add(option.value);
+    return true;
+  });
   const normalizedQuery = searchable ? query.trim().toLowerCase() : "";
   const allOptions = normalizedQuery
     ? baseOptions.filter((option) => option.label.toLowerCase().includes(normalizedQuery))

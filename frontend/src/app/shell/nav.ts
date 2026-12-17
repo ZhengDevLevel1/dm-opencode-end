@@ -376,6 +376,12 @@ export const navGroups: NavGroup[] = [
         to: "/admin/reviews",
         icon: MessagesSquare,
       },
+      {
+        label: "用户反馈",
+        description: "查看与处理用户意见",
+        to: "/admin/feedback",
+        icon: MessageSquareText,
+      },
     ],
   },
   {
@@ -576,6 +582,7 @@ const staticMeta: Record<string, RouteMeta> = {
   "/admin/stores": { title: "店铺管理", description: "门店位置、营业状态与配送半径", icon: Store },
   "/admin/coupons": { title: "优惠券管理", description: "优惠门槛、折扣金额与适用商品", icon: TicketPercent },
   "/admin/reviews": { title: "评价管理", description: "可见性、回复与评分影响", icon: MessagesSquare },
+  "/admin/feedback": { title: "用户反馈", description: "查看与处理用户提交的意见", icon: MessageSquareText },
   "/admin/recommendations": { title: "推荐运营", description: "权重配置、日志与效果评估", icon: WandSparkles },
   "/admin/merchant-ai": {
     title: "商家 AI 助手",
@@ -683,6 +690,9 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
   if (pathname.startsWith("/admin/reviews")) {
     return staticMeta["/admin/reviews"];
+  }
+  if (pathname.startsWith("/admin/feedback")) {
+    return staticMeta["/admin/feedback"];
   }
   if (pathname.startsWith("/admin/recommendations")) {
     return staticMeta["/admin/recommendations"];

@@ -73,6 +73,9 @@ import type {
   DictOptions,
   EmailCodeLoginRequest,
   EmailCodeRequest,
+  FeedbackCreateRequest,
+  FeedbackVO,
+  AdminFeedbackQuery,
   FileUploadVO,
   FlowerMaterialSaveRequest,
   FlowerMaterialVO,
@@ -141,6 +144,8 @@ import type {
   ServiceMessageRequest,
   StaffCompletionVO,
   StaffMenuConfigRequest,
+  StaffMenuTemplateSaveRequest,
+  StaffMenuTemplateVO,
   StaffMenuUserVO,
   StaffMenuVO,
   StaffOrderQuery,
@@ -254,6 +259,10 @@ export const couponService = {
 export const announcementService = {
   list: () => api.get<AnnouncementVO[]>("/announcements"),
   view: (id: number) => api.post<number>(`/announcements/${id}/view`, undefined),
+};
+
+export const feedbackService = {
+  submit: (body: FeedbackCreateRequest) => api.post<FeedbackVO>("/feedback", body),
 };
 
 export const activityService = {
@@ -419,6 +428,11 @@ export const staffCustomerService = {
 };
 
 export const adminService = {
+  feedback: (query: AdminFeedbackQuery) =>
+    api.get<PageResult<FeedbackVO>>("/admin/feedback", { query }),
+  updateFeedbackStatus: (id: number, status: "PENDING" | "HANDLED") =>
+    api.put<FeedbackVO>(`/admin/feedback/${id}/status`, { status }),
+  deleteFeedback: (id: number) => api.delete<void>(`/admin/feedback/${id}`),
   users: (query: AdminUserQuery) =>
     api.get<PageResult<UserVO>>("/admin/users", { query }),
   user: (id: number) => api.get<UserVO>(`/admin/users/${id}`),
@@ -432,6 +446,14 @@ export const adminService = {
     api.get<StaffMenuUserVO>(`/admin/staff-menus/${userId}`),
   saveStaffMenu: (userId: number, body: StaffMenuConfigRequest) =>
     api.put<StaffMenuUserVO>(`/admin/staff-menus/${userId}`, body),
+  staffMenuTemplates: () =>
+    api.get<StaffMenuTemplateVO[]>("/admin/staff-menu-templates"),
+  createStaffMenuTemplate: (body: StaffMenuTemplateSaveRequest) =>
+    api.post<StaffMenuTemplateVO>("/admin/staff-menu-templates", body),
+  updateStaffMenuTemplate: (id: number, body: StaffMenuTemplateSaveRequest) =>
+    api.put<StaffMenuTemplateVO>(`/admin/staff-menu-templates/${id}`, body),
+  deleteStaffMenuTemplate: (id: number) =>
+    api.delete<void>(`/admin/staff-menu-templates/${id}`),
 
   products: (query: ProductQuery) =>
     api.get<PageResult<ProductVO>>("/admin/products", { query }),

@@ -87,6 +87,7 @@ export const queryKeys = {
   adminUsers: (params: object) => ["admin", "users", params] as const,
   adminUser: (id: number) => ["admin", "user", id] as const,
   adminStaffMenus: ["admin", "staff-menus"] as const,
+  adminStaffMenuTemplates: ["admin", "staff-menu-templates"] as const,
   adminReviews: (params: object) => ["admin", "reviews", params] as const,
   adminTags: ["admin", "tags"] as const,
   adminMetrics: ["admin", "metrics"] as const,
@@ -120,6 +121,7 @@ export const queryKeys = {
   adminAiPromptTags: (assistantScope: string) =>
     ["admin", "ai", "prompt-tags", assistantScope] as const,
   adminAiKnowledge: (params: object) => ["admin", "ai", "knowledge", params] as const,
+  adminFeedback: (params: object) => ["admin", "feedback", params] as const,
 };
 
 export const queryPolicy = {

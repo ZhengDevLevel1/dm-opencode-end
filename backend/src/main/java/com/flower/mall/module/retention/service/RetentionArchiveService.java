@@ -45,7 +45,7 @@ public class RetentionArchiveService {
 
     public long count(RetentionTable table, LocalDateTime before) {
         String sql = "SELECT COUNT(*) FROM " + table.getTableName()
-                + " WHERE " + table.getTimeColumn() + " < ?";
+                + " WHERE " + table.getTimeColumn() + " < ?" + filterClause(table);
         Long count = jdbcTemplate.queryForObject(sql, Long.class, Timestamp.valueOf(before));
         return count == null ? 0 : count;
     }
@@ -55,12 +55,13 @@ public class RetentionArchiveService {
         int safeLimit = Math.max(1, limit);
         Path file = null;
         try {
-            Path dir = archiveRoot().resolve(table.getTableName());
+            Path dir = archiveRoot().resolve(table.getArchiveName());
             Files.createDirectories(dir);
             file = createArchiveFile(dir, table);
             Path archiveFile = file;
             String sql = "SELECT * FROM " + table.getTableName()
-                    + " WHERE " + table.getTimeColumn() + " < ? ORDER BY id LIMIT ?";
+                    + " WHERE " + table.getTimeColumn() + " < ?" + filterClause(table)
+                    + " ORDER BY id LIMIT ?";
             List<Long> ids = jdbcTemplate.query(
                     connection -> {
                         var statement = connection.prepareStatement(sql);
@@ -151,7 +152,7 @@ public class RetentionArchiveService {
             throw BusinessException.of(ErrorCode.NOT_FOUND, "归档文件不存在");
         }
         Path root = archiveRoot();
-        Path directory = root.resolve(table.getTableName()).normalize();
+        Path directory = root.resolve(table.getArchiveName()).normalize();
         Path candidate = directory.resolve(fileName).normalize();
         if (!candidate.startsWith(directory) || !Files.isRegularFile(candidate)) {
             throw BusinessException.of(ErrorCode.NOT_FOUND, "归档文件不存在");
@@ -220,7 +221,7 @@ public class RetentionArchiveService {
     }
 
     private Path createArchiveFile(Path directory, RetentionTable table) throws IOException {
-        String baseName = table.getTableName() + "-" + FILE_TIME.format(LocalDateTime.now());
+        String baseName = table.getArchiveName() + "-" + FILE_TIME.format(LocalDateTime.now());
         for (int index = 0; ; index++) {
             String suffix = index == 0 ? "" : "-" + index;
             Path candidate = directory.resolve(baseName + suffix + ".csv");
@@ -253,6 +254,11 @@ public class RetentionArchiveService {
 
     private Path archiveRoot() {
         return Path.of(properties.getRetention().getArchiveDir()).toAbsolutePath().normalize();
+    }
+
+    private String filterClause(RetentionTable table) {
+        String filter = table.getFilterSql();
+        return filter == null || filter.isBlank() ? "" : " AND (" + filter + ")";
     }
 
     public record ArchiveResult(int archived, int deleted, String fileName) {

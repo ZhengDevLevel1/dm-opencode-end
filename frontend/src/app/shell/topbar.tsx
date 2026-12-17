@@ -6,6 +6,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MessageSquareText,
   Moon,
   RefreshCw,
   Search,
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/domain/user-avatar";
 import { GuestThemeMenu } from "@/components/domain/guest-theme-menu";
+import { FeedbackDialog } from "@/components/domain/feedback-dialog";
 import { useBloomTransition } from "@/components/domain/bloom-transition";
 import { Badge } from "@/components/ui/badge";
 import { getRouteMeta, resolveWorkbench } from "./nav";
@@ -80,6 +82,7 @@ export function Topbar() {
   const resolvedDark = useResolvedDark();
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date>(new Date());
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const workspace = resolveWorkbench(location.pathname);
   const workspaceInfo = getWorkspaceMeta(workspace);
@@ -226,6 +229,18 @@ export function Topbar() {
           </Link>
         ) : null}
 
+        {authenticated ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="意见反馈"
+            title="意见反馈"
+            onClick={() => setFeedbackOpen(true)}
+          >
+            <MessageSquareText className="h-[18px] w-[18px]" />
+          </Button>
+        ) : null}
+
         <Button variant="ghost" size="icon" aria-label="刷新数据" onClick={handleRefresh}>
           <RefreshCw className={cn("h-[18px] w-[18px]", refreshing && "animate-spin")} />
         </Button>
@@ -277,6 +292,10 @@ export function Topbar() {
               <Settings2 className="h-4 w-4" />
               外观与偏好
             </DropdownItem>
+            <DropdownItem onClick={() => setFeedbackOpen(true)}>
+              <MessageSquareText className="h-4 w-4" />
+              意见反馈
+            </DropdownItem>
             <DropdownSeparator />
             <DropdownItem destructive onClick={handleLogout}>
               <LogOut className="h-4 w-4" />
@@ -307,6 +326,7 @@ export function Topbar() {
           </div>
         )}
       </div>
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </header>
   );
 }

@@ -24,6 +24,8 @@ public class RetentionSetting {
 
     private Integer operationLogDays;
 
+    private Integer staffMenuOperationLogDays;
+
     private Integer aiCallLogDays;
 
     private Integer recommendationLogDays;

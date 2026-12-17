@@ -674,6 +674,14 @@
 /* ---------- density ---------- */
 :root[data-density="compact"] { --table-row-height: 46px; }
 :root[data-density="comfortable"] { --table-row-height: 54px; }
+[data-table-density="compact"] td {
+  height: var(--table-row-height) !important;
+  padding-top: 0.25rem !important;
+  padding-bottom: 0.25rem !important;
+}
+[data-table-density="compact"] th {
+  height: 2.25rem;
+}
 :root[data-density="compact"] .ui-card { padding: 14px; }
 :root[data-density="compact"] .ui-card-header { padding: 14px 14px 0; }
 :root[data-density="compact"] .ui-card-content { padding: 14px 14px 0; }

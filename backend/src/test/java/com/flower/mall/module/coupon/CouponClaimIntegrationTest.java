@@ -67,6 +67,9 @@ class CouponClaimIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.audienceType").value("SPECIFIED"))
                 .andExpect(jsonPath("$.data.audienceTypeLabel").value("指定用户"))
+                .andExpect(jsonPath("$.data.specifiedUsers.length()").value(2))
+                .andExpect(jsonPath("$.data.specifiedUsers[0].username").value("customer"))
+                .andExpect(jsonPath("$.data.specifiedUsers[1].username").value("alice"))
                 .andExpect(jsonPath("$.data.recipientCount").value(2))
                 .andExpect(jsonPath("$.data.issuedCount").value(2))
                 .andExpect(jsonPath("$.data.quantity").value(2))
@@ -104,6 +107,11 @@ class CouponClaimIntegrationTest {
                 .andReturn();
         JsonNode distributionNode = findByLong(read(distributions).path("data"), "id", distributionId);
         assertThat(distributionNode.path("claimedCount").asLong()).isEqualTo(1);
+        assertThat(distributionNode.path("specifiedUsers").size()).isEqualTo(2);
+        assertThat(distributionNode.path("specifiedUsers").get(0).path("username").asText())
+                .isEqualTo("customer");
+        assertThat(distributionNode.path("specifiedUsers").get(1).path("username").asText())
+                .isEqualTo("alice");
 
         MvcResult stats = mockMvc.perform(get("/api/admin/coupons/stats")
                         .header("Authorization", bearer(adminToken)))

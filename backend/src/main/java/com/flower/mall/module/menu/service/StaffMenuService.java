@@ -1,11 +1,13 @@
 package com.flower.mall.module.menu.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.mall.common.api.PageResult;
 import com.flower.mall.common.enums.UserRole;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.util.SecurityUtils;
+import com.flower.mall.module.log.support.OperationLogContext;
 import com.flower.mall.module.menu.dto.StaffMenuConfigItem;
 import com.flower.mall.module.menu.dto.StaffMenuConfigRequest;
 import com.flower.mall.module.menu.dto.StaffMenuUserVO;
@@ -25,7 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +42,7 @@ public class StaffMenuService {
     private final StaffUserMenuConfigMapper configMapper;
     private final UserService userService;
     private final StoreService storeService;
+    private final ObjectMapper objectMapper;
 
     public List<StaffMenuVO> currentMenus() {
         AuthUser user = currentStaffUser();
@@ -77,6 +82,7 @@ public class StaffMenuService {
     @Transactional
     public StaffMenuUserVO save(Long userId, StaffMenuConfigRequest request) {
         User user = getStaffUser(userId);
+        List<StaffMenuVO> before = effectiveMenus(userId, true);
         Map<String, StaffUserMenuConfig> existing = configMap(userId);
         Long operatorId = SecurityUtils.currentUserId();
         LocalDateTime now = LocalDateTime.now();
@@ -112,7 +118,80 @@ public class StaffMenuService {
                 configMapper.updateById(config);
             }
         }
+        recordConfigDetail(user, before, effectiveMenus(userId, true));
         return toUserVO(user);
+    }
+
+    private void recordConfigDetail(User user, List<StaffMenuVO> before, List<StaffMenuVO> after) {
+        Map<String, StaffMenuVO> beforeByKey = new HashMap<>();
+        before.forEach(menu -> beforeByKey.put(menu.getKey(), menu));
+        int enabled = 0;
+        int readOnly = 0;
+        int maintain = 0;
+        int full = 0;
+        int opened = 0;
+        int closed = 0;
+        int adjusted = 0;
+        List<Map<String, Object>> changes = new ArrayList<>();
+        for (StaffMenuVO menu : after) {
+            if (menu.isEnabled()) {
+                enabled++;
+                switch (menu.getScope()) {
+                    case "READ_ONLY" -> readOnly++;
+                    case "FULL" -> full++;
+                    default -> maintain++;
+                }
+            }
+            StaffMenuVO previous = beforeByKey.get(menu.getKey());
+            if (previous == null) {
+                continue;
+            }
+            if (previous.isEnabled() != menu.isEnabled()) {
+                if (menu.isEnabled()) {
+                    opened++;
+                    changes.add(change(menu.getLabel(), "关闭", menu.getScopeLabel()));
+                } else {
+                    closed++;
+                    changes.add(change(menu.getLabel(), previous.getScopeLabel(), "关闭"));
+                }
+            } else if (menu.isEnabled() && !previous.getScope().equals(menu.getScope())) {
+                adjusted++;
+                changes.add(change(menu.getLabel(), previous.getScopeLabel(), menu.getScopeLabel()));
+            }
+        }
+        List<String> parts = new ArrayList<>();
+        if (opened > 0) {
+            parts.add("开启 " + opened + " 项");
+        }
+        if (closed > 0) {
+            parts.add("关闭 " + closed + " 项");
+        }
+        if (adjusted > 0) {
+            parts.add("调整 " + adjusted + " 项范围");
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("kind", "STAFF_MENU_CONFIG");
+        detail.put("targetUserId", user.getId());
+        detail.put("targetName", user.getNickname() == null ? user.getUsername() : user.getNickname());
+        detail.put("summary", parts.isEmpty() ? "未改变现有权限" : String.join("，", parts));
+        detail.put("total", after.size());
+        detail.put("enabled", enabled);
+        detail.put("readOnly", readOnly);
+        detail.put("maintain", maintain);
+        detail.put("full", full);
+        detail.put("changes", changes);
+        try {
+            OperationLogContext.setDetail(objectMapper.writeValueAsString(detail));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private Map<String, Object> change(String label, String from, String to) {
+        Map<String, Object> change = new LinkedHashMap<>();
+        change.put("label", label);
+        change.put("from", from);
+        change.put("to", to);
+        return change;
     }
 
     private StaffMenuVO findMenu(Long userId, StaffMenuKey menuKey) {
@@ -151,16 +230,19 @@ public class StaffMenuService {
     }
 
     private StaffMenuUserVO toUserVO(UserVO user) {
-        return toUserVO(user.getId(), user.getUsername(), user.getNickname(), user.getStoreId(), user.getStoreName());
+        return toUserVO(user.getId(), user.getUsername(), user.getNickname(), user.getAvatarUrl(),
+                user.getStoreId(), user.getStoreName());
     }
 
     private StaffMenuUserVO toUserVO(User user) {
         String storeName = storeService.namesByIds(
                 user.getStoreId() == null ? List.of() : List.of(user.getStoreId())).get(user.getStoreId());
-        return toUserVO(user.getId(), user.getUsername(), user.getNickname(), user.getStoreId(), storeName);
+        return toUserVO(user.getId(), user.getUsername(), user.getNickname(), user.getAvatarUrl(),
+                user.getStoreId(), storeName);
     }
 
-    private StaffMenuUserVO toUserVO(Long userId, String username, String nickname, Long storeId, String storeName) {
+    private StaffMenuUserVO toUserVO(Long userId, String username, String nickname, String avatarUrl,
+                                     Long storeId, String storeName) {
         List<StaffMenuVO> menus = effectiveMenus(userId, true);
         LocalDateTime updatedAt = configMap(userId).values().stream()
                 .map(StaffUserMenuConfig::getUpdatedAt)
@@ -171,6 +253,7 @@ public class StaffMenuService {
                 .userId(userId)
                 .username(username)
                 .nickname(nickname)
+                .avatarUrl(avatarUrl)
                 .storeId(storeId)
                 .storeName(storeName)
                 .menus(menus)

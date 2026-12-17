@@ -27,6 +27,7 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
 import type {
+  AdminFeedbackQuery,
   AuthBackgroundVO,
   InsightsCustomerQuery,
   InsightsQuery,
@@ -405,5 +406,14 @@ export function useStaffServiceConversationsQuery(keyword?: string, enabled = tr
     enabled,
     staleTime: 0,
     refetchInterval: enabled ? 5000 : false,
+  });
+}
+
+export function useAdminFeedbackQuery(params: AdminFeedbackQuery) {
+  return useQuery({
+    queryKey: queryKeys.adminFeedback(params),
+    queryFn: () => adminService.feedback(params),
+    placeholderData: keepPreviousData,
+    staleTime: 15 * 1000,
   });
 }

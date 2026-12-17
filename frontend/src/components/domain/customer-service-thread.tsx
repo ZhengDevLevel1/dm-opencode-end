@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowDown, ArrowUp, Headset, Send, Trash2 } from "lucide-react";
+import { AlertCircle, Headset, Send, Trash2 } from "lucide-react";
 import { ChatImagePicker } from "@/components/domain/chat-image-picker";
+import { ChatScrollControls } from "@/components/domain/chat-scroll-controls";
 import { ServiceMessageBubble } from "@/components/domain/service-chat";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
+import { useChatScroll } from "@/hooks/use-chat-scroll";
 import { useServiceConversationQuery } from "@/hooks/queries";
 import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -14,6 +16,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { customerService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
+import { useUiStore } from "@/stores/ui";
 import type {
   ServiceContextRequest,
   ServiceConversationDetail,
@@ -49,13 +52,9 @@ export function CustomerServiceThread({
   const [contextSettled, setContextSettled] = useState(!context);
   const [contextError, setContextError] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
-  const [scrollState, setScrollState] = useState({
-    canScroll: false,
-    atTop: true,
-    atBottom: true,
-  });
+  const chatScrollCollapsed = useUiStore((state) => state.chatScrollCollapsed);
+  const setChatScrollCollapsed = useUiStore((state) => state.setChatScrollCollapsed);
   const handledContextRef = useRef<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const conversationQuery = useServiceConversationQuery(contextSettled);
@@ -96,29 +95,16 @@ export function CustomerServiceThread({
     onError: (error) => toast.error("清除失败", getErrorMessage(error)),
   });
 
-  const updateScrollState = useCallback(() => {
-    const element = scrollRef.current;
-    if (!element) return;
-    const maxScroll = element.scrollHeight - element.clientHeight;
-    setScrollState({
-      canScroll: maxScroll > 4,
-      atTop: element.scrollTop <= 4,
-      atBottom: maxScroll - element.scrollTop <= 4,
-    });
-  }, []);
-
-  const scrollTo = (position: "top" | "bottom") => {
-    const element = scrollRef.current;
-    if (!element) return;
-    element.scrollTo({
-      top: position === "top" ? 0 : element.scrollHeight,
-      behavior: "smooth",
-    });
-  };
-
   const contextPending = !contextSettled || contextMutation.isPending;
   const loading = contextPending || conversationQuery.isLoading;
   const queryError = conversationQuery.isError;
+
+  const { scrollRef, scrollState, updateScrollState, scrollTo } = useChatScroll({
+    conversationKey: conversation?.conversation.id ?? null,
+    messageCount: messages.length,
+    loading,
+    sending: sendMutation.isPending,
+  });
 
   useEffect(() => {
     if (!context) {
@@ -134,27 +120,9 @@ export function CustomerServiceThread({
   }, [context, contextMutation]);
 
   useEffect(() => {
-    const element = scrollRef.current;
-    if (!element || messages.length === 0) return;
-    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
-  }, [messages.length, sendMutation.isPending]);
-
-  useEffect(() => {
     if (!conversationQuery.data) return;
     queryClient.setQueryData(queryKeys.serviceUnread, 0);
   }, [conversationQuery.data, conversationQuery.dataUpdatedAt, queryClient]);
-
-  useEffect(() => {
-    updateScrollState();
-  }, [messages.length, loading, updateScrollState]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateScrollState);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [updateScrollState]);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -181,7 +149,12 @@ export function CustomerServiceThread({
           onScroll={updateScrollState}
           className={cn(
             "h-full space-y-4 overflow-y-auto",
-            padded ? "px-4 py-4" : "pr-1",
+            padded ? "px-4 pt-4" : "pr-1",
+            showScrollControls && scrollState.canScroll
+              ? chatScrollCollapsed
+                ? "pb-16"
+                : "pb-36"
+              : padded && "pb-4",
           )}
         >
           {contextError ? (
@@ -223,31 +196,13 @@ export function CustomerServiceThread({
           )}
         </div>
 
-        {showScrollControls && scrollState.canScroll ? (
-          <div className="pointer-events-none absolute bottom-3 right-3 z-10 flex flex-col gap-1.5">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              className="pointer-events-auto rounded-full bg-card/95 shadow-sm backdrop-blur"
-              aria-label="回到顶部"
-              title="回到顶部"
-              disabled={scrollState.atTop}
-              onClick={() => scrollTo("top")}
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              className="pointer-events-auto rounded-full bg-card/95 shadow-sm backdrop-blur"
-              aria-label="回到底部"
-              title="回到底部"
-              disabled={scrollState.atBottom}
-              onClick={() => scrollTo("bottom")}
-            >
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-          </div>
+        {showScrollControls ? (
+          <ChatScrollControls
+            state={scrollState}
+            collapsed={chatScrollCollapsed}
+            onCollapsedChange={setChatScrollCollapsed}
+            onScrollTo={scrollTo}
+          />
         ) : null}
       </div>
 

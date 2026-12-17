@@ -305,6 +305,7 @@ export function TableCard({
         fullscreen && "fixed inset-0 z-[120] rounded-none border-0 bg-card",
         className,
       )}
+      data-table-density={density}
       style={{ "--table-row-height": DENSITY_HEIGHT[density] } as CSSProperties}
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">

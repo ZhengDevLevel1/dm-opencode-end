@@ -90,6 +90,8 @@ public enum ErrorCode {
 
     STAFF_MENU_DISABLED(9601, 403, "该功能已由管理员关闭"),
     STAFF_MENU_ACTION_DENIED(9602, 403, "当前操作范围不允许该操作"),
+    STAFF_MENU_TEMPLATE_NOT_FOUND(9603, 404, "角色模板不存在"),
+    STAFF_MENU_TEMPLATE_NAME_DUPLICATED(9604, 409, "角色模板名称已存在"),
 
     AI_UNAVAILABLE(10001, 503, "AI 服务暂不可用"),
     AI_RATE_LIMITED(10002, 429, "AI 请求过于频繁，请稍后再试"),
@@ -105,7 +107,9 @@ public enum ErrorCode {
     EXPORT_FAILED(9706, 500, "数据导出失败，请稍后重试"),
     RETENTION_CUTOFF_INVALID(9707, 400, "截止时间不能晚于当前时间"),
     RETENTION_SCHEDULE_INVALID(9708, 400, "自动清理周期表达式不合法"),
-    RETENTION_DAYS_INVALID(9709, 400, "保留天数需在 1 到 3650 天之间");
+    RETENTION_DAYS_INVALID(9709, 400, "保留天数需在 1 到 3650 天之间"),
+    FEEDBACK_NOT_FOUND(9710, 404, "反馈记录不存在"),
+    FEEDBACK_STATUS_INVALID(9711, 400, "反馈状态不合法");
 
     private final int code;
     private final int status;
