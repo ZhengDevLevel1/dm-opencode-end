@@ -218,7 +218,8 @@ export const preferenceService = {
 };
 
 export const productService = {
-  list: (query: ProductQuery) => api.get<PageResult<ProductVO>>("/products", { query }),
+  list: (query: ProductQuery, signal?: AbortSignal) =>
+    api.get<PageResult<ProductVO>>("/products", { query, signal }),
   hot: () => api.get<ProductVO[]>("/products/hot"),
   detail: (id: number) => api.get<ProductVO>(`/products/${id}`),
 };

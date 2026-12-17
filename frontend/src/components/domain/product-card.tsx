@@ -1,8 +1,9 @@
+import { memo } from "react";
 import { Flower2, Loader2, ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { trackProductClick } from "@/lib/activity-tracker";
 import { cn } from "@/lib/cn";
-import { couponShortLabel } from "@/lib/coupon-price";
+import { couponShortLabel, type ProductCouponPrice } from "@/lib/coupon-price";
 import { formatSalesVolume } from "@/lib/format";
 import type { ProductVO } from "@/types/api";
 import { useCouponPrice } from "@/hooks/use-coupon-price";
@@ -20,9 +21,16 @@ interface ProductCardProps {
   onFavorite?: (product: ProductVO) => void;
   onAddToCart?: (product: ProductVO) => void;
   className?: string;
+  couponPrice?: ProductCouponPrice | null;
+  stockLowThreshold?: number;
 }
 
-export function ProductCard({
+interface ProductCardViewProps extends ProductCardProps {
+  couponPrice: ProductCouponPrice | null;
+  stockLowThreshold: number;
+}
+
+function ProductCardView({
   product,
   isFavorite,
   favoritePending,
@@ -30,14 +38,13 @@ export function ProductCard({
   onFavorite,
   onAddToCart,
   className,
-}: ProductCardProps) {
+  couponPrice,
+  stockLowThreshold,
+}: ProductCardViewProps) {
   const offShelf = product.status === "OFF_SHELF";
   const soldOut = product.stock <= 0;
   const unavailable = offShelf || soldOut;
-  const dict = useDict();
-  const stockLow = dict.data?.metrics?.stockLowThreshold ?? 10;
-  const lowStock = !offShelf && product.stock > 0 && product.stock < stockLow;
-  const couponPrice = useCouponPrice(product.id, product.price, !unavailable);
+  const lowStock = !offShelf && product.stock > 0 && product.stock < stockLowThreshold;
 
   const strikePrice =
     product.originalPrice !== undefined && product.originalPrice > product.price
@@ -181,3 +188,31 @@ export function ProductCard({
     </article>
   );
 }
+
+function ProductCardWithData(props: ProductCardProps) {
+  const dict = useDict();
+  const { product } = props;
+  const unavailable = product.status === "OFF_SHELF" || product.stock <= 0;
+  const couponPrice = useCouponPrice(product.id, product.price, !unavailable);
+
+  return (
+    <ProductCardView
+      {...props}
+      couponPrice={couponPrice}
+      stockLowThreshold={dict.data?.metrics?.stockLowThreshold ?? 10}
+    />
+  );
+}
+
+export const ProductCard = memo(function ProductCard(props: ProductCardProps) {
+  if (props.stockLowThreshold !== undefined) {
+    return (
+      <ProductCardView
+        {...props}
+        couponPrice={props.couponPrice ?? null}
+        stockLowThreshold={props.stockLowThreshold}
+      />
+    );
+  }
+  return <ProductCardWithData {...props} />;
+});

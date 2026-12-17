@@ -6,11 +6,12 @@ import {
   couponAppliesToProduct,
   couponPriceFor,
   type CouponChoice,
+  type ProductCouponPrice,
 } from "@/lib/coupon-price";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService, staffService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
-import type { CouponVO, CustomerCouponVO } from "@/types/api";
+import type { CouponVO, CustomerCouponVO, ProductVO } from "@/types/api";
 
 type CouponChoiceBase = Omit<CouponChoice, "appliesToProduct">;
 
@@ -56,15 +57,11 @@ function isValidPreviewTemplate(coupon: CouponChoiceBase) {
 }
 
 /**
- * 当前商品的优惠券列表：顾客/管理员取「已领取」+「可领取」（管理员额外附带
+ * 当前角色的优惠券池：顾客/管理员取「已领取」+「可领取」（管理员额外附带
  * 启用中的券模板做展示预览），店员取启用中的券模板做展示预览。
- * 不适用于当前商品的券也会返回，通过 appliesToProduct 标记后置灰展示；
- * 同一券模板只保留一张（优先已领取的券）。
+ * 同一券模板只保留一张（优先已领取的券）。列表页应在页面级调用一次后复用。
  */
-export function useCouponChoices(
-  productId: number | null | undefined,
-  enabled = true,
-): CouponChoice[] {
+export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
   const role = useAuthStore((state) => state.user?.role);
   const isCustomer = role === "CUSTOMER";
   const isAdmin = role === "ADMIN";
@@ -89,7 +86,7 @@ export function useCouponChoices(
   });
 
   return useMemo(() => {
-    if (!enabled || !productId || !role) return [];
+    if (!enabled || !role) return [];
 
     const list: CouponChoiceBase[] = [];
     if (isStaff) {
@@ -115,23 +112,11 @@ export function useCouponChoices(
     }
 
     const seenCouponIds = new Set<number>();
-    const unique = list.filter((coupon) => {
+    return list.filter((coupon) => {
       if (seenCouponIds.has(coupon.couponId)) return false;
       seenCouponIds.add(coupon.couponId);
       return true;
     });
-
-    return unique
-      .map((coupon) => ({
-        ...coupon,
-        appliesToProduct: couponAppliesToProduct(coupon, productId),
-      }))
-      .sort(
-        (left, right) =>
-          Number(right.appliesToProduct) - Number(left.appliesToProduct) ||
-          left.thresholdAmount - right.thresholdAmount ||
-          right.discountAmount - left.discountAmount,
-      );
   }, [
     adminQuery.data,
     claimableQuery.data,
@@ -139,10 +124,42 @@ export function useCouponChoices(
     enabled,
     isAdmin,
     isStaff,
-    productId,
     role,
     staffQuery.data,
   ]);
+}
+
+export function couponChoicesForProduct(
+  pool: CouponChoiceBase[],
+  productId: number | null | undefined,
+): CouponChoice[] {
+  if (!productId) return [];
+  return pool
+    .map((coupon) => ({
+      ...coupon,
+      appliesToProduct: couponAppliesToProduct(coupon, productId),
+    }))
+    .sort(
+      (left, right) =>
+        Number(right.appliesToProduct) - Number(left.appliesToProduct) ||
+        left.thresholdAmount - right.thresholdAmount ||
+        right.discountAmount - left.discountAmount,
+    );
+}
+
+/**
+ * 当前商品的优惠券列表；不适用于当前商品的券也会返回，通过 appliesToProduct
+ * 标记后置灰展示。
+ */
+export function useCouponChoices(
+  productId: number | null | undefined,
+  enabled = true,
+): CouponChoice[] {
+  const pool = useCouponChoicePool(enabled);
+  return useMemo(
+    () => (enabled ? couponChoicesForProduct(pool, productId) : []),
+    [enabled, pool, productId],
+  );
 }
 
 /**
@@ -168,4 +185,31 @@ export function useCouponPrice(
     }
     return bestCouponPrice(choices, price);
   }, [choices, enabled, manualCouponId, price, productId]);
+}
+
+/**
+ * 批量计算商品卡片的最优券后价：整个列表共享一次优惠券查询与计算。
+ */
+export function useProductCouponPrices(
+  products: readonly ProductVO[],
+  enabled = true,
+): ReadonlyMap<number, ProductCouponPrice | null> {
+  const pool = useCouponChoicePool(enabled);
+
+  return useMemo(() => {
+    const prices = new Map<number, ProductCouponPrice | null>();
+    if (!enabled) return prices;
+    for (const product of products) {
+      if (product.status === "OFF_SHELF" || product.stock <= 0) {
+        prices.set(product.id, null);
+        continue;
+      }
+      const choices = pool.map((coupon) => ({
+        ...coupon,
+        appliesToProduct: couponAppliesToProduct(coupon, product.id),
+      }));
+      prices.set(product.id, bestCouponPrice(choices, product.price));
+    }
+    return prices;
+  }, [enabled, pool, products]);
 }

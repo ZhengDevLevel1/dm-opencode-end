@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Flower2, Search } from "lucide-react";
-import { useFavoritesQuery } from "@/hooks/queries";
+import { useDict, useFavoritesQuery } from "@/hooks/queries";
 import { useClientPagination } from "@/hooks/use-client-pagination";
+import { usePendingIds } from "@/hooks/use-pending-ids";
+import { useProductCouponPrices } from "@/hooks/use-coupon-price";
 import { cartService, favoriteService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys } from "@/lib/query-keys";
 import { toast } from "@/stores/toast";
 import type { ProductVO } from "@/types/api";
-import { ProductCard } from "@/components/domain/product-card";
+import { ProductGrid } from "@/components/domain/product-grid";
 import { ProductGridSkeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,42 +26,51 @@ export function FavoritesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const favorites = useFavoritesQuery();
-  const [favoritePendingId, setFavoritePendingId] = useState<number | null>(null);
-  const [addingId, setAddingId] = useState<number | null>(null);
+  const dict = useDict();
+  const {
+    pendingIds: favoritePendingIds,
+    markPending: markFavoritePending,
+  } = usePendingIds();
+  const { pendingIds: addPendingIds, markPending: markAddPending } = usePendingIds();
   const [keyword, setKeyword] = useState("");
 
-  const removeFavorite = useMutation({
-    mutationFn: (productId: number) => favoriteService.remove(productId),
-    onSuccess: () => {
-      toast.success("已取消收藏");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
+  const handleFavorite = useCallback(
+    async (product: ProductVO) => {
+      markFavoritePending(product.id, true);
+      try {
+        await favoriteService.remove(product.id);
+        toast.success("已取消收藏");
+        await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
+      } catch (error) {
+        toast.error("取消收藏失败", getErrorMessage(error));
+      } finally {
+        markFavoritePending(product.id, false);
+      }
     },
-    onError: (error) => toast.error("取消收藏失败", getErrorMessage(error)),
-  });
+    [markFavoritePending, queryClient],
+  );
 
-  const handleFavorite = async (product: ProductVO) => {
-    setFavoritePendingId(product.id);
-    try {
-      await removeFavorite.mutateAsync(product.id);
-    } finally {
-      setFavoritePendingId(null);
-    }
-  };
-
-  const handleAddToCart = async (product: ProductVO) => {
-    setAddingId(product.id);
-    try {
-      await cartService.add({ productId: product.id, quantity: 1 });
-      toast.success("已加入购物车", product.name);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-    } catch (error) {
-      toast.error("加入购物车失败", getErrorMessage(error));
-    } finally {
-      setAddingId(null);
-    }
-  };
+  const handleAddToCart = useCallback(
+    async (product: ProductVO) => {
+      markAddPending(product.id, true);
+      try {
+        await cartService.add({ productId: product.id, quantity: 1 });
+        toast.success("已加入购物车", product.name);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      } catch (error) {
+        toast.error("加入购物车失败", getErrorMessage(error));
+      } finally {
+        markAddPending(product.id, false);
+      }
+    },
+    [markAddPending, queryClient],
+  );
 
   const products = useMemo(() => favorites.data ?? [], [favorites.data]);
+  const favoriteIds = useMemo(
+    () => new Set(products.map((product) => product.id)),
+    [products],
+  );
   const search = keyword.trim().toLowerCase();
   const filteredProducts = useMemo(() => {
     if (!search) return products;
@@ -77,6 +88,8 @@ export function FavoritesPage() {
 
   const { page, pages, total, pageSize, records, setPage, setPageSize, resetPage } =
     useClientPagination(filteredProducts, FAVORITES_PAGE_SIZE);
+  const couponPrices = useProductCouponPrices(records);
+  const stockLowThreshold = dict.data?.metrics?.stockLowThreshold ?? 10;
 
   useEffect(() => {
     resetPage();
@@ -143,19 +156,18 @@ export function FavoritesPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {records.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                isFavorite
-                favoritePending={favoritePendingId === product.id}
-                addPending={addingId === product.id}
-                onFavorite={handleFavorite}
-                onAddToCart={handleAddToCart}
-              />
-            ))}
-          </div>
+          <ProductGrid
+            products={records}
+            favoriteIds={favoriteIds}
+            favoritePendingIds={favoritePendingIds}
+            addPendingIds={addPendingIds}
+            couponPrices={couponPrices}
+            stockLowThreshold={stockLowThreshold}
+            onFavorite={handleFavorite}
+            onAddToCart={handleAddToCart}
+            busy={favorites.isFetching}
+            className="gap-3 sm:gap-4"
+          />
           <Pagination
             page={page}
             pages={pages}

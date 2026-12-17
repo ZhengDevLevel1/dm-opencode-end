@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Filter, RotateCcw, Search, X } from "lucide-react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Filter, Loader2, RotateCcw, Search, X } from "lucide-react";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import { cartService, favoriteService, productService } from "@/lib/services";
 import { useDict, useFavoritesQuery } from "@/hooks/queries";
 import { useLoginGuard } from "@/hooks/use-login-guard";
+import { usePendingIds } from "@/hooks/use-pending-ids";
+import { useProductCouponPrices } from "@/hooks/use-coupon-price";
 import { getErrorMessage } from "@/lib/api-client";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { FESTIVAL_TAG_OPTIONS, OCCASION_TAG_OPTIONS } from "@/lib/product-tags";
 import { toast } from "@/stores/toast";
 import type { ProductQuery, ProductSort, ProductVO, SeasonSuitability } from "@/types/api";
-import { ProductCard } from "@/components/domain/product-card";
+import { ProductGrid } from "@/components/domain/product-grid";
 import { ProductGridSkeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -35,6 +37,9 @@ const FILTER_SELECT_CLASS =
   "h-9 w-full cursor-pointer rounded-lg border-border bg-card font-medium shadow-xs transition-[border-color,background-color,box-shadow] hover:border-primary/40 hover:bg-accent/40";
 
 const SEASON_VALUES: SeasonSuitability[] = ["SPRING", "SUMMER", "AUTUMN", "WINTER", "ALL"];
+const EMPTY_PRODUCTS: ProductVO[] = [];
+
+type ProductListState = "loading" | "error" | "empty" | "success";
 
 export function ProductsPage() {
   const [params, setParams] = useSearchParams();
@@ -47,8 +52,11 @@ export function ProductsPage() {
     minPrice: params.get("minPrice") ?? "",
     maxPrice: params.get("maxPrice") ?? "",
   });
-  const [favPendingId, setFavPendingId] = useState<number | null>(null);
-  const [addingId, setAddingId] = useState<number | null>(null);
+  const {
+    pendingIds: favoritePendingIds,
+    markPending: markFavoritePending,
+  } = usePendingIds();
+  const { pendingIds: addPendingIds, markPending: markAddPending } = usePendingIds();
   const keywordParam = params.get("keyword") ?? "";
   const minPriceParam = params.get("minPrice") ?? "";
   const maxPriceParam = params.get("maxPrice") ?? "";
@@ -97,33 +105,59 @@ export function ProductsPage() {
 
   const products = useQuery({
     queryKey: queryKeys.products(query),
-    queryFn: () => productService.list(query),
+    queryFn: ({ signal }) => productService.list(query, signal),
     staleTime: queryPolicy.products.staleTime,
+    placeholderData: keepPreviousData,
   });
 
   const favoriteIds = useMemo(
     () => new Set(favorites.data?.map((product) => product.id) ?? []),
     [favorites.data],
   );
+  const favoriteIdsRef = useRef(favoriteIds);
+  useEffect(() => {
+    favoriteIdsRef.current = favoriteIds;
+  }, [favoriteIds]);
 
-  const addMutation = useMutation({
-    mutationFn: (product: ProductVO) => cartService.add({ productId: product.id, quantity: 1 }),
-    onSuccess: (_, product) => {
-      toast.success("已加入购物车", `${product.name} 正在购物车里等你。`);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-    },
-    onError: (error) => toast.error("加入购物车失败", getErrorMessage(error)),
-  });
+  const records = products.data?.records ?? EMPTY_PRODUCTS;
+  const couponPrices = useProductCouponPrices(records);
+  const stockLowThreshold = dict.data?.metrics?.stockLowThreshold ?? 10;
 
-  const favoriteMutation = useMutation({
-    mutationFn: ({ productId, favorite }: { productId: number; favorite: boolean }) =>
-      favorite ? favoriteService.add(productId) : favoriteService.remove(productId),
-    onSuccess: (_, variables) => {
-      toast.success(variables.favorite ? "已收藏" : "已取消收藏");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
+  const handleAdd = useCallback(
+    async (product: ProductVO) => {
+      if (!requireLogin()) return;
+      markAddPending(product.id, true);
+      try {
+        await cartService.add({ productId: product.id, quantity: 1 });
+        toast.success("已加入购物车", `${product.name} 正在购物车里等你。`);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      } catch (error) {
+        toast.error("加入购物车失败", getErrorMessage(error));
+      } finally {
+        markAddPending(product.id, false);
+      }
     },
-    onError: (error) => toast.error("收藏操作失败", getErrorMessage(error)),
-  });
+    [markAddPending, queryClient, requireLogin],
+  );
+
+  const handleFavorite = useCallback(
+    async (product: ProductVO) => {
+      if (!requireLogin()) return;
+      const favorite = !favoriteIdsRef.current.has(product.id);
+      markFavoritePending(product.id, true);
+      try {
+        if (favorite) await favoriteService.add(product.id);
+        else await favoriteService.remove(product.id);
+        toast.success(favorite ? "已收藏" : "已取消收藏");
+        await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
+      } catch (error) {
+        toast.error("收藏操作失败", getErrorMessage(error));
+      } finally {
+        markFavoritePending(product.id, false);
+      }
+    },
+    [markFavoritePending, queryClient, requireLogin],
+  );
 
   const updateParams = (patch: Record<string, string | undefined>, resetPage = true) => {
     const next = new URLSearchParams(params);
@@ -148,29 +182,6 @@ export function ProductsPage() {
     const raw = priceDraft[key].trim();
     if (raw && !Number.isFinite(Number(raw))) return;
     updateParams({ [key]: raw || undefined });
-  };
-
-  const handleAdd = async (product: ProductVO) => {
-    if (!requireLogin()) return;
-    setAddingId(product.id);
-    try {
-      await addMutation.mutateAsync(product);
-    } finally {
-      setAddingId(null);
-    }
-  };
-
-  const handleFavorite = async (product: ProductVO) => {
-    if (!requireLogin()) return;
-    setFavPendingId(product.id);
-    try {
-      await favoriteMutation.mutateAsync({
-        productId: product.id,
-        favorite: !favoriteIds.has(product.id),
-      });
-    } finally {
-      setFavPendingId(null);
-    }
   };
 
   const seasonLabel = dict.data?.seasons.find((item) => item.value === season)?.label;
@@ -224,10 +235,20 @@ export function ProductsPage() {
     });
   }
 
+  const listState: ProductListState = !products.data
+    ? products.isError
+      ? "error"
+      : "loading"
+    : products.isError
+      ? "error"
+      : records.length === 0
+        ? "empty"
+        : "success";
+  const isUpdating = listState === "success" && products.isFetching;
+
   return (
     <div className="space-y-5">
       <div className="ui-card space-y-4 p-5">
-        {/* 第一行：主搜索区（移动端纵向堆叠，桌面端一行） */}
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
           <div className="relative w-full sm:flex-1">
             <ListSearch
@@ -255,10 +276,8 @@ export function ProductsPage() {
           </div>
         </div>
 
-        {/* 分割线 */}
         <div className="h-px w-full bg-border/60" aria-hidden />
 
-        {/* 第二行：筛选选项区，自动换行，排序靠右 */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-28 shrink-0">
             <CustomSelect
@@ -301,7 +320,6 @@ export function ProductsPage() {
             />
           </div>
 
-          {/* 价格区间 */}
           <div className="flex items-center gap-1.5">
             <Input
               id="price-minPrice"
@@ -342,7 +360,6 @@ export function ProductsPage() {
             />
           </div>
 
-          {/* 排序靠右 */}
           <div className="ml-auto w-36 shrink-0">
             <CustomSelect
               aria-label="排序"
@@ -377,18 +394,32 @@ export function ProductsPage() {
         ) : null}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        {products.data ? `共 ${products.data.total} 件花礼` : "正在整理花礼…"}
-      </p>
+      <div className="flex min-h-5 items-center justify-between gap-3 text-xs text-muted-foreground">
+        <p aria-live="polite">
+          {listState === "loading"
+            ? "正在整理花礼…"
+            : listState === "error"
+              ? "花礼加载失败"
+              : products.data
+                ? `共 ${products.data.total} 件花礼`
+                : "正在整理花礼…"}
+        </p>
+        {isUpdating ? (
+          <span className="inline-flex shrink-0 items-center gap-1 text-primary">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            更新中
+          </span>
+        ) : null}
+      </div>
 
-      {products.isLoading ? (
+      {listState === "loading" ? (
         <ProductGridSkeleton count={size} />
-      ) : products.isError ? (
+      ) : listState === "error" ? (
         <ErrorState
           description={getErrorMessage(products.error)}
           onRetry={() => void products.refetch()}
         />
-      ) : (products.data?.records.length ?? 0) === 0 ? (
+      ) : listState === "empty" ? (
         <EmptyState
           icon={Search}
           title="没有找到相关花礼"
@@ -401,21 +432,19 @@ export function ProductsPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {products.data?.records.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                isFavorite={favoriteIds.has(product.id)}
-                favoritePending={favPendingId === product.id}
-                addPending={addingId === product.id}
-                onFavorite={handleFavorite}
-                onAddToCart={handleAdd}
-              />
-            ))}
-          </div>
+          <ProductGrid
+            products={records}
+            favoriteIds={favoriteIds}
+            favoritePendingIds={favoritePendingIds}
+            addPendingIds={addPendingIds}
+            couponPrices={couponPrices}
+            stockLowThreshold={stockLowThreshold}
+            onFavorite={handleFavorite}
+            onAddToCart={handleAdd}
+            busy={products.isFetching}
+          />
           <Pagination
-            page={products.data?.page ?? page}
+            page={page}
             pages={products.data?.pages ?? 0}
             total={products.data?.total ?? 0}
             pageSize={size}
@@ -426,7 +455,6 @@ export function ProductsPage() {
           />
         </>
       )}
-
     </div>
   );
 }

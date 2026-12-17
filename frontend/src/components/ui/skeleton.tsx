@@ -53,13 +53,30 @@ export function RecommendationCardSkeleton() {
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+    <div
+      className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4"
+      aria-hidden
+    >
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="ui-card overflow-hidden p-3">
-          <Skeleton className="aspect-[4/5] w-full rounded-lg" />
-          <Skeleton className="mt-3 h-4 w-3/4" />
-          <Skeleton className="mt-2 h-3 w-1/2" />
-          <Skeleton className="mt-4 h-5 w-20" />
+        <div key={index} className="ui-card flex flex-col overflow-hidden">
+          <Skeleton className="aspect-[4/5] w-full rounded-none" />
+          <div className="flex flex-1 flex-col p-3">
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-4 w-3/5" />
+            </div>
+            <Skeleton className="mt-1.5 h-4 w-1/2" />
+            <div className="mt-auto flex items-end justify-between gap-2 border-t border-border/60 pt-2.5">
+              <div className="min-w-0 space-y-1.5">
+                <Skeleton className="h-3 w-12" />
+                <Skeleton className="h-5 w-20" />
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Skeleton className="h-8 w-8 rounded-md" />
+                <Skeleton className="h-8 w-8 rounded-md" />
+              </div>
+            </div>
+          </div>
         </div>
       ))}
     </div>
