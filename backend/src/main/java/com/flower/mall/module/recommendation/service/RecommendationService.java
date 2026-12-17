@@ -665,8 +665,8 @@ public class RecommendationService {
         if (StringUtils.hasText(query.getSeason())) {
             try {
                 season = SeasonSuitability.valueOf(query.getSeason().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                // 非法季节参数回退到当前月份季节
+            } catch (IllegalArgumentException exception) {
+                throw BusinessException.of(ErrorCode.BAD_REQUEST, "季节参数不合法");
             }
         }
         String festival = StringUtils.hasText(query.getFestival())

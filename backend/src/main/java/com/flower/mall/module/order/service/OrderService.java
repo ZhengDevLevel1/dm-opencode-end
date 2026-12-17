@@ -73,6 +73,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderService {
 
+    public static final String PAYMENT_EXPIRED_CANCEL_REASON = "支付超时，系统自动取消";
+
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final CartService cartService;
@@ -107,9 +109,15 @@ public class OrderService {
         if (cartItems.isEmpty()) {
             throw BusinessException.of(ErrorCode.CART_EMPTY);
         }
-        Map<Long, Product> products = productMapper.selectBatchIds(
-                        cartItems.stream().map(CartItem::getProductId).distinct().toList())
-                .stream().collect(Collectors.toMap(Product::getId, Function.identity()));
+        List<Long> productIds = cartItems.stream().map(CartItem::getProductId).distinct().sorted().toList();
+        Map<Long, Product> products = new LinkedHashMap<>();
+        for (Long productId : productIds) {
+            Product product = productMapper.selectByIdForUpdate(productId);
+            if (product == null) {
+                throw BusinessException.of(ErrorCode.PRODUCT_NOT_FOUND);
+            }
+            products.put(productId, product);
+        }
         Map<Long, ProductSpec> specs = loadSpecs(cartItems);
         Map<Long, WrapColor> wraps = loadWraps(cartItems);
         Map<Long, String> specFlowerSummaries = loadSpecFlowerSummaries(specs.values());
@@ -242,6 +250,7 @@ public class OrderService {
             inventoryService.recordMovement(product.getId(), product.getName(),
                     InventoryChangeType.ORDER_DEDUCT, -quantity, stockBefore, stockBefore - quantity,
                     order.getOrderNo(), "创建订单扣减库存");
+            product.setStock(stockBefore - quantity);
         }
         cartService.removeItems(sortedItems);
         evictProductCaches(sortedItems.stream().map(CartItem::getProductId).toList());
@@ -338,7 +347,7 @@ public class OrderService {
     @Transactional
     public OrderVO cancelByUser(Long orderId, String reason) {
         Long userId = SecurityUtils.currentUserId();
-        Order order = getOwnedOrder(orderId, userId);
+        Order order = getOwnedOrderForUpdate(orderId, userId);
         if (!OrderStatus.PENDING_PAYMENT.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅待支付订单可以取消");
         }
@@ -363,7 +372,7 @@ public class OrderService {
 
     @Transactional
     public OrderVO cancelByStaff(Long orderId, String reason) {
-        Order order = getRequired(orderId);
+        Order order = getRequiredForUpdate(orderId);
         assertStaffStoreAccess(order);
         boolean paid = OrderStatus.PAID.name().equals(order.getStatus());
         if (!paid && !OrderStatus.PENDING_PAYMENT.name().equals(order.getStatus())) {
@@ -394,7 +403,11 @@ public class OrderService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean cancelExpiredOrder(Long orderId) {
-        Order order = orderMapper.selectById(orderId);
+        Order order = orderMapper.selectByIdForUpdate(orderId);
+        return cancelExpiredLocked(order);
+    }
+
+    public boolean cancelExpiredLocked(Order order) {
         if (order == null
                 || !OrderStatus.PENDING_PAYMENT.name().equals(order.getStatus())
                 || order.getPaymentExpireAt() == null) {
@@ -404,12 +417,13 @@ public class OrderService {
         if (order.getPaymentExpireAt().isAfter(now)) {
             return false;
         }
+        Long orderId = order.getId();
         int updated = orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
                 .eq(Order::getId, orderId)
                 .eq(Order::getStatus, OrderStatus.PENDING_PAYMENT.name())
                 .le(Order::getPaymentExpireAt, now)
                 .set(Order::getStatus, OrderStatus.CANCELLED.name())
-                .set(Order::getCancelReason, "支付超时，系统自动取消")
+                .set(Order::getCancelReason, PAYMENT_EXPIRED_CANCEL_REASON)
                 .set(Order::getUpdatedAt, now));
         if (updated == 0) {
             return false;
@@ -426,7 +440,7 @@ public class OrderService {
     @Transactional
     public OrderVO applyAfterSale(Long orderId, String reason) {
         Long userId = SecurityUtils.currentUserId();
-        Order order = getOwnedOrder(orderId, userId);
+        Order order = getOwnedOrderForUpdate(orderId, userId);
         if (!OrderStatus.COMPLETED.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅已完成订单可以申请售后");
         }
@@ -445,7 +459,7 @@ public class OrderService {
 
     @Transactional
     public OrderVO handleAfterSale(Long orderId, AfterSaleHandleRequest request) {
-        Order order = getRequired(orderId);
+        Order order = getRequiredForUpdate(orderId);
         assertStaffStoreAccess(order);
         if (!OrderStatus.AFTER_SALE.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单不在售后处理中");
@@ -502,13 +516,19 @@ public class OrderService {
     }
 
     private void restoreStock(Order order, InventoryChangeType changeType, String remark) {
-        for (OrderItem item : items(order.getId())) {
-            Product product = productMapper.selectById(item.getProductId());
+        List<OrderItem> sortedItems = items(order.getId()).stream()
+                .sorted(Comparator.comparing(OrderItem::getProductId))
+                .toList();
+        for (OrderItem item : sortedItems) {
+            Product product = productMapper.selectByIdForUpdate(item.getProductId());
             if (product == null) {
                 continue;
             }
             int stockBefore = product.getStock();
-            productMapper.restoreStock(item.getProductId(), item.getQuantity());
+            int restored = productMapper.restoreStock(item.getProductId(), item.getQuantity());
+            if (restored == 0) {
+                throw BusinessException.of(ErrorCode.PRODUCT_NOT_FOUND);
+            }
             inventoryService.recordMovement(item.getProductId(), item.getProductName(), changeType,
                     item.getQuantity(), stockBefore, stockBefore + item.getQuantity(),
                     order.getOrderNo(), remark);
@@ -731,12 +751,28 @@ public class OrderService {
         return user == null ? null : user.getStoreId();
     }
 
+    private Order getRequiredForUpdate(Long orderId) {
+        Order order = orderMapper.selectByIdForUpdate(orderId);
+        if (order == null) {
+            throw BusinessException.of(ErrorCode.ORDER_NOT_FOUND);
+        }
+        return order;
+    }
+
+    private Order getOwnedOrderForUpdate(Long orderId, Long userId) {
+        Order order = orderMapper.selectOwnedByIdForUpdate(orderId, userId);
+        if (order == null) {
+            throw BusinessException.of(ErrorCode.ORDER_NOT_FOUND);
+        }
+        return order;
+    }
+
     private void assertStaffStoreAccess(Order order) {
         Long staffStoreId = currentStaffStoreId();
-        if (staffStoreId == null || order.getStoreId() == null) {
+        if (staffStoreId == null) {
             return;
         }
-        if (!staffStoreId.equals(order.getStoreId())) {
+        if (order.getStoreId() == null || !staffStoreId.equals(order.getStoreId())) {
             throw BusinessException.of(ErrorCode.ORDER_ACCESS_DENIED);
         }
     }

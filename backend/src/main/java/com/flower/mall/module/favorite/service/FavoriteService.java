@@ -11,6 +11,7 @@ import com.flower.mall.module.product.dto.ProductVO;
 import com.flower.mall.module.product.entity.Product;
 import com.flower.mall.module.product.mapper.ProductMapper;
 import com.flower.mall.module.recommendation.service.UserBehaviorService;
+import com.flower.mall.module.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ public class FavoriteService {
     private final UserFavoriteMapper favoriteMapper;
     private final ProductMapper productMapper;
     private final UserBehaviorService userBehaviorService;
+    private final UserMapper userMapper;
 
     public List<ProductVO> list() {
         Long userId = SecurityUtils.currentUserId();
@@ -49,6 +51,7 @@ public class FavoriteService {
     @Transactional
     public void add(Long productId) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         Product product = productMapper.selectById(productId);
         if (product == null) {
             throw BusinessException.of(ErrorCode.PRODUCT_NOT_FOUND);
@@ -72,6 +75,7 @@ public class FavoriteService {
     @Transactional
     public void remove(Long productId) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         favoriteMapper.delete(Wrappers.<UserFavorite>lambdaQuery()
                 .eq(UserFavorite::getUserId, userId)
                 .eq(UserFavorite::getProductId, productId));

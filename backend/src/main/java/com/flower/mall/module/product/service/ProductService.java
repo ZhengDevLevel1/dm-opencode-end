@@ -87,8 +87,10 @@ public class ProductService {
             wrapper.eq(Product::getStatus, ProductStatus.ON_SALE.name());
         }
         if (Boolean.TRUE.equals(query.getLowStock())) {
-            wrapper.eq(Product::getStatus, ProductStatus.ON_SALE.name())
-                    .lt(Product::getStock, metricConfigService.lowStockThreshold());
+            if (!adminView || !StringUtils.hasText(query.getStatus())) {
+                wrapper.eq(Product::getStatus, ProductStatus.ON_SALE.name());
+            }
+            wrapper.lt(Product::getStock, metricConfigService.lowStockThreshold());
         }
         if (StringUtils.hasText(query.getStockLevel())) {
             int low = metricConfigService.lowStockThreshold();
@@ -180,7 +182,8 @@ public class ProductService {
     public PageResult<ProductVO> pageVO(ProductQuery query, boolean adminView) {
         IPage<Product> page = page(query, adminView);
         if (adminView) {
-            return PageResult.of(page, product -> toDetailVO(product, true));
+            return PageResult.of(toDetailVOs(page.getRecords(), true),
+                    page.getTotal(), page.getCurrent(), page.getSize());
         }
         return PageResult.of(page, this::toSummaryVO);
     }
@@ -516,63 +519,92 @@ public class ProductService {
     }
 
     private ProductVO toDetailVO(Product product, boolean adminView) {
-        ProductVO vo = toSummaryVO(product);
-        List<ProductImage> images = productImageMapper.selectList(Wrappers.<ProductImage>lambdaQuery()
-                .eq(ProductImage::getProductId, product.getId())
-                .orderByAsc(ProductImage::getSortOrder)
-                .orderByAsc(ProductImage::getId));
-        List<String> imageUrls = images.stream()
-                .map(ProductImage::getImageUrl)
-                .filter(StringUtils::hasText)
-                .toList();
-        if (imageUrls.isEmpty() && StringUtils.hasText(product.getImageUrl())) {
-            imageUrls = List.of(product.getImageUrl());
+        return toDetailVOs(List.of(product), adminView).get(0);
+    }
+
+    private List<ProductVO> toDetailVOs(List<Product> products, boolean adminView) {
+        if (products.isEmpty()) {
+            return List.of();
         }
-        vo.setImageUrls(imageUrls);
-
-        List<ProductFlowerMaterial> links = productFlowerMaterialMapper.selectList(
-                Wrappers.<ProductFlowerMaterial>lambdaQuery()
-                        .eq(ProductFlowerMaterial::getProductId, product.getId())
-                        .orderByAsc(ProductFlowerMaterial::getSortOrder)
-                        .orderByAsc(ProductFlowerMaterial::getId));
-        Map<Long, FlowerMaterial> materialMap = loadMaterials(
-                links.stream().map(ProductFlowerMaterial::getMaterialId).toList());
-        List<FlowerMaterialVO> materials = links.stream()
-                .map(link -> materialMap.get(link.getMaterialId()))
-                .filter(material -> material != null
-                        && (adminView || (material.getEnabled() != null && material.getEnabled() == 1)))
-                .map(FlowerMaterialVO::from)
-                .toList();
-        vo.setFlowerMaterials(materials);
-
-        List<ProductSpec> specs = productSpecMapper.selectList(Wrappers.<ProductSpec>lambdaQuery()
-                .eq(ProductSpec::getProductId, product.getId())
+        List<Long> productIds = products.stream().map(Product::getId).distinct().toList();
+        Map<Long, List<ProductImage>> imagesByProduct = productImageMapper.selectList(
+                        Wrappers.<ProductImage>lambdaQuery()
+                                .in(ProductImage::getProductId, productIds)
+                                .orderByAsc(ProductImage::getSortOrder)
+                                .orderByAsc(ProductImage::getId))
+                .stream()
+                .collect(Collectors.groupingBy(ProductImage::getProductId));
+        Map<Long, List<ProductFlowerMaterial>> linksByProduct = productFlowerMaterialMapper.selectList(
+                        Wrappers.<ProductFlowerMaterial>lambdaQuery()
+                                .in(ProductFlowerMaterial::getProductId, productIds)
+                                .orderByAsc(ProductFlowerMaterial::getSortOrder)
+                                .orderByAsc(ProductFlowerMaterial::getId))
+                .stream()
+                .collect(Collectors.groupingBy(ProductFlowerMaterial::getProductId));
+        List<ProductSpec> allSpecs = productSpecMapper.selectList(Wrappers.<ProductSpec>lambdaQuery()
+                .in(ProductSpec::getProductId, productIds)
                 .orderByAsc(ProductSpec::getSortOrder)
                 .orderByAsc(ProductSpec::getId));
-        if (!adminView) {
-            specs = specs.stream()
-                    .filter(spec -> spec.getEnabled() != null && spec.getEnabled() == 1)
-                    .toList();
-        }
-        List<Long> specIds = specs.stream().map(ProductSpec::getId).toList();
-        Map<Long, List<ProductSpecFlower>> specFlowers = specIds.isEmpty()
+        Map<Long, List<ProductSpec>> specsByProduct = allSpecs.stream()
+                .collect(Collectors.groupingBy(ProductSpec::getProductId));
+        List<Long> specIds = allSpecs.stream().map(ProductSpec::getId).distinct().toList();
+        Map<Long, List<ProductSpecFlower>> specFlowersBySpec = specIds.isEmpty()
                 ? Map.of()
                 : productSpecFlowerMapper.selectList(Wrappers.<ProductSpecFlower>lambdaQuery()
                         .in(ProductSpecFlower::getSpecId, specIds)
                         .orderByAsc(ProductSpecFlower::getId))
                 .stream()
                 .collect(Collectors.groupingBy(ProductSpecFlower::getSpecId));
-        Map<Long, FlowerMaterial> specMaterialMap = loadMaterials(specFlowers.values().stream()
+
+        List<Long> materialIds = new ArrayList<>();
+        linksByProduct.values().stream()
+                .flatMap(List::stream)
+                .map(ProductFlowerMaterial::getMaterialId)
+                .forEach(materialIds::add);
+        specFlowersBySpec.values().stream()
                 .flatMap(List::stream)
                 .map(ProductSpecFlower::getMaterialId)
-                .distinct()
-                .toList());
-        List<ProductSpecVO> specVOs = specs.stream()
-                .map(spec -> toSpecVO(spec, specFlowers.getOrDefault(spec.getId(), List.of()),
-                        specMaterialMap, product.getPrice(), adminView))
+                .forEach(materialIds::add);
+        Map<Long, FlowerMaterial> materialMap = loadMaterials(materialIds);
+
+        return products.stream()
+                .map(product -> {
+                    ProductVO vo = toSummaryVO(product);
+                    List<ProductImage> images = imagesByProduct.getOrDefault(product.getId(), List.of());
+                    List<String> imageUrls = images.stream()
+                            .map(ProductImage::getImageUrl)
+                            .filter(StringUtils::hasText)
+                            .toList();
+                    if (imageUrls.isEmpty() && StringUtils.hasText(product.getImageUrl())) {
+                        imageUrls = List.of(product.getImageUrl());
+                    }
+                    vo.setImageUrls(imageUrls);
+
+                    List<ProductFlowerMaterial> links = linksByProduct.getOrDefault(product.getId(), List.of());
+                    List<FlowerMaterialVO> materials = links.stream()
+                            .map(link -> materialMap.get(link.getMaterialId()))
+                            .filter(material -> material != null
+                                    && (adminView || (material.getEnabled() != null
+                                    && material.getEnabled() == 1)))
+                            .map(FlowerMaterialVO::from)
+                            .toList();
+                    vo.setFlowerMaterials(materials);
+
+                    List<ProductSpec> specs = specsByProduct.getOrDefault(product.getId(), List.of());
+                    if (!adminView) {
+                        specs = specs.stream()
+                                .filter(spec -> spec.getEnabled() != null && spec.getEnabled() == 1)
+                                .toList();
+                    }
+                    List<ProductSpecVO> specVOs = specs.stream()
+                            .map(spec -> toSpecVO(spec,
+                                    specFlowersBySpec.getOrDefault(spec.getId(), List.of()),
+                                    materialMap, product.getPrice(), adminView))
+                            .toList();
+                    vo.setSpecs(specVOs);
+                    return vo;
+                })
                 .toList();
-        vo.setSpecs(specVOs);
-        return vo;
     }
 
     private Map<Long, FlowerMaterial> loadMaterials(List<Long> materialIds) {

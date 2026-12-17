@@ -4,12 +4,16 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.flower.mall.module.product.entity.Product;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.math.BigDecimal;
 
 @Mapper
 public interface ProductMapper extends BaseMapper<Product> {
+
+    @Select("SELECT * FROM product WHERE id = #{id} AND deleted_at IS NULL FOR UPDATE")
+    Product selectByIdForUpdate(@Param("id") Long id);
 
     @Update("""
             UPDATE product

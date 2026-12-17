@@ -481,6 +481,7 @@ CREATE TABLE fulfillment_record (
     operator_name VARCHAR(50),
     remark VARCHAR(200),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_fulfillment_order_node UNIQUE (order_id, node),
     CONSTRAINT fk_fulfillment_order FOREIGN KEY (order_id) REFERENCES shop_order (id)
 );
 

@@ -33,7 +33,10 @@ import com.flower.mall.module.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -67,6 +70,7 @@ public class CouponDistributionService {
     private final UserCouponProductMapper userCouponProductMapper;
     private final UserMapper userMapper;
     private final CouponService couponService;
+    private final PlatformTransactionManager transactionManager;
 
     public List<CouponDistributionVO> list() {
         List<CouponDistribution> distributions = distributionMapper.selectList(
@@ -212,7 +216,10 @@ public class CouponDistributionService {
 
     @Transactional
     public void delete(Long id) {
-        CouponDistribution distribution = getRequired(id);
+        CouponDistribution distribution = distributionMapper.selectByIdForUpdate(id);
+        if (distribution == null) {
+            throw BusinessException.of(ErrorCode.COUPON_DISTRIBUTION_NOT_FOUND);
+        }
         List<UserCoupon> unclaimed = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
                 .eq(UserCoupon::getDistributionId, distribution.getId())
                 .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name()));
@@ -232,58 +239,69 @@ public class CouponDistributionService {
         List<CouponDistribution> distributions = distributionMapper.selectList(
                 Wrappers.<CouponDistribution>lambdaQuery()
                         .eq(CouponDistribution::getAudienceType,
-                                DistributionAudienceType.NEW.name()));
+                                DistributionAudienceType.NEW.name())
+                        .orderByAsc(CouponDistribution::getId));
         if (distributions.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        TransactionTemplate nested = new TransactionTemplate(transactionManager);
+        nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+        for (CouponDistribution distribution : distributions) {
+            try {
+                nested.executeWithoutResult(status -> issueForNewUser(distribution, userId, now));
+            } catch (Exception exception) {
+                log.warn("新用户优惠券发放失败: userId={}, distributionId={}",
+                        userId, distribution.getId(), exception);
+            }
+        }
+    }
+
+    private void issueForNewUser(CouponDistribution distribution, Long userId, LocalDateTime now) {
+        CouponDistribution locked = distributionMapper.selectByIdForUpdate(distribution.getId());
+        if (locked == null || !DistributionAudienceType.NEW.name().equals(locked.getAudienceType())) {
+            return;
+        }
+        Coupon coupon = couponMapper.selectById(locked.getCouponId());
+        if (!couponService.isAvailableForIssue(coupon)) {
+            return;
+        }
+        Long existing = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getUserId, userId)
+                .eq(UserCoupon::getCouponId, locked.getCouponId())
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name()));
+        if (existing != null && existing > 0) {
+            return;
+        }
+        Long recipient = distributionUserMapper.selectCount(
+                Wrappers.<CouponDistributionUser>lambdaQuery()
+                        .eq(CouponDistributionUser::getDistributionId, locked.getId())
+                        .eq(CouponDistributionUser::getUserId, userId));
+        if (recipient != null && recipient > 0) {
+            return;
+        }
+        int quantity = locked.getQuantity() == null
+                ? 1 : Math.max(1, locked.getQuantity());
+        Long claimedCount = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getDistributionId, locked.getId())
+                .in(UserCoupon::getStatus,
+                        UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
+        if (claimedCount != null && claimedCount >= quantity) {
             return;
         }
         User user = userMapper.selectById(userId);
         if (user == null) {
             return;
         }
-        LocalDateTime now = LocalDateTime.now();
-        for (CouponDistribution distribution : distributions) {
-            try {
-                Coupon coupon = couponMapper.selectById(distribution.getCouponId());
-                if (!couponService.isAvailableForIssue(coupon)) {
-                    continue;
-                }
-                Long existing = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
-                        .eq(UserCoupon::getUserId, userId)
-                        .eq(UserCoupon::getCouponId, distribution.getCouponId())
-                        .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name()));
-                if (existing != null && existing > 0) {
-                    continue;
-                }
-                Long recipient = distributionUserMapper.selectCount(
-                        Wrappers.<CouponDistributionUser>lambdaQuery()
-                                .eq(CouponDistributionUser::getDistributionId, distribution.getId())
-                                .eq(CouponDistributionUser::getUserId, userId));
-                if (recipient != null && recipient > 0) {
-                    continue;
-                }
-                int quantity = distribution.getQuantity() == null
-                        ? 1 : Math.max(1, distribution.getQuantity());
-                Long claimedCount = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
-                        .eq(UserCoupon::getDistributionId, distribution.getId())
-                        .in(UserCoupon::getStatus,
-                                UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
-                if (claimedCount != null && claimedCount >= quantity) {
-                    continue;
-                }
-                couponService.createIssuedCoupon(coupon, user, null,
-                        distribution.getCreatedBy(), distribution.getId(),
-                        now.plusMinutes(distribution.getClaimExpireMinutes()),
-                        "DISTRIBUTION", 1);
-                CouponDistributionUser link = new CouponDistributionUser();
-                link.setDistributionId(distribution.getId());
-                link.setUserId(userId);
-                link.setCreatedAt(now);
-                distributionUserMapper.insert(link);
-            } catch (Exception exception) {
-                log.warn("新用户优惠券发放失败: userId={}, distributionId={}",
-                        userId, distribution.getId(), exception);
-            }
-        }
+        couponService.createIssuedCoupon(coupon, user, null,
+                locked.getCreatedBy(), locked.getId(),
+                now.plusMinutes(locked.getClaimExpireMinutes()),
+                "DISTRIBUTION", 1);
+        CouponDistributionUser link = new CouponDistributionUser();
+        link.setDistributionId(locked.getId());
+        link.setUserId(userId);
+        link.setCreatedAt(now);
+        distributionUserMapper.insert(link);
     }
 
     public List<UserVO> searchCustomers(String keyword) {

@@ -40,8 +40,17 @@ public class CartItemVO {
 
     public static CartItemVO from(CartItem item, Product product, ProductSpec spec, WrapColor wrap) {
         ProductStatus status = ProductStatus.valueOf(product.getStatus());
-        boolean available = status == ProductStatus.ON_SALE && product.getStock() >= item.getQuantity();
-        BigDecimal unitPrice = spec != null && spec.getPrice() != null
+        boolean needsSpec = item.getSpecId() != null && item.getSpecId() > 0;
+        boolean specValid = !needsSpec || (spec != null
+                && product.getId().equals(spec.getProductId())
+                && spec.getEnabled() != null && spec.getEnabled() == 1);
+        boolean needsWrap = item.getWrapId() != null && item.getWrapId() > 0;
+        boolean wrapValid = !needsWrap || (wrap != null
+                && wrap.getEnabled() != null && wrap.getEnabled() == 1);
+        boolean available = status == ProductStatus.ON_SALE
+                && product.getStock() >= item.getQuantity()
+                && specValid && wrapValid;
+        BigDecimal unitPrice = specValid && spec != null && spec.getPrice() != null
                 ? spec.getPrice()
                 : product.getPrice();
         return CartItemVO.builder()
@@ -50,9 +59,9 @@ public class CartItemVO {
                 .productName(product.getName())
                 .productImage(product.getImageUrl())
                 .specId(item.getSpecId() == null ? 0L : item.getSpecId())
-                .specName(spec == null ? null : spec.getName())
+                .specName(specValid && spec != null ? spec.getName() : null)
                 .wrapId(item.getWrapId() == null ? 0L : item.getWrapId())
-                .wrapName(wrap == null ? null : wrap.getName())
+                .wrapName(wrapValid && wrap != null ? wrap.getName() : null)
                 .price(unitPrice)
                 .quantity(item.getQuantity())
                 .subtotal(unitPrice.multiply(BigDecimal.valueOf(item.getQuantity())))

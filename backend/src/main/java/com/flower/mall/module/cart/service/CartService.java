@@ -16,6 +16,7 @@ import com.flower.mall.module.product.entity.Product;
 import com.flower.mall.module.product.entity.ProductSpec;
 import com.flower.mall.module.product.mapper.ProductMapper;
 import com.flower.mall.module.product.mapper.ProductSpecMapper;
+import com.flower.mall.module.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ public class CartService {
     private final ProductMapper productMapper;
     private final ProductSpecMapper productSpecMapper;
     private final WrapColorMapper wrapColorMapper;
+    private final UserMapper userMapper;
 
     public List<CartItemVO> list() {
         Long userId = SecurityUtils.currentUserId();
@@ -48,6 +50,7 @@ public class CartService {
     @Transactional
     public CartItemVO add(CartAddRequest request) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
 
         Product product = productMapper.selectById(request.getProductId());
 
@@ -109,21 +112,21 @@ public class CartService {
     @Transactional
     public CartItemVO update(Long cartItemId, CartUpdateRequest request) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         CartItem item = getOwnedItem(cartItemId, userId);
         Product product = productMapper.selectById(item.getProductId());
         validateProduct(product, request.getQuantity());
+        ProductSpec spec = resolveSpec(product, item.getSpecId());
+        WrapColor wrap = resolveWrap(item.getWrapId());
         item.setQuantity(request.getQuantity());
         cartItemMapper.updateById(item);
-        ProductSpec spec = item.getSpecId() == null || item.getSpecId() <= 0
-                ? null : productSpecMapper.selectById(item.getSpecId());
-        WrapColor wrap = item.getWrapId() == null || item.getWrapId() <= 0
-                ? null : wrapColorMapper.selectById(item.getWrapId());
         return CartItemVO.from(item, product, spec, wrap);
     }
 
     @Transactional
     public void remove(Long cartItemId) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         CartItem item = getOwnedItem(cartItemId, userId);
         cartItemMapper.deleteById(item.getId());
     }
@@ -131,6 +134,7 @@ public class CartService {
     @Transactional
     public void clear() {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         cartItemMapper.delete(Wrappers.<CartItem>lambdaQuery().eq(CartItem::getUserId, userId));
     }
 

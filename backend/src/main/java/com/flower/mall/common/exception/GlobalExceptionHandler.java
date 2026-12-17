@@ -1,8 +1,10 @@
 package com.flower.mall.common.exception;
 
 import com.flower.mall.common.api.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -28,41 +30,56 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception) {
-        log.warn("业务异常: code={}, message={}", exception.getCode(), exception.getMessage());
+    public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception,
+                                                                     HttpServletRequest request) {
+        log.warn("event=business_exception requestId={} method={} path={} code={} status={} message={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(),
+                exception.getCode(), exception.getStatus(), exception.getMessage());
         return ResponseEntity.status(exception.getStatus())
                 .body(ApiResponse.fail(exception.getCode(), exception.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
+                                                                         HttpServletRequest request) {
         String message = exception.getBindingResult().getFieldErrors().stream()
                 .map(this::formatFieldError)
                 .distinct()
                 .collect(Collectors.joining("; "));
+        log.warn("event=validation_failed requestId={} method={} path={} message={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), message);
         return badRequest(message);
     }
 
     @ExceptionHandler(BindException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBindException(BindException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleBindException(BindException exception,
+                                                                 HttpServletRequest request) {
         String message = exception.getBindingResult().getFieldErrors().stream()
                 .map(this::formatFieldError)
                 .distinct()
                 .collect(Collectors.joining("; "));
+        log.warn("event=bind_failed requestId={} method={} path={} message={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), message);
         return badRequest(message);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException exception,
+                                                                       HttpServletRequest request) {
         String message = exception.getConstraintViolations().stream()
                 .map(violation -> violation.getMessage())
                 .distinct()
                 .collect(Collectors.joining("; "));
+        log.warn("event=constraint_violation requestId={} method={} path={} message={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), message);
         return badRequest(message);
     }
 
     @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
-    public ResponseEntity<ApiResponse<Void>> handleRequestParameter(Exception exception) {
+    public ResponseEntity<ApiResponse<Void>> handleRequestParameter(Exception exception,
+                                                                    HttpServletRequest request) {
+        log.warn("event=invalid_parameter requestId={} method={} path={} error={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), exception.getMessage());
         return badRequest("请求参数不合法: " + exception.getMessage());
     }
 
@@ -72,7 +89,10 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException exception,
+                                                                HttpServletRequest request) {
+        log.warn("event=access_denied requestId={} method={} path={} message={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), exception.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ApiResponse.fail(ErrorCode.FORBIDDEN.getCode(), ErrorCode.FORBIDDEN.getMessage()));
     }
@@ -84,15 +104,19 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDuplicateKey(DuplicateKeyException exception) {
-        log.warn("唯一约束冲突: {}", exception.getMessage());
+    public ResponseEntity<ApiResponse<Void>> handleDuplicateKey(DuplicateKeyException exception,
+                                                               HttpServletRequest request) {
+        log.warn("event=duplicate_key requestId={} method={} path={} error={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), exception.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.fail(ErrorCode.CONFLICT.getCode(), "数据已存在，请勿重复提交"));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException exception) {
-        log.warn("数据完整性异常: {}", exception.getMessage());
+    public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException exception,
+                                                                 HttpServletRequest request) {
+        log.warn("event=data_integrity_violation requestId={} method={} path={} error={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), exception.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.fail(ErrorCode.CONFLICT.getCode(), "数据关联校验失败"));
     }
@@ -115,8 +139,10 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception exception) {
-        log.error("系统异常", exception);
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception exception,
+                                                             HttpServletRequest request) {
+        log.error("event=unhandled_exception requestId={} method={} path={}",
+                MDC.get("requestId"), request.getMethod(), request.getRequestURI(), exception);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.fail(ErrorCode.INTERNAL_ERROR.getCode(), ErrorCode.INTERNAL_ERROR.getMessage()));
     }

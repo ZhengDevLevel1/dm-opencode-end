@@ -34,7 +34,7 @@ public class FulfillmentService {
 
     @Transactional
     public List<FulfillmentVO> accept(Long orderId) {
-        Order order = getRequired(orderId);
+        Order order = getRequiredForUpdate(orderId);
         assertStoreAccess(order);
         if (!OrderStatus.PAID.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.FULFILLMENT_STATE_INVALID, "仅已支付订单可以接单");
@@ -54,7 +54,7 @@ public class FulfillmentService {
     @Transactional
     public List<FulfillmentVO> advance(Long orderId, FulfillmentNode node, String remark,
                                        String trackingNo) {
-        Order order = getRequired(orderId);
+        Order order = getRequiredForUpdate(orderId);
         assertStoreAccess(order);
         if (!OrderStatus.FULFILLING.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.FULFILLMENT_STATE_INVALID, "订单不在履约中");
@@ -134,16 +134,24 @@ public class FulfillmentService {
         return order;
     }
 
+    private Order getRequiredForUpdate(Long orderId) {
+        Order order = orderMapper.selectByIdForUpdate(orderId);
+        if (order == null) {
+            throw BusinessException.of(ErrorCode.ORDER_NOT_FOUND);
+        }
+        return order;
+    }
+
     private void assertStoreAccess(Order order) {
         AuthUser authUser = SecurityUtils.currentUserOrNull();
         if (authUser == null || authUser.getRole() != UserRole.STAFF) {
             return;
         }
         User staff = userMapper.selectById(authUser.getId());
-        if (staff == null || staff.getStoreId() == null || order.getStoreId() == null) {
+        if (staff == null || staff.getStoreId() == null) {
             return;
         }
-        if (!staff.getStoreId().equals(order.getStoreId())) {
+        if (order.getStoreId() == null || !staff.getStoreId().equals(order.getStoreId())) {
             throw BusinessException.of(ErrorCode.ORDER_ACCESS_DENIED);
         }
     }

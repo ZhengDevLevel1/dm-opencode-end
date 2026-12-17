@@ -65,9 +65,11 @@ public class UserBehaviorService {
     }
 
     public void evict(Long userId) {
-        if (userId != null) {
-            cache.remove(userId);
+        if (userId == null) {
+            return;
         }
+        cache.remove(userId);
+        TransactionCacheSupport.afterCompletion(() -> cache.remove(userId));
     }
 
     @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.MINUTES)

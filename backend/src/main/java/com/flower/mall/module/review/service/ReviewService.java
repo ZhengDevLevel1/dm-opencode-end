@@ -28,7 +28,9 @@ import com.flower.mall.module.user.mapper.UserMapper;
 import com.flower.mall.support.CacheKeys;
 import com.flower.mall.support.CacheService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -54,7 +56,7 @@ public class ReviewService {
     private final RecommendationCatalogCache catalogCache;
     private final UserBehaviorService userBehaviorService;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewVO create(ReviewCreateRequest request) {
         Long userId = SecurityUtils.currentUserId();
         OrderItem orderItem = orderItemMapper.selectById(request.getOrderItemId());
@@ -73,6 +75,7 @@ public class ReviewService {
         if (exists > 0 || (orderItem.getReviewed() != null && orderItem.getReviewed() == 1)) {
             throw BusinessException.of(ErrorCode.REVIEW_DUPLICATE);
         }
+        productMapper.selectByIdForUpdate(orderItem.getProductId());
         Review review = new Review();
         review.setOrderId(order.getId());
         review.setOrderItemId(orderItem.getId());
@@ -81,7 +84,11 @@ public class ReviewService {
         review.setRating(request.getRating());
         review.setContent(request.getContent());
         review.setStatus(ReviewStatus.VISIBLE.name());
-        reviewMapper.insert(review);
+        try {
+            reviewMapper.insert(review);
+        } catch (DuplicateKeyException exception) {
+            throw BusinessException.of(ErrorCode.REVIEW_DUPLICATE);
+        }
         saveImages(review.getId(), request.getImages());
 
         OrderItem updateItem = new OrderItem();
@@ -145,7 +152,7 @@ public class ReviewService {
                 reviewPage.getTotal(), reviewPage.getCurrent(), reviewPage.getSize());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewVO updateStatus(Long reviewId, String status) {
         ReviewStatus target;
         try {
@@ -201,6 +208,7 @@ public class ReviewService {
     }
 
     private void recalculateProductRating(Long productId) {
+        productMapper.selectByIdForUpdate(productId);
         ReviewMapper.RatingStats stats = reviewMapper.selectRatingStats(productId);
         BigDecimal avg = stats.avgRating() == null
                 ? BigDecimal.ZERO

@@ -36,7 +36,7 @@ public class InventoryService {
         if (delta == 0) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "库存调整数量不能为0");
         }
-        Product product = productMapper.selectById(productId);
+        Product product = productMapper.selectByIdForUpdate(productId);
         if (product == null) {
             throw BusinessException.of(ErrorCode.PRODUCT_NOT_FOUND);
         }

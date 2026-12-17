@@ -34,8 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,14 +62,14 @@ public class CustomerServiceService {
 
     @Transactional
     public ServiceConversationDetailVO customerDetail(Long userId) {
-        CustomerServiceConversation conversation = getOrCreate(userId);
+        CustomerServiceConversation conversation = getOrCreateLocked(userId);
         markCustomerRead(conversation.getId());
         return detail(conversation.getId(), userId);
     }
 
     @Transactional
     public ServiceConversationDetailVO appendContext(Long userId, ServiceContextRequest request) {
-        CustomerServiceConversation conversation = getOrCreate(userId);
+        CustomerServiceConversation conversation = getOrCreateLocked(userId);
         String type = request.getType() == null ? "" : request.getType().trim().toUpperCase(Locale.ROOT);
         String content;
         ObjectNode context;
@@ -111,7 +109,7 @@ public class CustomerServiceService {
 
     @Transactional
     public ServiceConversationDetailVO clearCustomerHistory(Long userId) {
-        CustomerServiceConversation conversation = getOrCreate(userId);
+        CustomerServiceConversation conversation = getOrCreateLocked(userId);
         messageMapper.delete(Wrappers.<CustomerServiceMessage>lambdaQuery()
                 .eq(CustomerServiceMessage::getConversationId, conversation.getId()));
         conversationMapper.update(null,
@@ -131,7 +129,7 @@ public class CustomerServiceService {
 
     @Transactional
     public ServiceConversationDetailVO sendCustomerMessage(Long userId, ServiceMessageRequest request) {
-        CustomerServiceConversation conversation = getOrCreate(userId);
+        CustomerServiceConversation conversation = getOrCreateLocked(userId);
         User user = userMapper.selectById(userId);
         MessagePayload payload = normalizeMessage(request.getContent(), request.getImageUrl());
         CustomerServiceMessage message = new CustomerServiceMessage();
@@ -153,9 +151,22 @@ public class CustomerServiceService {
 
     public List<ServiceConversationVO> staffList(Long staffId, String keyword) {
         int limit = Math.max(1, properties.getServiceChat().getStaffListLimit());
+        String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String pattern = search == null ? null : "%" + search.toLowerCase(Locale.ROOT) + "%";
         List<CustomerServiceConversation> conversations = conversationMapper.selectList(
                 Wrappers.<CustomerServiceConversation>lambdaQuery()
                         .isNotNull(CustomerServiceConversation::getLastMessageAt)
+                        .and(pattern != null, wrapper -> wrapper
+                                .apply("EXISTS (SELECT 1 FROM sys_user u "
+                                                + "WHERE u.id = customer_service_conversation.user_id "
+                                                + "AND (LOWER(u.nickname) LIKE {0} "
+                                                + "OR LOWER(u.username) LIKE {0} "
+                                                + "OR LOWER(u.phone) LIKE {0}))",
+                                        pattern)
+                                .or().apply("LOWER(customer_service_conversation.last_message_preview) LIKE {0}",
+                                        pattern)
+                                .or().apply("LOWER(customer_service_conversation.locked_by_name) LIKE {0}",
+                                        pattern))
                         .orderByDesc(CustomerServiceConversation::getLastMessageAt)
                         .last("LIMIT " + limit));
         if (conversations.isEmpty()) {
@@ -166,41 +177,39 @@ public class CustomerServiceService {
                 .collect(Collectors.toSet());
         Map<Long, User> users = userMapper.selectBatchIds(userIds).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
-        String normalizedKeyword = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        List<ServiceConversationVO> result = new ArrayList<>();
-        for (CustomerServiceConversation conversation : conversations) {
-            User user = users.get(conversation.getUserId());
-            if (!matchesKeyword(user, conversation, normalizedKeyword)) {
-                continue;
-            }
-            result.add(toConversationVO(conversation, user, staffId));
-        }
-        return result;
+        return conversations.stream()
+                .map(conversation -> toConversationVO(conversation,
+                        users.get(conversation.getUserId()), staffId))
+                .toList();
     }
 
     @Transactional
     public ServiceConversationDetailVO lock(Long conversationId, AuthUser staff) {
-        CustomerServiceConversation conversation = getRequired(conversationId);
+        CustomerServiceConversation conversation = getRequiredForUpdate(conversationId);
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime staleBefore = now.minusSeconds(lockTimeoutSeconds());
         Long staffId = staff.getId();
+        boolean available = conversation.getLockedBy() == null
+                || staffId.equals(conversation.getLockedBy())
+                || (conversation.getLockedAt() != null
+                && conversation.getLockedAt().isBefore(staleBefore));
+        if (!available) {
+            String lockedByName = StringUtils.hasText(conversation.getLockedByName())
+                    ? conversation.getLockedByName() : "其他客服";
+            throw BusinessException.of(ErrorCode.SERVICE_CONVERSATION_LOCKED,
+                    "该客户正在由 " + lockedByName + " 接待");
+        }
         int updated = conversationMapper.update(null,
                 Wrappers.<CustomerServiceConversation>lambdaUpdate()
                         .eq(CustomerServiceConversation::getId, conversationId)
-                        .and(wrapper -> wrapper.isNull(CustomerServiceConversation::getLockedBy)
-                                .or().eq(CustomerServiceConversation::getLockedBy, staffId)
-                                .or().lt(CustomerServiceConversation::getLockedAt, staleBefore))
                         .set(CustomerServiceConversation::getLockedBy, staffId)
                         .set(CustomerServiceConversation::getLockedByName, displayName(staff))
                         .set(CustomerServiceConversation::getLockedAt, now)
                         .set(CustomerServiceConversation::getStaffUnread, 0)
                         .set(CustomerServiceConversation::getUpdatedAt, now));
         if (updated == 0) {
-            CustomerServiceConversation current = getRequired(conversationId);
-            String lockedByName = StringUtils.hasText(current.getLockedByName())
-                    ? current.getLockedByName() : "其他客服";
             throw BusinessException.of(ErrorCode.SERVICE_CONVERSATION_LOCKED,
-                    "该客户正在由 " + lockedByName + " 接待");
+                    "会话状态已变化，请刷新后重试");
         }
         return staffDetail(conversationId, staffId);
     }
@@ -240,14 +249,14 @@ public class CustomerServiceService {
 
     @Transactional
     public ServiceConversationDetailVO staffView(Long conversationId, Long staffId) {
-        CustomerServiceConversation conversation = getRequired(conversationId);
+        CustomerServiceConversation conversation = getRequiredForUpdate(conversationId);
         markStaffRead(conversation.getId());
         return detail(conversation.getId(), staffId);
     }
 
     @Transactional
     public ServiceConversationDetailVO takeover(Long conversationId, AuthUser staff) {
-        getRequired(conversationId);
+        CustomerServiceConversation conversation = getRequiredForUpdate(conversationId);
         LocalDateTime now = LocalDateTime.now();
         conversationMapper.update(null,
                 Wrappers.<CustomerServiceConversation>lambdaUpdate()
@@ -257,7 +266,7 @@ public class CustomerServiceService {
                         .set(CustomerServiceConversation::getLockedAt, now)
                         .set(CustomerServiceConversation::getStaffUnread, 0)
                         .set(CustomerServiceConversation::getUpdatedAt, now));
-        return staffDetail(conversationId, staff.getId());
+        return staffDetail(conversation.getId(), staff.getId());
     }
 
     @Transactional
@@ -339,8 +348,25 @@ public class CustomerServiceService {
         return conversation;
     }
 
+    private CustomerServiceConversation getOrCreateLocked(Long userId) {
+        CustomerServiceConversation conversation = getOrCreate(userId);
+        CustomerServiceConversation locked = conversationMapper.selectByIdForUpdate(conversation.getId());
+        if (locked == null) {
+            throw BusinessException.of(ErrorCode.SERVICE_CONVERSATION_NOT_FOUND);
+        }
+        return locked;
+    }
+
+    private CustomerServiceConversation getRequiredForUpdate(Long conversationId) {
+        CustomerServiceConversation conversation = conversationMapper.selectByIdForUpdate(conversationId);
+        if (conversation == null) {
+            throw BusinessException.of(ErrorCode.SERVICE_CONVERSATION_NOT_FOUND);
+        }
+        return conversation;
+    }
+
     private CustomerServiceConversation requireLockedBy(Long conversationId, Long staffId) {
-        CustomerServiceConversation conversation = getRequired(conversationId);
+        CustomerServiceConversation conversation = getRequiredForUpdate(conversationId);
         LocalDateTime staleBefore = LocalDateTime.now().minusSeconds(lockTimeoutSeconds());
         boolean locked = staffId.equals(conversation.getLockedBy())
                 && conversation.getLockedAt() != null
@@ -553,24 +579,6 @@ public class CustomerServiceService {
             return user.getNickname();
         }
         return StringUtils.hasText(user.getUsername()) ? user.getUsername() : "客服";
-    }
-
-    private boolean matchesKeyword(User user, CustomerServiceConversation conversation, String keyword) {
-        if (!StringUtils.hasText(keyword)) {
-            return true;
-        }
-        Collection<String> values = new ArrayList<>();
-        if (user != null) {
-            values.add(user.getNickname());
-            values.add(user.getUsername());
-            values.add(user.getPhone());
-        }
-        values.add(conversation.getLastMessagePreview());
-        values.add(conversation.getLockedByName());
-        return values.stream()
-                .filter(StringUtils::hasText)
-                .map(value -> value.toLowerCase(Locale.ROOT))
-                .anyMatch(value -> value.contains(keyword));
     }
 
     private int valueOrZero(Integer value) {

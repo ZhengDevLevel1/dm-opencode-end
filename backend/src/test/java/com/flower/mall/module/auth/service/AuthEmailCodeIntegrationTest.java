@@ -1,6 +1,12 @@
 package com.flower.mall.module.auth.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flower.mall.module.coupon.entity.UserCoupon;
+import com.flower.mall.module.coupon.mapper.UserCouponMapper;
+import com.flower.mall.module.user.entity.User;
+import com.flower.mall.module.user.mapper.UserMapper;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,9 +23,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,6 +49,12 @@ class AuthEmailCodeIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private UserCouponMapper userCouponMapper;
 
     @MockBean
     private JavaMailSender mailSender;
@@ -129,6 +144,40 @@ class AuthEmailCodeIntegrationTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(1009));
+    }
+
+    @Test
+    void registerIssuesNewUserDistributionCoupons() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        long couponId = createCoupon(adminToken, "注册新客券");
+        long distributionId = createNewUserDistribution(staffToken, couponId);
+
+        mockMvc.perform(post("/api/auth/email-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"newcoupon@flower.test","scene":"REGISTER"}
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"newcoupon","password":"newcoupon123",
+                                 "email":"newcoupon@flower.test","emailCode":"246810"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("newcoupon"));
+
+        User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
+                .eq(User::getUsername, "newcoupon"));
+        assertThat(user).isNotNull();
+        List<UserCoupon> issued = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
+                .eq(UserCoupon::getUserId, user.getId())
+                .eq(UserCoupon::getCouponId, couponId));
+        assertThat(issued).hasSize(1);
+        assertThat(issued.get(0).getStatus()).isEqualTo("UNCLAIMED");
+        assertThat(issued.get(0).getDistributionId()).isEqualTo(distributionId);
     }
 
     @Test
@@ -273,6 +322,37 @@ class AuthEmailCodeIntegrationTest {
                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(1008));
+    }
+
+    private long createCoupon(String adminToken, String name) throws Exception {
+        String body = mockMvc.perform(post("/api/admin/coupons")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"%s","thresholdAmount":0,"discountAmount":8,
+                                 "scopeType":"ALL"}
+                                """.formatted(name)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        return objectMapper.readTree(body).path("data").path("id").asLong();
+    }
+
+    private long createNewUserDistribution(String staffToken, long couponId) throws Exception {
+        String body = mockMvc.perform(post("/api/staff/coupon-distributions")
+                        .header("Authorization", "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"couponId":%d,"title":"注册新客发放","audienceType":"NEW",
+                                 "claimExpireMinutes":30,"userIds":[]}
+                                """.formatted(couponId)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        JsonNode data = objectMapper.readTree(body).path("data");
+        return data.path("id").asLong();
     }
 
     private String login(String username, String password) throws Exception {

@@ -8,6 +8,7 @@ import com.flower.mall.module.address.dto.AddressSaveRequest;
 import com.flower.mall.module.address.dto.AddressVO;
 import com.flower.mall.module.address.entity.UserAddress;
 import com.flower.mall.module.address.mapper.UserAddressMapper;
+import com.flower.mall.module.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class AddressService {
     private static final String DEFAULT_LABEL = "家";
 
     private final UserAddressMapper addressMapper;
+    private final UserMapper userMapper;
 
     public List<AddressVO> list() {
         Long userId = SecurityUtils.currentUserId();
@@ -44,6 +46,7 @@ public class AddressService {
     @Transactional
     public AddressVO create(AddressSaveRequest request) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         Long count = addressMapper.selectCount(Wrappers.<UserAddress>lambdaQuery()
                 .eq(UserAddress::getUserId, userId));
         if (count >= MAX_ADDRESSES) {
@@ -65,6 +68,7 @@ public class AddressService {
     @Transactional
     public AddressVO update(Long id, AddressSaveRequest request) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         UserAddress address = getOwned(id, userId);
         validateCoordinates(request);
         boolean wasDefault = Integer.valueOf(1).equals(address.getIsDefault());
@@ -81,6 +85,7 @@ public class AddressService {
     @Transactional
     public AddressVO setDefault(Long id) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         UserAddress address = getOwned(id, userId);
         if (!Integer.valueOf(1).equals(address.getIsDefault())) {
             clearDefault(userId);
@@ -93,6 +98,7 @@ public class AddressService {
     @Transactional
     public void delete(Long id) {
         Long userId = SecurityUtils.currentUserId();
+        userMapper.lockById(userId);
         UserAddress address = getOwned(id, userId);
         addressMapper.deleteById(id);
         if (!Integer.valueOf(1).equals(address.getIsDefault())) {

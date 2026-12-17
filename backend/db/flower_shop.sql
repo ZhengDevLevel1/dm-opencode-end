@@ -687,7 +687,7 @@ CREATE TABLE fulfillment_record (
     remark VARCHAR(200) DEFAULT NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_fulfillment_order (order_id),
+    UNIQUE KEY uk_fulfillment_order_node (order_id, node),
     KEY idx_fulfillment_node_order (node, order_id),
     KEY idx_fulfillment_operator (operator_id),
     CONSTRAINT fk_fulfillment_order FOREIGN KEY (order_id) REFERENCES shop_order (id) ON DELETE RESTRICT,

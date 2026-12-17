@@ -6,6 +6,7 @@ import com.flower.mall.common.enums.CouponStatus;
 import com.flower.mall.common.enums.CouponValidityType;
 import com.flower.mall.common.enums.UserCouponStatus;
 import com.flower.mall.common.exception.BusinessException;
+import com.flower.mall.common.exception.CouponClaimExpiredException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.module.coupon.dto.CouponQuantityStat;
 import com.flower.mall.module.coupon.dto.CouponSaveRequest;
@@ -93,7 +94,18 @@ public class CouponService {
         Coupon coupon = getRequired(id);
         applyRequest(coupon, request);
         couponMapper.updateById(coupon);
-        replaceCouponProducts(coupon, request.getProductIds());
+        if (request.getProductIds() != null) {
+            replaceCouponProducts(coupon, request.getProductIds());
+        } else if (CouponScopeType.PRODUCT.name().equals(coupon.getScopeType())) {
+            Long existingLinks = couponProductMapper.selectCount(Wrappers.<CouponProduct>lambdaQuery()
+                    .eq(CouponProduct::getCouponId, coupon.getId()));
+            if (existingLinks == null || existingLinks == 0) {
+                throw BusinessException.of(ErrorCode.COUPON_SCOPE_EMPTY);
+            }
+        } else {
+            couponProductMapper.delete(Wrappers.<CouponProduct>lambdaQuery()
+                    .eq(CouponProduct::getCouponId, coupon.getId()));
+        }
         List<Long> productIds = loadCouponProductIds(List.of(id)).getOrDefault(id, List.of());
         return toCouponVO(couponMapper.selectById(id), productIds, loadProducts(productIds));
     }
@@ -189,7 +201,8 @@ public class CouponService {
         return toCustomerCouponVOs(claimable, distributionStocks);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED,
+            noRollbackFor = CouponClaimExpiredException.class)
     public CustomerCouponVO claim(Long userId, Long userCouponId) {
         UserCoupon userCoupon = userCouponMapper.selectOne(Wrappers.<UserCoupon>lambdaQuery()
                 .eq(UserCoupon::getId, userCouponId)
@@ -207,7 +220,11 @@ public class CouponService {
         }
         if (userCoupon.getClaimExpireAt() != null && !userCoupon.getClaimExpireAt().isAfter(now)) {
             markExpired(userCoupon.getId());
-            throw BusinessException.of(ErrorCode.COUPON_CLAIM_EXPIRED);
+            throw new CouponClaimExpiredException();
+        }
+        if (userCoupon.getValidTo() != null && !userCoupon.getValidTo().isAfter(now)) {
+            markExpired(userCoupon.getId());
+            throw new CouponClaimExpiredException();
         }
         Coupon template = couponMapper.selectById(userCoupon.getCouponId());
         if (!isTemplateClaimable(template, now)) {
@@ -216,24 +233,25 @@ public class CouponService {
         if (userCoupon.getDistributionId() != null) {
             CouponDistribution distribution = couponDistributionMapper.selectByIdForUpdate(
                     userCoupon.getDistributionId());
-            if (distribution != null) {
-                Long userClaimed = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
-                        .eq(UserCoupon::getDistributionId, distribution.getId())
-                        .eq(UserCoupon::getUserId, userId)
-                        .in(UserCoupon::getStatus,
-                                UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
-                if (userClaimed != null && userClaimed > 0) {
-                    throw BusinessException.of(ErrorCode.COUPON_ALREADY_CLAIMED);
-                }
-                int quantity = distribution.getQuantity() == null
-                        ? 1 : Math.max(1, distribution.getQuantity());
-                Long claimed = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
-                        .eq(UserCoupon::getDistributionId, distribution.getId())
-                        .in(UserCoupon::getStatus,
-                                UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
-                if (claimed != null && claimed >= quantity) {
-                    throw BusinessException.of(ErrorCode.COUPON_STOCK_EXHAUSTED);
-                }
+            if (distribution == null) {
+                throw BusinessException.of(ErrorCode.COUPON_DISTRIBUTION_NOT_FOUND);
+            }
+            Long userClaimed = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
+                    .eq(UserCoupon::getDistributionId, distribution.getId())
+                    .eq(UserCoupon::getUserId, userId)
+                    .in(UserCoupon::getStatus,
+                            UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
+            if (userClaimed != null && userClaimed > 0) {
+                throw BusinessException.of(ErrorCode.COUPON_ALREADY_CLAIMED);
+            }
+            int quantity = distribution.getQuantity() == null
+                    ? 1 : Math.max(1, distribution.getQuantity());
+            Long claimed = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
+                    .eq(UserCoupon::getDistributionId, distribution.getId())
+                    .in(UserCoupon::getStatus,
+                            UserCouponStatus.UNUSED.name(), UserCouponStatus.USED.name()));
+            if (claimed != null && claimed >= quantity) {
+                throw BusinessException.of(ErrorCode.COUPON_STOCK_EXHAUSTED);
             }
         }
         int updated = userCouponMapper.update(null, Wrappers.<UserCoupon>lambdaUpdate()
@@ -396,7 +414,6 @@ public class CouponService {
         return toCustomerCouponVOs(saved);
     }
 
-    @Transactional
     public UserCoupon createIssuedCoupon(Coupon coupon, User user, Long sourceOrderId, Long issuedBy,
                                          Long distributionId, LocalDateTime claimExpireAt,
                                          String sourceType, int issueSeq) {
@@ -690,13 +707,23 @@ public class CouponService {
     }
 
     private void applyRequest(Coupon coupon, CouponSaveRequest request) {
-        CouponScopeType scope = parseScope(request.getScopeType());
-        CouponStatus status = request.getStatus() == null
-                ? CouponStatus.ENABLED : parseStatus(request.getStatus());
-        BigDecimal threshold = request.getThresholdAmount() == null
-                ? BigDecimal.ZERO : request.getThresholdAmount().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal discount = request.getDiscountAmount() == null
-                ? BigDecimal.ZERO : request.getDiscountAmount().setScale(2, RoundingMode.HALF_UP);
+        boolean existing = coupon.getId() != null;
+        CouponScopeType scope = StringUtils.hasText(request.getScopeType())
+                ? parseScope(request.getScopeType())
+                : (existing && StringUtils.hasText(coupon.getScopeType())
+                ? parseScope(coupon.getScopeType()) : CouponScopeType.ALL);
+        CouponStatus status = request.getStatus() != null
+                ? parseStatus(request.getStatus())
+                : (existing && StringUtils.hasText(coupon.getStatus())
+                ? parseStatus(coupon.getStatus()) : CouponStatus.ENABLED);
+        BigDecimal threshold = request.getThresholdAmount() != null
+                ? request.getThresholdAmount().setScale(2, RoundingMode.HALF_UP)
+                : (existing && coupon.getThresholdAmount() != null
+                ? coupon.getThresholdAmount().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+        BigDecimal discount = request.getDiscountAmount() != null
+                ? request.getDiscountAmount().setScale(2, RoundingMode.HALF_UP)
+                : (existing && coupon.getDiscountAmount() != null
+                ? coupon.getDiscountAmount().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
         if (discount.compareTo(BigDecimal.ZERO) <= 0) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "优惠金额必须大于 0");
         }
@@ -706,9 +733,15 @@ public class CouponService {
         if (threshold.compareTo(BigDecimal.ZERO) > 0 && discount.compareTo(threshold) > 0) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "优惠金额不能高于使用门槛");
         }
-        CouponValidityType validityType = parseValidityType(request.getValidityType());
+        CouponValidityType validityType;
+        if (StringUtils.hasText(request.getValidityType())) {
+            validityType = parseValidityType(request.getValidityType());
+        } else if (existing && StringUtils.hasText(coupon.getValidityType())) {
+            validityType = parseValidityType(coupon.getValidityType());
+        } else {
+            validityType = CouponValidityType.FIXED;
+        }
         LocalDateTime now = LocalDateTime.now();
-        boolean existing = coupon.getId() != null;
         LocalDateTime validFrom = request.getValidFrom() == null && existing
                 ? coupon.getValidFrom() : request.getValidFrom();
         LocalDateTime validTo = request.getValidTo() == null && existing
