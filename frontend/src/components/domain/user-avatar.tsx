@@ -37,10 +37,18 @@ export function UserAvatar({ name, src, size = "md", className }: UserAvatarProp
         sizes[size],
         className,
       )}
-      style={{
-        background: `color-mix(in oklab, var(--primary) 14%, var(--card))`,
-        boxShadow: `inset 0 0 0 1px color-mix(in oklab, oklch(60% 0.1 ${hash}) 24%, transparent)`,
-      }}
+      style={
+        showImage
+          ? {
+              background: "var(--card)",
+              boxShadow:
+                "inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent)",
+            }
+          : {
+              background: `color-mix(in oklab, var(--primary) 14%, var(--card))`,
+              boxShadow: `inset 0 0 0 1px color-mix(in oklab, oklch(60% 0.1 ${hash}) 24%, transparent)`,
+            }
+      }
       aria-hidden
     >
       {showImage ? (

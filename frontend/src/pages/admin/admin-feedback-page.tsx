@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Inbox,
   MessageSquareText,
   RotateCcw,
@@ -21,6 +23,7 @@ import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/tabl
 import { TableCard } from "@/components/ui/table-toolbar";
 import { useAdminFeedbackQuery } from "@/hooks/queries";
 import { getErrorMessage } from "@/lib/api-client";
+import { cn } from "@/lib/cn";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { roleLabelOf } from "@/lib/permissions";
@@ -39,6 +42,55 @@ const STATUS_OPTIONS = [
   { value: "PENDING", label: "待处理" },
   { value: "HANDLED", label: "已处理" },
 ];
+
+function FeedbackContent({ content }: { content: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const contentRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const node = contentRef.current;
+    if (!node || expanded) return;
+    const measure = () => {
+      setOverflowing(node.scrollHeight - node.clientHeight > 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [content, expanded]);
+
+  return (
+    <div className="min-w-0">
+      <p
+        ref={contentRef}
+        className={cn(
+          "whitespace-pre-wrap break-words text-foreground/85 leading-relaxed",
+          expanded
+            ? "max-h-72 overflow-y-auto overscroll-contain pr-2"
+            : "line-clamp-3",
+        )}
+      >
+        {content}
+      </p>
+      {overflowing || expanded ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          {expanded ? "收起" : "展开全文"}
+          {expanded ? (
+            <ChevronUp className="h-3 w-3" />
+          ) : (
+            <ChevronDown className="h-3 w-3" />
+          )}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 export function AdminFeedbackPage() {
   const queryClient = useQueryClient();
@@ -215,9 +267,7 @@ export function AdminFeedbackPage() {
                 {records.map((feedback) => (
                   <TR key={feedback.id} className="align-top">
                     <TD className="min-w-64 max-w-xl py-3">
-                      <p className="whitespace-pre-wrap break-words leading-relaxed">
-                        {feedback.content}
-                      </p>
+                      <FeedbackContent content={feedback.content} />
                     </TD>
                     <TD className="min-w-36 py-3">
                       <p className="font-medium">
