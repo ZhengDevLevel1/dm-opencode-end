@@ -860,6 +860,9 @@ export const merchantAiService = {
   confirmProduct: (messageId: number, body: ProductSaveRequest) =>
     api.post<ProductVO>(`/admin/ai/merchant/messages/${messageId}/confirm-product`, body),
 
+  discardProductDraft: (messageId: number) =>
+    api.post<void>(`/admin/ai/merchant/messages/${messageId}/discard-draft`),
+
   chat: async (
     body: { message: string; conversationId?: number },
     handlers: AiMerchantChatHandlers = {},

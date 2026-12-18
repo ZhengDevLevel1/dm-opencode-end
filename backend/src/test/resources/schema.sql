@@ -181,7 +181,9 @@ CREATE TABLE business_hour (
     open_time TIME NOT NULL,
     close_time TIME NOT NULL,
     enabled TINYINT NOT NULL DEFAULT 1,
-    note VARCHAR(100)
+    note VARCHAR(100),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE product_image (
@@ -198,6 +200,8 @@ CREATE TABLE product_flower_material (
     product_id BIGINT NOT NULL,
     material_id BIGINT NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_product_flower_material UNIQUE (product_id, material_id),
     CONSTRAINT fk_pfm_product FOREIGN KEY (product_id) REFERENCES product (id),
     CONSTRAINT fk_pfm_material FOREIGN KEY (material_id) REFERENCES flower_material (id)
@@ -223,6 +227,8 @@ CREATE TABLE product_spec_flower (
     spec_id BIGINT NOT NULL,
     material_id BIGINT NOT NULL,
     quantity INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_product_spec_flower UNIQUE (spec_id, material_id),
     CONSTRAINT fk_psf_spec FOREIGN KEY (spec_id) REFERENCES product_spec (id),
     CONSTRAINT fk_psf_material FOREIGN KEY (material_id) REFERENCES flower_material (id)
@@ -325,6 +331,7 @@ CREATE TABLE coupon_product (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     coupon_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_coupon_product UNIQUE (coupon_id, product_id),
     CONSTRAINT fk_coupon_product_coupon FOREIGN KEY (coupon_id) REFERENCES coupon (id),
     CONSTRAINT fk_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
@@ -404,6 +411,7 @@ CREATE TABLE user_coupon_product (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_coupon_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_user_coupon_product UNIQUE (user_coupon_id, product_id),
     CONSTRAINT fk_user_coupon_product_coupon FOREIGN KEY (user_coupon_id) REFERENCES user_coupon (id),
     CONSTRAINT fk_user_coupon_product_product FOREIGN KEY (product_id) REFERENCES product (id)
@@ -451,6 +459,8 @@ CREATE TABLE order_item (
     quantity INT NOT NULL,
     subtotal DECIMAL(10,2) NOT NULL,
     reviewed TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_order_item_order FOREIGN KEY (order_id) REFERENCES shop_order (id),
     CONSTRAINT fk_order_item_product FOREIGN KEY (product_id) REFERENCES product (id)
 );
@@ -467,6 +477,7 @@ CREATE TABLE payment_record (
     paid_at DATETIME,
     callback_at DATETIME,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_payment_no UNIQUE (payment_no),
     CONSTRAINT fk_payment_order FOREIGN KEY (order_id) REFERENCES shop_order (id),
     CONSTRAINT fk_payment_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
@@ -522,6 +533,7 @@ CREATE TABLE recommendation_scene_weight (
     rating_weight DECIMAL(4,3) NOT NULL DEFAULT 0.150,
     enabled TINYINT NOT NULL DEFAULT 1,
     updated_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_recommendation_scene_weight_sum CHECK (
         ABS(content_weight + popularity_weight + festival_weight + rating_weight - 1.000) <= 0.001
@@ -535,6 +547,7 @@ CREATE TABLE recommendation_weight (
     festival_weight DECIMAL(4,3) NOT NULL DEFAULT 0.250,
     rating_weight DECIMAL(4,3) NOT NULL DEFAULT 0.150,
     updated_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_recommendation_weight_sum CHECK (
         ABS(content_weight + popularity_weight + festival_weight + rating_weight - 1.000) <= 0.001
@@ -573,6 +586,7 @@ CREATE TABLE recommendation_advice_log (
     fallback_reason VARCHAR(255),
     created_by BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     applied TINYINT NOT NULL DEFAULT 0,
     applied_at DATETIME,
     applied_by BIGINT,
@@ -608,6 +622,7 @@ CREATE TABLE announcement (
     view_count INT NOT NULL DEFAULT 0,
     published_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -626,6 +641,7 @@ CREATE TABLE appearance_setting (
     auth_show_mascot TINYINT DEFAULT 1,
     auth_show_back_to_top TINYINT DEFAULT 1,
     updated_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -644,6 +660,7 @@ CREATE TABLE tag_option (
 CREATE TABLE tag_type_setting (
     tag_type VARCHAR(20) PRIMARY KEY,
     max_select_count INT NOT NULL DEFAULT 8,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -653,12 +670,14 @@ CREATE TABLE metric_config (
     price_high_threshold DECIMAL(10,2) NOT NULL DEFAULT 300.00,
     stock_low_threshold INT NOT NULL DEFAULT 10,
     stock_high_threshold INT NOT NULL DEFAULT 50,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE order_setting (
     id TINYINT PRIMARY KEY,
     payment_timeout_minutes INT NOT NULL DEFAULT 30,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -674,6 +693,7 @@ CREATE TABLE retention_setting (
     customer_activity_days INT NOT NULL DEFAULT 90,
     customer_online_session_days INT NOT NULL DEFAULT 30,
     coupon_distribution_days INT NOT NULL DEFAULT 180,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -708,6 +728,7 @@ CREATE TABLE user_theme_preference (
     coupon_admin_visual_stats TINYINT NOT NULL DEFAULT 1,
     coupon_staff_overview TINYINT NOT NULL DEFAULT 0,
     coupon_staff_card_chart TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_theme_pref_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 );
@@ -766,7 +787,8 @@ CREATE TABLE ai_chat_message (
     model VARCHAR(80),
     degraded TINYINT NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'COMPLETE',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE ai_prompt_tag (

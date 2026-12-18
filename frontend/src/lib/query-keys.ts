@@ -77,6 +77,7 @@ export const queryKeys = {
   adminProducts: (params: object) => ["admin", "products", params] as const,
   adminProduct: (id: number) => ["admin", "product", id] as const,
   adminCoupons: ["admin", "coupons"] as const,
+  adminCouponProductOptions: ["admin", "coupons", "product-options"] as const,
   adminCouponStats: ["admin", "coupons", "stats"] as const,
   adminCouponFestivals: ["admin", "coupon-festivals"] as const,
   adminAnnouncements: ["admin", "announcements"] as const,

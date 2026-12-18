@@ -114,6 +114,15 @@ public class AdminMerchantChatController {
         return ApiResponse.ok(Map.of("count", count));
     }
 
+    @Operation(summary = "放弃商品草稿")
+    @OperationLogRecord(module = "商家 AI 助手", operation = "放弃商品草稿")
+    @PostMapping("/messages/{messageId}/discard-draft")
+    public ApiResponse<Void> discardDraft(@PathVariable Long messageId) {
+        AuthUser user = SecurityUtils.currentUser();
+        merchantChatService.discardDraft(messageId, user.getId());
+        return ApiResponse.ok();
+    }
+
     @Operation(summary = "确认商品草稿并创建商品")
     @OperationLogRecord(module = "商家 AI 助手", operation = "确认创建商品")
     @PostMapping("/messages/{messageId}/confirm-product")

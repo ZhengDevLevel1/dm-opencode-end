@@ -113,9 +113,9 @@ public class AiChatService {
         callLog.setModel(properties.getAi().getChatModel());
         callLog.setStatus("SUCCESS");
         callLog.setDegraded(false);
-        callLog.setLlmCalls(1);
-        callLog.setEmbeddingCalls(1);
-        callLog.setRerankCalls(1);
+        callLog.setLlmCalls(0);
+        callLog.setEmbeddingCalls(0);
+        callLog.setRerankCalls(0);
         callLog.setRequestChars(request.getMessage() == null ? 0 : request.getMessage().length());
         callLog.setSessionId(sessionId);
         callLog.setCreatedAt(LocalDateTime.now());
@@ -281,6 +281,15 @@ public class AiChatService {
         callLog.setPromptTokens(usage.path("promptTokens").asInt(0));
         callLog.setCompletionTokens(usage.path("completionTokens").asInt(0));
         callLog.setTotalTokens(usage.path("totalTokens").asInt(0));
+        if (usage.has("llmCalls")) {
+            callLog.setLlmCalls(usage.path("llmCalls").asInt(0));
+        }
+        if (usage.has("embeddingCalls")) {
+            callLog.setEmbeddingCalls(usage.path("embeddingCalls").asInt(0));
+        }
+        if (usage.has("rerankCalls")) {
+            callLog.setRerankCalls(usage.path("rerankCalls").asInt(0));
+        }
         if (usage.hasNonNull("estimatedCost")) {
             callLog.setEstimatedCost(usage.path("estimatedCost").decimalValue());
         }

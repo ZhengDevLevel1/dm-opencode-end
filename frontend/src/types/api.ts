@@ -1854,7 +1854,7 @@ export interface AiChatHandlers {
 }
 
 export interface MerchantProductDraft {
-  draftStatus: "DRAFT" | "CREATED";
+  draftStatus: "DRAFT" | "CREATED" | "DISCARDED";
   productId?: number;
   name: string;
   category: string;

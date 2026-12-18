@@ -48,7 +48,7 @@ FLUSH PRIVILEGES;
 $env:NACOS_ADDR="127.0.0.1:8848"
 $env:NACOS_ENABLED="true"
 $env:AI_SERVICE_BIND_ADDRESS="127.0.0.1"
-$env:AI_INTERNAL_TOKEN="flower-ai-internal-dev-token"
+$env:AI_INTERNAL_TOKEN="替换为强随机值"
 $env:QDRANT_URL="http://127.0.0.1:6333"
 $env:SILICONFLOW_API_KEY="你的硅基流动 Key"
 # 可选：重排序使用独立 Key，留空时复用 SILICONFLOW_API_KEY
@@ -59,14 +59,14 @@ $env:AI_DB_USERNAME="flower_ai_ro"
 $env:AI_DB_PASSWORD="你的只读账号密码"
 ```
 
-`AI_INTERNAL_TOKEN` 示例值仅用于本机开发；服务离开 loopback 前必须替换为强随机值。
+`AI_INTERNAL_TOKEN` 没有默认值，必须自行生成强随机值并同时配置到主后端与 AI 服务；留空时内部接口一律拒绝访问，主后端 AI 调用会降级。
 
 主后端同样需要：
 
 ```powershell
 $env:APP_AI_ENABLED="true"
 $env:AI_BASE_URL="http://127.0.0.1:8081"
-$env:AI_INTERNAL_TOKEN="flower-ai-internal-dev-token"
+$env:AI_INTERNAL_TOKEN="替换为强随机值"
 ```
 
 不要把这些值写入受 Git 跟踪的配置文件。`.env`、`.env.local`、`.env.*.local` 已被 `.gitignore` 忽略。
@@ -93,7 +93,7 @@ AI 服务默认只绑定 `127.0.0.1:8081`，注册到 Nacos 的服务名为 `flo
 
 ```powershell
 curl http://localhost:8080/api/ai/status
-curl -H "X-AI-Internal-Token: flower-ai-internal-dev-token" http://localhost:8081/internal/ai/health
+curl -H "X-AI-Internal-Token: $env:AI_INTERNAL_TOKEN" http://localhost:8081/internal/ai/health
 ```
 
 管理员登录后：

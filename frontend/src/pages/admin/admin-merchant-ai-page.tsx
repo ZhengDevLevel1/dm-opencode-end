@@ -5,6 +5,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
+  Ban,
   BarChart3,
   Bot,
   Check,
@@ -262,6 +263,7 @@ function ChatSection() {
         <MemoChatBubble
           message={message}
           onDraftConfirmed={actions.onDraftConfirmed}
+          onDraftDiscarded={actions.onDraftDiscarded}
         />
       )}
     />
@@ -271,16 +273,22 @@ function ChatSection() {
 function ChatBubble({
   message,
   onDraftConfirmed,
+  onDraftDiscarded,
 }: {
   message: MerchantChatMessage;
   onDraftConfirmed: (messageId: number, product: ProductVO) => void;
+  onDraftDiscarded: (messageId: number) => void;
 }) {
   if (message.role === "user") {
     return <UserBubble message={message} />;
   }
 
   return (
-    <AssistantBubble message={message} onDraftConfirmed={onDraftConfirmed} />
+    <AssistantBubble
+      message={message}
+      onDraftConfirmed={onDraftConfirmed}
+      onDraftDiscarded={onDraftDiscarded}
+    />
   );
 }
 
@@ -325,9 +333,11 @@ function UserBubble({ message }: { message: MerchantChatMessage }) {
 function AssistantBubble({
   message,
   onDraftConfirmed,
+  onDraftDiscarded,
 }: {
   message: MerchantChatMessage;
   onDraftConfirmed: (messageId: number, product: ProductVO) => void;
+  onDraftDiscarded: (messageId: number) => void;
 }) {
   const [copied, setCopied] = useState(false);
   const fallbackStartRef = useRef(Date.now());
@@ -394,6 +404,7 @@ function AssistantBubble({
             onConfirmed={(product) =>
               onDraftConfirmed(message.messageId as number, product)
             }
+            onDiscarded={() => onDraftDiscarded(message.messageId as number)}
           />
         ) : null}
 
@@ -509,10 +520,12 @@ function ProductDraftCard({
   messageId,
   draft,
   onConfirmed,
+  onDiscarded,
 }: {
   messageId: number;
   draft: MerchantProductDraft;
   onConfirmed: (product: ProductVO) => void;
+  onDiscarded: () => void;
 }) {
   const dict = useDict();
   const flowerMaterials = useFlowerMaterialsQuery();
@@ -522,14 +535,20 @@ function ProductDraftCard({
     () => readStoredDraft(storageKey) ?? toDraftForm(draft),
   );
   const [createdProductId, setCreatedProductId] = useState<number | undefined>(draft.productId);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const created = draft.draftStatus === "CREATED" || createdProductId != null;
+  const discarded = draft.draftStatus === "DISCARDED";
 
   useEffect(() => {
+    if (discarded || created) {
+      window.localStorage.removeItem(storageKey);
+      return;
+    }
     window.localStorage.setItem(
       storageKey,
       JSON.stringify({ version: DRAFT_STORAGE_VERSION, form }),
     );
-  }, [form, storageKey]);
+  }, [created, discarded, form, storageKey]);
 
   useEffect(() => {
     const options = dict.data;
@@ -568,6 +587,17 @@ function ProductDraftCard({
       onConfirmed(product);
     },
     onError: (error) => toast.error("创建商品失败", getErrorMessage(error)),
+  });
+
+  const discard = useMutation({
+    mutationFn: () => merchantAiService.discardProductDraft(messageId),
+    onSuccess: () => {
+      setDiscardOpen(false);
+      window.localStorage.removeItem(storageKey);
+      toast.success("已放弃草稿", "该草稿不会再带入后续对话。");
+      onDiscarded();
+    },
+    onError: (error) => toast.error("放弃草稿失败", getErrorMessage(error)),
   });
 
   const materialOptions = flowerMaterials.data ?? [];
@@ -680,8 +710,8 @@ function ProductDraftCard({
           <ClipboardCheck className="h-4 w-4 text-primary" />
           <span className="text-xs font-semibold">商品确认卡</span>
         </div>
-        <Badge variant={created ? "success" : "warning"}>
-          {created ? "已创建" : "待确认"}
+        <Badge variant={created ? "success" : discarded ? "secondary" : "warning"}>
+          {created ? "已创建" : discarded ? "已放弃" : "待确认"}
         </Badge>
       </div>
 
@@ -701,6 +731,15 @@ function ProductDraftCard({
               </Link>
             </Button>
           ) : null}
+        </div>
+      ) : discarded ? (
+        <div className="space-y-2 px-3 py-4">
+          <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-[11px] text-muted-foreground">
+            <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              该草稿已放弃，不会带入后续对话或重复生成确认卡。如需创建商品，请重新描述需求。
+            </span>
+          </div>
         </div>
       ) : (
         <div className="space-y-3 px-3 py-3">
@@ -1031,18 +1070,40 @@ function ProductDraftCard({
             <p className="text-[10px] text-muted-foreground">
               确认后会按当前字段创建商品，提交成功后不能再次确认。
             </p>
-            <Button
-              size="sm"
-              onClick={() => confirm.mutate()}
-              loading={confirm.isPending}
-              disabled={!canConfirm}
-            >
-              <ClipboardCheck className="h-3.5 w-3.5" />
-              确认创建商品
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDiscardOpen(true)}
+                disabled={confirm.isPending || discard.isPending}
+              >
+                <Ban className="h-3.5 w-3.5" />
+                放弃草稿
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => confirm.mutate()}
+                loading={confirm.isPending}
+                disabled={!canConfirm || discard.isPending}
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                确认创建商品
+              </Button>
+            </div>
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        title="放弃当前草稿？"
+        description="放弃后该草稿不会再用于后续对话，已填写的本地调整也会清除；对话记录仍会保留。"
+        confirmText="放弃草稿"
+        destructive
+        loading={discard.isPending}
+        onConfirm={() => discard.mutate()}
+      />
     </div>
   );
 }

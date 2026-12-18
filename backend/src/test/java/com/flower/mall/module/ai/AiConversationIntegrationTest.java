@@ -3,12 +3,15 @@ package com.flower.mall.module.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.mall.module.ai.service.AiConversationService;
+import com.flower.mall.module.ai.service.AiMerchantChatService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +40,9 @@ class AiConversationIntegrationTest {
 
     @Autowired
     private AiConversationService conversationService;
+
+    @Autowired
+    private AiMerchantChatService merchantChatService;
 
     @Test
     void customerConversationLifecycleFiltersAdminOnlyData() throws Exception {
@@ -175,6 +181,58 @@ class AiConversationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.messages[0].productDraft.draftStatus").value("CREATED"))
                 .andExpect(jsonPath("$.data.messages[0].productDraft.productId").isNumber());
+    }
+
+    @Test
+    void discardedMerchantDraftCannotBeConfirmedOrReused() throws Exception {
+        String token = login("admin", "admin123");
+        long conversationId = createMerchantConversation(token);
+        String draftJson = """
+                {"draftStatus":"DRAFT","name":"待放弃花束","category":"鲜花","price":99.00,
+                 "stock":4,"seasonSuitability":"ALL","productStatus":"ON_SALE"}
+                """;
+        Long messageId = conversationService.saveAssistantMessage(conversationId,
+                "商品信息已整理好，请确认。",
+                null, null, null, null, "deepseek-chat", draftJson, false, "COMPLETE");
+        assertThat(messageId).isNotNull();
+
+        mockMvc.perform(post("/api/admin/ai/merchant/messages/" + messageId + "/discard-draft")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/admin/ai/merchant/messages/" + messageId + "/discard-draft")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/ai/merchant/conversations/" + conversationId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.messages[0].productDraft.draftStatus").value("DISCARDED"));
+
+        String body = """
+                {"name":"待放弃花束","category":"鲜花","price":99.00,"stock":4,
+                 "seasonSuitability":"ALL","status":"ON_SALE"}
+                """;
+        mockMvc.perform(post("/api/admin/ai/merchant/messages/" + messageId + "/confirm-product")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict());
+
+        Object targetService = AopTestUtils.getTargetObject(merchantChatService);
+        Object previous = ReflectionTestUtils.invokeMethod(
+                targetService, "previousDraft", conversationId);
+        assertThat(previous).isNull();
+
+        Long createdId = conversationService.saveAssistantMessage(conversationId,
+                "已创建商品。",
+                null, null, null, null, "deepseek-chat",
+                """
+                        {"draftStatus":"CREATED","productId":999,"name":"已完成花束"}
+                        """, false, "COMPLETE");
+        mockMvc.perform(post("/api/admin/ai/merchant/messages/" + createdId + "/discard-draft")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
     }
 
     @Test

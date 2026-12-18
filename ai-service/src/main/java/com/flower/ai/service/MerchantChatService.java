@@ -52,7 +52,8 @@ public class MerchantChatService {
             List<RetrievalService.KnowledgeHit> knowledge = retrievalService.retrieveKnowledge(
                     request.message(), 4, "MANAGEMENT");
             String prompt = "经营数据（JSON）：" + businessJson
-                    + "\n当前商品草稿（JSON）：" + (draftJson == null ? "无" : draftJson)
+                    + "\n当前未完成商品草稿（仅当本轮明确新建或修改商品时复用；普通经营问题必须忽略且不得返回）："
+                    + (draftJson == null ? "无" : draftJson)
                     + "\n管理知识库参考：" + knowledgeBlock(knowledge)
                     + "\n管理员本轮消息：" + safeText(request.message());
             List<Map<String, String>> messages = new ArrayList<>();
@@ -94,20 +95,23 @@ public class MerchantChatService {
 
     private Map<String, Object> readResult(JsonNode node, MerchantChatRequest request,
                                            DeepSeekClient.Completion completion, int llmCalls) throws Exception {
-        String intent = node.path("intent").asText("").trim().toUpperCase();
-        List<String> missingFields = readStringList(node.path("missingFields"));
-        Map<String, Object> draft = mergeDraft(request.draftState(), node.path("draft"));
-        if (draft != null) {
-            List<String> computed = missingFields(draft);
-            if (!computed.isEmpty()) {
-                missingFields = mergeMissing(missingFields, computed);
+        String rawIntent = node.path("intent").asText("").trim().toUpperCase();
+        boolean productIntent = shouldTreatAsProduct(request.message(), request.draftState(),
+                rawIntent, node.path("draft"));
+        String intent = productIntent ? INTENT_PRODUCT : INTENT_BUSINESS;
+        List<String> missingFields = List.of();
+        Map<String, Object> draft = null;
+        if (productIntent) {
+            missingFields = readStringList(node.path("missingFields"));
+            draft = mergeDraft(request.draftState(), node.path("draft"));
+            if (draft != null) {
+                List<String> computed = missingFields(draft);
+                if (!computed.isEmpty()) {
+                    missingFields = mergeMissing(missingFields, computed);
+                }
+            } else if (missingFields.isEmpty()) {
+                missingFields = List.of("name", "category", "price", "stock");
             }
-        }
-        if (draft != null || !missingFields.isEmpty()) {
-            intent = INTENT_PRODUCT;
-        }
-        if (!INTENT_PRODUCT.equals(intent)) {
-            intent = INTENT_BUSINESS;
         }
         String reply = node.path("reply").asText("").trim();
         if (reply.isBlank()) {
@@ -233,7 +237,7 @@ public class MerchantChatService {
 
     private Map<String, Object> fallback(MerchantChatRequest request, String reason, String stage) {
         Map<String, Object> draft = mergeDraft(request.draftState(), null);
-        boolean productRequest = looksLikeProductRequest(request.message()) || draft != null;
+        boolean productRequest = shouldTreatAsProduct(request.message(), draft, null, null);
         List<String> missingFields = productRequest && draft != null ? missingFields(draft) : List.of();
         String intent = productRequest ? INTENT_PRODUCT : INTENT_BUSINESS;
         if (productRequest && draft == null) {
@@ -351,6 +355,9 @@ public class MerchantChatService {
                 + "\"description\":\"\",\"giftAccessories\":\"\",\"careGuide\":\"\","
                 + "\"seasonSuitability\":\"ALL\",\"productStatus\":\"ON_SALE\"},\"suggestedQuestions\":[\"\"]}。"
                 + "创建商品必须收集 name、category、price、stock；管理员没有提供价格或库存时必须追问，绝不能编造。"
+                + "只有管理员本轮明确提出新建商品，或基于当前草稿明确修改商品字段（如改价、改库存、补充花语/规格）时，"
+                + "intent 才能是 PRODUCT_CREATE 并复用当前草稿；普通经营分析、销售趋势、订单/库存问答、补货建议或报表请求，"
+                + "即使存在未完成草稿，也必须返回 intent=BUSINESS_QA、draft=null、missingFields=[]，不得把旧草稿当作本轮商品创建请求。"
                 + "缺失字段用 missingFields 列出，draft 只返回已收集到的字段。信息齐全时 draft 返回完整商品草稿，"
                 + "并可补充花语、场景标签、节日标签、描述、随赠配件、规格与养护指南。"
                 + "规格必须基于经营数据中的 flowerMaterials（每项含 id/name）：flowerMaterialIds 填本商品使用的花材 id，"
@@ -472,13 +479,61 @@ public class MerchantChatService {
         }
     }
 
+    private static boolean shouldTreatAsProduct(String message, Map<String, Object> previous,
+                                                String rawIntent, JsonNode draftNode) {
+        boolean creation = looksLikeProductRequest(message);
+        boolean revision = previous != null && looksLikeDraftRevisionRequest(message);
+        boolean businessQuestion = looksLikeBusinessQuestion(message);
+        if (businessQuestion && !creation && !revision) {
+            return false;
+        }
+        boolean explicitProduct = INTENT_PRODUCT.equals(rawIntent);
+        boolean hasDraftPayload = draftNode != null && draftNode.isObject() && !draftNode.isEmpty();
+        return explicitProduct || creation || revision || hasDraftPayload;
+    }
+
     private static boolean looksLikeProductRequest(String message) {
         if (message == null) {
             return false;
         }
         String text = message.toLowerCase();
-        return text.contains("商品") || text.contains("上架") || text.contains("新建")
-                || text.contains("创建") || text.contains("新增") || text.contains("添加");
+        return text.contains("新建") || text.contains("创建") || text.contains("新增")
+                || text.contains("上架") || text.contains("录入")
+                || text.contains("添加商品") || text.contains("添加一个商品")
+                || text.contains("添加一款") || text.contains("添加一个")
+                || (text.contains("添加") && text.contains("商品"));
+    }
+
+    private static boolean looksLikeDraftRevisionRequest(String message) {
+        if (message == null) {
+            return false;
+        }
+        String text = message.toLowerCase();
+        return text.contains("改成") || text.contains("改为") || text.contains("修改")
+                || text.contains("调整") || text.contains("换成") || text.contains("设为")
+                || text.contains("补充") || text.contains("加上") || text.contains("增加")
+                || text.contains("减少") || text.contains("更新") || text.contains("调成")
+                || text.contains("调到") || text.contains("调高") || text.contains("调低")
+                || text.contains("定价") || text.contains("改名") || text.contains("名称叫")
+                || text.contains("名字叫") || text.contains("规格改") || text.contains("价格改")
+                || text.contains("库存改");
+    }
+
+    private static boolean looksLikeBusinessQuestion(String message) {
+        if (message == null || message.isBlank()) {
+            return false;
+        }
+        String text = message.toLowerCase();
+        return text.contains("分析") || text.contains("趋势") || text.contains("哪些")
+                || text.contains("哪个") || text.contains("多少") || text.contains("统计")
+                || text.contains("销量") || text.contains("销售") || text.contains("订单")
+                || text.contains("营收") || text.contains("营业") || text.contains("经营")
+                || text.contains("概览") || text.contains("报表") || text.contains("报告")
+                || text.contains("复盘") || text.contains("推荐") || text.contains("为什么")
+                || text.contains("怎么") || text.contains("如何") || text.contains("是否")
+                || text.contains("吗") || text.contains("本周") || text.contains("上月")
+                || text.contains("近7") || text.contains("近 7")
+                || text.contains("近30") || text.contains("近 30");
     }
 
     private static boolean isBlankValue(Object value) {

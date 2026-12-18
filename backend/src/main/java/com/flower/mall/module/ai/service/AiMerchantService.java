@@ -743,7 +743,11 @@ public class AiMerchantService {
         callLog.setPromptTokens(promptTokens);
         callLog.setCompletionTokens(completionTokens);
         callLog.setTotalTokens(promptTokens + completionTokens);
-        callLog.setLlmCalls(response != null && !"fallback".equals(response.path("model").asText()) ? 1 : 0);
+        if (response != null && response.has("llmCalls")) {
+            callLog.setLlmCalls(response.path("llmCalls").asInt(0));
+        } else {
+            callLog.setLlmCalls(response != null && !"fallback".equals(response.path("model").asText()) ? 1 : 0);
+        }
         callLog.setEstimatedCost(response == null || !response.hasNonNull("estimatedCost")
                 ? BigDecimal.ZERO
                 : response.path("estimatedCost").decimalValue());

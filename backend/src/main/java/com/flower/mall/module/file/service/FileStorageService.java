@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -95,7 +96,9 @@ public class FileStorageService {
         return normalized;
     }
 
-    private String validateImage(MultipartFile file) {
+    private static final int IMAGE_HEADER_BYTES = 12;
+
+    String validateImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw BusinessException.of(ErrorCode.FILE_TYPE_INVALID);
         }
@@ -110,7 +113,49 @@ public class FileStorageService {
         if (!CONTENT_TYPE_EXTENSIONS.containsKey(normalized)) {
             throw BusinessException.of(ErrorCode.FILE_TYPE_INVALID);
         }
+        String detected;
+        try (InputStream inputStream = file.getInputStream()) {
+            detected = detectImageType(inputStream.readNBytes(IMAGE_HEADER_BYTES));
+        } catch (IOException exception) {
+            throw BusinessException.of(ErrorCode.FILE_TYPE_INVALID);
+        }
+        if (!normalized.equals(detected)) {
+            throw BusinessException.of(ErrorCode.FILE_TYPE_INVALID);
+        }
         return normalized;
+    }
+
+    static String detectImageType(byte[] header) {
+        if (header == null) {
+            return null;
+        }
+        if (matches(header, 0, 0xFF, 0xD8, 0xFF)) {
+            return "image/jpeg";
+        }
+        if (matches(header, 0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) {
+            return "image/png";
+        }
+        if (matches(header, 0, 0x47, 0x49, 0x46, 0x38, 0x37, 0x61)
+                || matches(header, 0, 0x47, 0x49, 0x46, 0x38, 0x39, 0x61)) {
+            return "image/gif";
+        }
+        if (matches(header, 0, 0x52, 0x49, 0x46, 0x46)
+                && matches(header, 8, 0x57, 0x45, 0x42, 0x50)) {
+            return "image/webp";
+        }
+        return null;
+    }
+
+    private static boolean matches(byte[] data, int offset, int... signature) {
+        if (data.length < offset + signature.length) {
+            return false;
+        }
+        for (int index = 0; index < signature.length; index++) {
+            if ((data[offset + index] & 0xFF) != signature[index]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void ensureBucket(AppProperties.Minio minio) {

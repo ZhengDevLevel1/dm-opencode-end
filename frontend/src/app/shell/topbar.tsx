@@ -24,6 +24,7 @@ import { useUiStore } from "@/stores/ui";
 import { useThemeStore } from "@/stores/theme";
 import { useResolvedDark } from "@/app/providers/theme-provider";
 import { useCartQuery, useFavoritesQuery } from "@/hooks/queries";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { queryKeys } from "@/lib/query-keys";
 import { roleLabelOf } from "@/lib/permissions";
 import { staffService } from "@/lib/services";
@@ -93,10 +94,11 @@ export function Topbar() {
   const isStaff = user?.role === "STAFF" || user?.role === "ADMIN";
   const cart = useCartQuery(authenticated);
   const favorites = useFavoritesQuery(authenticated);
+  const ordersAccess = useStaffMenuAccess("staff.orders");
   const pending = useQuery({
     queryKey: queryKeys.staffOrders({ page: 1, size: 1, status: "PAID" }),
     queryFn: () => staffService.orders({ page: 1, size: 1, status: "PAID" }),
-    enabled: authenticated && isStaff && isStaffWorkspace,
+    enabled: authenticated && isStaff && isStaffWorkspace && ordersAccess.enabled,
     staleTime: 30 * 1000,
     refetchOnWindowFocus: true,
   });
@@ -217,7 +219,7 @@ export function Topbar() {
           </Link>
         ) : null}
 
-        {isStaffWorkspace && isStaff ? (
+        {isStaffWorkspace && isStaff && ordersAccess.enabled ? (
           <Link
             to="/staff/orders"
             onMouseEnter={() => preloadRoute("/staff/orders")}

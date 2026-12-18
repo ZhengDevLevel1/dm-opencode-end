@@ -6,11 +6,11 @@
 
 | 角色 | 主要能力 |
 | --- | --- |
-| 顾客 `CUSTOMER` | 浏览/搜索/筛选商品、接收个性化推荐、购物车与收藏、下单与模拟支付、评价、申请售后 |
-| 店员 `STAFF` | 接单、推进履约节点（接单 → 备货 → 配送 → 签收）、库存调整与流水查询、售后审批 |
-| 管理员 `ADMIN` | 用户与商品管理、评价审核与回复、场景推荐权重调整与效果评估、销售统计、操作日志审计、登录页背景配置 |
+| 顾客 `CUSTOMER` | 浏览/搜索/筛选商品、个性化推荐、购物车与收藏、地址簿、领券与结算用券、下单与模拟支付、评价、客服咨询、申请售后 |
+| 店员 `STAFF` | 按可配置菜单权限使用履约接单与节点推进、库存调整与流水、商品/花材包装/标签维护、履约后发券与发放中心、客户洞察、客服接待、履约 AI 助手、指标配置、查看绑定门店 |
+| 管理员 `ADMIN` | 用户与门店管理、商品/花材包装/标签/优惠券/公告管理、评价审核与回复、推荐权重调整与评估、AI 运营与知识库、店员菜单权限与角色模板、数据统计、导出与保留维护、操作日志、外观与登录页配置、用户反馈 |
 
-核心业务还包括：JWT 认证与 RBAC、商品图片/头像/登录页背景上传（MinIO）、库存原子扣减、缓存失效、全局主题与外观设置。
+核心业务还包括：JWT 认证与 RBAC（含店员可配置菜单权限）、商品图片/头像/登录页背景上传（MinIO + 文件头魔数校验）、地址簿与高德地图选点、多门店配送范围与快递单号、库存原子扣减、订单超时自动取消、售后/退款、优惠券领取与发放、客服会话与图片消息、客户行为洞察、操作日志与 CSV 导出、数据保留归档、AI 花艺师/商家助手/履约助手、全局主题与外观设置。
 
 ## 技术栈
 
@@ -20,8 +20,15 @@
 - Spring MVC、Spring Security、Validation、AOP
 - MyBatis-Plus 3.5、MySQL 8
 - Redis（可选，缓存与 Token 会话）、MinIO（可选，图片存储）
+- Spring Mail（QQ SMTP 邮箱验证码）
 - JJWT 0.12、Knife4j / OpenAPI
 - H2（自动化测试）
+
+**AI 服务（`ai-service/`）**
+
+- 独立 Spring Boot 3.2 / Java 17 服务，默认仅监听 `127.0.0.1:8081`
+- DeepSeek 对话/补全、SiliconFlow Embedding、Qdrant 向量库；可选 Nacos 注册
+- 由主后端通过内部令牌调用，提供商城/商家/履约 AI、知识库检索与重排、快捷词和标题生成
 
 **前端**
 
@@ -37,15 +44,18 @@
 ├── backend/                 # Spring Boot 后端
 │   ├── db/                  # flower_shop.sql 一键初始化 / 增量迁移
 │   ├── src/main/java/com/flower/mall/
-│   │   ├── common/          # 统一响应、分页、枚举、异常
+│   │   ├── common/          # 统一响应、分页、枚举、异常、CSV 导出
 │   │   ├── config/          # 安全、MyBatis-Plus、OpenAPI 配置
 │   │   ├── security/        # JWT、认证过滤器、Token 存储
 │   │   ├── support/         # 缓存服务
-│   │   └── module/          # auth/user/product/inventory/cart/favorite/
-│   │                        # order/payment/fulfillment/review/recommendation/
-│   │                        # stats/dict/log/file/appearance
+│   │   └── module/          # auth/user/address/product/catalog/tag/cart/favorite/
+│   │                        # order/payment/fulfillment/store/inventory/coupon/review/
+│   │                        # recommendation/ai/stats/dict/metric/log/file/appearance/
+│   │                        # customerservice/activity/insights/map/menu/preference/
+│   │                        # announcement/feedback/retention
 │   ├── src/test/            # H2 集成测试
 │   └── pom.xml
+├── ai-service/              # 独立 AI 服务（DeepSeek/SiliconFlow/Qdrant/Nacos）
 ├── frontend/                # React 前端
 │   ├── src/app/             # 路由、布局、守卫、Provider
 │   ├── src/components/      # ui 基础组件 + domain 业务组件
@@ -55,7 +65,8 @@
 │   └── src/styles/          # Tailwind 主题与全局样式
 ├── docs/
 │   ├── backend-api.md       # 完整接口文档
-│   └── 系统设计与实现说明.md
+│   └── ai-deployment.md     # AI 服务部署与配置说明
+├── docker-compose.ai.yml    # 可选 Nacos/Qdrant 本地容器
 ├── AGENTS.md                # 项目上下文与协作约定
 └── README.md
 ```
@@ -77,16 +88,23 @@ mysql -uroot -p < backend/db/flower_shop.sql
 
 `flower_shop.sql` 已整合建库、全部表结构、演示数据和默认配置，会自动创建并使用 `flower_shop`。
 
-已有旧库升级时，按时间顺序执行 `backend/db/` 下尚未应用的增量迁移脚本；四种系统字体预设与字号功能对应：
+已有旧库升级时，先备份并核对目标库已执行的迁移，再按时间顺序执行 `backend/db/` 下尚未应用的增量脚本。当前保留的增量脚本共 11 个：
 
-```bash
-mysql -uroot -p flower_shop < backend/db/migration_20261115_add_font_family.sql
-mysql -uroot -p flower_shop < backend/db/migration_20261115_font_presets_and_size.sql
-mysql -uroot -p flower_shop < backend/db/migration_20261116_restore_four_font_families.sql
-mysql -uroot -p flower_shop < backend/db/migration_20261116_add_address_book.sql
+```text
+migration_20261214_add_auth_element_visibility.sql
+migration_20261215_add_retention_auto_all_tables.sql
+migration_20261215_add_retention_auto_enabled.sql
+migration_20261215_add_retention_auto_tables.sql
+migration_20261215_add_retention_days.sql
+migration_20261215_add_retention_setting.sql
+migration_20261216_add_staff_menu_operation_log_retention.sql
+migration_20261216_add_staff_menu_templates.sql
+migration_20261216_add_user_feedback.sql
+migration_20261217_schema_hardening.sql
+migration_20261218_add_fulfillment_unique_node.sql
 ```
 
-如果旧库已经执行过 `migration_20261115_add_font_family.sql`，可跳过第一个脚本；如果已经执行过六字体迁移，只需执行 `migration_20261116_restore_four_font_families.sql`。地址簿与订单配送坐标对应最后的 `migration_20261116_add_address_book.sql`。
+部分脚本不是幂等的，确认未执行后再导入；新环境直接导入 `flower_shop.sql`，无需再执行这些增量脚本。
 
 ### 2. 启动后端
 
@@ -108,10 +126,20 @@ npm run dev
 
 默认访问 `http://localhost:5173`，Vite 已把 `/api` 代理到 `http://localhost:8080`。
 
-### 4. 可选服务
+### 4. 可选服务与 AI 服务
 
 - **Redis**：默认启用（`APP_REDIS_ENABLED=true`），用于商品详情/热销缓存与 JWT 会话校验；本地没有 Redis 时设为 `false` 即自动降级为内存实现与跳过缓存。
 - **MinIO**：图片上传需要。设置 `MINIO_ENABLED=true` 并配置 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`（bucket 需可公开读，或配置 `MINIO_PUBLIC_URL`）。
+- **QQ SMTP**：邮箱验证码需要配置 `MAIL_USERNAME` 与 `MAIL_PASSWORD`（QQ 邮箱 SMTP 授权码）；未配置时发送验证码会返回错误，请通过环境变量或未提交的本地配置提供。
+- **AI 服务**：主后端默认启用 AI（`APP_AI_ENABLED=true`）并指向 `AI_BASE_URL=http://127.0.0.1:8081`。启动方式：
+
+```bash
+cd ai-service
+# 通过环境变量提供 DEEPSEEK_API_KEY、SILICONFLOW_API_KEY、AI_INTERNAL_TOKEN、QDRANT_* 等配置
+mvn spring-boot:run
+```
+
+主后端与 AI 服务必须配置相同的强随机 `AI_INTERNAL_TOKEN`；令牌为空时内部 AI 接口拒绝访问。可选执行 `docker compose -f docker-compose.ai.yml up -d` 启动 Qdrant/Nacos（端口仅绑定本机回环），配置模板见 `.env.ai.example`，部署细节见 `docs/ai-deployment.md`。AI 不可用或未配置时，后端聊天/建议接口返回降级结果。
 
 ## 配置项
 
@@ -127,6 +155,13 @@ npm run dev
 | `MINIO_ENABLED` | `false` | 是否启用 MinIO |
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` | - | MinIO 配置 |
 | `MINIO_PUBLIC_URL` | 空 | 对象公开访问前缀 |
+| `JWT_SECRET` | 空 | 建议至少 32 字节；未设置时启动生成临时密钥，重启后已有登录失效 |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | 空 | QQ 邮箱账号与 SMTP 授权码，仅通过未提交环境配置提供 |
+| `APP_AI_ENABLED` | `true` | 是否启用主后端 AI 代理 |
+| `AI_BASE_URL` | `http://127.0.0.1:8081` | AI 服务地址 |
+| `AI_INTERNAL_TOKEN` | 空（无默认值） | 主后端与 AI 服务共享的内部调用令牌，为空时内部接口拒绝访问 |
+
+AI 服务还通过环境变量读取 `DEEPSEEK_API_KEY`、`SILICONFLOW_API_KEY`、Qdrant 连接配置、可选 Nacos 配置以及相同的 `AI_INTERNAL_TOKEN`；密钥不要写入仓库。
 
 前端环境变量（`frontend/.env`）：
 
@@ -173,6 +208,7 @@ npm run dev
 ## 接口文档
 
 - 完整的前端对接文档：`docs/backend-api.md`
+- AI 服务配置与部署：`docs/ai-deployment.md`
 - 在线文档（启动后端后）：`http://localhost:8080/doc.html` 或 `/swagger-ui.html`
 - 统一响应格式：`ApiResponse{code,message,data,timestamp}`；分页：`PageResult{records,total,page,size,pages}`
 
@@ -192,6 +228,7 @@ npm run build
 
 ## 其他说明
 
-- 主题与外观（配色、四种系统字体、字号、圆角、密度、背景等）保存在浏览器 `localStorage`；登录/注册页背景、配色、字体与字号由管理员配置并保存在服务端。
-- 库存变更使用条件 SQL 原子扣减，订单、支付、退款路径同步写库存流水并失效相关缓存。
-- 详细设计与实现说明见 `docs/系统设计与实现说明.md`。
+- 主题与外观（配色、四种系统字体、字号、圆角、密度、背景等）保存在浏览器 `localStorage`；登录/注册页背景、界面元素开关、配色、字体与字号由管理员配置并保存在服务端。
+- 库存变更使用条件 SQL 原子扣减，订单、支付、退款路径同步写库存流水并失效相关缓存；未支付订单超过后台配置的支付时限会自动取消并回补库存。
+- 地图选点与配送地图使用高德 JS API，需要在前端本地配置 `VITE_AMAP_KEY` 和匹配的 `VITE_AMAP_SECURITY_CODE`；未配置时可手动填写地址。
+- 详细接口请求/响应、权限与业务规则见 `docs/backend-api.md`；AI 服务部署与变量见 `docs/ai-deployment.md`。

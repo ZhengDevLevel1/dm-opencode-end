@@ -9,6 +9,7 @@ import {
   type ProductCouponPrice,
 } from "@/lib/coupon-price";
 import { queryKeys } from "@/lib/query-keys";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { adminService, staffService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import type { CouponVO, CustomerCouponVO, ProductVO } from "@/types/api";
@@ -66,6 +67,7 @@ export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
   const isCustomer = role === "CUSTOMER";
   const isAdmin = role === "ADMIN";
   const isStaff = role === "STAFF";
+  const couponAccess = useStaffMenuAccess("staff.coupons", enabled && isStaff);
   const canUseCustomerCoupons = isCustomer || isAdmin;
 
   const customerQuery = useMyCouponsQuery(Boolean(enabled && canUseCustomerCoupons));
@@ -81,7 +83,7 @@ export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
   const staffQuery = useQuery({
     queryKey: queryKeys.staffCouponOptions,
     queryFn: staffService.couponOptions,
-    enabled: Boolean(enabled && isStaff),
+    enabled: Boolean(enabled && isStaff && couponAccess.enabled),
     staleTime: 30 * 1000,
   });
 

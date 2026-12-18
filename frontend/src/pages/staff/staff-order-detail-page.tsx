@@ -118,6 +118,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   const [couponClaimMinutes, setCouponClaimMinutes] = useState("0");
   const currentUser = useAuthStore((state) => state.user);
   const orderAccess = useStaffMenuAccess("staff.orders");
+  const couponAccess = useStaffMenuAccess("staff.coupons");
 
   const order = useQuery({
     queryKey: queryKeys.staffOrder(orderId),
@@ -143,7 +144,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     enabled: validId && showFulfillments,
   });
 
-  const canIssueCoupon = orderData?.status === "COMPLETED";
+  const canIssueCoupon =
+    orderData?.status === "COMPLETED" && couponAccess.can("CREATE");
   const couponOptionsQuery = useQuery({
     queryKey: queryKeys.staffCouponOptions,
     queryFn: staffService.couponOptions,

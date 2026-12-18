@@ -72,6 +72,7 @@ export interface MerchantChatMessage {
 
 export interface MerchantChatActions {
   onDraftConfirmed: (messageId: number, product: ProductVO) => void;
+  onDraftDiscarded: (messageId: number) => void;
 }
 
 interface MerchantChatWorkspaceProps {
@@ -779,6 +780,34 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
     }
   }, [activeId, activeKey, queryClient, setMessageStores]);
 
+  const handleDraftDiscarded = useCallback((messageId: number) => {
+    setMessageStores((previous) => {
+      let changed = false;
+      const next: typeof previous = { ...previous };
+      for (const [key, list] of Object.entries(previous)) {
+        if (!list.some((message) => message.messageId === messageId && message.productDraft)) {
+          continue;
+        }
+        changed = true;
+        next[key] = list.map((message) =>
+          message.messageId === messageId && message.productDraft
+            ? {
+                ...message,
+                productDraft: {
+                  ...message.productDraft,
+                  draftStatus: "DISCARDED",
+                },
+              }
+            : message,
+        );
+      }
+      return changed ? next : previous;
+    });
+    if (activeId != null) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.merchantAiConversation(activeId) });
+    }
+  }, [activeId, queryClient, setMessageStores]);
+
   const activeConversation =
     conversations.find((conversation) => conversation.id === activeId) ??
     (detailQuery.data?.conversation.id === activeId
@@ -1088,6 +1117,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
                   <div key={message.id} ref={getMessageRef(message.id)}>
                     {renderMessage(message, {
                       onDraftConfirmed: handleDraftConfirmed,
+                      onDraftDiscarded: handleDraftDiscarded,
                     })}
                   </div>
                 ))}

@@ -130,13 +130,15 @@ public class EmailCodeService {
 
     private void sendMail(String email, EmailCodeScene scene, String code) {
         String action = sceneAction(scene);
+        if (!StringUtils.hasText(from)) {
+            log.error("验证码邮件发送失败: MAIL_USERNAME 未配置, email={}, scene={}", email, scene);
+            throw BusinessException.of(ErrorCode.MAIL_SEND_FAILED);
+        }
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
                     message, false, StandardCharsets.UTF_8.name());
-            if (StringUtils.hasText(from)) {
-                helper.setFrom(from);
-            }
+            helper.setFrom(from);
             helper.setTo(email);
             helper.setSubject("花屿 Bloom Isle " + action + "验证码");
             helper.setText(buildHtml(code, action), true);

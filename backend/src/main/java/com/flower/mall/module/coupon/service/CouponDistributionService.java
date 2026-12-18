@@ -269,7 +269,9 @@ public class CouponDistributionService {
         Long existing = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
                 .eq(UserCoupon::getUserId, userId)
                 .eq(UserCoupon::getCouponId, locked.getCouponId())
-                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name()));
+                .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                .and(wrapper -> wrapper.isNull(UserCoupon::getClaimExpireAt)
+                        .or().gt(UserCoupon::getClaimExpireAt, now)));
         if (existing != null && existing > 0) {
             return;
         }
@@ -354,6 +356,8 @@ public class CouponDistributionService {
         Set<Long> existing = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
                         .eq(UserCoupon::getCouponId, coupon.getId())
                         .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
+                        .and(wrapper -> wrapper.isNull(UserCoupon::getClaimExpireAt)
+                                .or().gt(UserCoupon::getClaimExpireAt, now))
                         .in(UserCoupon::getUserId, recipientIds))
                 .stream()
                 .map(UserCoupon::getUserId)

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -574,7 +575,15 @@ export function ProductDetailPage() {
     setShowStickyBar(false);
   }, [id]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--mascot-translate-duration", "380ms");
+    return () => {
+      root.style.removeProperty("--mascot-translate-duration");
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (!showStickyBar) {
       root.style.setProperty("--sticky-buy-bar-offset", "0px");
@@ -585,7 +594,7 @@ export function ProductDetailPage() {
     const update = () => {
       root.style.setProperty(
         "--sticky-buy-bar-offset",
-        `${Math.ceil(bar.getBoundingClientRect().height)}px`,
+        `${bar.getBoundingClientRect().height}px`,
       );
     };
     update();

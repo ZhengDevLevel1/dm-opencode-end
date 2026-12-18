@@ -120,7 +120,9 @@ export function StaffInventoryPage() {
   const queryClient = useQueryClient();
   const dict = useDict();
   const inventoryAccess = useStaffMenuAccess("staff.inventory");
-  const canAdjust = inventoryAccess.can("CREATE");
+  const productsAccess = useStaffMenuAccess("staff.products");
+  const canBrowseProducts = productsAccess.enabled;
+  const canAdjust = inventoryAccess.can("CREATE") && canBrowseProducts;
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<InventoryView>("cards");
   const [stockLevel, setStockLevel] = useState<StockLevel>(() => {
@@ -146,10 +148,13 @@ export function StaffInventoryPage() {
   const [productKeyword, setProductKeyword] = useState("");
   const [adjustError, setAdjustError] = useState("");
 
+  const activeView: InventoryView =
+    view === "cards" && canBrowseProducts ? "cards" : "list";
+
   const query = useQuery({
     queryKey: queryKeys.staffInventory({ ...filters, page, size: pageSize }),
     queryFn: () => staffService.inventory(buildQuery(filters, page, pageSize)),
-    enabled: view === "list",
+    enabled: activeView === "list",
     placeholderData: keepPreviousData,
   });
 
@@ -169,7 +174,7 @@ export function StaffInventoryPage() {
         stockLevel: stockLevel === "ALL" ? undefined : stockLevel,
         sort: cardSort,
       }),
-    enabled: view === "cards",
+    enabled: activeView === "cards",
     placeholderData: keepPreviousData,
   });
 
@@ -215,7 +220,7 @@ export function StaffInventoryPage() {
         keyword: productKeyword.trim() || undefined,
         sort: "stock_asc",
       }),
-    enabled: adjustOpen && productKeyword.trim().length > 0,
+    enabled: adjustOpen && canAdjust && productKeyword.trim().length > 0,
     staleTime: 30_000,
   });
 
@@ -313,7 +318,7 @@ export function StaffInventoryPage() {
     () => Object.values(filters).filter((value) => value.trim() !== "").length,
     [filters],
   );
-  const activeViewQuery = view === "cards" ? cardQuery : query;
+  const activeViewQuery = activeView === "cards" ? cardQuery : query;
 
   return (
     <div className="space-y-4">
@@ -325,7 +330,9 @@ export function StaffInventoryPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <InventoryViewSwitch value={view} onChange={setView} />
+          {canBrowseProducts ? (
+            <InventoryViewSwitch value={activeView} onChange={setView} />
+          ) : null}
           <RefreshButton
             variant="outline"
             size="sm"
@@ -342,7 +349,7 @@ export function StaffInventoryPage() {
         </div>
       </div>
 
-      {view === "cards" ? (
+      {activeView === "cards" ? (
         <InventoryCardsSection
           draftKeyword={cardKeywordDraft}
           keyword={cardKeyword}

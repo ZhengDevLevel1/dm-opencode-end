@@ -389,9 +389,15 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/staff/catalog/flower-materials` | 店员 | `ApiResponse<FlowerMaterialVO[]>` |
 | POST | `/api/staff/catalog/flower-materials` | 店员 | `ApiResponse<FlowerMaterialVO>` |
 | PUT | `/api/staff/catalog/flower-materials/{id}` | 店员 | `ApiResponse<FlowerMaterialVO>` |
+| DELETE | `/api/staff/catalog/flower-materials/{id}` | 店员 | `ApiResponse<Void>` |
 | GET | `/api/staff/catalog/wrap-colors` | 店员 | `ApiResponse<WrapColorVO[]>` |
 | POST | `/api/staff/catalog/wrap-colors` | 店员 | `ApiResponse<WrapColorVO>` |
 | PUT | `/api/staff/catalog/wrap-colors/{id}` | 店员 | `ApiResponse<WrapColorVO>` |
+| DELETE | `/api/staff/catalog/wrap-colors/{id}` | 店员 | `ApiResponse<Void>` |
+| GET | `/api/staff/menus` | 店员/管理员 | `ApiResponse<StaffMenuVO[]>` |
+| GET | `/api/staff/metrics` | 店员 | `ApiResponse<MetricConfigVO>` |
+| PUT | `/api/staff/metrics` | 店员 | `ApiResponse<MetricConfigVO>` |
+| GET | `/api/staff/metrics/distribution` | 店员 | `ApiResponse<MetricDistributionVO>` |
 | GET | `/api/admin/users` | 管理员 | `ApiResponse<PageResult<UserVO>>` |
 | GET | `/api/admin/users/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/users/{id}` | 管理员 | `ApiResponse<UserVO>` |
@@ -445,6 +451,17 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/feedback` | 管理员 | `ApiResponse<PageResult<FeedbackVO>>` |
 | PUT | `/api/admin/feedback/{id}/status` | 管理员 | `ApiResponse<FeedbackVO>` |
 | DELETE | `/api/admin/feedback/{id}` | 管理员 | `ApiResponse<Void>` |
+| GET | `/api/admin/announcements` | 管理员 | `ApiResponse<AnnouncementVO[]>` |
+| POST | `/api/admin/announcements` | 管理员 | `AnnouncementSaveRequest` | `ApiResponse<AnnouncementVO>` |
+| PUT | `/api/admin/announcements/{id}` | 管理员 | `AnnouncementSaveRequest` | `ApiResponse<AnnouncementVO>` |
+| DELETE | `/api/admin/announcements/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
+| GET | `/api/admin/staff-menus` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO[]>` |
+| GET | `/api/admin/staff-menus/{userId}` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO>` |
+| PUT | `/api/admin/staff-menus/{userId}` | 管理员 | `StaffMenuConfigRequest` | `ApiResponse<StaffMenuUserVO>` |
+| GET | `/api/admin/staff-menu-templates` | 管理员 | 无 | `ApiResponse<StaffMenuTemplateVO[]>` |
+| POST | `/api/admin/staff-menu-templates` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
+| PUT | `/api/admin/staff-menu-templates/{id}` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
+| DELETE | `/api/admin/staff-menu-templates/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
 | GET | `/api/admin/maintenance/retention` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
 | PUT | `/api/admin/maintenance/retention/schedule` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
 | PUT | `/api/admin/maintenance/retention/days` | 管理员 | `ApiResponse<RetentionOverviewVO>` |
@@ -623,6 +640,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 - 权限：登录用户即可调用；个人头像、商品图片、背景图片共用此接口。
 - 请求：`multipart/form-data`
 - 文件字段：`file`，支持 JPG/PNG/WEBP/GIF，单张最大 5MB。
+- 内容校验：除声明的 `Content-Type` 外，后端会读取文件头校验 JPEG（`FF D8 FF`）、PNG（`89 50 4E 47 0D 0A 1A 0A`）、GIF（`GIF87a`/`GIF89a`）和 WebP（`RIFF....WEBP`）魔数；声明类型与实际内容不一致、空文件或伪造扩展名返回 `400/FILE_TYPE_INVALID`。
 - 分类字段：`category`，取值为 `avatar`、`product`、`background`，默认 `product`。
 - 响应：`ApiResponse<FileUploadVO>`，`data.url` 可直接保存到 `avatarUrl` 或 `imageUrl`。
 
@@ -984,7 +1002,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | GET | `/api/catalog/wrap-colors` | 公开 | 启用的包装色系列表，按 `sortOrder` 升序 |
 | GET | `/api/catalog/business-hours` | 公开 | 周一至周日营业时间 |
 
-公开接口只返回 `enabled=true` 的花材/色系；管理端 `/api/admin/catalog/*` 返回全部记录并支持删除、营业时间维护。店员端 `/api/staff/catalog/*` 可读取全部记录并新增/编辑花材与包装色系，但不可删除，也不维护营业时间。花材和包装色系保存后立即生效，商品详情与结算页会重新读取。
+公开接口只返回 `enabled=true` 的花材/色系；管理端 `/api/admin/catalog/*` 返回全部记录并支持删除、营业时间维护。店员端 `/api/staff/catalog/*` 受 `staff.catalog` 菜单控制：`GET` 需要 `VIEW`，新增需要 `CREATE`，编辑需要 `UPDATE`，删除需要 `DELETE`（`READ_ONLY`/`MAINTAIN` 无删除权限，返回 `403/9602`）；店员可读取全部记录并新增/编辑/删除花材与包装色系，但不维护营业时间。花材和包装色系保存后立即生效，商品详情与结算页会重新读取。
 
 ```ts
 export interface FlowerMaterialVO {
@@ -1683,6 +1701,18 @@ SSE 事件：
 - 发放与删除都会写入操作日志。
 - `GET /api/staff/coupon-distributions/export` 导出全部发放记录（不跟随页面关键字筛选），列为发放 ID、券 ID、券名称、券类型、门槛金额、优惠金额、有效期开始/结束、发放标题、发放对象、领取期限、发放数量、覆盖人数、已领取、已使用、备注、创建人、创建时间；超过 50000 行返回 `400/9701`。
 
+### 12.6 指标配置与分布
+
+受 `staff.metrics` 菜单控制：`GET` 需要 `VIEW`，`PUT` 需要 `UPDATE`（`READ_ONLY` 保存返回 `403/9602`）。
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/staff/metrics` | 店员/管理员 | 无 | `ApiResponse<MetricConfigVO>` |
+| PUT | `/api/staff/metrics` | 店员/管理员 | `MetricConfigRequest` | `ApiResponse<MetricConfigVO>` |
+| GET | `/api/staff/metrics/distribution` | 店员/管理员 | 无 | `ApiResponse<MetricDistributionVO>` |
+
+`MetricConfigRequest`：`{ priceMidThreshold, priceHighThreshold, stockLowThreshold, stockHighThreshold }`，四项必填。`priceMidThreshold >= 0.01`、`priceHighThreshold >= 0.02` 且必须大于 `priceMidThreshold`；`stockLowThreshold` 为 `1..10000`，`stockHighThreshold` 为 `2..100000` 且必须大于 `stockLowThreshold`，否则返回 `400`。默认阈值 `100/300/10/50`。`MetricConfigVO` 返回四项阈值与 `updatedAt`；`MetricDistributionVO` 返回 `totalProducts`、`priceLow/priceMid/priceHigh`、`stockLow/stockSufficient/stockOverstock`。
+
 ## 13. 管理员端
 
 ### 13.1 用户管理
@@ -2064,6 +2094,7 @@ SSE 事件：
 | POST | `/api/admin/ai/merchant/conversations/batch-delete` | 管理员 | `{ "ids": [1, 2] }` | `ApiResponse<{ "count": 2 }>` |
 | POST | `/api/admin/ai/merchant/conversations/batch-pin` | 管理员 | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
 | POST | `/api/admin/ai/merchant/messages/{messageId}/confirm-product` | 管理员 | `ProductSaveRequest` | `ApiResponse<ProductVO>` |
+| POST | `/api/admin/ai/merchant/messages/{messageId}/discard-draft` | 管理员 | 无 | `ApiResponse<Void>` |
 | POST | `/api/admin/ai/recommendation-advice` | 管理员 | `AiWeightAdviceRequest` | `ApiResponse<AiWeightAdviceVO>` |
 | POST | `/api/admin/ai/recommendation-advice/apply` | 管理员 | `AiWeightAdviceApplyRequest` | `ApiResponse<RecommendationSceneWeightVO[]>` |
 | GET | `/api/admin/ai/recommendation-advice/history` | 管理员 | 分页 + `scene`/`start`/`end` | `ApiResponse<PageResult<RecommendationAdviceHistoryVO>>` |
@@ -2089,9 +2120,9 @@ SSE 事件：
 
 `AiCareGuideRequest`：`{ productId?, name?, category?, description?, flowerMeaning?, currentCareGuide? }`；`productId` 与 `name` 至少提供一个。`AiCareGuideVO` 返回 `{ careGuide, degraded, fallbackReason }`，只生成草稿，不会自动保存到商品；AI 不可用时返回模板指南并标记 `degraded=true`。
 
-`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`，`draft` 为 `MerchantProductDraft` 草稿，`done` 后消息已持久化。商家会话与花艺师、履约会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST` / `FULFILLMENT`），商家会话只在管理端接口可见，履约会话只在店员接口可见。
+`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`（以及 `intent`、`model`、`degraded`、`missingFields`），草稿事件为 `{ messageId, draft }`，`done` 后消息已持久化。普通经营问答即使已有历史草稿也保持 `intent=BUSINESS`、不合并草稿、不返回 `draft`；只有明确的商品创建/修改请求才返回 `intent=PRODUCT` 和草稿。商家会话与花艺师、履约会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST` / `FULFILLMENT`），商家会话只在管理端接口可见，履约会话只在店员接口可见。
 
-`MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, imageUrls?, flowerMaterialIds?, specs?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`；`specs` 为 `ProductSpecSaveRequest[]`，AI 会同时返回 `flowerMaterialIds` 和基于花材库的规格草案。`draftStatus` 为 `DRAFT`/`CREATED`；`CREATED` 表示该草稿已通过确认接口创建商品，重复确认返回 `409`。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。
+`MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, imageUrls?, flowerMaterialIds?, specs?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`；`specs` 为 `ProductSpecSaveRequest[]`，AI 会同时返回 `flowerMaterialIds` 和基于花材库的规格草案。`draftStatus` 为 `DRAFT`/`CREATED`/`DISCARDED`：`CREATED` 表示该草稿已通过确认接口创建商品，再次确认或放弃返回 `409`（创建时会返回已创建商品）；`DISCARDED` 表示管理员已放弃该草稿，重复放弃幂等返回成功，但不能再次确认创建商品（返回 `409`）。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。`POST /api/admin/ai/merchant/messages/{messageId}/discard-draft` 只能放弃当前管理员自己的商家会话消息，消息无草稿返回 `400`；放弃后前端清理本地草稿缓存，后续对话不会把已放弃的草稿作为 `draftState` 传给 AI。
 
 `AiWeightAdviceRequest`：`{ scene: 'home' | 'catalog' | 'recommendations' | 'product', days?: number }`；`days` 取值 `1..90`，默认 30。
 
@@ -2523,6 +2554,35 @@ SSE 事件：
 `FeedbackVO` 返回 `id/userId/username/nickname/role/content/contact/status/handledBy/handledByName/handledAt/createdAt/updatedAt`。`keyword` 模糊匹配用户名、昵称、反馈内容和联系方式；`status` 省略或为空时返回全部状态。列表按 `createdAt`、`id` 倒序，`size` 最大 100，默认每页 10 条。
 
 相关错误码：`9710`（`FEEDBACK_NOT_FOUND`，404）反馈不存在；`9711`（`FEEDBACK_STATUS_INVALID`，400）状态不是 `PENDING`/`HANDLED` 或缺少状态。
+
+### 13.17 店员菜单权限与角色模板
+
+店员端菜单由管理员按账号配置，接口统一受 `ADMIN` 角色保护。菜单开关与范围同时决定前端可见入口和后端接口校验。
+
+| 方法 | 路径 | 权限 | 请求 | 响应 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/staff-menus` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO[]>` |
+| GET | `/api/admin/staff-menus/{userId}` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO>` |
+| PUT | `/api/admin/staff-menus/{userId}` | 管理员 | `StaffMenuConfigRequest` | `ApiResponse<StaffMenuUserVO>` |
+| GET | `/api/admin/staff-menu-templates` | 管理员 | 无 | `ApiResponse<StaffMenuTemplateVO[]>` |
+| POST | `/api/admin/staff-menu-templates` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
+| PUT | `/api/admin/staff-menu-templates/{id}` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
+| DELETE | `/api/admin/staff-menu-templates/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
+| GET | `/api/staff/menus` | 店员/管理员 | 无 | `ApiResponse<StaffMenuVO[]>` |
+
+菜单 key 共 11 个：`staff.products`（商品管理）、`staff.catalog`（花材包装）、`staff.tags`（标签维护）、`staff.metrics`（指标配置）、`staff.orders`（履约工作台）、`staff.inventory`（库存管理）、`staff.service`（客服接待）、`staff.insights`（客户洞察）、`staff.coupons`（优惠券发放）、`staff.store`（我的门店）、`staff.ai`（AI 履约助手）。
+
+范围与操作权限：
+
+| 范围 | 可用动作 |
+| --- | --- |
+| `READ_ONLY` | `VIEW` |
+| `MAINTAIN` | `VIEW`、`CREATE`、`UPDATE`（支持的动作还包含 `EXECUTE`，如客服接待回复） |
+| `FULL` | `VIEW`、`CREATE`、`UPDATE`、`DELETE`、`EXECUTE` |
+
+`StaffMenuConfigItem` 为 `{ key, enabled, scope }`；`StaffMenuConfigRequest` 为 `{ menus: StaffMenuConfigItem[] }`，`menus` 不能为空。未知 key、非法 scope 或重复 key 返回 `400`；目标用户不是 `STAFF` 返回 `400`。`staff.store` 与 `staff.ai` 为必选菜单，始终启用且分别固定为 `READ_ONLY`、`FULL`。未单独配置的店员默认使用各菜单默认范围：`staff.insights`/`staff.store` 为 `READ_ONLY`，其他菜单默认 `MAINTAIN`（`staff.coupons` 默认 `FULL`）；范围超过菜单最大范围时会被收敛。店员调用超出当前菜单开关或动作范围的接口时：菜单被关闭返回 `403/9601`，动作未授权返回 `403/9602`；`ADMIN` 不受菜单配置限制。`StaffMenuVO` 返回 `key/label/description/path/group/scope/scopeLabel/defaultScope/maxScope/enabled/required/actions/availableActions`，`GET /api/staff/menus` 返回当前登录账号生效的菜单列表。保存店员菜单配置会写入操作日志（含开关/范围变更摘要）。
+
+`StaffMenuTemplateSaveRequest`：`{ name, description?, icon, tone, menus }`。`name` 必填、最长 30 字符且不可重名（重复返回 `409/9604`）；`description` 最长 200 字符；`icon` 取值为 `shield`/`flower`/`headset`/`truck`/`package`/`leaf`/`tags`/`sliders`/`clipboard`/`chart`/`ticket`/`sparkles`/`store`/`users`；`tone` 取值为 `sage`/`sand`/`lavender`/`rose`/`blue`。模板保存时会补齐全部 11 个菜单项并规范必选菜单/默认范围；模板不存在返回 `404/9603`，非法图标或色调返回 `400`。
 
 ## 14. 前端对接流程
 

@@ -58,6 +58,7 @@ public class AiMerchantChatService {
     private static final String INTENT_BUSINESS = "BUSINESS_QA";
     private static final String DRAFT = "DRAFT";
     private static final String CREATED = "CREATED";
+    private static final String DISCARDED = "DISCARDED";
     private static final String DEFAULT_GIFT_ACCESSORIES = "手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1";
 
     private final AiClient aiClient;
@@ -117,15 +118,17 @@ public class AiMerchantChatService {
 
         MerchantResult result;
         String messageStatus = "COMPLETE";
+        AiProductDraftVO previousDraft = null;
+        Map<String, Object> businessData = Map.of();
         try {
             List<AiChatMessage> history = conversationService.history(conversationId);
             conversationService.saveUserMessage(conversationId, request.getMessage());
-            AiProductDraftVO previous = previousDraft(conversationId);
-            Map<String, Object> businessData = buildBusinessData();
-            result = callAi(request.getMessage(), history, previous, businessData);
+            previousDraft = previousDraft(conversationId);
+            businessData = buildBusinessData();
+            result = callAi(request.getMessage(), history, previousDraft, businessData);
         } catch (Exception ex) {
             log.warn("Merchant AI chat failed: {}", ex.getMessage());
-            result = fallbackResult(request.getMessage(), buildBusinessData());
+            result = fallbackResult(request.getMessage(), businessData, previousDraft);
             result = result.withFallback("gateway", trim(ex.getMessage(), 250));
         }
 
@@ -202,6 +205,32 @@ public class AiMerchantChatService {
     }
 
     @Transactional
+    public void discardDraft(Long messageId, Long userId) {
+        AiChatMessageEntity message = conversationService.lockMessage(messageId);
+        if (message == null) {
+            throw BusinessException.of(ErrorCode.NOT_FOUND, "商品草稿不存在");
+        }
+        conversationService.requireOwned(
+                message.getConversationId(), userId, null, AiConversationService.SCENE_MERCHANT);
+        AiProductDraftVO draft = conversationService.parseProductDraft(message.getProductDraftJson());
+        if (draft == null) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "该消息没有可放弃的商品草稿");
+        }
+        if (CREATED.equals(draft.getDraftStatus())) {
+            throw BusinessException.of(ErrorCode.CONFLICT, "该商品草稿已创建，不能放弃");
+        }
+        if (DISCARDED.equals(draft.getDraftStatus())) {
+            return;
+        }
+        draft.setDraftStatus(DISCARDED);
+        try {
+            conversationService.updateProductDraft(messageId, objectMapper.writeValueAsString(draft));
+        } catch (Exception ex) {
+            throw BusinessException.of(ErrorCode.INTERNAL_ERROR, "草稿状态保存失败");
+        }
+    }
+
+    @Transactional
     public ProductVO confirmProduct(Long messageId, ProductSaveRequest request, Long userId) {
         AiChatMessageEntity message = conversationService.lockMessage(messageId);
         if (message == null) {
@@ -215,6 +244,9 @@ public class AiMerchantChatService {
         }
         if (CREATED.equals(draft.getDraftStatus())) {
             throw BusinessException.of(ErrorCode.CONFLICT, "该商品草稿已创建，请勿重复提交");
+        }
+        if (DISCARDED.equals(draft.getDraftStatus())) {
+            throw BusinessException.of(ErrorCode.CONFLICT, "该商品草稿已放弃，不能再创建商品");
         }
         ProductVO product = productService.create(request);
         draft.setDraftStatus(CREATED);
@@ -238,18 +270,24 @@ public class AiMerchantChatService {
                 Math.max(15_000, properties.getAi().getChatTimeoutMs()));
 
         String reply = response.path("reply").asText("").trim();
-        String intent = response.path("intent").asText(INTENT_BUSINESS).trim().toUpperCase();
-        List<String> missingFields = readStringList(response.path("missingFields"));
-        AiProductDraftVO draft = normalizeDraft(response.path("draft"), previous);
-        if (draft != null) {
-            List<String> computedMissing = missingFields(draft);
-            if (!computedMissing.isEmpty()) {
-                draft = null;
-                missingFields = mergeMissing(missingFields, computedMissing);
+        String rawIntent = response.path("intent").asText(INTENT_BUSINESS).trim().toUpperCase();
+        boolean productIntent = shouldTreatAsProduct(message, previous, rawIntent,
+                response.path("draft"));
+        String intent = productIntent ? INTENT_PRODUCT : INTENT_BUSINESS;
+        List<String> missingFields = List.of();
+        AiProductDraftVO draft = null;
+        if (productIntent) {
+            missingFields = readStringList(response.path("missingFields"));
+            draft = normalizeDraft(response.path("draft"), previous);
+            if (draft != null) {
+                List<String> computedMissing = missingFields(draft);
+                if (!computedMissing.isEmpty()) {
+                    draft = null;
+                    missingFields = mergeMissing(missingFields, computedMissing);
+                }
+            } else if (missingFields.isEmpty()) {
+                missingFields = List.of("name", "category", "price", "stock");
             }
-        }
-        if (draft != null || !missingFields.isEmpty()) {
-            intent = INTENT_PRODUCT;
         }
         if (reply.isBlank()) {
             reply = fallbackReply(intent, missingFields, businessData);
@@ -282,8 +320,10 @@ public class AiMerchantChatService {
                 model, degraded, degradedStage, fallbackReason, requestId, llmCalls);
     }
 
-    private MerchantResult fallbackResult(String message, Map<String, Object> businessData) {
-        String intent = looksLikeProductRequest(message) ? INTENT_PRODUCT : INTENT_BUSINESS;
+    private MerchantResult fallbackResult(String message, Map<String, Object> businessData,
+                                          AiProductDraftVO previous) {
+        String intent = shouldTreatAsProduct(message, previous, null, null)
+                ? INTENT_PRODUCT : INTENT_BUSINESS;
         List<String> missingFields = INTENT_PRODUCT.equals(intent)
                 ? List.of("name", "category", "price", "stock") : List.of();
         String reply = fallbackReply(intent, missingFields, businessData);
@@ -370,7 +410,8 @@ public class AiMerchantChatService {
             return null;
         }
         AiProductDraftVO draft = conversationService.parseProductDraft(row.getProductDraftJson());
-        if (draft == null || CREATED.equals(draft.getDraftStatus())) {
+        if (draft == null || CREATED.equals(draft.getDraftStatus())
+                || DISCARDED.equals(draft.getDraftStatus())) {
             return null;
         }
         return draft;
@@ -730,13 +771,61 @@ public class AiMerchantChatService {
         }
     }
 
+    private static boolean shouldTreatAsProduct(String message, AiProductDraftVO previous,
+                                                String rawIntent, JsonNode draftNode) {
+        boolean creation = looksLikeProductRequest(message);
+        boolean revision = previous != null && looksLikeDraftRevisionRequest(message);
+        boolean businessQuestion = looksLikeBusinessQuestion(message);
+        if (businessQuestion && !creation && !revision) {
+            return false;
+        }
+        boolean explicitProduct = INTENT_PRODUCT.equals(rawIntent);
+        boolean hasDraftPayload = draftNode != null && draftNode.isObject() && !draftNode.isEmpty();
+        return explicitProduct || creation || revision || hasDraftPayload;
+    }
+
     private static boolean looksLikeProductRequest(String message) {
         if (message == null) {
             return false;
         }
         String text = message.toLowerCase();
-        return text.contains("商品") || text.contains("上架") || text.contains("新建")
-                || text.contains("创建") || text.contains("新增") || text.contains("添加");
+        return text.contains("新建") || text.contains("创建") || text.contains("新增")
+                || text.contains("上架") || text.contains("录入")
+                || text.contains("添加商品") || text.contains("添加一个商品")
+                || text.contains("添加一款") || text.contains("添加一个")
+                || (text.contains("添加") && text.contains("商品"));
+    }
+
+    private static boolean looksLikeDraftRevisionRequest(String message) {
+        if (message == null) {
+            return false;
+        }
+        String text = message.toLowerCase();
+        return text.contains("改成") || text.contains("改为") || text.contains("修改")
+                || text.contains("调整") || text.contains("换成") || text.contains("设为")
+                || text.contains("补充") || text.contains("加上") || text.contains("增加")
+                || text.contains("减少") || text.contains("更新") || text.contains("调成")
+                || text.contains("调到") || text.contains("调高") || text.contains("调低")
+                || text.contains("定价") || text.contains("改名") || text.contains("名称叫")
+                || text.contains("名字叫") || text.contains("规格改") || text.contains("价格改")
+                || text.contains("库存改");
+    }
+
+    private static boolean looksLikeBusinessQuestion(String message) {
+        if (message == null || message.isBlank()) {
+            return false;
+        }
+        String text = message.toLowerCase();
+        return text.contains("分析") || text.contains("趋势") || text.contains("哪些")
+                || text.contains("哪个") || text.contains("多少") || text.contains("统计")
+                || text.contains("销量") || text.contains("销售") || text.contains("订单")
+                || text.contains("营收") || text.contains("营业") || text.contains("经营")
+                || text.contains("概览") || text.contains("报表") || text.contains("报告")
+                || text.contains("复盘") || text.contains("推荐") || text.contains("为什么")
+                || text.contains("怎么") || text.contains("如何") || text.contains("是否")
+                || text.contains("吗") || text.contains("本周") || text.contains("上月")
+                || text.contains("近7") || text.contains("近 7")
+                || text.contains("近30") || text.contains("近 30");
     }
 
     private BigDecimal estimateCost(Integer prompt, Integer completion) {

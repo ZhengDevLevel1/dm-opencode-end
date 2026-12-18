@@ -31,15 +31,20 @@ public class RetrievalService {
     }
 
     public List<ProductHit> retrieveProducts(String query, int limit) {
+        return retrieveProductsWithTrace(query, limit).hits();
+    }
+
+    public ProductRetrieval retrieveProductsWithTrace(String query, int limit) {
+        int[] calls = new int[2];
         int safeLimit = Math.max(1, Math.min(limit, 20));
-        List<CatalogRepository.ProductRow> rows = vectorProducts(query, safeLimit);
+        List<CatalogRepository.ProductRow> rows = vectorProducts(query, safeLimit, calls);
         if (rows.isEmpty()) {
             rows = catalogRepository.searchProducts(query, safeLimit);
         }
         if (rows.isEmpty()) {
             rows = catalogRepository.onSaleProducts().stream().limit(safeLimit).toList();
         }
-        List<CatalogRepository.ProductRow> reranked = rerank(query, rows);
+        List<CatalogRepository.ProductRow> reranked = rerank(query, rows, calls);
         List<ProductHit> hits = new ArrayList<>();
         for (int i = 0; i < reranked.size() && hits.size() < safeLimit; i++) {
             CatalogRepository.ProductRow row = reranked.get(i);
@@ -47,17 +52,22 @@ public class RetrievalService {
                     row.salesCount(), row.ratingAvg(), 1.0 - (i * 1.0 / Math.max(1, reranked.size())),
                     reason(row)));
         }
-        return hits;
+        return new ProductRetrieval(hits, calls[0], calls[1]);
     }
 
     public List<KnowledgeHit> retrieveKnowledge(String query, int limit) {
-        return retrieveKnowledge(query, limit, "MALL");
+        return retrieveKnowledgeWithTrace(query, limit, "MALL").hits();
     }
 
     public List<KnowledgeHit> retrieveKnowledge(String query, int limit, String assistantScope) {
+        return retrieveKnowledgeWithTrace(query, limit, assistantScope).hits();
+    }
+
+    public KnowledgeRetrieval retrieveKnowledgeWithTrace(String query, int limit, String assistantScope) {
+        int[] calls = new int[1];
         int safeLimit = Math.max(1, Math.min(limit, 10));
         String scope = normalizeScope(assistantScope);
-        List<CatalogRepository.KnowledgeRow> rows = vectorKnowledge(query, safeLimit, scope);
+        List<CatalogRepository.KnowledgeRow> rows = vectorKnowledge(query, safeLimit, scope, calls);
         if (rows.isEmpty()) {
             rows = catalogRepository.searchKnowledge(query, safeLimit, scope);
         }
@@ -69,14 +79,15 @@ public class RetrievalService {
             CatalogRepository.KnowledgeRow row = rows.get(i);
             hits.add(new KnowledgeHit(row.id(), row.title(), row.category(), row.content(), row.source()));
         }
-        return hits;
+        return new KnowledgeRetrieval(hits, calls[0]);
     }
 
-    private List<CatalogRepository.ProductRow> vectorProducts(String query, int limit) {
+    private List<CatalogRepository.ProductRow> vectorProducts(String query, int limit, int[] calls) {
         if (query == null || query.isBlank() || !siliconFlowClient.available()) {
             return List.of();
         }
         try {
+            calls[0]++;
             List<Double> vector = siliconFlowClient.embedOne(query);
             if (vector.isEmpty()) {
                 return List.of();
@@ -99,11 +110,12 @@ public class RetrievalService {
     }
 
     private List<CatalogRepository.KnowledgeRow> vectorKnowledge(String query, int limit,
-                                                                  String assistantScope) {
+                                                                  String assistantScope, int[] calls) {
         if (query == null || query.isBlank() || !siliconFlowClient.available()) {
             return List.of();
         }
         try {
+            calls[0]++;
             List<Double> vector = siliconFlowClient.embedOne(query);
             if (vector.isEmpty()) {
                 return List.of();
@@ -147,11 +159,13 @@ public class RetrievalService {
         };
     }
 
-    private List<CatalogRepository.ProductRow> rerank(String query, List<CatalogRepository.ProductRow> rows) {
+    private List<CatalogRepository.ProductRow> rerank(String query, List<CatalogRepository.ProductRow> rows,
+                                                      int[] calls) {
         if (query == null || query.isBlank() || rows.size() <= 1 || !siliconFlowClient.rerankAvailable()) {
             return rows;
         }
         try {
+            calls[1]++;
             List<String> documents = rows.stream().map(CatalogRepository.ProductRow::text).toList();
             List<SiliconFlowClient.RerankResult> results = siliconFlowClient.rerank(query, documents, rows.size());
             if (results.isEmpty()) {
@@ -190,5 +204,11 @@ public class RetrievalService {
     }
 
     public record KnowledgeHit(long documentId, String title, String category, String content, String source) {
+    }
+
+    public record ProductRetrieval(List<ProductHit> hits, int embeddingCalls, int rerankCalls) {
+    }
+
+    public record KnowledgeRetrieval(List<KnowledgeHit> hits, int embeddingCalls) {
     }
 }

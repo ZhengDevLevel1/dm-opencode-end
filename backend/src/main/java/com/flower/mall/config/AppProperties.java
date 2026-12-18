@@ -66,7 +66,7 @@ public class AppProperties {
         private boolean nacosEnabled = false;
         private String nacosServerAddr = "127.0.0.1:8848";
         private String serviceName = "flower-ai-service";
-        private String internalToken = "flower-ai-internal-dev-token";
+        private String internalToken = "";
         private int timeoutMs = 15000;
         private int chatTimeoutMs = 60000;
         private int chatRateLimitPerMinute = 10;

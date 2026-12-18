@@ -57,11 +57,15 @@ public class ChatService {
         try {
             String assistantScope = normalizeScope(request.assistantScope());
             boolean fulfillment = "FULFILLMENT".equals(assistantScope);
-            List<RetrievalService.ProductHit> products = fulfillment
-                    ? List.of()
-                    : retrievalService.retrieveProducts(request.message(), 5);
-            List<RetrievalService.KnowledgeHit> knowledge = retrievalService.retrieveKnowledge(
+            RetrievalService.ProductRetrieval productRetrieval = fulfillment
+                    ? new RetrievalService.ProductRetrieval(List.of(), 0, 0)
+                    : retrievalService.retrieveProductsWithTrace(request.message(), 5);
+            List<RetrievalService.ProductHit> products = productRetrieval.hits();
+            RetrievalService.KnowledgeRetrieval knowledgeRetrieval = retrievalService.retrieveKnowledgeWithTrace(
                     request.message(), fulfillment ? 5 : 3, assistantScope);
+            List<RetrievalService.KnowledgeHit> knowledge = knowledgeRetrieval.hits();
+            int embeddingCalls = productRetrieval.embeddingCalls() + knowledgeRetrieval.embeddingCalls();
+            int rerankCalls = productRetrieval.rerankCalls();
 
             boolean available = deepSeekClient.available();
             send(emitter, "meta", Map.of(
@@ -81,6 +85,7 @@ public class ChatService {
             boolean flowerAnswer = maybeFlower;
             int promptTokens = 0;
             int completionTokens = 0;
+            int llmCalls = 0;
             BigDecimal estimatedCost = BigDecimal.ZERO;
             String usageModel = "fallback";
 
@@ -104,6 +109,7 @@ public class ChatService {
                     admissionStream.finish();
                 }
                 flowerAnswer = !delivered[0] || admissionStream.isFlower();
+                int modelCalls = completion != null ? 1 : 0;
                 if (completion != null) {
                     promptTokens = completion.promptTokens();
                     completionTokens = completion.completionTokens();
@@ -115,15 +121,18 @@ public class ChatService {
                             "model", "fallback",
                             "degraded", true));
                     if (delivered[0]) {
-                        send(emitter, "delta", Map.of("content", "\n\n（AI 服务暂时不可用，以上内容可能不完整。）"));
+                        String note = "\n\n（AI 服务暂时不可用，以上内容可能不完整。）";
+                        send(emitter, "delta", Map.of("content", note));
+                        answerBuffer.append(note);
                     } else {
-                        sendCards(emitter, products, knowledge, !fulfillment);
-                        streamFallback(emitter, products, knowledge, fulfillment);
+                        flowerAnswer = streamFallback(emitter, request.message(), products, knowledge,
+                                fulfillment, answerBuffer);
                     }
                 }
+                llmCalls = modelCalls;
             } else {
-                sendCards(emitter, products, knowledge, !fulfillment);
-                streamFallback(emitter, products, knowledge, fulfillment);
+                flowerAnswer = streamFallback(emitter, request.message(), products, knowledge,
+                        fulfillment, answerBuffer);
             }
 
             QuestionAdmission.Parsed parsedAnswer = QuestionAdmission.parseLeading(
@@ -151,8 +160,12 @@ public class ChatService {
                 promptTokens += suggestions.promptTokens();
                 completionTokens += suggestions.completionTokens();
                 estimatedCost = estimatedCost.add(suggestions.estimatedCost());
+                if (suggestions.model() != null && !"fallback".equals(suggestions.model())) {
+                    llmCalls++;
+                }
             }
-            sendUsage(emitter, promptTokens, completionTokens, estimatedCost, usageModel);
+            sendUsage(emitter, promptTokens, completionTokens, estimatedCost, usageModel,
+                    llmCalls, embeddingCalls, rerankCalls);
             send(emitter, "done", Map.of("requestId", requestId));
             emitter.complete();
         } catch (Exception ex) {
@@ -314,14 +327,27 @@ public class ChatService {
         return messages;
     }
 
-    private void streamFallback(SseEmitter emitter,
-                                List<RetrievalService.ProductHit> products,
-                                List<RetrievalService.KnowledgeHit> knowledge,
-                                boolean fulfillment) {
-        String answer = fallbackAnswer(products, knowledge, fulfillment);
-        for (int i = 0; i < answer.length(); i += 24) {
-            send(emitter, "delta", Map.of("content", answer.substring(i, Math.min(i + 24, answer.length()))));
-        }
+    private boolean streamFallback(SseEmitter emitter,
+                                   String message,
+                                   List<RetrievalService.ProductHit> products,
+                                   List<RetrievalService.KnowledgeHit> knowledge,
+                                   boolean fulfillment,
+                                   StringBuilder answerBuffer) {
+        QuestionAdmission.Category category = QuestionAdmission.fallbackCategory(message);
+        String answer = switch (category) {
+            case FLOWER -> fallbackAnswer(products, knowledge, fulfillment);
+            case OFF_TOPIC_SMALL -> "这个问题与花店无关，当前 AI 服务暂时不可用，我先简短回应："
+                    + "暂时无法准确回答这个计算或小问题。如果你想了解选花、搭配、养护或配送，我可以继续帮你。";
+            case OFF_TOPIC_LARGE -> "这个问题超出了花店服务范围，我没办法帮你处理。"
+                    + "如果你想选花、搭配花束，或者了解养护和配送，我很乐意继续帮你。";
+        };
+        String tagged = "[[" + category.name() + "]]\n" + answer;
+        AdmissionStream admission = new AdmissionStream(
+                emitter, products, knowledge, message, !fulfillment);
+        admission.onDelta(tagged);
+        admission.finish();
+        answerBuffer.append(tagged);
+        return admission.isFlower();
     }
 
     private String fallbackAnswer(List<RetrievalService.ProductHit> products,
@@ -361,14 +387,18 @@ public class ChatService {
     }
 
     private void sendUsage(SseEmitter emitter, int promptTokens, int completionTokens,
-                           BigDecimal estimatedCost, String model) {
+                           BigDecimal estimatedCost, String model, int llmCalls,
+                           int embeddingCalls, int rerankCalls) {
         int total = promptTokens + completionTokens;
         send(emitter, "usage", Map.of(
                 "promptTokens", promptTokens,
                 "completionTokens", completionTokens,
                 "totalTokens", total,
                 "estimatedCost", estimatedCost,
-                "model", model));
+                "model", model,
+                "llmCalls", llmCalls,
+                "embeddingCalls", embeddingCalls,
+                "rerankCalls", rerankCalls));
     }
 
     private void send(SseEmitter emitter, String name, Object data) {

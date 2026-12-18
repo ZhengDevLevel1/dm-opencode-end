@@ -298,6 +298,34 @@ class CouponClaimIntegrationTest {
     }
 
     @Test
+    void expiredUnclaimedCouponDoesNotBlockNewDistribution() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        long couponId = createCoupon(adminToken, "重发测试券", 0, 9);
+        MvcResult first = createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+        long firstDistributionId = read(first).path("data").path("id").asLong();
+
+        List<UserCoupon> initial = userCouponMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<UserCoupon>lambdaQuery()
+                        .eq(UserCoupon::getDistributionId, firstDistributionId)
+                        .eq(UserCoupon::getUserId, 3L));
+        assertThat(initial).hasSize(1);
+        UserCoupon expired = initial.get(0);
+        expired.setClaimExpireAt(LocalDateTime.now().minusMinutes(1));
+        userCouponMapper.updateById(expired);
+
+        MvcResult second = createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+        long secondDistributionId = read(second).path("data").path("id").asLong();
+        List<UserCoupon> issued = userCouponMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<UserCoupon>lambdaQuery()
+                        .eq(UserCoupon::getDistributionId, secondDistributionId)
+                        .eq(UserCoupon::getUserId, 3L));
+        assertThat(issued).hasSize(1);
+        assertThat(issued.get(0).getStatus()).isEqualTo("UNCLAIMED");
+        assertThat(issued.get(0).getClaimExpireAt()).isAfter(LocalDateTime.now());
+    }
+
+    @Test
     void claimAllClaimsEveryPendingCoupon() throws Exception {
         String adminToken = login("admin", "admin123");
         String staffToken = login("staff", "staff123");

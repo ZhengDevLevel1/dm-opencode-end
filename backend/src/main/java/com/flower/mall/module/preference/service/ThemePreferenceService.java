@@ -76,7 +76,7 @@ public class ThemePreferenceService {
         preference.setComponentOpacity(DEFAULT_COMPONENT_OPACITY);
         preference.setSidebarPinned(false);
         preference.setSidebarLocked(false);
-        preference.setMapSnapToLandmark(true);
+        preference.setMapSnapToLandmark(false);
         preference.setMapShowDeliveryRadius(true);
         preference.setTopbarVisible(true);
         preference.setNavLayout("sidebar");

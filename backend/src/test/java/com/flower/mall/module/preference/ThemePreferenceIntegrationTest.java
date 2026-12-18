@@ -155,6 +155,20 @@ class ThemePreferenceIntegrationTest {
     }
 
     @Test
+    void defaultThemePreferenceKeepsMapSnapDisabled() throws Exception {
+        String customer = login("customer", "customer123");
+        mockMvc.perform(put("/api/auth/preferences")
+                        .header("Authorization", bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(themePreferenceBody()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.snapToLandmark").value(false))
+                .andExpect(jsonPath("$.data.showDeliveryRadius").value(true));
+    }
+
+    @Test
     void mapPreferenceRequiresValue() throws Exception {
         String customer = login("customer", "customer123");
         mockMvc.perform(put("/api/auth/preferences/map")

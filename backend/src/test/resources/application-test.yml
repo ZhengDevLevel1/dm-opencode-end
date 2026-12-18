@@ -12,6 +12,9 @@ spring:
       data-locations: classpath:data.sql
   main:
     banner-mode: off
+  mail:
+    username: flower-shop-test@example.invalid
+    password: test-only-password
 
 app:
   jwt:

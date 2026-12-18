@@ -7,6 +7,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys } from "@/lib/query-keys";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { toast } from "@/stores/toast";
 import type { OrderStatus } from "@/types/api";
 import { OrderStatusBadge } from "@/components/domain/status-badge";
@@ -48,6 +49,8 @@ export function OrderFulfillmentPanel({
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const ordersAccess = useStaffMenuAccess("staff.orders");
+  const canAccept = ordersAccess.can("CREATE");
 
   const pageParam = Number(params.get("page") ?? "1");
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
@@ -324,7 +327,7 @@ export function OrderFulfillmentPanel({
                     </TD>
                     <TD className="pr-4 text-right">
                       <div className="flex justify-end gap-1.5">
-                        {order.status === "PAID" ? (
+                        {order.status === "PAID" && canAccept ? (
                           <Button
                             size="sm"
                             loading={accept.isPending && accept.variables === order.id}

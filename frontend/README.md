@@ -26,44 +26,48 @@ npm run preview     # 预览 dist
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | `/api` | API 基础地址。保持 `/api` 使用 Vite 代理；直连后端可设为 `http://localhost:8080/api` |
-| `VITE_IMAGE_BASE_URL` | 空 | 可选图片静态资源基础地址。后端返回 `/images/...` 相对路径且未提供静态资源；为空时显示渐变占位图，配置后把相对路径拼接到该地址 |
+| `VITE_IMAGE_BASE_URL` | 空 | 可选图片静态资源基础地址。后端返回 `/images/...` 相对路径时用于拼接；为空时显示渐变占位图 |
+| `VITE_AMAP_KEY` | 空（需配置） | 高德 JS API Key（不是 Web 服务/REST Key），用于地址选点、配送地图和门店地图 |
+| `VITE_AMAP_SECURITY_CODE` | 空（需配置） | 与 JS API Key 配套的安全密钥；2021-12-02 后创建的 Key 必须配置，否则地图/逆地理编码失败 |
 
-后端没有图片上传接口，管理端只保存 `imageUrl` 字符串地址。
+图片上传走登录接口 `POST /api/files/images`（multipart，字段 `file` 与 `category`，分类 `avatar`/`product`/`background`，支持 JPG/PNG/WEBP/GIF，单张最大 5MB）。前端 `ImageUpload`/`MultiImageUpload` 负责上传、排序和失败占位；后端未启用 MinIO 时上传会报错，图片地址可直接保存到用户头像或商品字段。
 
 ## 路由与权限
 
 | 路径 | 页面 | 权限 |
 | --- | --- | --- |
-| `/` | 花礼首页 | 公开 |
-| `/products`、`/products/:id` | 商品列表 / 详情 | 公开 |
-| `/recommendations` | 智能推荐 | 公开 |
+| `/`、`/products`、`/products/:id` | 花礼首页、商品列表/详情 | 公开 |
+| `/recommendations`、`/ai` | 智能推荐、AI 花艺师 | 公开 |
 | `/login`、`/register` | 登录 / 注册 | 公开 |
-| `/favorites`、`/cart`、`/checkout` | 收藏、购物车、结算 | 登录 |
-| `/orders`、`/orders/:id` | 我的订单 / 订单详情 | 登录 |
-| `/reviews` | 我的评价 | 登录 |
-| `/profile`、`/settings` | 个人中心、主题与账户设置 | 登录 |
-| `/staff/orders`、`/staff/orders/:id` | 履约工作台 | STAFF / ADMIN |
-| `/staff/inventory` | 库存管理 | STAFF / ADMIN |
-| `/admin` | 经营总览（含本地布局配置） | ADMIN |
-| `/board` | 门店大屏看板（只读，Esc 退出） | ADMIN |
-| `/admin/products` | 商品管理 | ADMIN |
-| `/admin/users` | 用户管理 | ADMIN |
-| `/admin/reviews` | 评价管理 | ADMIN |
-| `/admin/recommendations` | 推荐运营 | ADMIN |
-| `/admin/logs` | 操作日志 | ADMIN |
+| `/cart`、`/checkout`、`/orders`、`/orders/:id` | 购物车、结算、订单列表/详情 | 登录 |
+| `/messages`、`/favorites`、`/addresses`、`/coupons` | 消息、收藏、地址簿、领券中心 | 登录（`/coupons` 为 CUSTOMER/ADMIN） |
+| `/reviews`、`/profile`、`/settings` | 我的评价、个人中心、偏好设置 | 登录 |
+| `/staff/orders`、`/staff/orders/:id` | 履约工作台/订单详情 | 店员菜单 `staff.orders` |
+| `/staff/inventory` | 库存管理 | 店员菜单 `staff.inventory` |
+| `/staff/products`、`/staff/catalog`、`/staff/tags` | 商品、花材包装、标签维护 | 店员菜单 `staff.products`/`staff.catalog`/`staff.tags` |
+| `/staff/metrics`、`/staff/insights` | 指标配置、客户洞察 | 店员菜单 `staff.metrics`/`staff.insights` |
+| `/staff/store`、`/staff/ai` | 我的门店、履约 AI 助手 | 店员菜单 `staff.store`/`staff.ai` |
+| `/staff/service`、`/staff/coupons` | 客服接待、优惠券发放 | 店员菜单 `staff.service`/`staff.coupons` |
+| `/admin`、`/admin/orders`、`/admin/orders/:id` | 经营总览、订单总览/详情 | ADMIN |
+| `/admin/products`、`/admin/catalog`、`/admin/tags`、`/admin/metrics` | 商品、花材包装、标签、指标配置 | ADMIN |
+| `/admin/users`、`/admin/stores`、`/admin/coupons`、`/admin/announcement` | 用户、门店、优惠券、公告管理 | ADMIN |
+| `/admin/reviews`、`/admin/feedback`、`/admin/recommendations` | 评价、反馈、推荐运营 | ADMIN |
+| `/admin/merchant-ai`、`/admin/ai` | 商家 AI 助手、AI 运营看板 | ADMIN |
+| `/admin/staff-menus`、`/admin/logs`、`/admin/maintenance` | 店员菜单权限、操作日志、数据保留维护 | ADMIN |
+| `/admin/style-gallery`、`/board` | 风格展示/大屏看板（只读） | ADMIN |
+| `/products/:id/preview` | 商品预览（无侧栏/顶栏，购买按钮为无操作） | STAFF / ADMIN |
 | `/forbidden`、`*` | 403 / 404 | 公开 |
 
-未登录访问受保护页面会跳转登录并保留 `redirect`。登录后按角色进入默认落地页：顾客 `/`、店员 `/staff/orders`、管理员 `/admin`。
+未登录访问受保护页面会跳转登录并保留 `redirect`；店员路由同时由 `RequireStaffMenu` 按菜单开关与当前范围守卫。登录后按角色进入默认落地页：顾客 `/`、店员 `/staff/orders`、管理员 `/admin`。
 
 ## 已实现能力
 
-- 认证：JWT 持久化、启动时 `/auth/me` 校验、401 统一清理、过期前自动登出、注册后回到登录页。
-- 商城：首页、商品筛选排序、商品详情、公开评价、收藏、推荐结果与推荐理由。
-- 交易：购物车勾选与数量修改、结算、订单创建、模拟支付、订单列表与详情、取消、售后、评价。
-- 履约：订单检索、接单、备花、配送、签收、取消、售后同意/拒绝、履约轨迹。
-- 库存：库存流水筛选（商品、变动类型、订单号、时间），人工入库/扣减，低库存标记。
-- 管理：经营总览图表与可拖拽/隐藏/恢复默认的本地布局、只读门店大屏、商品 CRUD 与上下架、用户创建/编辑/重置密码、评价显示隐藏与回复、推荐权重/评估/日志/覆盖率统计、操作日志审计详情。
-- 体验：明暗模式与多套配色、强调色、圆角、密度、缩放、背景图、减少动效、高对比度、主题导入导出；命令面板（Ctrl/Cmd+K）、侧栏悬停自动展开/移出收起、钉住侧栏（Ctrl/Cmd+B）、Toast、确认弹窗、加载骨架、空状态与错误重试。
+- 认证：JWT 持久化、启动时 `/auth/me` 校验、401 统一清理、注册/登录邮箱验证码、密码与邮箱修改验证码、登录/注册键盘字段导航。
+- 商城：首页、商品筛选排序与默认推荐排序、商品详情与图片标签/养护指南、公开评价、收藏、个性化推荐、AI 花艺师（SSE、会话历史、快捷提问与追问建议）、公告栏、优惠券领取。
+- 交易：购物车勾选与数量修改、地址簿与高德选点、多门店最近门店/配送方式与预计时间、结算贺卡、订单创建、模拟支付与支付倒计时、订单列表与详情、取消、售后、评价（含图片拖动排序）。
+- 履约与店员：履约工作台与按接单人锁定推进、快递单号、库存流水筛选与人工调整、商品/花材包装/标签维护、指标配置与分布、客户洞察、客服接待与图片消息、优惠券发放中心、履约 AI 助手、绑定门店与全部门店地图。
+- 管理：经营总览图表、本地可配置布局、只读门店大屏、商品 CRUD/上下架/多图管理、分类/场景/节日/花语标签及首页展示排序、用户与门店管理、优惠券模板/领取统计/发放、公告管理、评价审核与回复、用户反馈、推荐权重/评估/日志、商家 AI 助手（商品草稿确认/放弃、经营问答、权重建议与历史）、AI 运营看板（健康、指标、日志、知识库、快捷词）、店员菜单权限与角色模板、操作日志与 CSV 导出、数据保留与归档维护。
+- 体验：明暗模式与多套配色、强调色、圆角、密度、字号、系统字体预设、组件透明度、减少动效、高对比度、页面标签页、命令面板（Ctrl/Cmd+K）、可折叠/固定侧栏与顶栏布局、Toast、确认弹窗、加载骨架、空状态与错误重试；登录/注册页背景与界面元素由管理员配置。
 
 ## 项目结构
 

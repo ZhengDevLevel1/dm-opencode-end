@@ -53,6 +53,7 @@ import type {
   CouponStatus,
   CouponValidityType,
   CouponVO,
+  ProductVO,
 } from "@/types/api";
 import { CouponFestivalManager } from "@/components/domain/coupon-festival-manager";
 import { ChartSelectionPicker, CHART_SELECTION_LIMIT } from "@/components/domain/chart-selection-picker";
@@ -868,8 +869,19 @@ export function AdminCouponsPage() {
     queryFn: adminService.couponStats,
   });
   const productsQuery = useQuery({
-    queryKey: queryKeys.adminProducts({ page: 1, size: 200 }),
-    queryFn: () => adminService.products({ page: 1, size: 200 }),
+    queryKey: queryKeys.adminCouponProductOptions,
+    queryFn: async () => {
+      const all: ProductVO[] = [];
+      let page = 1;
+      let pages = 1;
+      do {
+        const result = await adminService.products({ page, size: 100 });
+        all.push(...result.records);
+        pages = result.pages;
+        page += 1;
+      } while (page <= pages);
+      return all;
+    },
     enabled: dialogOpen && form.scopeType === "PRODUCT",
     staleTime: 5 * 60 * 1000,
   });
@@ -877,8 +889,8 @@ export function AdminCouponsPage() {
 
   const coupons = useMemo(() => couponsQuery.data ?? [], [couponsQuery.data]);
   const products = useMemo(
-    () => [...(productsQuery.data?.records ?? [])].sort((a, b) => a.id - b.id),
-    [productsQuery.data?.records],
+    () => [...(productsQuery.data ?? [])].sort((a, b) => a.id - b.id),
+    [productsQuery.data],
   );
   const stats = statsQuery.data;
   const statsByCoupon = useMemo(() => {

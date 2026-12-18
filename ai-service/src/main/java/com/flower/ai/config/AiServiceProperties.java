@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "ai")
 public class AiServiceProperties {
 
-    private String internalToken = "flower-ai-internal-dev-token";
+    private String internalToken = "";
     private int chatContextMaxMessages = 40;
     private int chatContextMaxChars = 12000;
     private Qdrant qdrant = new Qdrant();

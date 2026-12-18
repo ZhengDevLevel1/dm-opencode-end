@@ -33,7 +33,7 @@ spring:
     time-zone: Asia/Shanghai
 
 ai:
-  internal-token: ${AI_INTERNAL_TOKEN:flower-ai-internal-dev-token}
+  internal-token: ${AI_INTERNAL_TOKEN:}
   chat-context-max-messages: ${AI_CHAT_CONTEXT_MAX_MESSAGES:40}
   chat-context-max-chars: ${AI_CHAT_CONTEXT_MAX_CHARS:12000}
   qdrant:
