@@ -25,13 +25,9 @@ export function ChatImagePicker({
 }: ChatImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [broken, setBroken] = useState(false);
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [cropSource, setCropSource] = useState<{ file: File; url: string } | null>(null);
   const resolved = resolveImageUrl(value);
-
-  useEffect(() => {
-    setBroken(false);
-  }, [value]);
 
   useEffect(() => {
     if (!cropSource) return;
@@ -70,14 +66,14 @@ export function ChatImagePicker({
 
   const closeCrop = () => setCropSource(null);
 
-  if (value && resolved && !broken) {
+  if (value && resolved && brokenSrc !== resolved) {
     return (
       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-border/60">
         <img
           src={resolved}
           alt="待发送图片"
           className="h-full w-full object-cover"
-          onError={() => setBroken(true)}
+          onError={() => setBrokenSrc(resolved)}
         />
         <button
           type="button"

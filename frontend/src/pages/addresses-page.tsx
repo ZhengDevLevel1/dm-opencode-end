@@ -184,7 +184,7 @@ export function AddressesPage() {
             {records.map((address) => (
               <article
                 key={address.id}
-                className="ui-card group relative flex flex-col overflow-hidden p-5"
+                className="ui-card group relative flex flex-col p-5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">

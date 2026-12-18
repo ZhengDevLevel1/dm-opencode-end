@@ -84,6 +84,11 @@ export function StoreOverviewMap({
   const mapRef = useRef<AMapMap | null>(null);
   const amapRef = useRef<AMapNamespace | null>(null);
   const baseOverlaysRef = useRef<unknown[]>([]);
+  const markersRef = useRef<AMapMarker[]>([]);
+  const circlesRef = useRef<AMapCircle[]>([]);
+  const circleSignatureRef = useRef("");
+  const locatedStoresRef = useRef<StoreVO[]>([]);
+  const showDeliveryRadiusRef = useRef(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const themeAccent = useThemeStore((state) => state.accent);
   const customAccent = useThemeStore((state) => state.customAccent);
@@ -153,11 +158,66 @@ export function StoreOverviewMap({
   );
 
   useEffect(() => {
+    locatedStoresRef.current = locatedStores;
+  }, [locatedStores]);
+  useEffect(() => {
+    showDeliveryRadiusRef.current = showDeliveryRadius;
+  }, [showDeliveryRadius]);
+
+  const syncCircles = useCallback(
+    (options?: { force?: boolean; fit?: boolean }) => {
+      const map = mapRef.current;
+      const amap = amapRef.current;
+      if (!map || !amap) return;
+      const show = showDeliveryRadiusRef.current;
+      const accentColor = resolveAccentColor();
+      const targets = show
+        ? locatedStoresRef.current.filter((store) => store.deliveryRadiusKm > 0)
+        : [];
+      const signature = `${show ? "1" : "0"}|${accentColor}|${targets
+        .map(
+          (store) =>
+            `${store.id}:${store.deliveryRadiusKm}:${store.longitude}:${store.latitude}`,
+        )
+        .join(",")}`;
+      if (!options?.force && signature === circleSignatureRef.current) return;
+
+      circlesRef.current.forEach((circle) => circle.setMap(null));
+      circlesRef.current = [];
+      const Circle = amap.Circle;
+      if (Circle && targets.length > 0) {
+        circlesRef.current = targets.map((store) => {
+          const circle = new Circle({
+            center: [store.longitude, store.latitude],
+            radius: store.deliveryRadiusKm * 1000,
+            strokeColor: accentColor,
+            strokeWeight: 1.5,
+            strokeOpacity: 0.85,
+            fillColor: accentColor,
+            fillOpacity: 0.15,
+            zIndex: 90,
+            bubble: true,
+          });
+          circle.setMap(map);
+          return circle;
+        });
+      }
+      circleSignatureRef.current = signature;
+      baseOverlaysRef.current = [...markersRef.current, ...circlesRef.current];
+      if (options?.fit) {
+        const overlays = baseOverlaysRef.current;
+        if (overlays.length > 0) {
+          map.setFitView?.(overlays, false, [90, 70, 60, 60], 15);
+        }
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
     if (locatedStores.length === 0) return;
     let disposed = false;
     let map: AMapMap | null = null;
-    let markers: AMapMarker[] = [];
-    let circles: AMapCircle[] = [];
     let observer: ResizeObserver | null = null;
     const container = containerRef.current;
     if (!container) return;
@@ -179,7 +239,7 @@ export function StoreOverviewMap({
           doubleClickZoom: true,
           scrollWheel: true,
         });
-        markers = locatedStores.map(
+        markersRef.current = locatedStores.map(
           (store) =>
             new amap.Marker({
               map,
@@ -190,34 +250,14 @@ export function StoreOverviewMap({
               zIndex: store.enabled === 1 ? 120 : 110,
             }),
         );
-        const Circle = amap.Circle;
-        if (Circle && radiusStores.length > 0) {
-          const accentColor = resolveAccentColor();
-          circles = radiusStores.map((store) => {
-            const circle = new Circle({
-              center: [store.longitude, store.latitude],
-              radius: store.deliveryRadiusKm * 1000,
-              strokeColor: accentColor,
-              strokeWeight: 1.5,
-              strokeOpacity: 0.85,
-              fillColor: accentColor,
-              fillOpacity: 0.15,
-              zIndex: 90,
-              bubble: true,
-            });
-            circle.setMap(map);
-            return circle;
-          });
-        }
         map.on("click", (event) => {
           const [longitude, latitude] = coordinateOf(event.lnglat);
           handleMapClickRef.current(longitude, latitude);
         });
-        baseOverlaysRef.current = [...markers, ...circles];
-        map.setFitView?.([...markers, ...circles], false, [90, 70, 60, 60], 15);
         observer = new ResizeObserver(() => map?.resize());
         observer.observe(container);
         mapRef.current = map;
+        syncCircles({ force: true, fit: true });
         setStatus("ready");
       })
       .catch(() => {
@@ -226,15 +266,28 @@ export function StoreOverviewMap({
 
     return () => {
       disposed = true;
+      observer?.disconnect();
       mapRef.current = null;
       amapRef.current = null;
+      markersRef.current.forEach((marker) => marker.setMap(null));
+      circlesRef.current.forEach((circle) => circle.setMap(null));
+      markersRef.current = [];
+      circlesRef.current = [];
+      circleSignatureRef.current = "";
       baseOverlaysRef.current = [];
-      observer?.disconnect();
-      markers.forEach((marker) => marker.setMap(null));
-      circles.forEach((circle) => circle.setMap(null));
       map?.destroy();
     };
-  }, [locatedStores, radiusStores, themeAccent, customAccent, themeMode]);
+  }, [locatedStores, syncCircles]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    mapRef.current?.setMapStyle?.(mapStyleUrl());
+  }, [status, themeAccent, customAccent, themeMode]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    syncCircles();
+  }, [status, showDeliveryRadius, themeAccent, customAccent, themeMode, syncCircles]);
 
   if (locatedStores.length === 0) {
     return (

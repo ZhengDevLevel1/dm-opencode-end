@@ -52,7 +52,7 @@ export function StatCard({
         {hint ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{hint}</span> : null}
       </span>
       {onClick ? (
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform,translate] duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
       ) : null}
     </>
   );

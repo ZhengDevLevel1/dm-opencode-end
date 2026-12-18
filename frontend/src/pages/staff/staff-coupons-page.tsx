@@ -265,10 +265,12 @@ function SummaryStatCard({
 }) {
   const toneStyle = statToneStyles[tone];
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-lg">
-      <div
-        className={`absolute -top-8 -right-8 h-24 w-24 rounded-full ${toneStyle.blob} opacity-[0.08] blur-2xl transition-all duration-500 group-hover:scale-150 group-hover:opacity-[0.14]`}
-      />
+    <div className="group relative rounded-2xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+        <div
+          className={`absolute -top-8 -right-8 h-24 w-24 rounded-full ${toneStyle.blob} opacity-[0.08] blur-2xl transition-all duration-500 group-hover:scale-150 group-hover:opacity-[0.14]`}
+        />
+      </div>
       <div className="relative flex items-center gap-4">
         <span
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm ${toneStyle.icon}`}
@@ -338,8 +340,8 @@ function DistributionCard({
       distribution.usedCount,
   );
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10">
-      <div className="h-1 w-full bg-gradient-to-r from-primary via-cyan-400 to-teal-400" />
+    <article className="group relative flex h-full flex-col rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10">
+      <div className="h-1 w-full rounded-t-[calc(1rem-1px)] bg-gradient-to-r from-primary via-cyan-400 to-teal-400" />
       <div className="flex flex-1 flex-col p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">

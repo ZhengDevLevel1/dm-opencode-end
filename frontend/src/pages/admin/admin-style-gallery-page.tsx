@@ -95,7 +95,7 @@ export function AdminStyleGalleryPage() {
               {GREETING_QUOTES.map((quote, index) => (
                 <article
                   key={quote}
-                  className="motion-hover-lift relative overflow-hidden rounded-xl border border-border/60 bg-card p-4"
+                  className="motion-hover-lift relative rounded-xl border border-border/60 bg-card p-4"
                 >
                   <Quote className="absolute right-3 top-3 h-5 w-5 text-primary/15" />
                   <p className="text-[0.625rem] uppercase tracking-[0.22em] text-muted-foreground tabular">

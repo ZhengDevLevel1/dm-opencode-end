@@ -205,10 +205,12 @@ function CouponStatCard({
   tone: keyof typeof statTones;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-lg">
-      <div
-        className={`absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-br ${statTones[tone]} opacity-[0.08] transition-opacity duration-300 group-hover:opacity-[0.15]`}
-      />
+    <div className="group relative rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+        <div
+          className={`absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-br ${statTones[tone]} opacity-[0.08] transition-opacity duration-300 group-hover:opacity-[0.15]`}
+        />
+      </div>
       <div className="relative flex items-center gap-4">
         <span
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${statTones[tone]} text-white shadow-lg`}
@@ -551,14 +553,14 @@ function AdminCouponCard({
           ? { duration: 0 }
           : { duration: DURATION.slow, delay: index * 0.06, ease: EASE_OUT_SOFT }
       }
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 ${
+      className={`group relative flex h-full flex-col rounded-2xl border bg-card transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 ${
         isActive
           ? "border-border/60 shadow-sm hover:shadow-xl hover:shadow-primary/10"
           : "border-border/70 opacity-80 shadow-sm hover:opacity-100"
       }`}
     >
       <div
-        className={`h-1 w-full ${
+        className={`h-1 w-full rounded-t-[calc(1rem-1px)] ${
           isActive
             ? "bg-gradient-to-r from-primary via-cyan-400 to-teal-400"
             : "bg-muted-foreground/30"

@@ -53,7 +53,7 @@ export function RecommendationCard({
   const couponDiscount = couponPrice ? couponPrice.discountCents / 100 : 0;
 
   return (
-    <article className="ui-card flex flex-col overflow-hidden hover:border-primary/30">
+    <article className="ui-card flex flex-col hover:border-primary/30">
       <div className="relative">
         <Link to={`/products/${item.productId}`} className="group block overflow-hidden">
           <ProductImage
@@ -61,8 +61,8 @@ export function RecommendationCard({
             alt={item.name}
             seed={item.name}
             fit="contain"
-            className="aspect-[4/5] w-full bg-muted/20"
-            imageClassName="transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.01]"
+            className="aspect-[4/5] w-full rounded-t-[var(--radius)] bg-muted/20"
+            imageClassName="duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.01]"
             overlay={
               <>
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between p-2.5">

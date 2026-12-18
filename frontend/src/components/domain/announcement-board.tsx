@@ -151,7 +151,7 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
           <button
             type="button"
             onClick={markAllRead}
-            className="motion-pop inline-flex items-center gap-1.5 rounded-full border border-flower-rose/25 bg-flower-rose/5 px-3 py-1.5 text-xs font-medium text-flower-rose transition-[color,background-color,border-color,transform] hover:border-flower-rose/45 hover:bg-flower-rose/10 active:scale-95"
+            className="motion-pop inline-flex items-center gap-1.5 rounded-full border border-flower-rose/25 bg-flower-rose/5 px-3 py-1.5 text-xs font-medium text-flower-rose transition-[color,background-color,border-color,transform,scale] hover:border-flower-rose/45 hover:bg-flower-rose/10 active:scale-95"
           >
             <CheckCheck className="h-3.5 w-3.5" />
             全部已读
@@ -201,7 +201,7 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
                   setExpanded(false);
                 }}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,transform,box-shadow] duration-300 active:scale-95",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,transform,scale,box-shadow] duration-300 active:scale-95",
                   active
                     ? "bg-foreground text-background shadow-sm"
                     : "bg-muted/60 text-muted-foreground hover:bg-flower-rose/10 hover:text-flower-rose",
@@ -297,7 +297,7 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="mt-4 w-full rounded-xl border border-dashed border-flower-rose/30 py-2.5 text-xs font-medium text-flower-rose transition-[color,background-color,transform] duration-300 hover:bg-flower-rose/5 active:scale-[0.99]"
+            className="mt-4 w-full rounded-xl border border-dashed border-flower-rose/30 py-2.5 text-xs font-medium text-flower-rose transition-[color,background-color,transform,scale] duration-300 hover:bg-flower-rose/5 active:scale-[0.99]"
           >
             {expanded ? "收起公告列表" : `展开全部 ${filtered.length} 条公告`}
           </button>

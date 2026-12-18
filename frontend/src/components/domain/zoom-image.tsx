@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { ProductImage } from "./product-image";
 
@@ -24,12 +24,9 @@ export function ZoomImage({
   children,
 }: ZoomImageProps) {
   const [active, setActive] = useState(false);
-  const [broken, setBroken] = useState(false);
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
-
-  useEffect(() => {
-    setBroken(false);
-  }, [src]);
+  const broken = brokenSrc === src;
 
   return (
     <div
@@ -56,7 +53,7 @@ export function ZoomImage({
         <img
           src={src}
           alt={alt}
-          onError={() => setBroken(true)}
+          onError={() => setBrokenSrc(src)}
           className={cn(
             "h-full w-full cursor-zoom-in object-cover transition-transform duration-500 ease-[var(--ease-out-soft)]",
             className,

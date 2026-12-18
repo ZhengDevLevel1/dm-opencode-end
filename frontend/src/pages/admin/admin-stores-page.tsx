@@ -270,7 +270,7 @@ export function AdminStoresPage() {
                     : "长按整张店铺卡片拖动排序；聚焦后可用方向键调整"
                 }
                 className={cn(
-                  "ui-card group relative flex flex-col overflow-hidden p-5 outline-none transition-[border-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                  "ui-card group relative flex flex-col p-5 outline-none transition-[border-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30",
                   !search && "cursor-grab touch-none",
                 )}
               >

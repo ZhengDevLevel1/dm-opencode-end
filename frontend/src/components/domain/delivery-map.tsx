@@ -35,10 +35,25 @@ interface MarkerContentOptions {
   clickable?: boolean;
 }
 
+interface MarkerContentHandle {
+  wrapper: HTMLDivElement;
+  setSelected: (selected: boolean) => void;
+}
+
+interface DeliveryMarkerEntry {
+  kind: "store" | "receiver";
+  id?: number;
+  selected: boolean;
+  baseZIndex: number;
+  selectedZIndex: number;
+  marker: AMapMarker;
+  setSelected: (selected: boolean) => void;
+}
+
 function createMarkerContent(
   kind: "store" | "receiver",
-  { offsetX = 0, label, selected, clickable }: MarkerContentOptions = {},
-) {
+  { offsetX = 0, label, selected = false, clickable }: MarkerContentOptions = {},
+): MarkerContentHandle {
   const wrapper = document.createElement("div");
   wrapper.style.display = "flex";
   wrapper.style.flexDirection = "column";
@@ -58,8 +73,6 @@ function createMarkerContent(
   text.style.textOverflow = "ellipsis";
   text.style.whiteSpace = "nowrap";
   text.style.borderRadius = "999px";
-  text.style.background = selected ? "var(--primary)" : "var(--card)";
-  text.style.color = selected ? "var(--primary-foreground)" : "var(--foreground)";
   text.style.border = "1px solid var(--border)";
   text.style.padding = "2px 6px";
   text.style.fontSize = "10px";
@@ -71,22 +84,28 @@ function createMarkerContent(
   pin.className = "motion-map-marker";
   pin.textContent = kind === "store" ? "店" : "收";
   pin.style.display = "flex";
-  pin.style.width = selected ? "34px" : "30px";
-  pin.style.height = selected ? "34px" : "30px";
   pin.style.alignItems = "center";
   pin.style.justifyContent = "center";
   pin.style.borderRadius = "999px";
   pin.style.background = kind === "store" ? "var(--primary)" : "var(--flower-rose)";
   pin.style.color = "var(--primary-foreground)";
-  pin.style.border = selected ? "3px solid var(--card)" : "2px solid var(--card)";
   pin.style.fontSize = "12px";
   pin.style.fontWeight = "700";
-  pin.style.boxShadow = selected
-    ? "0 0 0 2px var(--primary), 0 3px 10px rgb(15 23 42 / 0.35)"
-    : "0 2px 8px rgb(15 23 42 / 0.28)";
+
+  const setSelected = (nextSelected: boolean) => {
+    text.style.background = nextSelected ? "var(--primary)" : "var(--card)";
+    text.style.color = nextSelected ? "var(--primary-foreground)" : "var(--foreground)";
+    pin.style.width = nextSelected ? "34px" : "30px";
+    pin.style.height = nextSelected ? "34px" : "30px";
+    pin.style.border = nextSelected ? "3px solid var(--card)" : "2px solid var(--card)";
+    pin.style.boxShadow = nextSelected
+      ? "0 0 0 2px var(--primary), 0 3px 10px rgb(15 23 42 / 0.35)"
+      : "0 2px 8px rgb(15 23 42 / 0.28)";
+  };
+  setSelected(selected);
 
   wrapper.append(text, pin);
-  return wrapper;
+  return { wrapper, setSelected };
 }
 
 interface DeliveryMapProps {
@@ -130,6 +149,9 @@ export function DeliveryMap({
   const mapRef = useRef<AMapMap | null>(null);
   const amapRef = useRef<AMapNamespace | null>(null);
   const baseOverlaysRef = useRef<unknown[]>([]);
+  const markerEntriesRef = useRef<DeliveryMarkerEntry[]>([]);
+  const selectedAddressIdRef = useRef(selectedAddressId);
+  const selectedStoreIdRef = useRef(selectedStoreId);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
 
@@ -172,6 +194,12 @@ export function DeliveryMap({
   useEffect(() => {
     onSelectAddressRef.current = onSelectAddress;
   }, [onSelectAddress]);
+  useEffect(() => {
+    selectedAddressIdRef.current = selectedAddressId;
+  }, [selectedAddressId]);
+  useEffect(() => {
+    selectedStoreIdRef.current = selectedStoreId;
+  }, [selectedStoreId]);
 
   const fitBaseView = useCallback(() => {
     const map = mapRef.current;
@@ -226,6 +254,7 @@ export function DeliveryMap({
     let disposed = false;
     let map: AMapMap | null = null;
     const markers: AMapMarker[] = [];
+    const entries: DeliveryMarkerEntry[] = [];
     const container = containerRef.current;
     if (!container) return;
 
@@ -255,34 +284,50 @@ export function DeliveryMap({
           scrollWheel: true,
         });
         if (hasCoordinate && !showAddressList) {
-          markers.push(
-            new amap.Marker({
-              map,
-              position: [longitude as number, latitude as number],
-              anchor: "bottom-center",
-              title: address || "收货地址",
-              content: createMarkerContent("receiver", {
-                label: "收货地址",
-                offsetX: markersOverlap ? 28 : 0,
-              }),
-              zIndex: 130,
-            }),
-          );
+          const content = createMarkerContent("receiver", {
+            label: "收货地址",
+            offsetX: markersOverlap ? 28 : 0,
+          });
+          const marker = new amap.Marker({
+            map,
+            position: [longitude as number, latitude as number],
+            anchor: "bottom-center",
+            title: address || "收货地址",
+            content: content.wrapper,
+            zIndex: 130,
+          });
+          markers.push(marker);
+          entries.push({
+            kind: "receiver",
+            selected: false,
+            baseZIndex: 130,
+            selectedZIndex: 130,
+            marker,
+            setSelected: content.setSelected,
+          });
         }
         if (hasStoreCoordinate && !showStoreList) {
-          markers.push(
-            new amap.Marker({
-              map,
-              position: [storeLongitude as number, storeLatitude as number],
-              anchor: "bottom-center",
-              title: storeAddress || "发货店铺",
-              content: createMarkerContent("store", {
-                label: "发货店铺",
-                offsetX: markersOverlap ? -28 : 0,
-              }),
-              zIndex: 120,
-            }),
-          );
+          const content = createMarkerContent("store", {
+            label: "发货店铺",
+            offsetX: markersOverlap ? -28 : 0,
+          });
+          const marker = new amap.Marker({
+            map,
+            position: [storeLongitude as number, storeLatitude as number],
+            anchor: "bottom-center",
+            title: storeAddress || "发货店铺",
+            content: content.wrapper,
+            zIndex: 120,
+          });
+          markers.push(marker);
+          entries.push({
+            kind: "store",
+            selected: false,
+            baseZIndex: 120,
+            selectedZIndex: 120,
+            marker,
+            setSelected: content.setSelected,
+          });
         }
         const baseStoreVisible = hasStoreCoordinate && !showStoreList;
         const baseReceiverVisible = hasCoordinate && !showAddressList;
@@ -304,7 +349,7 @@ export function DeliveryMap({
           ) < 0.05;
 
         locatedAddresses.forEach((item) => {
-          const selected = selectedAddressId === item.id;
+          const selected = selectedAddressIdRef.current === item.id;
           const overlapsStore =
             baseStoreOverlapsAddress(item) ||
             locatedStores.some(
@@ -316,17 +361,18 @@ export function DeliveryMap({
                   item.latitude as number,
                 ) < 0.05,
             );
+          const content = createMarkerContent("receiver", {
+            label: item.label || item.receiverName || "收货地址",
+            selected,
+            clickable: Boolean(onSelectAddressRef.current),
+            offsetX: overlapsStore ? 56 : 0,
+          });
           const marker = new amap.Marker({
             map,
             position: [item.longitude as number, item.latitude as number],
             anchor: "bottom-center",
             title: item.fullAddress || "收货地址",
-            content: createMarkerContent("receiver", {
-              label: item.label || item.receiverName || "收货地址",
-              selected,
-              clickable: Boolean(onSelectAddressRef.current),
-              offsetX: overlapsStore ? 56 : 0,
-            }),
+            content: content.wrapper,
             zIndex: selected ? 170 : 160,
           });
           marker.on("click", () => {
@@ -334,9 +380,18 @@ export function DeliveryMap({
             onSelectAddressRef.current?.(item.id);
           });
           markers.push(marker);
+          entries.push({
+            kind: "receiver",
+            id: item.id,
+            selected,
+            baseZIndex: 160,
+            selectedZIndex: 170,
+            marker,
+            setSelected: content.setSelected,
+          });
         });
         locatedStores.forEach((store) => {
-          const selected = selectedStoreId === store.id;
+          const selected = selectedStoreIdRef.current === store.id;
           const overlapsAddress =
             baseReceiverOverlapsStore(store) ||
             locatedAddresses.some(
@@ -348,17 +403,18 @@ export function DeliveryMap({
                   item.latitude as number,
                 ) < 0.05,
             );
+          const content = createMarkerContent("store", {
+            label: store.name,
+            selected,
+            clickable: Boolean(onSelectStoreRef.current),
+            offsetX: overlapsAddress ? -56 : 0,
+          });
           const marker = new amap.Marker({
             map,
             position: [store.longitude, store.latitude],
             anchor: "bottom-center",
             title: store.fullAddress || store.detailAddress || store.name,
-            content: createMarkerContent("store", {
-              label: store.name,
-              selected,
-              clickable: Boolean(onSelectStoreRef.current),
-              offsetX: overlapsAddress ? -56 : 0,
-            }),
+            content: content.wrapper,
             zIndex: selected ? 145 : 125,
           });
           marker.on("click", () => {
@@ -366,11 +422,21 @@ export function DeliveryMap({
             onSelectStoreRef.current?.(store.id);
           });
           markers.push(marker);
+          entries.push({
+            kind: "store",
+            id: store.id,
+            selected,
+            baseZIndex: 125,
+            selectedZIndex: 145,
+            marker,
+            setSelected: content.setSelected,
+          });
         });
         map.on("click", (event) => {
           const [clickLongitude, clickLatitude] = coordinateOf(event.lnglat);
           handleMapClickRef.current(clickLongitude, clickLatitude);
         });
+        markerEntriesRef.current = entries;
         baseOverlaysRef.current = markers;
         if (markers.length > 1) {
           map.setFitView?.(markers, false, [90, 70, 60, 60], 16);
@@ -392,6 +458,7 @@ export function DeliveryMap({
       disposed = true;
       mapRef.current = null;
       amapRef.current = null;
+      markerEntriesRef.current = [];
       baseOverlaysRef.current = [];
       markers.forEach((marker) => marker.setMap(null));
       map?.destroy();
@@ -406,8 +473,6 @@ export function DeliveryMap({
     locatedStores,
     longitude,
     markersOverlap,
-    selectedAddressId,
-    selectedStoreId,
     showAddressList,
     showStoreList,
     storeAddress,
@@ -415,6 +480,21 @@ export function DeliveryMap({
     storeLongitude,
     suppressMapClick,
   ]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    markerEntriesRef.current.forEach((entry) => {
+      if (entry.id === undefined) return;
+      const selected =
+        entry.kind === "receiver"
+          ? entry.id === selectedAddressId
+          : entry.id === selectedStoreId;
+      if (entry.selected === selected) return;
+      entry.selected = selected;
+      entry.setSelected(selected);
+      entry.marker.setzIndex?.(selected ? entry.selectedZIndex : entry.baseZIndex);
+    });
+  }, [selectedAddressId, selectedStoreId, status]);
 
   const changeZoom = (delta: number) => {
     const map = mapRef.current;

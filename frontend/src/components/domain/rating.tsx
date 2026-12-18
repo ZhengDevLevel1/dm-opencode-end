@@ -19,7 +19,7 @@ export function Rating({ value, count, className, showValue = true, compact }: R
           <Star
             key={index}
             className={cn(
-              "motion-pop transition-[color,transform] duration-300",
+              "motion-pop transition-[color,transform,scale] duration-300",
               compact ? "h-3 w-3" : "h-3.5 w-3.5",
               index < Math.round(rating)
                 ? "fill-warning text-warning"
@@ -63,7 +63,7 @@ export function StarInput({ value, onChange, disabled }: StarInputProps) {
         >
           <Star
             className={cn(
-              "h-6 w-6 transition-[color,transform] duration-300",
+              "h-6 w-6 transition-[color,transform,scale] duration-300",
               star <= value
                 ? "scale-105 fill-warning text-warning"
                 : "fill-transparent text-border",

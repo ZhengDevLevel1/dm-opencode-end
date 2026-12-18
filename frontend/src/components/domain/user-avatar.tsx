@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { resolveImageUrl } from "@/lib/image";
 
@@ -16,10 +16,11 @@ const sizes = {
 };
 
 export function UserAvatar({ name, src, size = "md", className }: UserAvatarProps) {
-  const [broken, setBroken] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const resolved = resolveImageUrl(src);
-  const showImage = Boolean(resolved) && !broken;
+  const showImage = Boolean(resolved) && brokenSrc !== resolved;
+  const loaded = Boolean(resolved) && loadedSrc === resolved;
   const display = (name || "花").trim().charAt(0).toUpperCase();
   let hash = 0;
   const source = name || "flower";
@@ -27,15 +28,10 @@ export function UserAvatar({ name, src, size = "md", className }: UserAvatarProp
     hash = (hash * 31 + source.charCodeAt(index)) % 360;
   }
 
-  useEffect(() => {
-    setBroken(false);
-    setLoaded(false);
-  }, [src]);
-
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-primary transition-[transform,box-shadow] duration-300",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-primary transition-[transform,scale,box-shadow] duration-300",
         sizes[size],
         className,
       )}
@@ -57,13 +53,15 @@ export function UserAvatar({ name, src, size = "md", className }: UserAvatarProp
         <img
           src={resolved ?? undefined}
           alt=""
-          onLoad={() => setLoaded(true)}
+          onLoad={() => {
+            if (resolved) setLoadedSrc(resolved);
+          }}
           onError={() => {
-            setBroken(true);
-            setLoaded(false);
+            setBrokenSrc(resolved);
+            setLoadedSrc(null);
           }}
           className={cn(
-            "h-full w-full object-cover transition-[opacity,transform] duration-500 ease-[var(--ease-out-soft)]",
+            "h-full w-full object-cover transition-[opacity,transform,scale] duration-500 ease-[var(--ease-out-soft)]",
             loaded ? "scale-100 opacity-100" : "scale-105 opacity-0",
           )}
         />

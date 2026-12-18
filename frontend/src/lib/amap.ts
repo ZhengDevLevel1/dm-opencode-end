@@ -12,6 +12,7 @@ export interface AMapMap {
   setZoom: (zoom: number) => void;
   getZoom: () => number;
   resize: () => void;
+  setMapStyle?: (style: string) => void;
   setFitView?: (
     overlays?: unknown[],
     immediately?: boolean,
@@ -26,6 +27,7 @@ export interface AMapMarker {
   setPosition: (position: [number, number]) => void;
   getPosition: () => AMapLngLat;
   setMap: (map: AMapMap | null) => void;
+  setzIndex?: (zIndex: number) => void;
   on: (event: string, handler: () => void) => void;
 }
 

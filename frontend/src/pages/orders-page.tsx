@@ -412,8 +412,8 @@ function OrderRow({
   const restCount = order.items.length - previewItems.length;
 
   return (
-    <article className="ui-card overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-4 py-2.5">
+    <article className="ui-card">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-[var(--radius)] border-b border-border/60 bg-muted/20 px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span className="font-mono-ui text-[11px] text-muted-foreground">{order.orderNo}</span>
           <span className="text-muted-foreground">{formatDateTime(order.createdAt)}</span>

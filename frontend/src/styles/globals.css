@@ -1023,6 +1023,35 @@ button.ui-card:active,
   transform: translate3d(0, -1px, 0) scale(0.997);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .hover\:-translate-y-0\.5,
+  a.ui-card,
+  button.ui-card,
+  article.ui-card,
+  [role="button"].ui-card,
+  .motion-lift,
+  .motion-hover-lift {
+    position: relative;
+  }
+
+  .hover\:-translate-y-0\.5::before,
+  a.ui-card::before,
+  button.ui-card::before,
+  article.ui-card::before,
+  [role="button"].ui-card::before,
+  .motion-lift::before,
+  .motion-hover-lift::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -4px;
+    height: 4px;
+    background: transparent;
+    pointer-events: auto;
+  }
+}
+
 .stagger-list > * {
   animation: motion-item-in var(--duration-base) var(--ease-out-soft) backwards;
   animation-delay: 0ms;
@@ -1049,6 +1078,10 @@ button.ui-card:active,
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+
+.motion-item-in {
+  animation: motion-item-in var(--duration-base) var(--ease-out-soft) backwards;
 }
 
 .ui-button {

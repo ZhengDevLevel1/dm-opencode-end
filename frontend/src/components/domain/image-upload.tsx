@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Camera, ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -58,15 +58,11 @@ export function ImageUpload({
 }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [broken, setBroken] = useState(false);
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [cropSource, setCropSource] = useState<{ file: File; url: string } | null>(null);
   const resolved = resolveImageUrl(value);
-  const showImage = preview && Boolean(resolved) && !broken;
+  const showImage = preview && Boolean(resolved) && brokenSrc !== resolved;
   const busy = uploading || disabled;
-
-  useEffect(() => {
-    setBroken(false);
-  }, [value]);
 
   const openPicker = () => {
     if (!busy) inputRef.current?.click();
@@ -135,7 +131,7 @@ export function ImageUpload({
             <img
               src={resolved ?? undefined}
               alt=""
-              onError={() => setBroken(true)}
+              onError={() => setBrokenSrc(resolved)}
               className="h-full w-full object-cover"
             />
           ) : (

@@ -56,7 +56,7 @@ function ProductCardView({
   return (
     <article
       className={cn(
-        "ui-card group relative flex flex-col overflow-hidden hover:border-primary/30",
+        "ui-card group relative flex flex-col hover:border-primary/30",
         className,
       )}
     >
@@ -71,8 +71,8 @@ function ProductCardView({
             alt={product.name}
             seed={product.name}
             fit="contain"
-            className="aspect-[4/5] w-full bg-muted/20"
-            imageClassName="transition-transform duration-[600ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.02]"
+            className="aspect-[4/5] w-full rounded-t-[var(--radius)] bg-muted/20"
+            imageClassName="duration-[600ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.02]"
             overlay={
               <>
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between p-2.5">
