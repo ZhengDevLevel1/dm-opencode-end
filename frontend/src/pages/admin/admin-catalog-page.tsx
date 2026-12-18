@@ -170,7 +170,7 @@ export function AdminCatalogPage() {
     items: flowers.data ?? [],
     group: "flower",
     disabled: reorderFlowers.isPending,
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: (ordered) => reorderFlowers.mutate(ordered),
   });
 
@@ -178,7 +178,7 @@ export function AdminCatalogPage() {
     items: wraps.data ?? [],
     group: "wrap",
     disabled: reorderWraps.isPending,
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: (ordered) => reorderWraps.mutate(ordered),
   });
 

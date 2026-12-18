@@ -15,7 +15,6 @@ import {
   Gauge,
   History,
   Plus,
-  RefreshCw,
   Scale,
   Sparkles,
   Trash2,
@@ -65,6 +64,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TagPicker } from "@/components/ui/tag-picker";
@@ -304,7 +304,7 @@ function UserBubble({ message }: { message: MerchantChatMessage }) {
         <div className="rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground whitespace-pre-wrap">
           {message.content}
         </div>
-        <div className="pointer-events-none mt-2 flex h-5 translate-y-0.5 items-center gap-2 pr-0.5 opacity-0 transition-all duration-200 ease-out group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="pointer-events-none mt-2 flex h-5 translate-y-0.5 items-center gap-2 pr-0.5 opacity-0 transition-all duration-300 ease-[var(--ease-out-soft)] group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
           <button
             type="button"
             onClick={() => void copy()}
@@ -402,7 +402,7 @@ function AssistantBubble({
               onClick={() => void copy()}
               aria-label="复制这条回复"
               title="复制"
-              className="pointer-events-none flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-all duration-200 ease-out group-hover/assistant:pointer-events-auto group-hover/assistant:translate-y-0 group-hover/assistant:opacity-100 group-focus-within/assistant:pointer-events-auto group-focus-within/assistant:translate-y-0 group-focus-within/assistant:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="pointer-events-none flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-all duration-300 ease-[var(--ease-out-soft)] group-hover/assistant:pointer-events-auto group-hover/assistant:translate-y-0 group-hover/assistant:opacity-100 group-focus-within/assistant:pointer-events-auto group-focus-within/assistant:translate-y-0 group-focus-within/assistant:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </button>
@@ -1632,15 +1632,12 @@ function AdviceSection() {
                 共 {history.data.total} 条
               </span>
             ) : null}
-            <Button
+            <RefreshButton
               variant="outline"
               size="sm"
-              onClick={() => void history.refetch()}
-              loading={history.isFetching}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              刷新
-            </Button>
+              onRefresh={() => history.refetch()}
+              refreshing={history.isFetching}
+            />
             <Button
               variant="outline"
               size="sm"

@@ -1308,7 +1308,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         <div className="border-t border-border/60 bg-card/95 px-4 py-4 md:px-6">
           <div
             className={cn(
-              "grid transition-all duration-200 ease-out",
+              "grid transition-all duration-300 ease-[var(--ease-out-soft)]",
               showQuickPrompts
                 ? "grid-rows-[1fr] opacity-100"
                 : "pointer-events-none grid-rows-[0fr] opacity-0",
@@ -1505,7 +1505,7 @@ function UserBubble({ message }: { message: ChatMessage }) {
         <div className="rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground">
           {message.content}
         </div>
-        <div className="pointer-events-none mt-2 flex h-5 translate-y-0.5 items-center gap-2 pr-0.5 opacity-0 transition-all duration-200 ease-out group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="pointer-events-none mt-2 flex h-5 translate-y-0.5 items-center gap-2 pr-0.5 opacity-0 transition-all duration-300 ease-[var(--ease-out-soft)] group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
           <button
             type="button"
             onClick={() => void copy()}
@@ -1676,7 +1676,7 @@ function AssistantBubble({
               onClick={() => void copy()}
               aria-label="复制这条回复"
               title="复制"
-              className="pointer-events-none flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-all duration-200 ease-out group-hover/assistant:pointer-events-auto group-hover/assistant:translate-y-0 group-hover/assistant:opacity-100 group-focus-within/assistant:pointer-events-auto group-focus-within/assistant:translate-y-0 group-focus-within/assistant:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="pointer-events-none flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-all duration-300 ease-[var(--ease-out-soft)] group-hover/assistant:pointer-events-auto group-hover/assistant:translate-y-0 group-hover/assistant:opacity-100 group-focus-within/assistant:pointer-events-auto group-focus-within/assistant:translate-y-0 group-focus-within/assistant:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </button>

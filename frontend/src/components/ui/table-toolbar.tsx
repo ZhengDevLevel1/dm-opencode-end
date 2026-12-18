@@ -196,7 +196,7 @@ export function TableCard({
   const columnSort = useLongPressSort({
     items: orderedColumns,
     group: `table-columns-${storageKey}`,
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: (ordered) => {
       setPreferences((current) => ({
         ...current,

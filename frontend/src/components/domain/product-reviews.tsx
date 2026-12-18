@@ -315,7 +315,7 @@ export function ProductReviews({
                               <img
                                 src={resolved}
                                 alt="评价图片"
-                                className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                className="h-full w-full object-cover transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
                               />
                               <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition-all group-hover:bg-black/25 group-hover:opacity-100">
                                 <ImageIcon className="h-4 w-4" />

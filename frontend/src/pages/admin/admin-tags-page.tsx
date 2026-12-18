@@ -30,6 +30,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { adminService, staffService } from "@/lib/services";
 import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { cn } from "@/lib/cn";
+import { SPRING_LAYOUT } from "@/lib/motion";
 import { toast } from "@/stores/toast";
 import type { TagOptionVO, TagType } from "@/types/api";
 
@@ -539,7 +540,7 @@ function HomeDisplayPanel({
     items,
     group: `tag-home-${type}`,
     disabled: loading || Boolean(search) || !editable,
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: onReorder,
   });
 
@@ -802,7 +803,7 @@ function TagTypeSwitch({
                 <motion.span
                   layoutId="admin-tag-type-pill"
                   className="absolute inset-0 rounded-md bg-card shadow-sm"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  transition={SPRING_LAYOUT}
                 />
               ) : null}
               <span className="relative z-10 inline-flex items-center gap-1.5">

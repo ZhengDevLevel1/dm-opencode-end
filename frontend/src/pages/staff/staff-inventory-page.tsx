@@ -11,7 +11,6 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Eye,
-  History,
   LayoutGrid,
   List,
   Minus,
@@ -32,6 +31,7 @@ import { formatCurrency, formatDateTime, formatNumber, splitTags } from "@/lib/f
 import { useDict } from "@/hooks/queries";
 import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { cn } from "@/lib/cn";
+import { SPRING_LAYOUT } from "@/lib/motion";
 import { toast } from "@/stores/toast";
 import type {
   InventoryChangeType,
@@ -49,6 +49,7 @@ import {
 import { ProductImage } from "@/components/domain/product-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog } from "@/components/ui/dialog";
@@ -325,15 +326,13 @@ export function StaffInventoryPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <InventoryViewSwitch value={view} onChange={setView} />
-          <Button
+          <RefreshButton
             variant="outline"
             size="sm"
-            onClick={() => void activeViewQuery.refetch()}
+            onRefresh={() => activeViewQuery.refetch()}
             disabled={activeViewQuery.isFetching}
-          >
-            <History className={cn("h-3.5 w-3.5", activeViewQuery.isFetching && "animate-spin")} />
-            刷新
-          </Button>
+            refreshing={activeViewQuery.isFetching}
+          />
           {canAdjust ? (
             <Button size="sm" onClick={() => openAdjust()}>
               <Plus className="h-3.5 w-3.5" />
@@ -948,7 +947,7 @@ function InventoryViewSwitch({
                 <motion.span
                   layoutId="inventory-view-pill"
                   className="absolute inset-0 rounded-md bg-card shadow-sm"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  transition={SPRING_LAYOUT}
                 />
               ) : null}
               <span className="relative z-10 inline-flex items-center gap-1.5">

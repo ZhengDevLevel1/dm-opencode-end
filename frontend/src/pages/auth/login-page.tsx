@@ -13,6 +13,7 @@ import { handleFormFieldNavigation } from "@/lib/form-navigation";
 import { getRememberedUsername, setRememberedUsername } from "@/lib/storage";
 import { toast } from "@/stores/toast";
 import { cn } from "@/lib/cn";
+import { DURATION, EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
 import { AuthLayout } from "./auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -212,7 +213,7 @@ export function LoginPage() {
                     transition={
                       reduceMotion
                         ? { duration: 0 }
-                        : { type: "spring", stiffness: 380, damping: 32 }
+                        : SPRING_LAYOUT
                     }
                   />
                 ) : null}
@@ -233,7 +234,7 @@ export function LoginPage() {
           transition={
             reduceMotion
               ? { duration: 0 }
-              : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
+              : { duration: DURATION.base, ease: EASE_OUT_SOFT }
           }
         >
           {mode === "password" ? (

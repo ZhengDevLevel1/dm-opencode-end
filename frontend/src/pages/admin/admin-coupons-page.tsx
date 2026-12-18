@@ -43,6 +43,7 @@ import {
 } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { useAdminCouponFestivalsQuery, useDict } from "@/hooks/queries";
+import { DURATION, EASE_OUT_SOFT } from "@/lib/motion";
 import { toast } from "@/stores/toast";
 import { useUiStore } from "@/stores/ui";
 import type {
@@ -204,7 +205,7 @@ function CouponStatCard({
   tone: keyof typeof statTones;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-lg">
       <div
         className={`absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-br ${statTones[tone]} opacity-[0.08] transition-opacity duration-300 group-hover:opacity-[0.15]`}
       />
@@ -543,12 +544,14 @@ function AdminCouponCard({
 
   return (
     <motion.article
-      initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={
-        reduceMotion ? { duration: 0 } : { duration: 0.4, delay: index * 0.05 }
+        reduceMotion
+          ? { duration: 0 }
+          : { duration: DURATION.slow, delay: index * 0.06, ease: EASE_OUT_SOFT }
       }
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-all duration-300 hover:-translate-y-1 ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 ${
         isActive
           ? "border-border/60 shadow-sm hover:shadow-xl hover:shadow-primary/10"
           : "border-border/70 opacity-80 shadow-sm hover:opacity-100"
@@ -627,7 +630,7 @@ function AdminCouponCard({
           transition={
             reduceMotion
               ? { duration: 0 }
-              : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+              : { duration: DURATION.base, ease: EASE_OUT_SOFT }
           }
           className="mb-4 overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-muted/40 to-muted/20 p-3.5"
         >
@@ -655,9 +658,9 @@ function AdminCouponCard({
                             reduceMotion
                               ? { duration: 0 }
                               : {
-                                  duration: 0.5,
-                                  delay: index * 0.08,
-                                  ease: "easeOut",
+                                  duration: DURATION.slow,
+                                  delay: index * 0.06,
+                                  ease: EASE_OUT_SOFT,
                                 }
                           }
                           className={`absolute inset-y-0 left-0 rounded-lg bg-gradient-to-r ${stat.bar}`}
@@ -693,7 +696,9 @@ function AdminCouponCard({
                         width: `${Math.min(Math.max(claimRate, 0), 100)}%`,
                       }}
                       transition={
-                        reduceMotion ? { duration: 0 } : { duration: 0.6, delay: 0.3 }
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: DURATION.slow, delay: 0.25, ease: EASE_OUT_SOFT }
                       }
                       className="h-full rounded-full bg-gradient-to-r from-primary-solid to-primary"
                     />
@@ -713,7 +718,9 @@ function AdminCouponCard({
                         width: `${Math.min(Math.max(useRate, 0), 100)}%`,
                       }}
                       transition={
-                        reduceMotion ? { duration: 0 } : { duration: 0.6, delay: 0.35 }
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: DURATION.slow, delay: 0.3, ease: EASE_OUT_SOFT }
                       }
                       className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500"
                     />
@@ -727,7 +734,7 @@ function AdminCouponCard({
           <button
             type="button"
             onClick={() => onEdit(coupon)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:border-border hover:bg-muted/50 hover:text-foreground"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition-all duration-300 ease-[var(--ease-out-soft)] hover:border-border hover:bg-muted/50 hover:text-foreground active:scale-[0.99]"
           >
             <Pencil className="h-3.5 w-3.5" />
             编辑
@@ -736,7 +743,7 @@ function AdminCouponCard({
             type="button"
             onClick={() => onToggle(coupon)}
             disabled={toggling}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium shadow-sm transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium shadow-sm transition-all duration-300 ease-[var(--ease-out-soft)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
               isActive
                 ? "border-amber-500/20 bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-300"
                 : "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-300"
@@ -1149,7 +1156,7 @@ export function AdminCouponsPage() {
             type="button"
             onClick={() => setShowOverviewChart(!showOverviewChart)}
             aria-pressed={showOverviewChart}
-            className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-2xl px-5 text-sm font-semibold shadow-sm transition-all duration-300 ${
+            className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-2xl px-5 text-sm font-semibold shadow-sm transition-all duration-[360ms] ease-[var(--ease-out-soft)] active:scale-[0.985] ${
               showOverviewChart
                 ? "bg-card text-primary shadow-primary/10"
                 : "bg-muted/60 text-muted-foreground hover:bg-card hover:text-foreground"
@@ -1160,7 +1167,7 @@ export function AdminCouponsPage() {
           </button>
           <Button
             onClick={openCreate}
-            className="h-12 rounded-2xl bg-gradient-to-r from-primary-solid to-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+            className="h-12 rounded-2xl bg-gradient-to-r from-primary-solid to-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
           >
             <Plus className="h-4 w-4" />
             新建发放
@@ -1217,7 +1224,7 @@ export function AdminCouponsPage() {
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+                : { duration: DURATION.base, ease: EASE_OUT_SOFT }
             }
             className="overflow-hidden"
           >
@@ -1263,16 +1270,16 @@ export function AdminCouponsPage() {
             onClick={() => setShowVisualStats(!showVisualStats)}
             aria-pressed={showVisualStats}
             aria-label="切换列表模式与图表模式"
-            className="inline-flex cursor-pointer items-center gap-3 rounded-2xl border border-white/70 bg-white/80 px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/95 dark:border-border/60 dark:bg-card/80 dark:text-foreground dark:hover:bg-card"
+            className="inline-flex cursor-pointer items-center gap-3 rounded-2xl border border-white/70 bg-white/80 px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm backdrop-blur-md transition-all duration-[360ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:bg-white/95 active:translate-y-0 dark:border-border/60 dark:bg-card/80 dark:text-foreground dark:hover:bg-card"
           >
             <span>{showVisualStats ? "图表模式" : "列表模式"}</span>
             <span
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-300 ${
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-[340ms] ease-[var(--ease-out-soft)] ${
                 showVisualStats ? "bg-primary" : "bg-muted"
               }`}
             >
               <span
-                className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-300 ${
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-[340ms] ease-[var(--ease-out-soft)] ${
                   showVisualStats ? "translate-x-6" : "translate-x-1"
                 }`}
               />

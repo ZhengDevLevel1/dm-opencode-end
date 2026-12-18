@@ -56,6 +56,7 @@ import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
 import { RangeSlider } from "@/components/ui/range-slider";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -1046,15 +1047,12 @@ function StatsSection() {
               近 30 天窗口；匿名请求计入总请求，但不计入去重用户；覆盖率仅统计在售商品。
             </p>
           </div>
-          <Button
+          <RefreshButton
             variant="outline"
             size="sm"
-            loading={stats.isFetching}
-            onClick={() => void stats.refetch()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            刷新
-          </Button>
+            onRefresh={() => stats.refetch()}
+            refreshing={stats.isFetching}
+          />
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <EvalStat

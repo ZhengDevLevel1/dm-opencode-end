@@ -998,7 +998,7 @@ export function ProductDetailPage() {
                       type="button"
                       onClick={() => setSpecId(spec.id)}
                       className={cn(
-                        "relative flex flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition-all duration-300",
+                        "relative flex flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition-all duration-300 ease-[var(--ease-out-soft)] active:scale-[0.99]",
                         active
                           ? "border-primary-solid bg-primary-solid text-primary-solid-foreground shadow-sm ring-1 ring-primary-solid/20"
                           : "border-border/60 bg-card hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm",
@@ -1115,7 +1115,7 @@ export function ProductDetailPage() {
                 </span>
                 <ChevronDown
                   className={cn(
-                    "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-out motion-reduce:transition-none",
+                    "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[var(--ease-out-soft)] motion-reduce:transition-none",
                     showFlowers && "rotate-180",
                   )}
                 />
@@ -1398,33 +1398,33 @@ export function ProductDetailPage() {
               </Tooltip>
               <Button
                 variant="outline"
-                className="group h-14 rounded-xl px-4 font-display text-[14px] font-semibold tracking-[0.12em] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-transparent hover:text-current hover:shadow-lg active:translate-y-0"
+                className="product-action-button group h-14 rounded-xl px-4 font-display text-[14px] font-semibold tracking-[0.12em] shadow-sm hover:-translate-y-0.5 hover:bg-transparent hover:text-current hover:shadow-lg active:translate-y-0"
                 disabled={!canAdd || addMutation.isPending}
                 onClick={handleAdd}
               >
                 {addMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <ShoppingBag className="h-4 w-4 transition-transform group-hover:-rotate-6" />
+                  <ShoppingBag className="h-4 w-4 transition-transform duration-[420ms] ease-[cubic-bezier(0.33,1,0.68,1)] group-hover:-rotate-6" />
                 )}
                 加入购物车
               </Button>
               <Button
-                className="group h-14 rounded-xl px-4 font-display text-[14px] font-semibold tracking-[0.12em] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0"
+                className="product-action-button group h-14 rounded-xl px-4 font-display text-[14px] font-semibold tracking-[0.12em] shadow-sm hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0"
                 disabled={!canAdd || buyNowMutation.isPending}
                 onClick={handleBuyNow}
               >
                 {buyNowMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Flower2 className="h-4 w-4 transition-transform group-hover:rotate-12" />
+                  <Flower2 className="h-4 w-4 transition-transform duration-[420ms] ease-[cubic-bezier(0.33,1,0.68,1)] group-hover:rotate-12" />
                 )}
                 立即购买
               </Button>
             </div>
             <Button
               variant="outline"
-              className="h-11 w-full select-none rounded-xl text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground active:scale-100"
+              className="h-11 w-full select-none rounded-xl text-sm text-muted-foreground hover:text-foreground"
               disabled={previewMode}
               onClick={handleConsult}
             >
@@ -1773,7 +1773,7 @@ export function ProductDetailPage() {
             className="group inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-4 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary"
           >
             浏览全部花礼
-            <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 ease-[var(--ease-out-soft)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </Link>
         </div>
         {recommendations.isLoading ? (
@@ -1849,7 +1849,7 @@ export function ProductDetailPage() {
             className="group inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
           >
             浏览全部花礼
-            <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 ease-[var(--ease-out-soft)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </Link>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1884,14 +1884,14 @@ export function ProductDetailPage() {
               <Link
                 key={item.label}
                 to={item.to}
-                className="group rounded-2xl border border-border/60 bg-card p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                className="group rounded-2xl border border-border/60 bg-card p-4 transition-all duration-[360ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md active:translate-y-0"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Icon className="h-4 w-4" />
                 </span>
                 <p className="mt-3 flex items-center gap-1 text-sm font-medium">
                   {item.label}
-                  <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-all duration-300 ease-[var(--ease-out-soft)] group-hover:translate-x-0.5 group-hover:opacity-100" />
                 </p>
                 <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{item.desc}</p>
               </Link>
@@ -2031,7 +2031,7 @@ export function ProductDetailPage() {
             <div
               ref={stickyBarRef}
               className={cn(
-                "fixed bottom-0 z-40 border-t border-border/60 bg-background/95 shadow-[0_-10px_30px_-22px_rgb(0_0_0/0.45)] backdrop-blur-xl transition-all duration-300",
+                "fixed bottom-0 z-40 border-t border-border/60 bg-background/95 shadow-[0_-10px_30px_-22px_rgb(0_0_0/0.45)] backdrop-blur-xl transition-all duration-[380ms] ease-[var(--ease-out-soft)]",
                 showStickyBar
                   ? "translate-y-0 opacity-100"
                   : "pointer-events-none translate-y-full opacity-0",

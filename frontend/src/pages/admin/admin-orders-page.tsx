@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
@@ -16,7 +16,6 @@ import {
   ClipboardList,
   Loader2,
   PackageCheck,
-  RefreshCw,
   RotateCcw,
   Save,
   ShoppingBag,
@@ -39,6 +38,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/stores/toast";
 
@@ -53,6 +53,7 @@ const tooltipStyle = {
 
 export function AdminOrdersPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [paymentTimeout, setPaymentTimeout] = useState("30");
@@ -77,6 +78,16 @@ export function AdminOrdersPage() {
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
+
+  useEffect(() => {
+    if (location.hash !== "#admin-order-fulfillment") return;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById("admin-order-fulfillment")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash, location.key]);
 
   const overview = useQuery({
     queryKey: queryKeys.adminOverview(start, end),
@@ -181,20 +192,13 @@ export function AdminOrdersPage() {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <DateRangeFilter start={start} end={end} onChange={updateRange} />
-          <Button
+          <RefreshButton
             variant="outline"
             size="sm"
             disabled={refreshing}
-            aria-busy={refreshing || undefined}
-            onClick={refreshAll}
-          >
-            {refreshing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
-            )}
-            刷新
-          </Button>
+            refreshing={refreshing}
+            onRefresh={refreshAll}
+          />
         </div>
       </div>
 

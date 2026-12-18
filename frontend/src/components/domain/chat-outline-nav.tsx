@@ -134,7 +134,7 @@ export function ChatOutlineNav({ items, activeId, onSelect }: ChatOutlineNavProp
               >
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate text-[13px] leading-5 transition-opacity duration-200",
+                    "min-w-0 flex-1 truncate text-[13px] leading-5 transition-opacity duration-300",
                     open ? "opacity-100" : "pointer-events-none opacity-0",
                     active
                       ? "font-medium text-primary"
@@ -146,7 +146,7 @@ export function ChatOutlineNav({ items, activeId, onSelect }: ChatOutlineNavProp
                 <span className="flex h-10 w-7 shrink-0 items-center justify-end">
                   <span
                     className={cn(
-                      "block h-1 rounded-full transition-all duration-200",
+                      "block h-1 rounded-full transition-all duration-300 ease-[var(--ease-out-soft)]",
                       active
                         ? "w-7 bg-primary"
                         : "w-3.5 bg-muted-foreground/25 group-hover:bg-foreground/45",

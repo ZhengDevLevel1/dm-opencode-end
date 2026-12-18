@@ -11,11 +11,11 @@ import { useUiStore, type MascotModel } from "@/stores/ui";
 import "./back-to-top.css";
 
 const MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
-const SCROLL_DURATION = 800;
-const ENDING_DURATION = 1600;
-const SHOW_DISTANCE = 400;
-const MODEL_SWITCH_SLIDE_MS = 800;
-const MODEL_SWITCH_SLIDE_EASING = "ease";
+const SCROLL_DURATION = 1000;
+const ENDING_DURATION = 1700;
+const SHOW_DISTANCE = 20;
+const MODEL_SWITCH_SLIDE_MS = 900;
+const MODEL_SWITCH_SLIDE_EASING = "cubic-bezier(0.33, 1, 0.68, 1)";
 
 interface ModelSwitchState {
   target: MascotModel;

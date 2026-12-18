@@ -4,7 +4,6 @@ import {
   MapPin,
   MapPinned,
   Phone,
-  RefreshCw,
   Store as StoreIcon,
   Truck,
   type LucideIcon,
@@ -13,7 +12,7 @@ import { useAdminStoresQuery, useStoresQuery } from "@/hooks/queries";
 import { useAuthStore } from "@/stores/auth";
 import { formatDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -42,15 +41,13 @@ export function StaffStorePage() {
               : "查看当前账号绑定的门店、地址与配送范围。门店由管理员在用户管理中分配，店员不可自行修改。"}
           </p>
         </div>
-        <Button
+        <RefreshButton
           variant="outline"
           size="sm"
-          onClick={() => void stores.refetch()}
+          onRefresh={() => stores.refetch()}
           disabled={stores.isFetching}
-        >
-          <RefreshCw className={stores.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
-          刷新
-        </Button>
+          refreshing={stores.isFetching}
+        />
       </div>
 
       {stores.isLoading ? (

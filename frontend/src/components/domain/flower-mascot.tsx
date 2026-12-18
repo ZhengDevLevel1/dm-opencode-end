@@ -213,11 +213,11 @@ const WELCOME_LINES = [
 ];
 const MASCOT_LEFT_GAP = 14;
 const MASCOT_BOTTOM_KEY = "flower.mascot.bottom";
-const MODEL_LEAVE_MS = 420;
-const MODEL_ENTER_MS = 560;
+const MODEL_LEAVE_MS = 520;
+const MODEL_ENTER_MS = 680;
 const MODEL_LOAD_TIMEOUT_MS = 2500;
-const AVATAR_LEAVE_MS = 420;
-const AVATAR_ENTER_MS = 560;
+const AVATAR_LEAVE_MS = 520;
+const AVATAR_ENTER_MS = 680;
 
 function readStoredMascotBottom(): number | null {
   try {
@@ -674,7 +674,7 @@ export function FlowerMascot({
             ],
             {
               duration: MODEL_ENTER_MS,
-              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              easing: "cubic-bezier(0.33, 1, 0.68, 1)",
               fill: "forwards",
             },
           );
@@ -970,7 +970,7 @@ export function FlowerMascot({
             [{ transform: startTransform }, { transform: endTransform }],
             {
               duration: AVATAR_LEAVE_MS,
-              easing: "cubic-bezier(0.4, 0, 1, 1)",
+              easing: "cubic-bezier(0.55, 0, 0.45, 1)",
               fill: "forwards",
             },
           );
@@ -1007,7 +1007,7 @@ export function FlowerMascot({
             [{ transform: fromTransform }, { transform: toTransform }],
             {
               duration: AVATAR_ENTER_MS,
-              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              easing: "cubic-bezier(0.33, 1, 0.68, 1)",
               fill: "both",
             },
           );
@@ -1158,7 +1158,7 @@ export function FlowerMascot({
             ],
             {
               duration: MODEL_LEAVE_MS,
-              easing: "cubic-bezier(0.4, 0, 1, 1)",
+              easing: "cubic-bezier(0.55, 0, 0.45, 1)",
               fill: "forwards",
             },
           );

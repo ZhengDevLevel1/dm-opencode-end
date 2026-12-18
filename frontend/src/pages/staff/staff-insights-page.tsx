@@ -8,7 +8,6 @@ import {
   MessageSquareText,
   MousePointerClick,
   Radio,
-  RefreshCw,
   ShoppingBag,
   Star,
   UsersRound,
@@ -38,6 +37,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ListSearch } from "@/components/ui/list-search";
 import { Pagination } from "@/components/ui/pagination";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TBody, TD, TH, THead, TR, TableWrap } from "@/components/ui/table";
@@ -365,20 +365,16 @@ export function StaffInsightsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DateRangeFilter start={start} end={end} onChange={updateRange} />
-          <Button
+          <RefreshButton
             size="sm"
             variant="outline"
             disabled={customersQuery.isFetching}
-            onClick={() => {
+            refreshing={customersQuery.isFetching || overviewQuery.isFetching}
+            onRefresh={() => {
               void overviewQuery.refetch();
               void customersQuery.refetch();
             }}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${customersQuery.isFetching ? "animate-spin" : ""}`}
-            />
-            刷新
-          </Button>
+          />
         </div>
       </div>
 

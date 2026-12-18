@@ -201,8 +201,8 @@ export function PageTabs() {
     const strip = stripRef.current;
     if (!strip || visibleTabs.length < 2) return;
     const instance = Sortable.create(strip, {
-      animation: reduceMotion ? 0 : 220,
-      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      animation: reduceMotion ? 0 : 320,
+      easing: "cubic-bezier(0.33, 1, 0.68, 1)",
       draggable: "[data-page-tab]",
       filter: "[data-tab-close]",
       preventOnFilter: false,

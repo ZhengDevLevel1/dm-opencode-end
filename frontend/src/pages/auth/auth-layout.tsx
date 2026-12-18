@@ -6,6 +6,7 @@ import { useResolvedDark } from "@/app/providers/theme-provider";
 import { DEFAULT_FONT_SIZE, useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
 import { runWithThemeTransition, nextThemeMode } from "@/lib/theme-transition";
+import { EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { resolveImageUrl } from "@/lib/image";
 import { AUTH_AMBIENT_BACKGROUND, AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
@@ -21,17 +22,17 @@ const STATS = [
 ];
 
 const REVEAL: Variants = {
-  hidden: { opacity: 0, y: 22 },
+  hidden: { opacity: 0, y: 18 },
   show: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.85, ease: EASE_OUT_SOFT },
   },
 };
 
 const GROUP: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.12, delayChildren: 0.2 } },
+  show: { transition: { staggerChildren: 0.14, delayChildren: 0.22 } },
 };
 
 export function AuthLayout({
@@ -164,7 +165,7 @@ export function AuthLayout({
                 transition={
                   reduced
                     ? { duration: 0 }
-                    : { delay: 0.35, duration: 0.9, ease: [0.22, 1, 0.36, 1] }
+                    : { delay: 0.38, duration: 0.95, ease: EASE_OUT_SOFT }
                 }
               >
                 把当季的花，
@@ -178,7 +179,7 @@ export function AuthLayout({
                 transition={
                   reduced
                     ? { duration: 0 }
-                    : { delay: 0.48, duration: 0.9, ease: [0.22, 1, 0.36, 1] }
+                    : { delay: 0.52, duration: 0.95, ease: EASE_OUT_SOFT }
                 }
               >
                 交到在乎的人手里。
@@ -197,8 +198,8 @@ export function AuthLayout({
               <motion.div
                 key={item.label}
                 variants={REVEAL}
-                whileHover={reduced ? undefined : { y: -4 }}
-                transition={{ type: "spring", stiffness: 350, damping: 22 }}
+                whileHover={reduced ? undefined : { y: -3 }}
+                transition={SPRING_LAYOUT}
                 className="ui-card px-3.5 py-3.5"
               >
                 <p className="text-[10px] tracking-wider text-muted-foreground uppercase">
@@ -245,9 +246,9 @@ export function AuthLayout({
         <div className="flex flex-1 items-center justify-center px-5 pb-14">
           <motion.div
             className="w-full max-w-md"
-            initial={reduced ? false : { opacity: 0, y: 26 }}
+            initial={reduced ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
+            transition={{ duration: 0.8, ease: EASE_OUT_SOFT, delay: 0.12 }}
           >
             <div className="mb-6">
               <h2 className="font-display text-[1.75rem] font-semibold tracking-tight">

@@ -62,7 +62,7 @@ export function RecommendationCard({
             seed={item.name}
             fit="contain"
             className="aspect-[4/5] w-full bg-muted/20"
-            imageClassName="transition-transform duration-300 group-hover:scale-[1.01]"
+            imageClassName="transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.01]"
             overlay={
               <>
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between p-2.5">
@@ -129,6 +129,7 @@ export function RecommendationCard({
             salePrice={item.price}
             couponFinalPrice={couponUnit}
             couponDiscount={couponDiscount}
+            reserveCouponSpace
           />
 
           <div className="flex shrink-0 items-center gap-1">

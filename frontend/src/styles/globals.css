@@ -2,6 +2,13 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --default-transition-duration: 300ms;
+  --default-transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
 @font-face {
   font-family: "Barlow";
   font-style: normal;
@@ -195,12 +202,13 @@
   --bloom: oklch(25.5% 0.048 168);
 
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
-  --duration-fast: 150ms;
-  --duration-base: 220ms;
-  --duration-slow: 260ms;
-  --motion-stagger-step: 32ms;
-  --motion-enter-distance: 10px;
+  --ease-out-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 220ms;
+  --duration-base: 340ms;
+  --duration-slow: 460ms;
+  --motion-stagger-step: 42ms;
+  --motion-enter-distance: 8px;
 
   --table-row-height: 54px;
   --ui-scale: 1;
@@ -916,11 +924,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ui-range:hover::-webkit-slider-thumb {
-  transform: scale(1.08);
+  transform: scale(1.06);
 }
 
 .ui-range:active::-webkit-slider-thumb {
-  transform: scale(1.18);
+  transform: scale(1.1);
   box-shadow:
     0 1px 2px color-mix(in oklab, var(--foreground) 22%, transparent),
     0 0 0 4px color-mix(in oklab, var(--ring) 20%, transparent);
@@ -959,11 +967,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ui-range:hover::-moz-range-thumb {
-  transform: scale(1.08);
+  transform: scale(1.06);
 }
 
 .ui-range:active::-moz-range-thumb {
-  transform: scale(1.18);
+  transform: scale(1.1);
   box-shadow:
     0 1px 2px color-mix(in oklab, var(--foreground) 22%, transparent),
     0 0 0 4px color-mix(in oklab, var(--ring) 20%, transparent);
@@ -979,10 +987,12 @@ h1, h2, h3, h4, h5, h6 {
   background: color-mix(in oklab, var(--card) calc(var(--ui-surface-opacity, 1) * 100%), transparent);
   color: var(--card-foreground);
   box-shadow: var(--shadow-card);
-  animation: motion-card-in var(--duration-base) var(--ease-out-soft) backwards;
+  animation: motion-card-in var(--duration-slow) var(--ease-out-soft) backwards;
   transition:
     transform var(--duration-base) var(--ease-out-soft),
-    opacity var(--duration-base) var(--ease-out-soft);
+    opacity var(--duration-base) var(--ease-out-soft),
+    box-shadow var(--duration-base) var(--ease-out-soft),
+    border-color var(--duration-base) var(--ease-standard);
 }
 
 @keyframes motion-card-in {
@@ -1002,7 +1012,7 @@ h1, h2, h3, h4, h5, h6 {
   article.ui-card:hover,
   [role="button"].ui-card:hover,
   .motion-lift:hover {
-    transform: translate3d(0, -3px, 0);
+    transform: translate3d(0, -2px, 0);
     box-shadow: var(--shadow-card-hover);
   }
 }
@@ -1010,7 +1020,7 @@ h1, h2, h3, h4, h5, h6 {
 button.ui-card:active,
 [role="button"].ui-card:active,
 .motion-lift:active {
-  transform: translate3d(0, -1px, 0) scale(0.995);
+  transform: translate3d(0, -1px, 0) scale(0.997);
 }
 
 .stagger-list > * {
@@ -1045,8 +1055,14 @@ button.ui-card:active,
   isolation: isolate;
   transform: translateZ(0);
   transition:
-    transform var(--duration-fast) var(--ease-out-soft),
-    opacity var(--duration-fast) var(--ease-standard);
+    translate 340ms var(--ease-out-soft),
+    transform 240ms var(--ease-out-soft),
+    scale 240ms var(--ease-out-soft),
+    box-shadow 340ms var(--ease-out-soft),
+    background-color 280ms var(--ease-out-soft),
+    border-color 280ms var(--ease-out-soft),
+    color 280ms var(--ease-out-soft),
+    opacity 240ms var(--ease-standard);
 }
 
 .ui-button::after {
@@ -1058,7 +1074,7 @@ button.ui-card:active,
   background: white;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  transition: opacity 280ms var(--ease-out-soft);
 }
 
 .ui-button:not([data-variant="link"])::after {
@@ -1072,7 +1088,22 @@ button.ui-card:active,
 }
 
 .ui-button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.985);
+}
+
+.product-action-button {
+  transition:
+    translate 380ms var(--ease-out-soft),
+    transform 240ms var(--ease-out-soft),
+    box-shadow 380ms var(--ease-out-soft),
+    background-color 280ms var(--ease-out-soft),
+    border-color 280ms var(--ease-out-soft),
+    color 280ms var(--ease-out-soft),
+    opacity 220ms var(--ease-standard);
+}
+
+.product-action-button:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .page-enter {
@@ -1082,7 +1113,7 @@ button.ui-card:active,
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -1091,13 +1122,13 @@ button.ui-card:active,
 }
 
 .list-enter {
-  animation: list-in 200ms var(--ease-out-soft) both;
+  animation: list-in var(--duration-base) var(--ease-out-soft) both;
 }
 
 @keyframes list-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -1106,7 +1137,7 @@ button.ui-card:active,
 }
 
 .fade-in {
-  animation: fade-in var(--duration-fast) var(--ease-standard) both;
+  animation: fade-in var(--duration-base) var(--ease-out-soft) both;
 }
 
 @keyframes fade-in {
@@ -1115,13 +1146,13 @@ button.ui-card:active,
 }
 
 .slide-in-right {
-  animation: slide-in-right var(--duration-base) var(--ease-out-soft) both;
+  animation: slide-in-right var(--duration-slow) var(--ease-out-soft) both;
 }
 
 @keyframes slide-in-right {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(18px);
   }
   to {
     opacity: 1;
@@ -1130,7 +1161,7 @@ button.ui-card:active,
 }
 
 .slide-in-left {
-  animation: slide-in-left var(--duration-slow) cubic-bezier(0.4, 0, 0.1, 1) both;
+  animation: slide-in-left var(--duration-slow) var(--ease-out-soft) both;
 }
 
 @keyframes slide-in-left {
@@ -1139,13 +1170,13 @@ button.ui-card:active,
 }
 
 .pop-in {
-  animation: pop-in 200ms var(--ease-out-soft) both;
+  animation: pop-in var(--duration-base) var(--ease-out-soft) both;
 }
 
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    transform: translateY(6px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -1154,18 +1185,44 @@ button.ui-card:active,
 }
 
 .animate-price-pop {
-  animation: price-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: price-pop var(--duration-base) var(--ease-out-soft);
 }
 
 @keyframes price-pop {
   from {
-    opacity: 0.65;
-    transform: translateY(3px) scale(0.98);
+    opacity: 0.7;
+    transform: translateY(2px) scale(0.99);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+}
+
+@keyframes gentle-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes gentle-ping {
+  75%,
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+.animate-pulse {
+  animation: gentle-pulse 2.6s var(--ease-in-out-soft) infinite;
+}
+
+.animate-ping {
+  animation: gentle-ping 1.8s var(--ease-out-soft) infinite;
+}
+
+.animate-spin {
+  animation: spin 1.2s linear infinite;
 }
 
 /* product image fallback gradient */
@@ -1194,7 +1251,7 @@ button.ui-card:active,
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: theme-ripple 500ms var(--ease-out-soft) both;
+  animation: theme-ripple 720ms var(--ease-in-out-soft) both;
 }
 
 @keyframes theme-ripple {
@@ -1217,7 +1274,7 @@ html.reduce-motion::view-transition-new(root) {
 
 /* coupon ticket shine */
 .coupon-shine {
-  animation: coupon-shine 3.6s ease-in-out infinite;
+  animation: coupon-shine 5.4s var(--ease-in-out-soft) infinite;
 }
 
 @keyframes coupon-shine {
@@ -1226,7 +1283,7 @@ html.reduce-motion::view-transition-new(root) {
     opacity: 0;
   }
   18% {
-    opacity: 0.85;
+    opacity: 0.7;
   }
   45%,
   100% {
@@ -1288,7 +1345,7 @@ html.reduce-motion::view-transition-new(root) {
 }
 
 .kenburns {
-  animation: kenburns 38s ease-in-out infinite alternate;
+  animation: kenburns 48s var(--ease-in-out-soft) infinite alternate;
   will-change: transform;
 }
 
@@ -1297,12 +1354,12 @@ html.reduce-motion::view-transition-new(root) {
     transform: scale(1.02) translate3d(0, 0, 0);
   }
   to {
-    transform: scale(1.14) translate3d(-1.5%, -1.5%, 0);
+    transform: scale(1.11) translate3d(-1.2%, -1.2%, 0);
   }
 }
 
 .floaty {
-  animation: floaty 6.5s ease-in-out infinite;
+  animation: floaty 8s var(--ease-in-out-soft) infinite;
   will-change: transform;
 }
 
@@ -1320,7 +1377,7 @@ html.bloom-transition-active .floaty {
     transform: translateY(0) rotate(0deg);
   }
   50% {
-    transform: translateY(-10px) rotate(6deg);
+    transform: translateY(-8px) rotate(5deg);
   }
 }
 
@@ -1387,7 +1444,7 @@ html.reduce-motion .petal-sway {
 .stem-line {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: stem-grow 5.2s cubic-bezier(0.16, 0.72, 0.28, 1) forwards;
+  animation: stem-grow 6.4s var(--ease-in-out-soft) forwards;
 }
 
 @keyframes stem-cycle {
@@ -1411,7 +1468,7 @@ html.reduce-motion .petal-sway {
 
 .stem-vine {
   transform-origin: 0% 100%;
-  animation: stem-cycle 7s cubic-bezier(0.4, 0, 0.3, 1) forwards;
+  animation: stem-cycle 8.4s var(--ease-in-out-soft) forwards;
   will-change: opacity, transform;
 }
 
@@ -1429,7 +1486,7 @@ html.reduce-motion .petal-sway {
 .stem-leaf {
   transform-box: fill-box;
   transform-origin: 0% 50%;
-  animation: stem-leaf-in 0.7s cubic-bezier(0.34, 1.5, 0.64, 1) both;
+  animation: stem-leaf-in 0.9s var(--ease-out-soft) both;
 }
 
 @keyframes stem-bud-pulse {
@@ -1438,7 +1495,7 @@ html.reduce-motion .petal-sway {
     transform: scale(1);
   }
   50% {
-    transform: scale(1.18);
+    transform: scale(1.1);
   }
 }
 
@@ -1450,14 +1507,14 @@ html.reduce-motion .petal-sway {
 
 .stem-bud {
   animation:
-    stem-leaf-in 0.7s cubic-bezier(0.34, 1.5, 0.64, 1) 5.1s both,
-    stem-bud-pulse 1.9s ease-in-out 5.7s infinite;
+    stem-leaf-in 0.9s var(--ease-out-soft) 6.2s both,
+    stem-bud-pulse 2.6s var(--ease-in-out-soft) 6.9s infinite;
 }
 
 .stem-bud-core {
   animation:
-    stem-leaf-in 0.7s cubic-bezier(0.34, 1.5, 0.64, 1) 5.3s both,
-    stem-bud-pulse 1.9s ease-in-out 5.9s infinite;
+    stem-leaf-in 0.9s var(--ease-out-soft) 6.45s both,
+    stem-bud-pulse 2.6s var(--ease-in-out-soft) 7.15s infinite;
 }
 
 @keyframes stem-rise-in {
@@ -1472,7 +1529,7 @@ html.reduce-motion .petal-sway {
 }
 
 .stem-rise {
-  animation: stem-rise-in 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: stem-rise-in 0.75s var(--ease-out-soft) both;
 }
 
 .stem-ticker {

@@ -22,7 +22,6 @@ import {
   MessageSquareText,
   Pencil,
   Plus,
-  RefreshCw,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -54,6 +53,7 @@ import { ListSearch } from "@/components/ui/list-search";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -300,10 +300,12 @@ function StatusSection() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={refresh} loading={health.isFetching}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              刷新
-            </Button>
+            <RefreshButton
+              variant="outline"
+              size="sm"
+              onRefresh={refresh}
+              refreshing={health.isFetching || metrics.isFetching || calls.isFetching}
+            />
             <Button size="sm" onClick={() => reindex.mutate()} loading={reindex.isPending}>
               <Database className="h-3.5 w-3.5" />
               重建索引

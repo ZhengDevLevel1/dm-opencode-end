@@ -100,8 +100,8 @@ export function Sheet({
                 ? false
                 : {
                     opacity: 0,
-                    x: side === "right" ? 48 : side === "left" ? -48 : 0,
-                    y: side === "bottom" ? 56 : 0,
+                    x: side === "right" ? 40 : side === "left" ? -40 : 0,
+                    y: side === "bottom" ? 44 : 0,
                   }
             }
             animate={{ opacity: 1, x: 0, y: 0 }}
@@ -110,8 +110,8 @@ export function Sheet({
                 ? { opacity: 0, transition: { duration: 0 } }
                 : {
                     opacity: 0,
-                    x: side === "right" ? 36 : side === "left" ? -36 : 0,
-                    y: side === "bottom" ? 40 : 0,
+                    x: side === "right" ? 28 : side === "left" ? -28 : 0,
+                    y: side === "bottom" ? 32 : 0,
                     transition: exitTransition,
                   }
             }

@@ -158,7 +158,7 @@ export function StaffCatalogPage() {
     items: flowers.data ?? [],
     group: "staff-flower",
     disabled: !canUpdate || reorderFlowers.isPending,
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: (ordered) => reorderFlowers.mutate(ordered),
   });
 
@@ -166,7 +166,7 @@ export function StaffCatalogPage() {
     items: wraps.data ?? [],
     group: "staff-wrap",
     disabled: !canUpdate || reorderWraps.isPending,
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: (ordered) => reorderWraps.mutate(ordered),
   });
 

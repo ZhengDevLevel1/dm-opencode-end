@@ -138,12 +138,12 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
-            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.96 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
               reduceMotion
                 ? { opacity: 0, transition: { duration: 0 } }
-                : { opacity: 0, y: 12, scale: 0.98, transition: exitTransition }
+                : { opacity: 0, y: 10, scale: 0.985, transition: exitTransition }
             }
             transition={
               reduceMotion

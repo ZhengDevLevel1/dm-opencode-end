@@ -168,7 +168,7 @@ export function AdminStoresPage() {
     items: records,
     group: "admin-store",
     disabled: reorderStores.isPending || Boolean(search),
-    animation: reduceMotion ? 0 : 260,
+    animation: reduceMotion ? 0 : 320,
     onCommit: (orderedPage) => {
       const all = query.data ?? [];
       const pageStart = (page - 1) * pageSize;

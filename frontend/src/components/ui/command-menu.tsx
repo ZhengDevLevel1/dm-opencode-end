@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { DURATION, EASE_OUT_SOFT, exitTransition } from "@/lib/motion";
 import { useUiStore } from "@/stores/ui";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
@@ -406,7 +407,7 @@ export function CommandMenu() {
                     </span>
                     <ChevronDown
                       className={cn(
-                        "ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                        "ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[var(--ease-out-soft)]",
                         collapsed && "-rotate-90",
                       )}
                     />
@@ -420,12 +421,12 @@ export function CommandMenu() {
                         exit={
                           reduceMotion
                             ? { opacity: 0, transition: { duration: 0 } }
-                            : { opacity: 0, y: -4, transition: { duration: 0.15 } }
+                            : { opacity: 0, y: -4, transition: exitTransition }
                         }
                         transition={
                           reduceMotion
                             ? { duration: 0 }
-                            : { duration: 0.22, ease: [0.4, 0, 0.2, 1] }
+                            : { duration: DURATION.base, ease: EASE_OUT_SOFT }
                         }
                         className="will-change-transform"
                       >

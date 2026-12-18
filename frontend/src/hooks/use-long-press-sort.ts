@@ -41,7 +41,7 @@ export function useLongPressSort<T extends SortableItem>({
   onCommit,
   disabled = false,
   delay = 220,
-  animation = 260,
+  animation = 320,
   dragHandle = false,
 }: LongPressSortOptions<T>) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
@@ -57,7 +57,7 @@ export function useLongPressSort<T extends SortableItem>({
 
     const instance = Sortable.create(container, {
       animation,
-      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      easing: "cubic-bezier(0.33, 1, 0.68, 1)",
       draggable: "[data-sortable-id]",
       handle: dragHandle ? "[data-sort-handle]" : undefined,
       delay,

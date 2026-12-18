@@ -43,6 +43,7 @@ import { adminService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import { DURATION, EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
 import { toast } from "@/stores/toast";
 import type {
   OperationLog,
@@ -923,7 +924,7 @@ export function AdminStaffMenusPage() {
                     transition={
                       reduceMotion
                         ? { duration: 0 }
-                        : { type: "spring", stiffness: 450, damping: 36 }
+                        : SPRING_LAYOUT
                     }
                   />
                 ) : null}
@@ -1056,7 +1057,7 @@ export function AdminStaffMenusPage() {
                           transition={
                             reduceMotion
                               ? { duration: 0 }
-                              : { type: "spring", stiffness: 500, damping: 40 }
+                              : SPRING_LAYOUT
                           }
                         />
                       ) : null}
@@ -1168,8 +1169,12 @@ export function AdminStaffMenusPage() {
                     key={activeTab}
                     initial={reduceMotion ? false : { opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
-                    transition={{ duration: 0.16 }}
+                    exit={reduceMotion ? undefined : { opacity: 0, y: -3 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: DURATION.base, ease: EASE_OUT_SOFT }
+                    }
                     className="flex min-h-0 flex-1 flex-col"
                   >
                     {activeTab === "permissions" ? (
@@ -1218,7 +1223,11 @@ export function AdminStaffMenusPage() {
                                     : { opacity: 0, x: 6 }
                                 }
                                 animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.16 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: DURATION.base, ease: EASE_OUT_SOFT }
+                    }
                               >
                                 <div className="smn-menu-search-input">
                                   <Search size={13} />
@@ -1462,11 +1471,7 @@ export function AdminStaffMenusPage() {
                                             transition={
                                               reduceMotion
                                                 ? { duration: 0 }
-                                                : {
-                                                    type: "spring",
-                                                    stiffness: 560,
-                                                    damping: 35,
-                                                  }
+                                                : SPRING_LAYOUT
                                             }
                                           />
                                         </button>
@@ -2266,11 +2271,7 @@ export function AdminStaffMenusPage() {
                             transition={
                               reduceMotion
                                 ? { duration: 0 }
-                                : {
-                                    type: "spring",
-                                    stiffness: 560,
-                                    damping: 35,
-                                  }
+                                : SPRING_LAYOUT
                             }
                           />
                         </button>

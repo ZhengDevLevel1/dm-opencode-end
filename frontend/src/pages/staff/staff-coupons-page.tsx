@@ -51,6 +51,7 @@ import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { useClientPagination } from "@/hooks/use-client-pagination";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
+import { DURATION, EASE_OUT_SOFT } from "@/lib/motion";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys } from "@/lib/query-keys";
 import { staffService } from "@/lib/services";
@@ -264,7 +265,7 @@ function SummaryStatCard({
 }) {
   const toneStyle = statToneStyles[tone];
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+    <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-lg">
       <div
         className={`absolute -top-8 -right-8 h-24 w-24 rounded-full ${toneStyle.blob} opacity-[0.08] blur-2xl transition-all duration-500 group-hover:scale-150 group-hover:opacity-[0.14]`}
       />
@@ -337,7 +338,7 @@ function DistributionCard({
       distribution.usedCount,
   );
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10">
       <div className="h-1 w-full bg-gradient-to-r from-primary via-cyan-400 to-teal-400" />
       <div className="flex flex-1 flex-col p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -404,9 +405,9 @@ function DistributionCard({
                             reduceMotion
                               ? { duration: 0 }
                               : {
-                                  duration: 0.5,
-                                  delay: index * 0.08,
-                                  ease: "easeOut",
+                                  duration: DURATION.slow,
+                                  delay: index * 0.06,
+                                  ease: EASE_OUT_SOFT,
                                 }
                           }
                           className={`absolute inset-y-0 left-0 rounded-lg bg-gradient-to-r ${stat.bar}`}
@@ -452,7 +453,7 @@ function DistributionCard({
           <button
             type="button"
             onClick={() => onDelete(distribution)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all duration-300 ease-[var(--ease-out-soft)] hover:bg-destructive/10 hover:text-destructive active:scale-[0.98]"
           >
             <Trash2 className="h-3.5 w-3.5" />
             删除发放
@@ -876,7 +877,7 @@ export function StaffCouponsPage() {
             type="button"
             onClick={() => setShowOverview(!showOverview)}
             aria-pressed={showOverview}
-            className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-2xl px-5 text-sm font-semibold shadow-sm transition-all duration-300 ${
+            className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-2xl px-5 text-sm font-semibold shadow-sm transition-all duration-[360ms] ease-[var(--ease-out-soft)] active:scale-[0.985] ${
               showOverview
                 ? "bg-card text-primary shadow-primary/10"
                 : "bg-muted/60 text-muted-foreground hover:bg-card hover:text-foreground"
@@ -888,7 +889,7 @@ export function StaffCouponsPage() {
           {canCreate ? (
             <Button
               onClick={openCreate}
-              className="h-12 rounded-2xl bg-gradient-to-r from-primary-solid to-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+              className="h-12 rounded-2xl bg-gradient-to-r from-primary-solid to-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
             >
               <Plus className="h-4 w-4" />
               新建发放
@@ -934,7 +935,7 @@ export function StaffCouponsPage() {
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+                : { duration: DURATION.base, ease: EASE_OUT_SOFT }
             }
             className="overflow-hidden"
           >
@@ -1132,12 +1133,12 @@ export function StaffCouponsPage() {
               aria-checked={showCardChart}
               aria-label="切换列表模式与图表模式"
               onClick={() => setShowCardChart(!showCardChart)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-300 ${
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-[340ms] ease-[var(--ease-out-soft)] ${
                 showCardChart ? "bg-primary" : "bg-muted"
               }`}
             >
               <span
-                className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-md transition-transform duration-300 ${
+                className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-md transition-transform duration-[340ms] ease-[var(--ease-out-soft)] ${
                   showCardChart ? "translate-x-6" : "translate-x-1"
                 }`}
               />

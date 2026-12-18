@@ -72,7 +72,7 @@ function ProductCardView({
             seed={product.name}
             fit="contain"
             className="aspect-[4/5] w-full bg-muted/20"
-            imageClassName="transition-transform duration-500 group-hover:scale-[1.02]"
+            imageClassName="transition-transform duration-[600ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.02]"
             overlay={
               <>
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between p-2.5">
@@ -136,6 +136,7 @@ function ProductCardView({
             salePrice={product.price}
             couponFinalPrice={couponUnit}
             couponDiscount={couponDiscount}
+            reserveCouponSpace
           />
 
           <div className="flex shrink-0 items-center gap-1">

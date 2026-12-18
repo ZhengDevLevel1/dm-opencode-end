@@ -366,7 +366,7 @@ export function CustomSelect({
         <ChevronDown
           aria-hidden
           className={cn(
-            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out",
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[var(--ease-out-soft)]",
             isOpen && "rotate-180",
           )}
         />
@@ -383,8 +383,8 @@ export function CustomSelect({
                   ? false
                   : {
                       opacity: 0,
-                      y: panelPosition.placement === "bottom" ? -6 : 6,
-                      scale: 0.98,
+                      y: panelPosition.placement === "bottom" ? -5 : 5,
+                      scale: 0.985,
                     }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -393,8 +393,8 @@ export function CustomSelect({
                   ? { opacity: 0, transition: { duration: 0 } }
                   : {
                       opacity: 0,
-                      y: panelPosition.placement === "bottom" ? -4 : 4,
-                      scale: 0.98,
+                      y: panelPosition.placement === "bottom" ? -3 : 3,
+                      scale: 0.985,
                       transition: exitTransition,
                     }
               }

@@ -33,15 +33,15 @@ export function Toaster() {
             <motion.div
               key={item.id}
               role={item.variant === "error" ? "alert" : "status"}
-              initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={
                 reduceMotion
                   ? { opacity: 0, transition: { duration: 0 } }
                   : {
                       opacity: 0,
-                      x: 24,
-                      scale: 0.97,
+                      x: 18,
+                      scale: 0.98,
                       transition: exitTransition,
                     }
               }

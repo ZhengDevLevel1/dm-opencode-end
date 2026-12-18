@@ -58,7 +58,7 @@ export function ZoomImage({
           alt={alt}
           onError={() => setBroken(true)}
           className={cn(
-            "h-full w-full cursor-zoom-in object-cover transition-transform duration-500 ease-out",
+            "h-full w-full cursor-zoom-in object-cover transition-transform duration-500 ease-[var(--ease-out-soft)]",
             className,
           )}
           style={{

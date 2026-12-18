@@ -95,7 +95,7 @@ export function TabsContent({
     <motion.div
       key={value}
       role="tabpanel"
-      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
       transition={
         reduceMotion

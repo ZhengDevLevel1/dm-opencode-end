@@ -32,7 +32,7 @@ export const ProductGrid = memo(function ProductGrid({
   return (
     <div
       className={cn(
-        "stagger-list grid grid-cols-2 gap-4 transition-opacity duration-150 md:grid-cols-3 xl:grid-cols-4",
+        "stagger-list grid grid-cols-2 gap-4 transition-opacity duration-300 md:grid-cols-3 xl:grid-cols-4",
         busy && "pointer-events-none opacity-55",
         className,
       )}

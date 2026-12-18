@@ -165,7 +165,7 @@ export function CouponFestivalManager() {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-2.5 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary/10 hover:shadow-md hover:shadow-primary/10"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-2.5 text-sm font-medium text-primary transition-all duration-300 ease-[var(--ease-out-soft)] hover:bg-primary/10 hover:shadow-md hover:shadow-primary/10 active:scale-[0.985]"
         >
           <Plus className="h-4 w-4" />
           新增节日
@@ -188,7 +188,7 @@ export function CouponFestivalManager() {
           {festivals.map((festival) => (
             <div
               key={festival.id}
-              className="group flex items-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5 transition-all duration-200 hover:border-primary/25 hover:bg-primary/[0.04]"
+              className="group flex items-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5 transition-all duration-300 ease-[var(--ease-out-soft)] hover:border-primary/25 hover:bg-primary/[0.04]"
             >
               <div>
                 <span className="text-sm font-medium">{festival.name}</span>
@@ -196,7 +196,7 @@ export function CouponFestivalManager() {
                   {festival.dateRangeLabel}
                 </span>
               </div>
-              <div className="ml-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
+              <div className="ml-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100 focus-within:opacity-100">
                 <button
                   type="button"
                   className="cursor-pointer rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"

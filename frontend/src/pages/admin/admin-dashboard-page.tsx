@@ -22,11 +22,9 @@ import {
   EyeOff,
   GripVertical,
   LayoutGrid,
-  Loader2,
   MessageSquareText,
   MonitorPlay,
   PackageCheck,
-  RefreshCw,
   ShoppingBag,
   Star,
   TriangleAlert,
@@ -52,6 +50,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -297,20 +296,13 @@ export function AdminDashboardPage() {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <DateRangeFilter start={start} end={end} onChange={updateRange} />
-          <Button
+          <RefreshButton
             variant="outline"
             size="sm"
             disabled={refreshing}
-            aria-busy={refreshing || undefined}
-            onClick={refreshAll}
-          >
-            {refreshing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
-            )}
-            刷新
-          </Button>
+            refreshing={refreshing}
+            onRefresh={refreshAll}
+          />
           <Button variant="outline" size="sm" onClick={() => setLayoutOpen(true)}>
             <LayoutGrid className="h-3.5 w-3.5" />
             布局
@@ -570,7 +562,7 @@ export function AdminDashboardPage() {
                             {item.statusLabel}
                           </Badge>
                           <Link
-                            to={`/staff/orders?status=${item.status}`}
+                            to={orderOverviewHref(item.status)}
                             className="text-[10px] text-muted-foreground hover:text-primary"
                           >
                             查看

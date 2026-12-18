@@ -57,7 +57,7 @@ export function StarInput({ value, onChange, disabled }: StarInputProps) {
           aria-label={`${star} 分`}
           disabled={disabled}
           onClick={() => onChange(star)}
-          className="cursor-pointer rounded p-1 transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="cursor-pointer rounded p-1 transition-transform duration-300 ease-[var(--ease-out-soft)] hover:scale-[1.06] active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Star
             className={cn(

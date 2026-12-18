@@ -15,6 +15,7 @@ import {
   markAppearanceCovered,
   waitForAppearanceTasks,
 } from "@/lib/appearance-transition";
+import { EASE_IN_OUT_SOFT, EASE_OUT_SOFT } from "@/lib/motion";
 import { useThemeStore } from "@/stores/theme";
 
 const PETAL_COLORS = [
@@ -29,8 +30,6 @@ const PETAL_COLORS = [
   "var(--primary)",
   "var(--flower-leaf)",
 ];
-
-const EASE_IN_OUT_QUINT: [number, number, number, number] = [0.83, 0, 0.17, 1];
 
 type BloomTransitionOptions = {
   /** 在幕布遮住页面的瞬间执行，通常用于跳转路由。 */
@@ -91,7 +90,7 @@ export function BloomTransitionProvider({ children }: { children: ReactNode }) {
       void (async () => {
         try {
           // 等到深绿圆形真正铺满并显示居中图标，再切换外观偏好与路由。
-          await Promise.race([covered, wait(reduced ? 500 : 2600)]);
+          await Promise.race([covered, wait(reduced ? 500 : 2800)]);
           coverResolveRef.current = null;
           markAppearanceCovered();
           try {
@@ -104,10 +103,10 @@ export function BloomTransitionProvider({ children }: { children: ReactNode }) {
           await nextFrame();
           await nextFrame();
           await Promise.race([waitForAppearanceTasks(), wait(4000)]);
-          await wait(reduced ? 80 : 520);
+          await wait(reduced ? 80 : 560);
 
           setLifting(true);
-          await wait(reduced ? 180 : 980);
+          await wait(reduced ? 180 : 1150);
         } finally {
           endAppearanceCover();
           setActive(false);
@@ -165,8 +164,8 @@ function BloomOverlay({
       animate={{ y: lifting ? "-103%" : 0 }}
       transition={
         reduced
-          ? { duration: 0.18, ease: "easeOut" }
-          : { duration: 0.98, ease: EASE_IN_OUT_QUINT }
+          ? { duration: 0.2, ease: EASE_OUT_SOFT }
+          : { duration: 1.15, ease: EASE_IN_OUT_SOFT }
       }
       role="status"
       aria-label="正在进入花屿"
@@ -176,7 +175,7 @@ function BloomOverlay({
         className="absolute inset-0 bg-background/70"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: reduced ? 0 : 0.26 }}
+        transition={{ duration: reduced ? 0 : 0.34 }}
       />
 
       <div className="absolute inset-0 grid place-items-center">
@@ -187,7 +186,7 @@ function BloomOverlay({
           initial={{ rotate: -90, scale: 0.6 }}
           animate={{ rotate: 0, scale: 1 }}
           transition={
-            reduced ? { duration: 0 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
+            reduced ? { duration: 0 } : { duration: 0.9, ease: EASE_OUT_SOFT }
           }
           aria-hidden
         >
@@ -205,8 +204,9 @@ function BloomOverlay({
                     : {
                         delay: 0.1 + i * 0.05,
                         type: "spring",
-                        stiffness: 230,
-                        damping: 17,
+                        stiffness: 200,
+                        damping: 22,
+                        mass: 0.9,
                       }
                 }
                 style={{ transformBox: "fill-box", originX: 0.5, originY: 1 }}
@@ -225,7 +225,7 @@ function BloomOverlay({
             transition={
               reduced
                 ? { duration: 0 }
-                : { delay: 0.58, type: "spring", stiffness: 300, damping: 12 }
+                : { delay: 0.6, type: "spring", stiffness: 200, damping: 26, mass: 1 }
             }
             style={{ transformBox: "fill-box", originX: 0.5, originY: 0.5 }}
           />
@@ -247,7 +247,7 @@ function BloomOverlay({
           transition={
             reduced
               ? { duration: 0.15 }
-              : { delay: 0.66, duration: 0.85, ease: EASE_IN_OUT_QUINT }
+              : { delay: 0.78, duration: 1, ease: EASE_IN_OUT_SOFT }
           }
           onAnimationComplete={onCovered}
         />
@@ -259,10 +259,10 @@ function BloomOverlay({
         animate={lifting ? { opacity: 0, scale: 0.72 } : { opacity: 1, scale: 1 }}
         transition={
           lifting
-            ? { duration: reduced ? 0.08 : 0.3, ease: "easeIn" }
+            ? { duration: reduced ? 0.08 : 0.34, ease: EASE_OUT_SOFT }
             : reduced
               ? { duration: 0.1 }
-              : { delay: 1.02, duration: 0.45, ease: [0.22, 1, 0.36, 1] }
+              : { delay: 1.2, duration: 0.55, ease: EASE_OUT_SOFT }
         }
         aria-hidden
       >

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { DURATION, EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
 import { getWorkbenchRoute } from "@/lib/workbench-memory";
 import { preloadRoute } from "@/app/route-loaders";
 import { useAuthStore } from "@/stores/auth";
@@ -31,6 +32,7 @@ import { getWorkspaceMeta } from "./workspace";
 import { Button } from "@/components/ui/button";
 
 const COLLAPSED_GROUPS_STORAGE_KEY = "flower.sidebar.collapsed-groups";
+const SIDEBAR_WIDTH_MS = 340;
 
 function loadCollapsedGroups(): string[] {
   try {
@@ -65,7 +67,7 @@ function Brand({ expanded, workspace }: { expanded: boolean; workspace: Workbenc
       </span>
       <div
         className={cn(
-          "min-w-0 transition-opacity duration-200",
+          "min-w-0 transition-opacity duration-300",
           expanded ? "opacity-100" : "opacity-0",
         )}
       >
@@ -119,7 +121,7 @@ function WorkbenchSwitch({ expanded }: { expanded: boolean }) {
       <div className="relative h-9">
         <div
           className={cn(
-            "absolute inset-0 flex items-center transition-opacity duration-200",
+            "absolute inset-0 flex items-center transition-opacity duration-300",
             expanded ? "pointer-events-none opacity-0" : "opacity-100",
           )}
           aria-hidden={expanded}
@@ -137,7 +139,7 @@ function WorkbenchSwitch({ expanded }: { expanded: boolean }) {
         </div>
         <div
           className={cn(
-            "absolute inset-0 flex items-center transition-opacity duration-200",
+            "absolute inset-0 flex items-center transition-opacity duration-300",
             expanded ? "opacity-100" : "pointer-events-none opacity-0",
           )}
           aria-hidden={!expanded}
@@ -165,7 +167,7 @@ function WorkbenchSwitch({ expanded }: { expanded: boolean }) {
                       <motion.span
                         layoutId={`workbench-switch-pill-${switchId}`}
                         className="absolute inset-0 rounded-md bg-card shadow-sm"
-                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        transition={SPRING_LAYOUT}
                       />
                     ) : null}
                     <span className="relative z-10">{link.label}</span>
@@ -247,7 +249,7 @@ function SidebarContent({
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
+                        : { duration: DURATION.base, ease: EASE_OUT_SOFT }
             }
           >
             <LayoutGroup id={layoutKey}>
@@ -266,7 +268,7 @@ function SidebarContent({
                     <span className="truncate">{group.label}</span>
                     <ChevronDown
                       className={cn(
-                        "h-3 w-3 shrink-0 transition-transform duration-150",
+                        "h-3 w-3 shrink-0 transition-transform duration-300",
                         groupCollapsed && "-rotate-90",
                       )}
                     />
@@ -290,7 +292,7 @@ function SidebarContent({
                     transition={
                       reduceMotion
                         ? { duration: 0 }
-                        : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
+                : { duration: DURATION.base, ease: EASE_OUT_SOFT }
                     }
                     className="overflow-hidden"
                   >
@@ -320,7 +322,7 @@ function SidebarContent({
                       }}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "group relative flex w-full items-center rounded-lg py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/40",
+                        "group relative flex w-full items-center rounded-lg py-2 text-left outline-none transition-colors duration-300 focus-visible:ring-[3px] focus-visible:ring-ring/40",
                         isActive
                           ? "text-sidebar-accent-foreground"
                           : "text-muted-foreground hover:bg-sidebar-accent/40 hover:text-foreground",
@@ -331,7 +333,7 @@ function SidebarContent({
                           <motion.span
                             aria-hidden
                             layoutId={`${layoutKey}-active-pill`}
-                            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                            transition={SPRING_LAYOUT}
                             className={cn(
                               "absolute top-0 bottom-0 rounded-lg bg-sidebar-accent",
                               expanded ? "inset-x-0" : "left-0.5 w-11",
@@ -341,7 +343,7 @@ function SidebarContent({
                             <motion.span
                               aria-hidden
                               layoutId={`${layoutKey}-active-bar`}
-                              transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                              transition={SPRING_LAYOUT}
                               className="absolute top-1/2 left-0 z-10 h-5 w-0.5 -translate-y-1/2 rounded-full bg-[var(--workspace-accent)]"
                             />
                           ) : null}
@@ -350,7 +352,7 @@ function SidebarContent({
                       <span className="relative z-10 grid w-12 shrink-0 place-items-center">
                         <Icon
                           className={cn(
-                            "h-[18px] w-[18px] transition-colors duration-150",
+                            "h-[18px] w-[18px] transition-colors duration-300",
                             isActive ? "text-[var(--workspace-accent)]" : "",
                           )}
                           strokeWidth={1.9}
@@ -363,7 +365,7 @@ function SidebarContent({
                       </span>
                       <span
                         className={cn(
-                          "relative z-10 flex min-w-0 flex-1 flex-col items-start overflow-hidden pr-3 transition-opacity duration-200",
+                          "relative z-10 flex min-w-0 flex-1 flex-col items-start overflow-hidden pr-3 transition-opacity duration-300",
                           expanded ? "opacity-100" : "opacity-0",
                         )}
                       >
@@ -441,7 +443,7 @@ function SidebarFooter({
         <div
           aria-hidden={!expanded}
           className={cn(
-            "flex min-w-0 flex-1 items-center justify-between pl-10 transition-opacity duration-150",
+            "flex min-w-0 flex-1 items-center justify-between pl-10 transition-opacity duration-300",
             expanded ? "opacity-100" : "pointer-events-none opacity-0",
           )}
         >
@@ -516,7 +518,7 @@ export function Sidebar() {
       return;
     }
     if (!collapsed) {
-      const timer = window.setTimeout(() => setContentExpanded(true), 260);
+      const timer = window.setTimeout(() => setContentExpanded(true), SIDEBAR_WIDTH_MS);
       return () => window.clearTimeout(timer);
     }
     setContentExpanded(false);
@@ -533,8 +535,8 @@ export function Sidebar() {
           reduceMotion
             ? { duration: 0 }
             : {
-                duration: 0.26,
-                ease: [0.4, 0, 0.1, 1],
+                duration: SIDEBAR_WIDTH_MS / 1000,
+                ease: EASE_OUT_SOFT,
               }
         }
         onMouseOver={(event) => {

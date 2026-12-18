@@ -12,10 +12,10 @@
   opacity: 0.65;
   transform-origin: 100% 100%;
   transition:
-    opacity 0.3s var(--ease-out-soft),
-    right 0.8s,
-    bottom 0.3s var(--ease-out-soft),
-    transform 0.8s;
+    opacity 0.4s var(--ease-out-soft),
+    right 0.95s var(--ease-out-soft),
+    bottom 0.4s var(--ease-out-soft),
+    transform 0.95s var(--ease-out-soft);
 }
 
 .back-to-top:hover,
@@ -50,8 +50,8 @@
   pointer-events: none;
   transform: translateY(calc(100% + 12px));
   transition:
-    transform 0.8s,
-    visibility 0s 0.8s;
+    transform 0.95s var(--ease-out-soft),
+    visibility 0s 0.95s;
 }
 
 @media (max-width: 767px) {
