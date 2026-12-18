@@ -9,8 +9,35 @@ let activeUserId: number | null = null;
 let sessionKey: string | null = null;
 let heartbeatTimer: number | null = null;
 let heartbeatInFlight = false;
+let lastHeartbeatAt = 0;
 let pendingEvents: Array<{ eventType: ActivityEventType; productId: number }> = [];
 let lastEventAt = new Map<string, number>();
+
+function clearHeartbeatTimer() {
+  if (heartbeatTimer !== null) {
+    window.clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
+function startHeartbeatTimer() {
+  if (heartbeatTimer !== null || !activeUserId || document.hidden) return;
+  heartbeatTimer = window.setInterval(() => {
+    void sendHeartbeat();
+  }, HEARTBEAT_INTERVAL);
+}
+
+function handleVisibilityChange() {
+  if (!activeUserId) return;
+  if (document.hidden) {
+    clearHeartbeatTimer();
+    return;
+  }
+  if (Date.now() - lastHeartbeatAt >= HEARTBEAT_INTERVAL) {
+    void sendHeartbeat();
+  }
+  startHeartbeatTimer();
+}
 
 function flushPendingEvents() {
   if (!sessionKey) return;
@@ -28,6 +55,7 @@ function flushPendingEvents() {
 async function sendHeartbeat() {
   if (!activeUserId || heartbeatInFlight) return;
   heartbeatInFlight = true;
+  lastHeartbeatAt = Date.now();
   try {
     const data = await activityService.heartbeat({
       sessionKey: sessionKey ?? undefined,
@@ -43,26 +71,27 @@ async function sendHeartbeat() {
 }
 
 export function startCustomerActivityTracking(userId: number) {
-  if (activeUserId === userId && heartbeatTimer !== null) return;
+  if (activeUserId === userId) return;
   stopCustomerActivityTracking();
   activeUserId = userId;
   sessionKey = null;
   lastEventAt = new Map();
+  lastHeartbeatAt = Date.now();
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   void sendHeartbeat();
-  heartbeatTimer = window.setInterval(() => {
-    void sendHeartbeat();
-  }, HEARTBEAT_INTERVAL);
+  startHeartbeatTimer();
 }
 
 export function stopCustomerActivityTracking() {
-  if (heartbeatTimer !== null) {
-    window.clearInterval(heartbeatTimer);
-    heartbeatTimer = null;
+  clearHeartbeatTimer();
+  if (activeUserId) {
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
   }
   const previousSession = sessionKey;
   activeUserId = null;
   sessionKey = null;
   heartbeatInFlight = false;
+  lastHeartbeatAt = 0;
   pendingEvents = [];
   lastEventAt = new Map();
   if (previousSession) {

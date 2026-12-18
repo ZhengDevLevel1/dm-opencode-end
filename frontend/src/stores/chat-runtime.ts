@@ -72,6 +72,43 @@ export class ChatRuntime<TMessage> {
   }
 }
 
+export interface DeltaBuffer {
+  push: (delta: string) => void;
+  flush: () => void;
+}
+
+export function createDeltaBuffer(onFlush: (delta: string) => void): DeltaBuffer {
+  let buffer = "";
+  let frame: number | null = null;
+
+  const drain = () => {
+    if (!buffer) return;
+    const pending = buffer;
+    buffer = "";
+    onFlush(pending);
+  };
+
+  const flush = () => {
+    if (frame !== null) {
+      window.cancelAnimationFrame(frame);
+      frame = null;
+    }
+    drain();
+  };
+
+  const push = (delta: string) => {
+    if (!delta) return;
+    buffer += delta;
+    if (frame !== null) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = null;
+      drain();
+    });
+  };
+
+  return { push, flush };
+}
+
 const runtimes = new Map<string, unknown>();
 
 export function getChatRuntime<TMessage>(key: string): ChatRuntime<TMessage> {

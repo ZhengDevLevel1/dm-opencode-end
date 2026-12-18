@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Timer } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -30,24 +30,65 @@ export function PaymentCountdown({
   className,
   compact = false,
 }: PaymentCountdownProps) {
-  const [tenths, setTenths] = useState<number | null>(() =>
-    expireAt ? remainingTenths(expireAt) : null,
-  );
+  const [urgentState, setUrgentState] = useState<{
+    expireAt: string;
+    urgent: boolean;
+  } | null>(() => {
+    const initial = expireAt ? remainingTenths(expireAt) : null;
+    return expireAt && initial !== null
+      ? { expireAt, urgent: initial <= 600 }
+      : null;
+  });
   const onExpireRef = useRef(onExpire);
   const firedRef = useRef(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const lastFormattedRef = useRef<string | null>(null);
 
   onExpireRef.current = onExpire;
 
+  const tenths = expireAt ? remainingTenths(expireAt) : null;
+  const urgent =
+    urgentState && urgentState.expireAt === expireAt
+      ? urgentState.urgent
+      : tenths !== null && tenths <= 600;
+  const urgentRef = useRef(urgent);
+  urgentRef.current = urgent;
+
+  useLayoutEffect(() => {
+    if (tenths === null) return;
+    const formatted = formatTenths(tenths);
+    if (textRef.current) textRef.current.textContent = formatted;
+    lastFormattedRef.current = formatted;
+    rootRef.current?.setAttribute("aria-label", `支付剩余时间 ${formatted}`);
+  }, [tenths]);
+
   useEffect(() => {
     firedRef.current = false;
-    if (!expireAt) {
-      setTenths(null);
-      return;
-    }
-    setTenths(remainingTenths(expireAt));
+    lastFormattedRef.current = null;
+    if (!expireAt) return;
+    const initial = remainingTenths(expireAt);
+    if (initial === null) return;
+
+    const write = (value: number) => {
+      const formatted = formatTenths(value);
+      if (textRef.current && lastFormattedRef.current !== formatted) {
+        textRef.current.textContent = formatted;
+        lastFormattedRef.current = formatted;
+      }
+      rootRef.current?.setAttribute("aria-label", `支付剩余时间 ${formatted}`);
+      const nextUrgent = value <= 600;
+      if (urgentRef.current !== nextUrgent) {
+        urgentRef.current = nextUrgent;
+        setUrgentState({ expireAt, urgent: nextUrgent });
+      }
+    };
+
+    write(initial);
     const timer = window.setInterval(() => {
       const next = remainingTenths(expireAt);
-      setTenths(next);
+      if (next === null) return;
+      write(next);
       if (next === 0 && !firedRef.current) {
         firedRef.current = true;
         window.clearInterval(timer);
@@ -59,11 +100,11 @@ export function PaymentCountdown({
 
   if (tenths === null) return null;
 
-  const urgent = tenths <= 600;
   const formatted = formatTenths(tenths);
 
   return (
     <span
+      ref={rootRef}
       role="timer"
       aria-label={`支付剩余时间 ${formatted}`}
       className={cn(
@@ -80,7 +121,7 @@ export function PaymentCountdown({
         )}
       />
       {compact ? null : <span className="font-normal">支付剩余</span>}
-      <span className="font-mono-ui">{formatted}</span>
+      <span ref={textRef} className="font-mono-ui" />
     </span>
   );
 }

@@ -265,12 +265,13 @@ export function CommandMenu() {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen(!open);
+        const ui = useUiStore.getState();
+        ui.setCommandOpen(!ui.commandOpen);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, setOpen]);
+  }, []);
 
   useEffect(() => {
     setSelected(0);

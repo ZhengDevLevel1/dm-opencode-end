@@ -98,6 +98,8 @@ const markdownComponents: Components = {
   ),
 };
 
+const remarkPlugins = [remarkGfm, remarkBreaks];
+
 export const MarkdownMessage = memo(function MarkdownMessage({
   content,
 }: {
@@ -106,7 +108,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
   return (
     <div className="min-w-0 break-words text-sm leading-relaxed">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkBreaks]}
+        remarkPlugins={remarkPlugins}
         components={markdownComponents}
       >
         {content}

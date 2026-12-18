@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -259,7 +259,7 @@ function ChatSection() {
   return (
     <MerchantChatWorkspace
       renderMessage={(message, actions) => (
-        <ChatBubble
+        <MemoChatBubble
           message={message}
           onDraftConfirmed={actions.onDraftConfirmed}
         />
@@ -283,6 +283,8 @@ function ChatBubble({
     <AssistantBubble message={message} onDraftConfirmed={onDraftConfirmed} />
   );
 }
+
+const MemoChatBubble = memo(ChatBubble);
 
 function UserBubble({ message }: { message: MerchantChatMessage }) {
   const [copied, setCopied] = useState(false);

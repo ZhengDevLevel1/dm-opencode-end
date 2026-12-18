@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from "react";
+import { memo, useId, useLayoutEffect, useRef, type RefObject } from "react";
 import { useNow } from "@/hooks/use-now";
 import { businessHourFor, timeToMinutes } from "@/lib/business-hours";
 import { cn } from "@/lib/cn";
@@ -39,22 +39,26 @@ function greetingOf(date: Date) {
   return "夜深了";
 }
 
-export function FlowerClock({
-  className,
-  businessHours,
+const FlowerClockDial = memo(function FlowerClockDial({
+  dialId,
+  svgRef,
 }: {
-  className?: string;
-  businessHours?: BusinessHourVO[];
+  dialId: string;
+  svgRef: RefObject<SVGSVGElement | null>;
 }) {
-  const now = useNow(1000);
-  const dialId = `flower-clock-dial-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const hourRef = useRef<SVGGElement>(null);
   const minuteRef = useRef<SVGGElement>(null);
   const secondRef = useRef<SVGGElement>(null);
 
   useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
     let frame = 0;
+    let running = false;
+    let observer: IntersectionObserver | null = null;
+
     const render = () => {
+      if (!running) return;
       const date = new Date();
       const seconds = date.getSeconds() + date.getMilliseconds() / 1000;
       const minutes = date.getMinutes() + seconds / 60;
@@ -64,9 +68,144 @@ export function FlowerClock({
       secondRef.current?.setAttribute("transform", `rotate(${(seconds * 6).toFixed(3)} 100 100)`);
       frame = requestAnimationFrame(render);
     };
-    render();
-    return () => cancelAnimationFrame(frame);
-  }, []);
+    const stop = () => {
+      running = false;
+      if (frame !== 0) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
+    const start = () => {
+      if (running) return;
+      running = true;
+      render();
+    };
+
+    start();
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            start();
+          } else {
+            stop();
+          }
+        },
+        { threshold: 0 },
+      );
+      observer.observe(svg);
+    }
+    return () => {
+      stop();
+      observer?.disconnect();
+    };
+  }, [svgRef]);
+
+  return (
+    <svg
+      ref={svgRef}
+      role="img"
+      viewBox="0 0 200 200"
+      className="mx-auto mt-1 h-24 w-24 drop-shadow-[0_10px_14px_rgba(99,41,63,0.16)] sm:h-28 sm:w-28"
+    >
+      <defs>
+        <radialGradient id={dialId} cx="50%" cy="42%" r="60%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#fff3f6" />
+        </radialGradient>
+      </defs>
+
+      {Array.from({ length: 12 }, (_, index) => (
+        <path
+          key={`outer-${index}`}
+          d={OUTER_PETAL}
+          fill={OUTER_FILLS[index % 3]}
+          transform={`rotate(${index * 30} 100 100)`}
+        />
+      ))}
+      {Array.from({ length: 12 }, (_, index) => (
+        <path
+          key={`inner-${index}`}
+          d={INNER_PETAL}
+          fill="#ffecf1"
+          transform={`rotate(${index * 30 + 15} 100 100)`}
+        />
+      ))}
+
+      <circle
+        cx="100"
+        cy="100"
+        r="58"
+        fill={`url(#${dialId})`}
+        stroke="#f5b9c9"
+        strokeWidth="1.5"
+      />
+      <circle cx="100" cy="100" r="52" fill="none" stroke="#fbd8e1" strokeWidth="0.75" />
+
+      {MARKS.map((mark, index) => (
+        <circle
+          key={`mark-${index}`}
+          cx={mark.x}
+          cy={mark.y}
+          r={mark.major ? 3 : 1.6}
+          fill={mark.major ? "#cf9433" : "#ec93ab"}
+        />
+      ))}
+
+      <g ref={hourRef}>
+        <line
+          x1="100"
+          y1="108"
+          x2="100"
+          y2="66"
+          stroke="#63293f"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+      </g>
+      <g ref={minuteRef}>
+        <line
+          x1="100"
+          y1="110"
+          x2="100"
+          y2="46"
+          stroke="#471c2c"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+      </g>
+      <g ref={secondRef}>
+        <line
+          x1="100"
+          y1="116"
+          x2="100"
+          y2="40"
+          stroke="#d96b8b"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <circle cx="100" cy="40" r="2.4" fill="#d96b8b" />
+      </g>
+      <circle cx="100" cy="100" r="4.2" fill="#cf9433" />
+      <circle cx="100" cy="100" r="1.6" fill="#ffffff" />
+    </svg>
+  );
+});
+
+export function FlowerClock({
+  className,
+  businessHours,
+}: {
+  className?: string;
+  businessHours?: BusinessHourVO[];
+}) {
+  const now = useNow(1000);
+  const dialId = `flower-clock-dial-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useLayoutEffect(() => {
+    svgRef.current?.setAttribute("aria-label", `花朵时钟，当前时间 ${formatClock(now)}`);
+  }, [now]);
 
   const todayHours = businessHours ? businessHourFor(now, businessHours) : null;
   const minutesNow = now.getHours() * 60 + now.getMinutes();
@@ -95,93 +234,7 @@ export function FlowerClock({
         SHIHUA TIME
       </p>
 
-      <svg
-        viewBox="0 0 200 200"
-        role="img"
-        aria-label={`花朵时钟，当前时间 ${formatClock(now)}`}
-        className="mx-auto mt-1 h-24 w-24 drop-shadow-[0_10px_14px_rgba(99,41,63,0.16)] sm:h-28 sm:w-28"
-      >
-        <defs>
-          <radialGradient id={dialId} cx="50%" cy="42%" r="60%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="100%" stopColor="#fff3f6" />
-          </radialGradient>
-        </defs>
-
-        {Array.from({ length: 12 }, (_, index) => (
-          <path
-            key={`outer-${index}`}
-            d={OUTER_PETAL}
-            fill={OUTER_FILLS[index % 3]}
-            transform={`rotate(${index * 30} 100 100)`}
-          />
-        ))}
-        {Array.from({ length: 12 }, (_, index) => (
-          <path
-            key={`inner-${index}`}
-            d={INNER_PETAL}
-            fill="#ffecf1"
-            transform={`rotate(${index * 30 + 15} 100 100)`}
-          />
-        ))}
-
-        <circle
-          cx="100"
-          cy="100"
-          r="58"
-          fill={`url(#${dialId})`}
-          stroke="#f5b9c9"
-          strokeWidth="1.5"
-        />
-        <circle cx="100" cy="100" r="52" fill="none" stroke="#fbd8e1" strokeWidth="0.75" />
-
-        {MARKS.map((mark, index) => (
-          <circle
-            key={`mark-${index}`}
-            cx={mark.x}
-            cy={mark.y}
-            r={mark.major ? 3 : 1.6}
-            fill={mark.major ? "#cf9433" : "#ec93ab"}
-          />
-        ))}
-
-        <g ref={hourRef}>
-          <line
-            x1="100"
-            y1="108"
-            x2="100"
-            y2="66"
-            stroke="#63293f"
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-        </g>
-        <g ref={minuteRef}>
-          <line
-            x1="100"
-            y1="110"
-            x2="100"
-            y2="46"
-            stroke="#471c2c"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-        </g>
-        <g ref={secondRef}>
-          <line
-            x1="100"
-            y1="116"
-            x2="100"
-            y2="40"
-            stroke="#d96b8b"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-          <circle cx="100" cy="40" r="2.4" fill="#d96b8b" />
-        </g>
-        <circle cx="100" cy="100" r="4.2" fill="#cf9433" />
-        <circle cx="100" cy="100" r="1.6" fill="#ffffff" />
-      </svg>
+      <FlowerClockDial dialId={dialId} svgRef={svgRef} />
 
       <p className="mt-1 font-display text-[22px] leading-none font-semibold tracking-tight text-foreground tabular-nums">
         {formatClock(now)}

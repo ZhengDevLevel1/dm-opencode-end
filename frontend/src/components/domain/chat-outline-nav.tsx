@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent } from "react";
+import { memo, useEffect, useRef, useState, type FocusEvent } from "react";
 import { cn } from "@/lib/cn";
 
 export interface ChatOutlineItem {
@@ -14,7 +14,7 @@ interface ChatOutlineNavProps {
 
 const CLOSE_DELAY = 600;
 
-export function ChatOutlineNav({ items, activeId, onSelect }: ChatOutlineNavProps) {
+function ChatOutlineNavComponent({ items, activeId, onSelect }: ChatOutlineNavProps) {
   const [open, setOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [tooltipTop, setTooltipTop] = useState<number | null>(null);
@@ -171,3 +171,15 @@ export function ChatOutlineNav({ items, activeId, onSelect }: ChatOutlineNavProp
     </div>
   );
 }
+
+export const ChatOutlineNav = memo(
+  ChatOutlineNavComponent,
+  (previous, next) =>
+    previous.activeId === next.activeId &&
+    previous.onSelect === next.onSelect &&
+    previous.items.length === next.items.length &&
+    previous.items.every((item, index) => {
+      const other = next.items[index];
+      return other != null && other.id === item.id && other.content === item.content;
+    }),
+);

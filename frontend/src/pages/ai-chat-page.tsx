@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,7 +29,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
-import { useChatRuntime } from "@/stores/chat-runtime";
+import { createDeltaBuffer, useChatRuntime } from "@/stores/chat-runtime";
 import type {
   AiChatCitation,
   AiChatProduct,
@@ -477,6 +477,23 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messageRefs = useRef(new Map<string, HTMLDivElement>());
+  const messageRefCallbacks = useRef(new Map<string, (node: HTMLDivElement | null) => void>());
+  const scrollStateRef = useRef({ key: "", count: 0, contentLength: 0 });
+
+  const getMessageRef = (id: string) => {
+    let callback = messageRefCallbacks.current.get(id);
+    if (!callback) {
+      callback = (node) => {
+        if (node) {
+          messageRefs.current.set(id, node);
+        } else {
+          messageRefs.current.delete(id);
+        }
+      };
+      messageRefCallbacks.current.set(id, callback);
+    }
+    return callback;
+  };
 
   const conversationDetailKey = (id: number) =>
     [...variant.conversationKey(id), userKey] as const;
@@ -588,8 +605,33 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   }, [activeId, detailQuery.data, runtime.localKeys, setMessageStores, streamingKeys]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    const last = messages[messages.length - 1];
+    const contentLength = last?.content.length ?? 0;
+    const previous = scrollStateRef.current;
+    const conversationChanged = previous.key !== activeKey;
+    const messageAdded = messages.length > previous.count;
+    const contentChanged =
+      !conversationChanged &&
+      !messageAdded &&
+      messages.length === previous.count &&
+      contentLength !== previous.contentLength;
+    scrollStateRef.current = {
+      key: activeKey,
+      count: messages.length,
+      contentLength,
+    };
+    if (!conversationChanged && !messageAdded && !contentChanged) return;
+    if (conversationChanged || messageAdded) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      return;
+    }
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    } else {
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [activeKey, messages]);
 
   const setActiveConversation = (id: number | null) => {
     runtime.activeIdRef.current = id;
@@ -677,6 +719,13 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
     runtime.streams.set(initialKey, controller);
     markStreaming(initialKey, true);
     let conversationId = activeId;
+    const deltaBuffer = createDeltaBuffer((delta) => {
+      updateMessage(streamKey, assistantId, (message) => ({
+        ...message,
+        content: message.content + delta,
+        pending: false,
+      }));
+    });
     try {
       if (conversationId == null) {
         const created = await service.createConversation();
@@ -717,6 +766,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         { message: text, scene: variant.scene, conversationId },
         {
           onMeta: (meta) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               degraded: Boolean(meta.degraded),
@@ -724,31 +774,31 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
             }));
           },
           onDelta: (delta) => {
-            updateMessage(streamKey, assistantId, (message) => ({
-              ...message,
-              content: message.content + delta,
-              pending: false,
-            }));
+            deltaBuffer.push(delta);
           },
           onProducts: (products) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               products,
             }));
           },
           onCitations: (citations) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               citations,
             }));
           },
           onSuggestions: (questions) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               suggestedQuestions: questions,
             }));
           },
           onUsage: (usage) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               usage,
@@ -756,6 +806,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
             }));
           },
           onError: (message) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (current) => ({
               ...current,
               error: message,
@@ -763,6 +814,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
             }));
           },
           onDone: () => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               pending: false,
@@ -779,6 +831,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         invalidateConversations();
       }
     } catch (error) {
+      deltaBuffer.flush();
       if (error instanceof DOMException && error.name === "AbortError") {
         updateMessage(streamKey, assistantId, (message) => ({
           ...message,
@@ -794,6 +847,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
         }));
       }
     } finally {
+      deltaBuffer.flush();
       if (runtime.streams.get(streamKey) === controller) {
         runtime.streams.delete(streamKey);
       }
@@ -836,7 +890,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
     });
   };
 
-  const jumpToMessage = (id: string) => {
+  const jumpToMessage = useCallback((id: string) => {
     setActiveOutlineId(id);
     const container = scrollContainerRef.current;
     const node = messageRefs.current.get(id);
@@ -847,7 +901,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
       container.scrollTop -
       16;
     container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  };
+  }, []);
 
   const selectConversation = (id: number) => {
     if (selectionMode) {
@@ -1275,17 +1329,8 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
             ) : (
               <div className="space-y-5">
                 {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    ref={(node) => {
-                      if (node) {
-                        messageRefs.current.set(message.id, node);
-                      } else {
-                        messageRefs.current.delete(message.id);
-                      }
-                    }}
-                  >
-                    <ChatBubble
+                  <div key={message.id} ref={getMessageRef(message.id)}>
+                    <MemoChatBubble
                       message={message}
                       showProductCards={variant.showProductCards}
                       showCitations={variant.showCitations || isAdmin}
@@ -1484,6 +1529,8 @@ function ChatBubble({
     />
   );
 }
+
+const MemoChatBubble = memo(ChatBubble);
 
 function UserBubble({ message }: { message: ChatMessage }) {
   const [copied, setCopied] = useState(false);

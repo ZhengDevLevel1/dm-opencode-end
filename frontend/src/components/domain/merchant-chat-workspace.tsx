@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -30,7 +31,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
-import { useChatRuntime } from "@/stores/chat-runtime";
+import { createDeltaBuffer, useChatRuntime } from "@/stores/chat-runtime";
 import type {
   AiChatUsage,
   AiConversation,
@@ -205,6 +206,23 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messageRefs = useRef(new Map<string, HTMLDivElement>());
+  const messageRefCallbacks = useRef(new Map<string, (node: HTMLDivElement | null) => void>());
+  const scrollStateRef = useRef({ key: "", count: 0, contentLength: 0 });
+
+  const getMessageRef = (id: string) => {
+    let callback = messageRefCallbacks.current.get(id);
+    if (!callback) {
+      callback = (node) => {
+        if (node) {
+          messageRefs.current.set(id, node);
+        } else {
+          messageRefs.current.delete(id);
+        }
+      };
+      messageRefCallbacks.current.set(id, callback);
+    }
+    return callback;
+  };
 
   const conversationsQuery = useQuery({
     queryKey: queryKeys.merchantAiConversations,
@@ -316,8 +334,33 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
   }, [activeId, detailQuery.data, runtime.localKeys, setMessageStores, streamingKeys]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    const last = messages[messages.length - 1];
+    const contentLength = last?.content.length ?? 0;
+    const previous = scrollStateRef.current;
+    const conversationChanged = previous.key !== activeKey;
+    const messageAdded = messages.length > previous.count;
+    const contentChanged =
+      !conversationChanged &&
+      !messageAdded &&
+      messages.length === previous.count &&
+      contentLength !== previous.contentLength;
+    scrollStateRef.current = {
+      key: activeKey,
+      count: messages.length,
+      contentLength,
+    };
+    if (!conversationChanged && !messageAdded && !contentChanged) return;
+    if (conversationChanged || messageAdded) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      return;
+    }
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    } else {
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [activeKey, messages]);
 
   const setActiveConversation = (id: number | null) => {
     runtime.activeIdRef.current = id;
@@ -407,6 +450,13 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
     runtime.streams.set(initialKey, controller);
     markStreaming(initialKey, true);
     let conversationId = activeId;
+    const deltaBuffer = createDeltaBuffer((delta) => {
+      updateMessage(streamKey, assistantId, (message) => ({
+        ...message,
+        content: message.content + delta,
+        pending: false,
+      }));
+    });
     try {
       if (conversationId == null) {
         const created = await merchantAiService.createConversation();
@@ -449,6 +499,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         { message: text, conversationId },
         {
           onMeta: (meta) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               degraded: Boolean(meta.degraded),
@@ -457,13 +508,10 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
             }));
           },
           onDelta: (delta) => {
-            updateMessage(streamKey, assistantId, (message) => ({
-              ...message,
-              content: message.content + delta,
-              pending: false,
-            }));
+            deltaBuffer.push(delta);
           },
           onDraft: ({ messageId, draft }) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               messageId,
@@ -471,12 +519,14 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
             }));
           },
           onSuggestions: (questions) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               suggestedQuestions: questions,
             }));
           },
           onUsage: (usage) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               usage,
@@ -484,6 +534,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
             }));
           },
           onError: (message) => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (current) => ({
               ...current,
               error: message,
@@ -491,6 +542,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
             }));
           },
           onDone: () => {
+            deltaBuffer.flush();
             updateMessage(streamKey, assistantId, (message) => ({
               ...message,
               pending: false,
@@ -507,6 +559,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         invalidateConversations();
       }
     } catch (error) {
+      deltaBuffer.flush();
       if (error instanceof DOMException && error.name === "AbortError") {
         updateMessage(streamKey, assistantId, (message) => ({
           ...message,
@@ -522,6 +575,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         }));
       }
     } finally {
+      deltaBuffer.flush();
       if (runtime.streams.get(streamKey) === controller) {
         runtime.streams.delete(streamKey);
       }
@@ -561,7 +615,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
     });
   };
 
-  const jumpToMessage = (id: string) => {
+  const jumpToMessage = useCallback((id: string) => {
     setActiveOutlineId(id);
     const container = scrollContainerRef.current;
     const node = messageRefs.current.get(id);
@@ -572,7 +626,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
       container.scrollTop -
       16;
     container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  };
+  }, []);
 
   const selectConversation = (id: number) => {
     if (selectionMode) {
@@ -697,7 +751,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
     pinMutation.mutate({ ids: [conversation.id], pinned: !conversation.pinned });
   };
 
-  const handleDraftConfirmed = (messageId: number, product: ProductVO) => {
+  const handleDraftConfirmed = useCallback((messageId: number, product: ProductVO) => {
     setMessageStores((previous) => {
       const current = previous[activeKey];
       if (!current) return previous;
@@ -723,7 +777,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         queryKey: queryKeys.merchantAiConversation(activeId),
       });
     }
-  };
+  }, [activeId, activeKey, queryClient, setMessageStores]);
 
   const activeConversation =
     conversations.find((conversation) => conversation.id === activeId) ??
@@ -1031,16 +1085,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
             ) : (
               <div className="space-y-5">
                 {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    ref={(node) => {
-                      if (node) {
-                        messageRefs.current.set(message.id, node);
-                      } else {
-                        messageRefs.current.delete(message.id);
-                      }
-                    }}
-                  >
+                  <div key={message.id} ref={getMessageRef(message.id)}>
                     {renderMessage(message, {
                       onDraftConfirmed: handleDraftConfirmed,
                     })}

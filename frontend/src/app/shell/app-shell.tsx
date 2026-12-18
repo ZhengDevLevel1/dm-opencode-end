@@ -24,8 +24,6 @@ import { Toaster } from "@/components/ui/toast";
 export function AppShell() {
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
-  const pinned = useUiStore((state) => state.sidebarPinned);
-  const setPinned = useUiStore((state) => state.setSidebarPinned);
   const workspace = resolveWorkbench(location.pathname);
   const workspaceInfo = getWorkspaceMeta(workspace);
   const navLayout = useUiStore((state) => state.navLayout);
@@ -34,7 +32,6 @@ export function AppShell() {
   const hideBackToTop = useUiStore((state) => state.hideBackToTop);
   const hideMascot = useUiStore((state) => state.hideMascot);
   const mascotCollapsed = useUiStore((state) => state.mascotCollapsed);
-  const setCommandOpen = useUiStore((state) => state.setCommandOpen);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
   const normalizedPath = location.pathname.replace(/\/+$/, "") || "/";
   const isFullHeightPage = [
@@ -71,16 +68,13 @@ export function AppShell() {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        setPinned(!pinned);
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setCommandOpen(true);
+        const ui = useUiStore.getState();
+        ui.setSidebarPinned(!ui.sidebarPinned);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [pinned, setPinned, setCommandOpen]);
+  }, []);
 
   return (
     <div
