@@ -2,6 +2,7 @@ import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { PanelTop } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { getBottomClearanceClass } from "@/lib/bottom-clearance";
 import { rememberWorkbenchRoute } from "@/lib/workbench-memory";
 import {
   startCustomerActivityTracking,
@@ -33,20 +34,11 @@ export function AppShell() {
   const hideMascot = useUiStore((state) => state.hideMascot);
   const mascotCollapsed = useUiStore((state) => state.mascotCollapsed);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
-  const normalizedPath = location.pathname.replace(/\/+$/, "") || "/";
-  const isFullHeightPage = [
-    "/ai",
-    "/staff/ai",
-    "/admin/merchant-ai",
-    "/messages",
-    "/staff/service",
-  ].includes(normalizedPath);
-  const mascotClearanceClass =
-    hideMascot || isFullHeightPage
-      ? null
-      : mascotCollapsed
-        ? "pb-32"
-        : "pb-[17rem]";
+  const mascotClearanceClass = getBottomClearanceClass({
+    mascotVisible: !hideMascot,
+    mascotCollapsed,
+    backToTopVisible: !hideBackToTop,
+  });
 
   useEffect(() => {
     if (!user) return;

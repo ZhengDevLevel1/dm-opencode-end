@@ -6,6 +6,8 @@ import { useResolvedDark } from "@/app/providers/theme-provider";
 import { DEFAULT_FONT_SIZE, useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
 import { runWithThemeTransition, nextThemeMode } from "@/lib/theme-transition";
+import { getBottomClearanceClass } from "@/lib/bottom-clearance";
+import { cn } from "@/lib/cn";
 import { EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { resolveImageUrl } from "@/lib/image";
@@ -52,8 +54,16 @@ export function AuthLayout({
   const reduced = Boolean(systemReducedMotion || reduceMotionSetting);
   const setTheme = useThemeStore((state) => state.set);
   const authMascotModel = useUiStore((state) => state.authMascotModel);
+  const authMascotCollapsed = useUiStore((state) => state.authMascotCollapsed);
   const { data: authBackground } = useAuthBackgroundQuery();
   const authFontSize = authBackground?.fontSize ?? DEFAULT_FONT_SIZE;
+  const authMascotVisible = authBackground?.showMascot ?? true;
+  const authBackToTopVisible = authBackground?.showBackToTop ?? true;
+  const bottomClearanceClass = getBottomClearanceClass({
+    mascotVisible: authMascotVisible,
+    mascotCollapsed: authMascotCollapsed,
+    backToTopVisible: authBackToTopVisible,
+  });
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   useLayoutEffect(() => {
@@ -243,7 +253,12 @@ export function AuthLayout({
           </Button>
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-5 pb-14">
+        <div
+          className={cn(
+            "flex flex-1 items-center justify-center px-5 pb-14",
+            bottomClearanceClass,
+          )}
+        >
           <motion.div
             className="w-full max-w-md"
             initial={reduced ? false : { opacity: 0, y: 20 }}
@@ -273,7 +288,7 @@ export function AuthLayout({
       <BackToTop
         decorative
         mascotModel={authMascotModel}
-        visible={authBackground?.showBackToTop ?? true}
+        visible={authBackToTopVisible}
       />
     </AuthThemeScope>
   );

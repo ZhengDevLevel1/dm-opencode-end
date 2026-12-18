@@ -23,7 +23,7 @@ public class CatalogRepository {
                 SELECT id, name, category, flower_meaning, occasion_tags, festival_tags,
                        description, season_suitability, price, sales_count, rating_avg
                 FROM product
-                WHERE status = 'ON_SALE' AND deleted = 0
+                WHERE status = 'ON_SALE' AND deleted_at IS NULL
                 ORDER BY sales_count DESC, id ASC
                 """, (rs, rowNum) -> new ProductRow(
                 rs.getLong("id"),
@@ -48,7 +48,7 @@ public class CatalogRepository {
                 SELECT id, name, category, flower_meaning, occasion_tags, festival_tags,
                        description, season_suitability, price, sales_count, rating_avg
                 FROM product
-                WHERE status = 'ON_SALE' AND deleted = 0 AND id IN (%s)
+                WHERE status = 'ON_SALE' AND deleted_at IS NULL AND id IN (%s)
                 """.formatted(placeholders), (rs, rowNum) -> new ProductRow(
                 rs.getLong("id"),
                 rs.getString("name"),
@@ -77,7 +77,7 @@ public class CatalogRepository {
                 SELECT id, name, category, flower_meaning, occasion_tags, festival_tags,
                        description, season_suitability, price, sales_count, rating_avg
                 FROM product
-                WHERE status = 'ON_SALE' AND deleted = 0
+                WHERE status = 'ON_SALE' AND deleted_at IS NULL
                   AND (name LIKE ? OR category LIKE ? OR flower_meaning LIKE ?
                        OR occasion_tags LIKE ? OR festival_tags LIKE ? OR description LIKE ?)
                 ORDER BY sales_count DESC, id ASC
