@@ -158,12 +158,12 @@ export function CustomerServiceThread({
           )}
         >
           {contextError ? (
-            <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+            <p className="motion-reveal rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
               咨询信息发送失败：{contextError}，您仍可以直接留言。
             </p>
           ) : null}
           {loading ? (
-            <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+            <div className="motion-reveal flex h-full items-center justify-center text-xs text-muted-foreground">
               正在连接客服…
             </div>
           ) : queryError ? (

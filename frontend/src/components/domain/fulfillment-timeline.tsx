@@ -12,7 +12,7 @@ export function FulfillmentTimeline({ records }: { records: FulfillmentVO[] }) {
 
   if (records.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center">
+      <div className="motion-reveal rounded-xl border border-dashed border-border/70 px-4 py-6 text-center">
         <p className="text-sm font-medium">等待店员接单</p>
         <p className="mt-1 text-xs text-muted-foreground">
           接单后会显示备花、配送与签收记录。
@@ -29,22 +29,28 @@ export function FulfillmentTimeline({ records }: { records: FulfillmentVO[] }) {
         const current = done && index === latestIndex;
         const future = !done;
         return (
-          <li key={node} className="relative flex gap-3 pb-5 last:pb-0">
+          <li
+            key={node}
+            className="motion-reveal relative flex gap-3 pb-5 last:pb-0"
+            style={{ animationDelay: `${index * 70}ms` }}
+          >
             {index < NODES.length - 1 ? (
               <span
                 className={cn(
-                  "absolute top-3 left-[5px] h-full w-px",
-                  done && index < latestIndex ? "bg-primary/50" : "bg-border",
+                  "absolute top-3 left-[5px] h-full w-px transition-colors duration-500",
+                  done && index < latestIndex
+                    ? "motion-timeline-line bg-primary/50"
+                    : "bg-border",
                 )}
                 aria-hidden
               />
             ) : null}
             <span
               className={cn(
-                "relative mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-4",
+                "relative mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-4 transition-[background-color,box-shadow] duration-500",
                 done
                   ? current
-                    ? "bg-primary ring-primary/15"
+                    ? "motion-timeline-current bg-primary ring-primary/15"
                     : "bg-primary/70 ring-transparent"
                   : "bg-border ring-transparent",
               )}
@@ -61,7 +67,7 @@ export function FulfillmentTimeline({ records }: { records: FulfillmentVO[] }) {
                   <span className="text-[11px] text-muted-foreground">待进行</span>
                 )}
                 {current ? (
-                  <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="motion-badge-in rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
                     当前
                   </span>
                 ) : null}

@@ -133,7 +133,7 @@ export function ChatImagePreview({
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
           }}
         />
-        <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-foreground/55 px-2 py-0.5 text-[11px] text-background">
+        <span className="motion-badge-in pointer-events-none absolute right-3 bottom-3 rounded-full bg-foreground/55 px-2 py-0.5 text-[11px] text-background">
           {Math.round(zoom * 100)}%
         </span>
       </div>

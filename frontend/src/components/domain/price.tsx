@@ -23,7 +23,10 @@ export function Price({ amount, originalAmount, className, size = "md" }: PriceP
     originalAmount > amount;
   return (
     <span className={cn("inline-flex flex-wrap items-baseline gap-2", className)}>
-      <span className={cn("font-semibold tabular text-foreground", sizes[size])}>
+      <span
+        key={amount ?? "empty"}
+        className={cn("motion-pop font-semibold tabular text-foreground", sizes[size])}
+      >
         {formatCurrency(amount)}
       </span>
       {hasDiscount ? (

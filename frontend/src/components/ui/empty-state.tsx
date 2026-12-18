@@ -23,19 +23,22 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 px-6 py-14 text-center",
+        "motion-reveal flex flex-col items-center justify-center gap-3 px-6 py-14 text-center",
         !bare && "rounded-xl border border-dashed border-border/70",
         className,
       )}
     >
-      <Icon className="h-8 w-8 text-muted-foreground opacity-40" strokeWidth={1.75} />
+      <Icon
+        className="motion-icon-float h-8 w-8 text-muted-foreground opacity-40"
+        strokeWidth={1.75}
+      />
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">{title}</p>
         {description ? (
           <p className="max-w-sm text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {action ? <div className="pt-1">{action}</div> : null}
+      {action ? <div className="motion-pop pt-1">{action}</div> : null}
     </div>
   );
 }

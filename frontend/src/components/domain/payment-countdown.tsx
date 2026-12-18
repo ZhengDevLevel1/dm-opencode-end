@@ -67,12 +67,18 @@ export function PaymentCountdown({
       role="timer"
       aria-label={`支付剩余时间 ${formatted}`}
       className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium tabular-nums",
+        "motion-reveal inline-flex items-center gap-1.5 text-xs font-medium tabular-nums",
         urgent ? "text-destructive" : "text-amber-600 dark:text-amber-400",
         className,
       )}
     >
-      <Timer className={cn("shrink-0", compact ? "h-3 w-3" : "h-3.5 w-3.5")} />
+      <Timer
+        className={cn(
+          "shrink-0 transition-colors duration-300",
+          urgent && "motion-urgent",
+          compact ? "h-3 w-3" : "h-3.5 w-3.5",
+        )}
+      />
       {compact ? null : <span className="font-normal">支付剩余</span>}
       <span className="font-mono-ui">{formatted}</span>
     </span>

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import {
   Asterisk,
   Flower2,
@@ -392,5 +392,11 @@ export function FloristNote({ productName, description, className, variant: forc
       : Math.min(Math.max(Math.floor(forcedVariant), 0), NOTE_VARIANTS.length - 1);
   const render = NOTE_VARIANTS[variant] ?? NOTE_VARIANTS[0];
 
-  return <>{render({ name, text, className })}</>;
+  const content = render({ name, text, className });
+  if (isValidElement(content)) {
+    return cloneElement(content as ReactElement<{ className?: string }>, {
+      className: cn((content.props as { className?: string }).className, "motion-reveal"),
+    });
+  }
+  return <>{content}</>;
 }

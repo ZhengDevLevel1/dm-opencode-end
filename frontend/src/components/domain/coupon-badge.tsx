@@ -11,12 +11,20 @@ export function CouponBadge({ label = "券后价", className, iconClassName }: C
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded bg-gradient-to-r from-destructive to-[#ff5a36] px-2 py-0.5 text-[10px] font-semibold leading-none text-destructive-foreground shadow-sm",
+        "motion-pop relative inline-flex items-center gap-1 overflow-hidden rounded bg-gradient-to-r from-destructive to-[#ff5a36] px-2 py-0.5 text-[10px] font-semibold leading-none text-destructive-foreground shadow-sm",
         className,
       )}
     >
-      <Ticket className={cn("h-2.5 w-2.5 shrink-0", iconClassName)} strokeWidth={2.5} aria-hidden />
-      {label}
+      <span
+        aria-hidden
+        className="coupon-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 skew-x-[-18deg] bg-white/30 blur-[2px]"
+      />
+      <Ticket
+        className={cn("relative h-2.5 w-2.5 shrink-0", iconClassName)}
+        strokeWidth={2.5}
+        aria-hidden
+      />
+      <span className="relative">{label}</span>
     </span>
   );
 }

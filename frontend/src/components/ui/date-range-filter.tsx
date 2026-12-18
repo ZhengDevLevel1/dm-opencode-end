@@ -58,16 +58,16 @@ export function DateRangeFilter({
   };
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div className={cn("motion-reveal flex flex-wrap items-center gap-2", className)}>
       <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
         <button
           type="button"
           aria-pressed={!start && !end}
           onClick={() => onChange("", "")}
           className={cn(
-            "rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
+            "rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-[color,background-color,transform,box-shadow] duration-300 active:scale-95",
             !start && !end
-              ? "bg-primary-solid text-primary-solid-foreground"
+              ? "bg-primary-solid text-primary-solid-foreground shadow-sm"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
@@ -80,9 +80,9 @@ export function DateRangeFilter({
             aria-pressed={activePreset === preset.key}
             onClick={() => onChange(shiftDays(preset.days), today)}
             className={cn(
-              "rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
+              "rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-[color,background-color,transform,box-shadow] duration-300 active:scale-95",
               activePreset === preset.key
-                ? "bg-primary-solid text-primary-solid-foreground"
+                ? "bg-primary-solid text-primary-solid-foreground shadow-sm"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
@@ -114,7 +114,7 @@ export function DateRangeFilter({
             aria-label="清除日期筛选"
             title="清除日期筛选"
             onClick={() => onChange("", "")}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="motion-pop flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,transform] hover:scale-105 hover:bg-muted hover:text-foreground active:scale-95"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>

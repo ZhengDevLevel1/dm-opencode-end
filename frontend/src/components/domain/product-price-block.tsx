@@ -56,13 +56,16 @@ export function ProductPriceBlock({
           aria-hidden={!hasCoupon || undefined}
         >
           <CouponBadge className="h-[22px] px-2 text-[11px]" iconClassName="h-3 w-3" />
-          <span className="font-price inline-flex items-baseline gap-0.5 font-bold leading-none text-destructive tabular">
+          <span
+            key={hasCoupon ? `coupon-${finalParts.integer}.${finalParts.decimal}` : "coupon-empty"}
+            className="motion-pop font-price inline-flex items-baseline gap-0.5 font-bold leading-none text-destructive tabular"
+          >
             <span className="text-[11px] font-bold">¥</span>
             <span className="text-[22px] tracking-[-0.02em]">{finalParts.integer}</span>
             <span className="text-[11px] font-bold">.{finalParts.decimal}</span>
           </span>
           {hasCoupon && couponDiscount > 0 ? (
-            <span className="rounded-full bg-destructive/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+            <span className="motion-chip-in rounded-full bg-destructive/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-destructive">
               省¥{discountText(couponDiscount)}
             </span>
           ) : !hasCoupon ? (

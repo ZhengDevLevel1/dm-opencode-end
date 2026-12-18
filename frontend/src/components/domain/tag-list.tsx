@@ -19,16 +19,23 @@ export function TagList({ tags, max = 4, className, tone = "default" }: TagListP
   const rest = tags.length - visible.length;
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      {visible.map((tag) => (
+      {visible.map((tag, index) => (
         <span
           key={tag}
-          className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", tones[tone])}
+          className={cn(
+            "motion-chip-in rounded-full px-2 py-0.5 text-[11px] font-medium",
+            tones[tone],
+          )}
+          style={{ animationDelay: `${Math.min(index, 7) * 38}ms` }}
         >
           {tag}
         </span>
       ))}
       {rest > 0 ? (
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span
+          className="motion-chip-in rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+          style={{ animationDelay: `${Math.min(visible.length, 7) * 38}ms` }}
+        >
           +{rest}
         </span>
       ) : null}

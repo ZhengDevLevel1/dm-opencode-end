@@ -28,14 +28,17 @@ export function StatCard({
     <>
       <span
         className={cn(
-          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
           filled ? "bg-primary-solid text-primary-solid-foreground" : "bg-primary/10 text-primary",
         )}
       >
-        <Icon className="h-5 w-5" strokeWidth={1.9} />
+        <Icon
+          className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110"
+          strokeWidth={1.9}
+        />
         {indicator ? (
           <span
-            className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-card"
+            className="motion-urgent absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-card"
             aria-hidden
           />
         ) : null}
@@ -49,7 +52,7 @@ export function StatCard({
         {hint ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{hint}</span> : null}
       </span>
       {onClick ? (
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
       ) : null}
     </>
   );
@@ -70,7 +73,7 @@ export function StatCard({
   }
 
   return (
-    <div className={cn("ui-card flex items-center gap-3 px-4 py-3.5", className)}>
+    <div className={cn("ui-card group flex items-center gap-3 px-4 py-3.5", className)}>
       {content}
     </div>
   );

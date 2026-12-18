@@ -128,13 +128,13 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
 
   return (
     <>
-      <div className="flex h-full flex-col rounded-3xl border border-flower-rose/20 bg-card/95 p-5 shadow-[var(--shadow-card)] backdrop-blur sm:p-7">
+      <div className="motion-reveal flex h-full flex-col rounded-3xl border border-flower-rose/20 bg-card/95 p-5 shadow-[var(--shadow-card)] backdrop-blur sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-flower-rose to-flower-rose/70 text-white shadow-sm">
-              <Bell className="h-5 w-5" />
+              <Bell className="motion-icon-float h-5 w-5" />
               {unreadCount > 0 ? (
-                <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-card bg-flower-amber px-1 text-[10px] font-bold text-white">
+                <span className="motion-badge-in absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-card bg-flower-amber px-1 text-[10px] font-bold text-white">
                   {unreadCount}
                 </span>
               ) : null}
@@ -151,21 +151,22 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
           <button
             type="button"
             onClick={markAllRead}
-            className="inline-flex items-center gap-1.5 rounded-full border border-flower-rose/25 bg-flower-rose/5 px-3 py-1.5 text-xs font-medium text-flower-rose transition hover:border-flower-rose/45 hover:bg-flower-rose/10"
+            className="motion-pop inline-flex items-center gap-1.5 rounded-full border border-flower-rose/25 bg-flower-rose/5 px-3 py-1.5 text-xs font-medium text-flower-rose transition-[color,background-color,border-color,transform] hover:border-flower-rose/45 hover:bg-flower-rose/10 active:scale-95"
           >
             <CheckCheck className="h-3.5 w-3.5" />
             全部已读
           </button>
         </div>
 
-        {pinned.map((notice) => (
+        {pinned.map((notice, index) => (
           <button
             key={notice.id}
             type="button"
             onClick={() => openNotice(notice)}
-            className="notice-paper group mt-5 flex w-full items-center gap-3 rounded-2xl p-4 text-left text-[#6b2434] shadow-sm transition hover:-translate-y-0.5 sm:gap-4 sm:p-5"
+            className="notice-paper group motion-reveal mt-5 flex w-full items-center gap-3 rounded-2xl p-4 text-left text-[#6b2434] shadow-sm transition-transform duration-300 hover:-translate-y-0.5 sm:gap-4 sm:p-5"
+            style={{ animationDelay: `${index * 60}ms` }}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/55 text-[#6b2434]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/55 text-[#6b2434] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
               <Sparkles className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -200,7 +201,7 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
                   setExpanded(false);
                 }}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,transform,box-shadow] duration-300 active:scale-95",
                   active
                     ? "bg-foreground text-background shadow-sm"
                     : "bg-muted/60 text-muted-foreground hover:bg-flower-rose/10 hover:text-flower-rose",
@@ -221,12 +222,16 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
         </div>
 
         <ul className="mt-3 divide-y divide-flower-rose/10">
-          {visible.map((notice) => {
+          {visible.map((notice, index) => {
             const isNew =
               Date.now() - +new Date(notice.publishedAt ?? 0) < 36 * 3600 * 1000;
             const read = readIds === null || readIds.has(notice.id);
             return (
-              <li key={notice.id}>
+              <li
+                key={notice.id}
+                className="motion-item-in"
+                style={{ animationDelay: `${Math.min(index, 8) * 36}ms` }}
+              >
                 <button
                   type="button"
                   onClick={() => openNotice(notice)}
@@ -255,7 +260,7 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
                         {notice.title}
                       </span>
                       {isNew ? (
-                        <span className="shrink-0 rounded bg-flower-rose px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="motion-badge-in shrink-0 rounded bg-flower-rose px-1.5 py-0.5 text-[10px] font-bold text-white">
                           NEW
                         </span>
                       ) : null}
@@ -292,7 +297,7 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="mt-4 w-full rounded-xl border border-dashed border-flower-rose/30 py-2.5 text-xs font-medium text-flower-rose transition hover:bg-flower-rose/5"
+            className="mt-4 w-full rounded-xl border border-dashed border-flower-rose/30 py-2.5 text-xs font-medium text-flower-rose transition-[color,background-color,transform] duration-300 hover:bg-flower-rose/5 active:scale-[0.99]"
           >
             {expanded ? "收起公告列表" : `展开全部 ${filtered.length} 条公告`}
           </button>
@@ -358,7 +363,11 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
                 .map((paragraph, index) => (
                   <p
                     key={`${activeNotice.id}-${index}`}
-                    className={index === 0 ? "font-medium text-foreground" : undefined}
+                    className={cn(
+                      "motion-reveal",
+                      index === 0 && "font-medium text-foreground",
+                    )}
+                    style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
                   >
                     {paragraph}
                   </p>

@@ -67,7 +67,7 @@ export function TabsTrigger({
       aria-selected={selected}
       onClick={() => onValueChange(value)}
       className={cn(
-        "cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none",
+        "cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-300 active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none",
         selected
           ? "bg-card text-foreground shadow-sm"
           : "text-muted-foreground hover:text-foreground",

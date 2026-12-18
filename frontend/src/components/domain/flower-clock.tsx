@@ -87,7 +87,7 @@ export function FlowerClock({
   return (
     <div
       className={cn(
-        "absolute top-2 right-2 z-20 w-40 rotate-[5deg] rounded-2xl border border-flower-rose/20 bg-card/95 px-3 pt-2.5 pb-3 text-center shadow-[var(--shadow-card)] backdrop-blur transition duration-500 hover:rotate-0! sm:-top-6 sm:-right-5 sm:w-44",
+        "motion-reveal absolute top-2 right-2 z-20 w-40 rotate-[5deg] rounded-2xl border border-flower-rose/20 bg-card/95 px-3 pt-2.5 pb-3 text-center shadow-[var(--shadow-card)] backdrop-blur transition duration-500 hover:rotate-0! sm:-top-6 sm:-right-5 sm:w-44",
         className,
       )}
     >
@@ -198,7 +198,7 @@ export function FlowerClock({
         <span
           className={cn(
             "h-1.5 w-1.5 rounded-full",
-            active ? "bg-success" : "bg-muted-foreground/60",
+            active ? "motion-urgent bg-success" : "bg-muted-foreground/60",
           )}
         />
         {greetingOf(now)} · {statusText}

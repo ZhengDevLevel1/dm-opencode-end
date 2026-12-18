@@ -119,7 +119,7 @@ export function RegisterPage() {
       {formError ? (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          className="motion-shake mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{formError}</span>
@@ -128,7 +128,7 @@ export function RegisterPage() {
       <form
         onSubmit={handleSubmit(onSubmit)}
         onKeyDown={handleFormFieldNavigation}
-        className="space-y-4"
+        className="motion-reveal space-y-4"
         noValidate
       >
         <div className="space-y-1.5">

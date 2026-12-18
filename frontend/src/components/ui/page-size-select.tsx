@@ -22,7 +22,12 @@ export function PageSizeSelect({
   }));
 
   return (
-    <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", className)}>
+    <div
+      className={cn(
+        "motion-reveal flex items-center gap-1.5 text-xs text-muted-foreground",
+        className,
+      )}
+    >
       <span className="whitespace-nowrap">每页</span>
       <div className="w-[4.75rem] shrink-0">
         <CustomSelect

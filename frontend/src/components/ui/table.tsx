@@ -6,7 +6,12 @@ export function TableWrap({ className, ...props }: HTMLAttributes<HTMLDivElement
 }
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
-  return <table className={cn("w-full caption-bottom text-sm", className)} {...props} />;
+  return (
+    <table
+      className={cn("motion-table-enter w-full caption-bottom text-sm", className)}
+      {...props}
+    />
+  );
 }
 
 export function THead({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {

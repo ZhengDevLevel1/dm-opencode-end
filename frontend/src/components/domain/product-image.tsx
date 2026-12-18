@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Flower2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { gradientFor, resolveImageUrl } from "@/lib/image";
@@ -26,7 +26,12 @@ export function ProductImage({
 }: ProductImageProps) {
   const resolved = resolveImageUrl(src);
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const showImage = resolved && !broken;
+
+  useEffect(() => {
+    setLoaded(false);
+  }, [resolved]);
 
   return (
     <div className={cn("relative overflow-hidden", className)}>
@@ -35,10 +40,15 @@ export function ProductImage({
           src={resolved}
           alt={alt}
           loading="lazy"
-          onError={() => setBroken(true)}
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            setBroken(true);
+            setLoaded(false);
+          }}
           className={cn(
-            "h-full w-full",
+            "h-full w-full transition-[opacity,transform] duration-500 ease-[var(--ease-out-soft)]",
             fit === "contain" ? "object-contain" : "object-cover",
+            loaded ? "scale-100 opacity-100" : "scale-[1.02] opacity-0",
             imageClassName,
           )}
         />
@@ -53,7 +63,7 @@ export function ProductImage({
           aria-label={alt}
         >
           <Flower2
-            className={cn("h-10 w-10 text-foreground/25", iconClassName)}
+            className={cn("motion-icon-float h-10 w-10 text-foreground/25", iconClassName)}
             strokeWidth={1.5}
             aria-hidden
           />

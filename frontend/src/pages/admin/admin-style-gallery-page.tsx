@@ -22,7 +22,7 @@ export function AdminStyleGalleryPage() {
             {GREETING_QUOTES.length} 条祝福文案。当前页只读，不提供新增、修改或删除入口。
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/30 px-3 py-1.5 text-[0.6875rem] text-muted-foreground">
+        <span className="motion-badge-in inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/30 px-3 py-1.5 text-[0.6875rem] text-muted-foreground">
           <Eye className="h-3.5 w-3.5" /> 只读展示
         </span>
       </div>
@@ -51,9 +51,12 @@ export function AdminStyleGalleryPage() {
               </span>
             </div>
 
-            <div className="mt-4 grid gap-5 xl:grid-cols-2">
+            <div className="stagger-list mt-4 grid gap-5 xl:grid-cols-2">
               {FLORIST_NOTE_STYLE_NAMES.map((name, index) => (
-                <article key={name} className="rounded-2xl border border-border/50 bg-background/60 p-3">
+                <article
+                  key={name}
+                  className="motion-hover-lift rounded-2xl border border-border/50 bg-background/60 p-3"
+                >
                   <div className="mb-3 flex items-center justify-between gap-3 px-1">
                     <div className="flex items-center gap-2">
                       <span className="font-display text-[0.6875rem] tracking-[0.18em] text-primary/70 tabular">
@@ -75,7 +78,7 @@ export function AdminStyleGalleryPage() {
         </TabsContent>
 
         <TabsContent value="quotes" className="mt-4">
-          <section className="rounded-2xl border border-border/60 bg-muted/20 p-4 sm:p-5">
+          <section className="motion-reveal rounded-2xl border border-border/60 bg-muted/20 p-4 sm:p-5">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold">免费手写贺卡 · 祝福文案</h2>
@@ -92,7 +95,7 @@ export function AdminStyleGalleryPage() {
               {GREETING_QUOTES.map((quote, index) => (
                 <article
                   key={quote}
-                  className="relative overflow-hidden rounded-xl border border-border/60 bg-card p-4"
+                  className="motion-hover-lift relative overflow-hidden rounded-xl border border-border/60 bg-card p-4"
                 >
                   <Quote className="absolute right-3 top-3 h-5 w-5 text-primary/15" />
                   <p className="text-[0.625rem] uppercase tracking-[0.22em] text-muted-foreground tabular">

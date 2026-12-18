@@ -47,7 +47,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="text-sm text-muted-foreground">{description}</p>
+      <p className="motion-reveal text-sm text-muted-foreground">{description}</p>
     </Dialog>
   );
 }

@@ -19,7 +19,7 @@ export function SearchClearButton({
       onClick={onClick}
       onMouseDown={(event) => event.preventDefault()}
       className={cn(
-        "absolute top-1/2 right-2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+        "motion-pop absolute top-1/2 right-2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,transform] hover:scale-110 hover:bg-accent hover:text-foreground active:scale-95",
         className,
       )}
     >

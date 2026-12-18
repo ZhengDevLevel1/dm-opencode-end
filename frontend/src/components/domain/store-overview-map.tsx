@@ -48,7 +48,8 @@ function createStoreMarkerContent(store: StoreVO) {
   label.style.boxShadow = "0 1px 4px rgb(15 23 42 / 0.18)";
 
   const pin = document.createElement("span");
-  pin.textContent = store.enabled === 1 ? "店" : "停";
+  pin.className = "motion-map-marker";
+  pin.textContent = store.enabled === 1 ? "营" : "停";
   pin.style.display = "flex";
   pin.style.width = "30px";
   pin.style.height = "30px";

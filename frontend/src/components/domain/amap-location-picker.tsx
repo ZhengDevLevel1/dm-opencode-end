@@ -233,6 +233,21 @@ export function AMapLocationPicker({
         drawDeliveryCircle(position);
         return;
       }
+      const markerContent = document.createElement("span");
+      markerContent.className = "motion-map-marker";
+      markerContent.textContent = "送";
+      markerContent.style.display = "flex";
+      markerContent.style.width = "30px";
+      markerContent.style.height = "30px";
+      markerContent.style.alignItems = "center";
+      markerContent.style.justifyContent = "center";
+      markerContent.style.borderRadius = "999px";
+      markerContent.style.background = "var(--primary)";
+      markerContent.style.color = "var(--primary-foreground)";
+      markerContent.style.border = "2px solid var(--card)";
+      markerContent.style.fontSize = "12px";
+      markerContent.style.fontWeight = "700";
+      markerContent.style.boxShadow = "0 2px 8px rgb(15 23 42 / 0.28)";
       marker = new window.AMap!.Marker({
         map,
         position,
@@ -240,6 +255,7 @@ export function AMapLocationPicker({
         cursor: "move",
         anchor: "bottom-center",
         title: "送达位置",
+        content: markerContent,
       });
       drawDeliveryCircle(position);
       marker.on("dragging", () => {

@@ -293,7 +293,7 @@ export function ImageCropDialog({
               />
             </div>
           ) : (
-            <div className="text-xs text-muted-foreground">正在加载图片…</div>
+            <div className="motion-reveal text-xs text-muted-foreground">正在加载图片…</div>
           )}
         </div>
 

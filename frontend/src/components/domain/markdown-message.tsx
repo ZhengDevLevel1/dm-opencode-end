@@ -85,7 +85,7 @@ const markdownComponents: Components = {
       src={src}
       alt={alt ?? ""}
       loading="lazy"
-      className="my-3 max-h-72 max-w-full rounded-lg border border-border/60 object-contain"
+      className="motion-reveal my-3 max-h-72 max-w-full rounded-lg border border-border/60 object-contain"
     />
   ),
   input: ({ checked }) => (

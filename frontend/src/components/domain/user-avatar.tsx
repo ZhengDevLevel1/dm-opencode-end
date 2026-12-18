@@ -17,6 +17,7 @@ const sizes = {
 
 export function UserAvatar({ name, src, size = "md", className }: UserAvatarProps) {
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const resolved = resolveImageUrl(src);
   const showImage = Boolean(resolved) && !broken;
   const display = (name || "花").trim().charAt(0).toUpperCase();
@@ -28,12 +29,13 @@ export function UserAvatar({ name, src, size = "md", className }: UserAvatarProp
 
   useEffect(() => {
     setBroken(false);
+    setLoaded(false);
   }, [src]);
 
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-primary",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-primary transition-[transform,box-shadow] duration-300",
         sizes[size],
         className,
       )}
@@ -55,8 +57,15 @@ export function UserAvatar({ name, src, size = "md", className }: UserAvatarProp
         <img
           src={resolved ?? undefined}
           alt=""
-          onError={() => setBroken(true)}
-          className="h-full w-full object-cover"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            setBroken(true);
+            setLoaded(false);
+          }}
+          className={cn(
+            "h-full w-full object-cover transition-[opacity,transform] duration-500 ease-[var(--ease-out-soft)]",
+            loaded ? "scale-100 opacity-100" : "scale-105 opacity-0",
+          )}
         />
       ) : (
         display

@@ -16,7 +16,7 @@ export function Checkbox({ className, indeterminate, checked, ...props }: Checkb
       type="checkbox"
       checked={checked}
       className={cn(
-        "h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-[var(--primary)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
+        "h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-[var(--primary)] transition-[transform,box-shadow,background-color] duration-200 active:scale-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

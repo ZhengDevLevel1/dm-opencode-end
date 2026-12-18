@@ -136,7 +136,7 @@ export function RecommendationsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="relative rounded-2xl border border-border/60 bg-card p-5 shadow-[var(--shadow-card)] md:p-7">
+      <section className="motion-reveal relative rounded-2xl border border-border/60 bg-card p-5 shadow-[var(--shadow-card)] md:p-7">
         <div
           className="pointer-events-none absolute inset-0 rounded-2xl"
           style={{
@@ -147,8 +147,8 @@ export function RecommendationsPage() {
         />
         <div className="relative z-[1] flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.14em] text-primary uppercase">
-              <Sparkles className="h-3 w-3" />
+            <p className="motion-pop inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.14em] text-primary uppercase">
+              <Sparkles className="motion-icon-float h-3 w-3" />
               Explainable recommendation
             </p>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">
@@ -202,9 +202,9 @@ export function RecommendationsPage() {
       </section>
 
       {data?.coldStart ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary/[0.05] px-4 py-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Sprout className="h-4 w-4" />
+        <div className="motion-reveal flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary/[0.05] px-4 py-3">
+          <span className="motion-pop flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Sprout className="motion-icon-float h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">正在按当季与热度推荐</p>
@@ -212,13 +212,13 @@ export function RecommendationsPage() {
               登录后，系统会结合你的收藏、评价与近期订单生成更贴合的花礼推荐。
             </p>
           </div>
-          <Badge variant="secondary" className="text-[11px]">
+          <Badge variant="secondary" className="motion-badge-in text-[11px]">
             冷启动
           </Badge>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="motion-reveal flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <CalendarHeart className="h-3.5 w-3.5" />
           {currentSeasonLabel}

@@ -98,7 +98,7 @@ export function MapToolbar({
           <RotateCcw className="h-3.5 w-3.5" />
         </Button>
       </div>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="motion-reveal text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

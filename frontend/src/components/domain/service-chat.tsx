@@ -20,7 +20,7 @@ export function ServiceContextCard({ context, compact }: ServiceContextCardProps
     return (
       <div
         className={cn(
-          "overflow-hidden rounded-xl border border-border/70 bg-card",
+          "motion-bubble-in overflow-hidden rounded-xl border border-border/70 bg-card",
           compact ? "p-2.5" : "p-3",
         )}
       >
@@ -60,7 +60,7 @@ export function ServiceContextCard({ context, compact }: ServiceContextCardProps
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border/70 bg-card",
+        "motion-bubble-in overflow-hidden rounded-xl border border-border/70 bg-card",
         compact ? "p-2.5" : "p-3",
       )}
     >
@@ -138,7 +138,7 @@ export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleP
   const imageUrl = resolveImageUrl(message.imageUrl);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   return (
-    <div className={cn("flex gap-2", mine ? "justify-end" : "justify-start")}>
+    <div className={cn("motion-bubble-in flex gap-2", mine ? "justify-end" : "justify-start")}>
       {!mine ? (
         <UserAvatar name={message.senderName} size="sm" className="mt-1" />
       ) : null}
@@ -158,7 +158,7 @@ export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleP
             type="button"
             onClick={() => setPreviewUrl(imageUrl)}
             className={cn(
-              "block cursor-zoom-in overflow-hidden rounded-2xl border border-border/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+              "motion-pop block cursor-zoom-in overflow-hidden rounded-2xl border border-border/60 transition-transform duration-300 hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
               mine ? "rounded-br-md" : "rounded-bl-md",
             )}
             title="查看大图"
@@ -184,7 +184,7 @@ export function ServiceMessageBubble({ message, ownRole }: ServiceMessageBubbleP
         {message.content ? (
           <div
             className={cn(
-              "rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
+              "rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
               mine
                 ? "rounded-br-md bg-primary text-primary-foreground"
                 : "rounded-bl-md bg-muted/70 text-foreground",

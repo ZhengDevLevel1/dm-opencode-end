@@ -68,6 +68,7 @@ function createMarkerContent(
   text.style.boxShadow = "0 1px 4px rgb(15 23 42 / 0.18)";
 
   const pin = document.createElement("span");
+  pin.className = "motion-map-marker";
   pin.textContent = kind === "store" ? "店" : "收";
   pin.style.display = "flex";
   pin.style.width = selected ? "34px" : "30px";
