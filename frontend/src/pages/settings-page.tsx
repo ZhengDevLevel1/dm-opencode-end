@@ -1403,7 +1403,7 @@ function AuthBackgroundSection() {
             </OptionRow>
             {type === "animated" ? (
               <div className="rounded-xl border border-border/60 bg-muted/25 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                内置 WebGL 动态插画：包含粒子、飞鸟与瀑布水流等动画，在登录与注册页全屏播放。动态场景不读取上传图片，也不应用遮罩与模糊；访客开启系统“减少动态效果”时将显示静态画面。
+                内置 WebGL 动态插画：包含草地、岩石、树丛、云朵与飘落粒子等动画，在登录与注册页全屏播放。动态场景不读取上传图片，也不应用遮罩与模糊；访客开启系统“减少动态效果”时将显示静态画面。
               </div>
             ) : null}
             {type === "image" ? (
