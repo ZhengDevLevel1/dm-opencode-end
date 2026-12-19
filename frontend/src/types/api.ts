@@ -384,7 +384,7 @@ export interface ThemePreference {
   scale: number;
   reduceMotion: boolean;
   highContrast: boolean;
-  background: "solid" | "gradient" | "image";
+  background: "solid" | "gradient" | "animated" | "image";
   backgroundImage?: string | null;
   backgroundOpacity: number;
   backgroundBlur: number;

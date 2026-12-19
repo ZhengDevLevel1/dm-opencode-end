@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
 import { PanelTop } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getBottomClearanceClass } from "@/lib/bottom-clearance";
@@ -10,6 +11,8 @@ import {
 } from "@/lib/activity-tracker";
 import { useAuthStore } from "@/stores/auth";
 import { useUiStore } from "@/stores/ui";
+import { useThemeStore } from "@/stores/theme";
+import { DynamicSceneBackground } from "@/components/domain/dynamic-scene-background";
 import { PageLoading } from "@/components/ui/page-loading";
 import { resolveWorkbench, resolveWorkbenchMemoryPath } from "./nav";
 import { getWorkspaceMeta } from "./workspace";
@@ -33,6 +36,10 @@ export function AppShell() {
   const hideBackToTop = useUiStore((state) => state.hideBackToTop);
   const hideMascot = useUiStore((state) => state.hideMascot);
   const mascotCollapsed = useUiStore((state) => state.mascotCollapsed);
+  const background = useThemeStore((state) => state.background);
+  const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(systemReducedMotion || reduceMotionSetting);
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
   const mascotClearanceClass = getBottomClearanceClass({
     mascotVisible: !hideMascot,
@@ -84,7 +91,11 @@ export function AppShell() {
             : "md:rounded-none md:shadow-none",
         )}
       >
-        <div className="app-background pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
+        <div className="app-background pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+          {background === "animated" ? (
+            <DynamicSceneBackground active={!reducedMotion} forwardPointer />
+          ) : null}
+        </div>
         {topbarVisible ? <Topbar /> : null}
         {navLayout === "top" ? <TopNav /> : null}
         <PageTabs />

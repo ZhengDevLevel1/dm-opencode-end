@@ -64,7 +64,7 @@ public class ThemePreferenceRequest {
     private Boolean highContrast;
 
     @NotBlank(message = "背景类型不能为空")
-    @Pattern(regexp = "solid|gradient|image", message = "背景类型不合法")
+    @Pattern(regexp = "solid|gradient|animated|image", message = "背景类型不合法")
     private String background;
 
     @Size(max = 500, message = "背景图片地址不能超过500个字符")

@@ -86,6 +86,38 @@ class ThemePreferenceIntegrationTest {
     }
 
     @Test
+    void animatedBackgroundPreferenceIsSaved() throws Exception {
+        String customer = login("customer", "customer123");
+        String body = themePreferenceBody()
+                .replace("\"background\": \"gradient\"", "\"background\": \"animated\"");
+
+        mockMvc.perform(put("/api/auth/preferences")
+                        .header("Authorization", bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.background").value("animated"));
+
+        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.background").value("animated"));
+    }
+
+    @Test
+    void invalidBackgroundIsRejected() throws Exception {
+        String customer = login("customer", "customer123");
+        String body = themePreferenceBody()
+                .replace("\"background\": \"gradient\"", "\"background\": \"video\"");
+
+        mockMvc.perform(put("/api/auth/preferences")
+                        .header("Authorization", bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
     void sidebarLockOverridesPinnedAndIsSavedPerUser() throws Exception {
         String customer = login("customer", "customer123");
         String alice = login("alice", "alice123");

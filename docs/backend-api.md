@@ -796,7 +796,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭；启用后�
 | `density` | `compact` / `comfortable` |
 | `sidebarStyle` | `follow` / `panel` / `accent` |
 | `scale` | 0.8–1.2 |
-| `background` | `solid` / `gradient` / `image` |
+| `background` | `solid` / `gradient` / `animated` / `image` |
 | `backgroundImage` | ≤ 500 字符 |
 | `backgroundOpacity` / `componentOpacity` | 0–1 |
 | `backgroundBlur` | 0–30 |

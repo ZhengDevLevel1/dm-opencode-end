@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -50,8 +51,6 @@ import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { resolveImageUrl } from "@/lib/image";
 import {
   AUTH_AMBIENT_BACKGROUND,
-  AUTH_ANIMATED_BACKGROUND_POSTER,
-  AUTH_ANIMATED_BACKGROUND_SRC,
   AUTH_GRADIENT_BACKGROUND,
 } from "@/lib/auth-background";
 import { runWithThemeTransition } from "@/lib/theme-transition";
@@ -69,6 +68,7 @@ import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ImageUpload } from "@/components/domain/image-upload";
 import { AuthThemeScope } from "@/components/domain/auth-theme-scope";
+import { DynamicSceneBackground } from "@/components/domain/dynamic-scene-background";
 import { EmailCodeField } from "@/components/domain/email-code-field";
 
 const modes: Array<{ value: ThemeMode; label: string; icon: LucideIcon }> = [
@@ -114,6 +114,7 @@ const navLayouts: Array<{ value: NavLayout; label: string; hint: string }> = [
 const backgrounds: Array<{ value: BackgroundId; label: string }> = [
   { value: "solid", label: "纯色" },
   { value: "gradient", label: "渐变光晕" },
+  { value: "animated", label: "动态场景" },
   { value: "image", label: "自定义图片" },
 ];
 
@@ -408,7 +409,7 @@ export function SettingsPage() {
                 <SectionTitle
                   icon={ImageIcon}
                   title="背景"
-                  description="为画布添加纯色、渐变光晕，或使用图片。"
+                  description="为画布添加纯色、渐变光晕、动态场景，或使用图片。"
                 />
                 <div className="mt-4 space-y-4">
                   <BackgroundPreview
@@ -426,6 +427,11 @@ export function SettingsPage() {
                       </Pill>
                     ))}
                   </OptionRow>
+                  {theme.background === "animated" ? (
+                    <div className="rounded-xl border border-border/60 bg-muted/25 p-3 text-[11px] leading-relaxed text-muted-foreground">
+                      内置 WebGL 动态插画：包含草地、岩石、树丛、云朵与飘落粒子等动画，在工作区全屏播放。动态场景不读取上传图片，也不应用遮罩与模糊；开启“减少动效”或系统“减少动态效果”时将显示静态画面。
+                    </div>
+                  ) : null}
                   {theme.background === "image" ? (
                     <>
                       <ImageUpload
@@ -443,7 +449,9 @@ export function SettingsPage() {
                   ) : null}
                   <ComponentOpacitySlider />
                   <p className="text-[11px] text-muted-foreground">
-                    建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于卡片、面板与浮层。
+                    {theme.background === "animated"
+                      ? "组件不透明度作用于卡片、面板与浮层。"
+                      : "建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于卡片、面板与浮层。"}
                   </p>
                 </div>
               </section>
@@ -1546,22 +1554,7 @@ function AuthBackgroundPreview({
           style={{ backgroundImage: AUTH_GRADIENT_BACKGROUND }}
         />
       ) : null}
-      {isAnimated ? (
-        <>
-          <img
-            src={AUTH_ANIMATED_BACKGROUND_POSTER}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <iframe
-            src={AUTH_ANIMATED_BACKGROUND_SRC}
-            title="动态场景预览"
-            aria-hidden="true"
-            tabIndex={-1}
-            className="pointer-events-none absolute inset-0 h-full w-full border-0"
-          />
-        </>
-      ) : null}
+      {isAnimated ? <DynamicSceneBackground title="动态场景预览" /> : null}
       {hasImage ? (
         <>
           <img
@@ -1732,19 +1725,30 @@ function BackgroundPreview({
 }) {
   const opacity = useThemeStore((state) => state.backgroundOpacity);
   const blur = useThemeStore((state) => state.backgroundBlur);
+  const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(systemReducedMotion || reduceMotionSetting);
   const hasImage = background === "image" && image.trim().length > 0;
+  const isAnimated = background === "animated";
   const label =
     background === "solid"
       ? "纯色"
       : background === "gradient"
         ? "渐变光晕"
-        : hasImage
-          ? "自定义图片"
-          : "等待上传图片";
+        : isAnimated
+          ? "动态场景"
+          : hasImage
+            ? "自定义图片"
+            : "等待上传图片";
 
   return (
     <div className="relative h-40 overflow-hidden rounded-xl border border-border/60 bg-background">
-      <div className="app-background pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div
+        className="app-background pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        {isAnimated ? <DynamicSceneBackground active={!reducedMotion} /> : null}
+      </div>
       <div className="relative z-10 flex h-full flex-col justify-between p-3">
         <div className="flex items-start justify-between gap-3">
           <Badge variant="overlay" className="text-[10px]">
@@ -1754,16 +1758,18 @@ function BackgroundPreview({
             {label}
           </Badge>
         </div>
-        <div className="max-w-[72%] rounded-lg border border-border/60 bg-card/88 p-2.5 shadow-sm backdrop-blur-sm">
-          <p className="text-[11px] font-semibold">背景效果实时预览</p>
-          <div className="mt-1.5 h-1.5 w-24 rounded-full bg-muted" />
-          <div className="mt-1 h-1.5 w-16 rounded-full bg-muted" />
-          {background === "image" ? (
-            <p className="mt-1.5 text-[10px] text-muted-foreground tabular">
-              遮罩 {Math.round(opacity * 100)}% · 模糊 {Math.round(blur)}px
-            </p>
-          ) : null}
-        </div>
+        {isAnimated ? null : (
+          <div className="max-w-[72%] rounded-lg border border-border/60 bg-card/88 p-2.5 shadow-sm backdrop-blur-sm">
+            <p className="text-[11px] font-semibold">背景效果实时预览</p>
+            <div className="mt-1.5 h-1.5 w-24 rounded-full bg-muted" />
+            <div className="mt-1 h-1.5 w-16 rounded-full bg-muted" />
+            {background === "image" ? (
+              <p className="mt-1.5 text-[10px] text-muted-foreground tabular">
+                遮罩 {Math.round(opacity * 100)}% · 模糊 {Math.round(blur)}px
+              </p>
+            ) : null}
+          </div>
+        )}
       </div>
     </div>
   );

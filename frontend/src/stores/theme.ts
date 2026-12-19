@@ -12,7 +12,7 @@ export type AccentId = "sky" | "blue" | "violet" | "rose" | "emerald" | "amber" 
 export type RadiusId = "compact" | "default" | "comfortable" | "round";
 export type DensityId = "compact" | "comfortable";
 export type SidebarStyleId = "follow" | "panel" | "accent";
-export type BackgroundId = "solid" | "gradient" | "image";
+export type BackgroundId = "solid" | "gradient" | "animated" | "image";
 export type FontFamilyId = "default" | "serif" | "rounded" | "kai";
 
 export const DEFAULT_FONT_SIZE = 14;
