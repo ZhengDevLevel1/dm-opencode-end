@@ -413,6 +413,60 @@ class OrderPaymentFlowIntegrationTest {
     }
 
     @Test
+    void quickRefundReleasesCouponAndIsBlockedAfterAcceptance() throws Exception {
+        String customerToken = login("customer", "customer123");
+        String staffToken = login("staff", "staff123");
+        int stockBefore = productMapper.selectById(5L).getStock();
+        int salesBefore = productMapper.selectById(5L).getSalesCount();
+
+        long cartItemId = addToCart(customerToken, 5L, 1);
+        long orderId = createOrder(customerToken, cartItemId, 1L);
+        payOrder(customerToken, orderId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("USED");
+
+        mockMvc.perform(post("/api/staff/orders/" + orderId + "/quick-refund")
+                        .header("Authorization", bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason":"客户临时取消"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.data.afterSaleReason").value("快速退款：客户临时取消"));
+
+        assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore);
+        assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBefore);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("UNUSED");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT used_order_id FROM user_coupon WHERE id = 1", Long.class)).isNull();
+        mockMvc.perform(get("/api/payments/orders/" + orderId)
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"));
+
+        mockMvc.perform(post("/api/staff/orders/" + orderId + "/quick-refund")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4002));
+
+        long acceptedOrderId = createOrder(customerToken, addToCart(customerToken, 5L, 1));
+        payOrder(customerToken, acceptedOrderId);
+        mockMvc.perform(post("/api/staff/orders/" + acceptedOrderId + "/accept")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/staff/orders/" + acceptedOrderId + "/quick-refund")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4002));
+        assertThat(orderMapper.selectById(acceptedOrderId).getStatus()).isEqualTo("FULFILLING");
+        assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore - 1);
+        assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBefore + 1);
+    }
+
+    @Test
     void paymentAndReviewRejectInvalidOrderStates() throws Exception {
         String customerToken = login("customer", "customer123");
         String aliceToken = login("alice", "alice123");
@@ -591,13 +645,18 @@ class OrderPaymentFlowIntegrationTest {
     }
 
     private long createOrder(String token, long cartItemId) throws Exception {
+        return createOrder(token, cartItemId, null);
+    }
+
+    private long createOrder(String token, long cartItemId, Long userCouponId) throws Exception {
+        String couponField = userCouponId == null ? "" : ",\"userCouponId\":" + userCouponId;
         MvcResult result = mockMvc.perform(post("/api/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"cartItemIds":[%d],"receiverName":"测试收花人",
-                                 "receiverPhone":"13900000003","receiverAddress":"上海市测试路1号"}
-                                """.formatted(cartItemId)))
+                                 "receiverPhone":"13900000003","receiverAddress":"上海市测试路1号"%s}
+                                """.formatted(cartItemId, couponField)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
                 .andReturn();

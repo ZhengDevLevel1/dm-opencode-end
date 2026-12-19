@@ -179,6 +179,10 @@ class StoreDeliveryIntegrationTest {
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
+        mockMvc.perform(post("/api/staff/orders/5/quick-refund")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(4003));
 
         String customerToken = login("customer", "customer123");
         long cartItemId = addToCart(customerToken, 16L, 1);

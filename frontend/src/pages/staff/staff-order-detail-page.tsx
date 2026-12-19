@@ -16,6 +16,7 @@ import {
   Package,
   Palette,
   Phone,
+  RotateCcw,
   Sprout,
   TicketPercent,
   Truck,
@@ -59,7 +60,7 @@ const nextNodeMap: Record<FulfillmentNode, FulfillmentNode | null> = {
 
 const statusHint: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "订单尚未支付。可以取消订单并回补库存。",
-  PAID: "已支付，等待接单。接单后进入备花流程。",
+  PAID: "已支付，等待接单。未接单前可快速退款，接单后进入备花流程。",
   FULFILLING: "履约中。请按备花、配送、签收的顺序推进。",
   COMPLETED: "订单已完成并签收。",
   CANCELLED: "订单已取消，库存已回补。",
@@ -67,7 +68,7 @@ const statusHint: Record<OrderStatus, string> = {
   REFUNDED: "订单已退款，库存与销量已自动回补。",
 };
 
-type ActionDialog = "advance" | "cancel" | "approve" | "reject" | null;
+type ActionDialog = "advance" | "cancel" | "quickRefund" | "approve" | "reject" | null;
 
 const actionMeta: Record<
   Exclude<ActionDialog, null>,
@@ -80,8 +81,15 @@ const actionMeta: Record<
   },
   cancel: {
     title: "取消订单",
-    description: "待支付订单会关闭支付并回补库存；已支付订单会退款、回补库存并减少销量。",
+    description: "待支付订单会关闭支付并回补库存，优惠券会退回。",
     confirmText: "确认取消",
+    destructive: true,
+  },
+  quickRefund: {
+    title: "快速退款",
+    description:
+      "仅已支付且未接单的订单可以快速退款。退款后订单变为已退款，支付原路退回，库存与销量回补，本单使用的优惠券会自动退回。接单后不可快速退款。",
+    confirmText: "确认快速退款",
     destructive: true,
   },
   approve: {
@@ -232,6 +240,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     void queryClient.invalidateQueries({ queryKey: ["fulfillments"] });
     void queryClient.invalidateQueries({ queryKey: ["products"] });
     void queryClient.invalidateQueries({ queryKey: ["product"] });
+    void queryClient.invalidateQueries({ queryKey: ["coupons"] });
   };
 
   const issueCoupon = useMutation({
@@ -322,6 +331,25 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     },
   });
 
+  const quickRefund = useMutation({
+    mutationFn: () =>
+      staffService.quickRefund(orderId, remark.trim() ? { reason: remark.trim() } : undefined),
+    onSuccess: () => {
+      toast.success("已快速退款", "支付、库存、销量与优惠券已自动处理。");
+      closeDialog();
+      invalidate();
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 4002) {
+        toast.error("当前状态无法快速退款", "订单已接单或状态已变化，正在刷新订单。");
+        closeDialog();
+        invalidate();
+        return;
+      }
+      toast.error("快速退款失败", getErrorMessage(error));
+    },
+  });
+
   const afterSale = useMutation({
     mutationFn: (approved: boolean) =>
       staffService.afterSale(orderId, { approved, remark: remark.trim() || undefined }),
@@ -359,8 +387,12 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
 
   const submitDialog = async () => {
     if (!dialog || !orderData) return;
-    if (dialog === "cancel" && !["PENDING_PAYMENT", "PAID"].includes(orderData.status)) {
+    if (dialog === "cancel" && orderData.status !== "PENDING_PAYMENT") {
       toast.error("当前订单状态不能取消");
+      return;
+    }
+    if (dialog === "quickRefund" && (orderData.status !== "PAID" || acceptedBy)) {
+      toast.error("当前状态无法快速退款", "仅已支付且未接单的订单可以快速退款。");
       return;
     }
     if (dialog === "advance" && !nextNode) {
@@ -391,6 +423,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
         await advance.mutateAsync(nextNode);
       } else if (dialog === "cancel") {
         await cancel.mutateAsync();
+      } else if (dialog === "quickRefund") {
+        await quickRefund.mutateAsync();
       } else if (dialog === "approve" || dialog === "reject") {
         await afterSale.mutateAsync(dialog === "approve");
       }
@@ -450,7 +484,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
 
   const canOperate = orderAccess.can("CREATE");
   const canAccept = canOperate && orderData.status === "PAID";
-  const canCancel = canOperate && ["PENDING_PAYMENT", "PAID"].includes(orderData.status);
+  const canQuickRefund = canOperate && orderData.status === "PAID" && !acceptedBy;
+  const canCancel = canOperate && orderData.status === "PENDING_PAYMENT";
   const canAdvance =
     canOperate && orderData.status === "FULFILLING" && !isAdvanceLocked;
   const canHandleAfterSale = canOperate && orderData.status === "AFTER_SALE";
@@ -516,6 +551,12 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               <Button onClick={() => accept.mutate()} loading={accept.isPending}>
                 <Sprout className="h-4 w-4" />
                 接单开始备花
+              </Button>
+            ) : null}
+            {canQuickRefund ? (
+              <Button variant="outline" onClick={() => openDialog("quickRefund")}>
+                <RotateCcw className="h-4 w-4" />
+                快速退款
               </Button>
             ) : null}
             {orderData.status === "FULFILLING" && isAdvanceLocked ? (
@@ -1025,7 +1066,8 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               <li>· 接单后仅接单店员可继续推进，管理员可代为操作。</li>
               <li>· 节点必须按备花、配送、签收顺序推进。</li>
               <li>· 签收后订单自动完成，用户即可评价与申请售后。</li>
-              <li>· 取消与售后会同步回补库存、退款并调整销量。</li>
+              <li>· 已支付未接单可快速退款，接单后需完成履约再走售后流程。</li>
+              <li>· 取消、快速退款与售后会同步回补库存、退款并调整销量。</li>
             </ul>
           </section>
         </aside>
@@ -1091,9 +1133,21 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               <p className="mt-1 text-muted-foreground">{orderData.afterSaleReason || "—"}</p>
             </div>
           ) : null}
+          {dialog === "quickRefund" ? (
+            <div className="rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2.5 text-xs leading-relaxed">
+              <p className="font-medium">退款金额 {formatCurrency(orderData.payAmount)}</p>
+              <p className="mt-1 text-muted-foreground">
+                退款后订单变为已退款，库存、销量与本单使用的优惠券会自动恢复。接单后不可快速退款。
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="staff-remark">
-              {dialog === "cancel" ? "取消原因（选填）" : "处理备注（选填）"}
+              {dialog === "cancel"
+                ? "取消原因（选填）"
+                : dialog === "quickRefund"
+                  ? "退款原因（选填）"
+                  : "处理备注（选填）"}
             </Label>
             <Textarea
               id="staff-remark"
@@ -1103,9 +1157,11 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               placeholder={
                 dialog === "advance"
                   ? "例如：花材已备齐，配送员已取花"
-                  : dialog === "approve"
-                    ? "可说明退款安排"
-                    : "可记录沟通情况"
+                  : dialog === "quickRefund"
+                    ? "例如：客户临时取消，未接单前快速退款"
+                    : dialog === "approve"
+                      ? "可说明退款安排"
+                      : "可记录沟通情况"
               }
               className="min-h-20"
               data-autofocus

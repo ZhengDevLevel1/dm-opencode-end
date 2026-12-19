@@ -13,6 +13,7 @@ import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.module.order.dto.AfterSaleHandleRequest;
 import com.flower.mall.module.order.dto.CancelOrderRequest;
 import com.flower.mall.module.order.dto.OrderVO;
+import com.flower.mall.module.order.dto.QuickRefundRequest;
 import com.flower.mall.module.order.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -94,6 +95,14 @@ public class StaffOrderController {
     public ApiResponse<OrderVO> cancel(@PathVariable Long id,
                                        @RequestBody(required = false) CancelOrderRequest request) {
         return ApiResponse.ok(orderService.cancelByStaff(id, request == null ? null : request.getReason()));
+    }
+
+    @Operation(summary = "快速退款（仅已支付且未接单）")
+    @PostMapping("/{id}/quick-refund")
+    @OperationLogRecord(module = "履约", operation = "快速退款")
+    public ApiResponse<OrderVO> quickRefund(@PathVariable Long id,
+                                            @Valid @RequestBody(required = false) QuickRefundRequest request) {
+        return ApiResponse.ok(orderService.quickRefund(id, request == null ? null : request.getReason()));
     }
 
     @Operation(summary = "处理售后申请")

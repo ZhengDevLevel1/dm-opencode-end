@@ -399,6 +399,36 @@ public class OrderService {
         return OrderVO.from(getRequired(orderId), items(orderId));
     }
 
+    @Transactional
+    public OrderVO quickRefund(Long orderId, String reason) {
+        Order order = getRequiredForUpdate(orderId);
+        assertStaffStoreAccess(order);
+        if (!OrderStatus.PAID.name().equals(order.getStatus())) {
+            throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅已支付且未接单的订单可以快速退款");
+        }
+        String note = "快速退款";
+        if (StringUtils.hasText(reason)) {
+            note = note + "：" + reason.trim();
+        }
+        int updated = orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+                .eq(Order::getId, orderId)
+                .eq(Order::getStatus, OrderStatus.PAID.name())
+                .set(Order::getStatus, OrderStatus.REFUNDED.name())
+                .set(Order::getAfterSaleReason, note)
+                .set(Order::getUpdatedAt, LocalDateTime.now()));
+        if (updated == 0) {
+            throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单状态已变化，请刷新后重试");
+        }
+        List<OrderItem> orderItems = items(orderId);
+        refundPayments(orderId);
+        couponService.releaseForOrder(orderId);
+        restoreStock(order, InventoryChangeType.AFTER_SALE_RESTORE, "快速退款回补库存");
+        decreaseSales(orderItems);
+        evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
+        userBehaviorService.evict(order.getUserId());
+        return OrderVO.from(getRequired(orderId), items(orderId));
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean cancelExpiredOrder(Long orderId) {
         Order order = orderMapper.selectByIdForUpdate(orderId);

@@ -104,6 +104,7 @@ import type {
   ProductSaveRequest,
   ProductStatus,
   ProductVO,
+  QuickRefundRequest,
   RecommendationEvaluationVO,
   RecommendationLogQuery,
   RecommendationLogVO,
@@ -344,6 +345,8 @@ export const staffService = {
     api.post<FulfillmentVO[]>(`/staff/orders/${id}/fulfillment`, body),
   cancel: (id: number, body?: CancelOrderRequest) =>
     api.post<OrderVO>(`/staff/orders/${id}/cancel`, body ?? {}),
+  quickRefund: (id: number, body?: QuickRefundRequest) =>
+    api.post<OrderVO>(`/staff/orders/${id}/quick-refund`, body ?? {}),
   afterSale: (id: number, body: AfterSaleHandleRequest) =>
     api.post<OrderVO>(`/staff/orders/${id}/after-sale`, body),
   fulfillments: (id: number) => api.get<FulfillmentVO[]>(`/staff/orders/${id}/fulfillments`),

@@ -1071,6 +1071,10 @@ export interface CancelOrderRequest {
   reason?: string;
 }
 
+export interface QuickRefundRequest {
+  reason?: string;
+}
+
 export interface AfterSaleRequest {
   reason: string;
 }

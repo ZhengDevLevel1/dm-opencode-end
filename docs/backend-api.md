@@ -381,6 +381,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | POST | `/api/staff/orders/{id}/accept` | 店员 | `ApiResponse<FulfillmentVO[]>` |
 | POST | `/api/staff/orders/{id}/fulfillment` | 店员 | `ApiResponse<FulfillmentVO[]>` |
 | POST | `/api/staff/orders/{id}/cancel` | 店员 | `ApiResponse<OrderVO>` |
+| POST | `/api/staff/orders/{id}/quick-refund` | 店员 | `ApiResponse<OrderVO>` |
 | POST | `/api/staff/orders/{id}/after-sale` | 店员 | `ApiResponse<OrderVO>` |
 | GET | `/api/staff/orders/{id}/fulfillments` | 店员 | `ApiResponse<FulfillmentVO[]>` |
 | GET | `/api/staff/coupons/options` | 店员 | `ApiResponse<CouponVO[]>` |
@@ -1183,6 +1184,7 @@ PENDING_PAYMENT --支付成功--> PAID --店员接单--> FULFILLING
 FULFILLING --PREPARING--> FULFILLING --DELIVERING--> FULFILLING --SIGNED--> COMPLETED
 PENDING_PAYMENT --用户取消/店员取消--> CANCELLED
 PAID --店员取消--> CANCELLED（退款并回补库存、减少销量）
+PAID --店员快速退款（未接单）--> REFUNDED（退款、回补库存、减少销量并退回优惠券）
 COMPLETED --用户申请售后--> AFTER_SALE
 AFTER_SALE --店员同意--> REFUNDED（退款并回补库存、减少销量）
 AFTER_SALE --店员拒绝--> COMPLETED
@@ -1599,6 +1601,7 @@ SSE 事件：
 | POST | `/api/staff/orders/{id}/accept` | 店员 | 无 | `ApiResponse<FulfillmentVO[]>` |
 | POST | `/api/staff/orders/{id}/fulfillment` | 店员 | `FulfillmentRequest` | `ApiResponse<FulfillmentVO[]>` |
 | POST | `/api/staff/orders/{id}/cancel` | 店员 | `CancelOrderRequest` 可选 | `ApiResponse<OrderVO>` |
+| POST | `/api/staff/orders/{id}/quick-refund` | 店员 | `QuickRefundRequest` 可选 | `ApiResponse<OrderVO>` |
 | POST | `/api/staff/orders/{id}/after-sale` | 店员 | `AfterSaleHandleRequest` | `ApiResponse<OrderVO>` |
 | GET | `/api/staff/orders/{id}/fulfillments` | 店员 | 无 | `ApiResponse<FulfillmentVO[]>` |
 
@@ -1628,6 +1631,12 @@ SSE 事件：
 | `approved` | boolean | 是 | `true` 同意退款，`false` 拒绝 |
 | `remark` | string | 否 | 最长 200，处理备注 |
 
+`QuickRefundRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `reason` | string | 否 | 最长 200，退款原因 |
+
 履约规则：
 
 - 店员只能查看、接单、推进、取消或处理自己绑定店铺的订单；未绑定店铺的店员不做店铺过滤。跨店操作返回 `403/4003`，订单列表也只返回本店订单。
@@ -1640,6 +1649,10 @@ SSE 事件：
 - 店员取消仅支持 `PENDING_PAYMENT` 或 `PAID`：
   - 待支付：关闭待支付记录、回补库存；
   - 已支付：退款、回补库存、减少销量。
+- 快速退款仅支持 `PAID`（已支付且未接单）：
+  - 订单变为 `REFUNDED`，`afterSaleReason` 记录为 `快速退款`，传入原因时追加 `：原因`；
+  - 支付记录变为 `REFUNDED`，回补库存、减少销量，并退回该订单使用的优惠券（`user_coupon` 恢复为 `UNUSED` 且清空 `usedOrderId`）；
+  - 已接单（`FULFILLING`）及其他状态返回 `409/4002`；店员与管理员均受未接单条件限制。店员端详情页对待支付订单显示“取消订单”，对已支付未接单订单显示“快速退款”。
 - 售后处理仅支持 `AFTER_SALE`：
   - 同意：订单变为 `REFUNDED`，支付记录变为 `REFUNDED`，回补库存并减少销量；
   - 拒绝：订单回到 `COMPLETED`。
@@ -3071,6 +3084,10 @@ export interface CreateOrderRequest {
 }
 
 export interface CancelOrderRequest {
+  reason?: string;
+}
+
+export interface QuickRefundRequest {
   reason?: string;
 }
 
