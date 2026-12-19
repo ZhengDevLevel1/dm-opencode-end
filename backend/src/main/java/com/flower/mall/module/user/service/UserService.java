@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.flower.mall.common.api.PageResult;
+import com.flower.mall.common.api.PageUtils;
 import com.flower.mall.common.enums.EmailCodeScene;
 import com.flower.mall.common.enums.UserRole;
 import com.flower.mall.common.enums.UserStatus;
@@ -45,7 +46,7 @@ public class UserService {
     private final ThemePreferenceService themePreferenceService;
 
     public PageResult<UserVO> page(long page, long size, String keyword, String role, String status) {
-        IPage<User> userPage = userMapper.selectPage(new Page<>(page, size), Wrappers.<User>lambdaQuery()
+        IPage<User> userPage = userMapper.selectPage(PageUtils.of(page, size), Wrappers.<User>lambdaQuery()
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
                         .like(User::getUsername, keyword)
                         .or().like(User::getNickname, keyword)

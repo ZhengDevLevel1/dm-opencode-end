@@ -1,6 +1,7 @@
 package com.flower.mall.module.export;
 
 import com.flower.mall.common.export.CsvExportService;
+import com.flower.mall.common.util.PiiMasker;
 import com.flower.mall.module.ai.dto.AiCallLogVO;
 import com.flower.mall.module.coupon.dto.CouponDistributionVO;
 import com.flower.mall.module.coupon.service.CouponDistributionService;
@@ -134,7 +135,7 @@ public class DataExportService {
                 distribution.getTitle(), distribution.getAudienceTypeLabel(),
                 distribution.getClaimExpireMinutes(), distribution.getQuantity(),
                 distribution.getRecipientCount(), distribution.getClaimedCount(),
-                distribution.getUsedCount(), distribution.getRemark(),
+                distribution.getUsedCount(), PiiMasker.maskText(distribution.getRemark()),
                 distribution.getCreatedByName(), distribution.getCreatedAt()
         };
     }
@@ -142,8 +143,10 @@ public class DataExportService {
     private Object[] operationLogRow(OperationLog log) {
         return new Object[]{
                 log.getId(), log.getUserId(), log.getUsername(), log.getModule(), log.getOperation(),
-                log.getMethod(), log.getRequestUri(), log.getRequestMethod(), log.getRequestParams(),
-                log.getSuccess(), log.getErrorMessage(), log.getIp(), log.getDurationMs(), log.getCreatedAt()
+                log.getMethod(), log.getRequestUri(), log.getRequestMethod(),
+                PiiMasker.maskStructured(log.getRequestParams()),
+                log.getSuccess(), PiiMasker.maskText(log.getErrorMessage()), log.getIp(),
+                log.getDurationMs(), log.getCreatedAt()
         };
     }
 
@@ -151,10 +154,11 @@ public class DataExportService {
         return new Object[]{
                 log.getId(), log.getRequestId(), log.getUserId(), log.getUserRole(), log.getScene(),
                 log.getModel(), log.getStatus(), log.isDegraded() ? "是" : "否",
-                log.getDegradedStage(), log.getFallbackReason(), log.getLatencyMs(),
+                log.getDegradedStage(), PiiMasker.maskText(log.getFallbackReason()), log.getLatencyMs(),
                 log.getFirstTokenMs(), log.getPromptTokens(), log.getCompletionTokens(),
                 log.getTotalTokens(), log.getEstimatedCost(), log.getRequestChars(),
-                log.getResponseChars(), log.getSessionId(), log.getErrorCode(), log.getCreatedAt()
+                log.getResponseChars(), PiiMasker.maskToken(log.getSessionId()),
+                log.getErrorCode(), log.getCreatedAt()
         };
     }
 
@@ -162,13 +166,15 @@ public class DataExportService {
         return new Object[]{
                 log.getId(), log.getUserId(), log.getUserNickname(), log.getScene(), log.getSceneLabel(),
                 log.getFestival(), log.getSeason(), log.getSeasonLabel(), log.isColdStart() ? "是" : "否",
-                log.getProductIds(), log.getWeightsJson(), log.getDetailJson(), log.getCreatedAt()
+                log.getProductIds(), log.getWeightsJson(),
+                PiiMasker.maskStructured(log.getDetailJson()), log.getCreatedAt()
         };
     }
 
     private Object[] userRow(UserVO user) {
         return new Object[]{
-                user.getId(), user.getUsername(), user.getNickname(), user.getPhone(), user.getEmail(),
+                user.getId(), user.getUsername(), user.getNickname(),
+                PiiMasker.maskPhone(user.getPhone()), PiiMasker.maskEmail(user.getEmail()),
                 user.getRole(), user.getRoleLabel(), user.getStatus(), user.getStatusLabel(),
                 user.getStoreName(), user.getCreatedAt()
         };
@@ -200,7 +206,8 @@ public class DataExportService {
         return new Object[]{
                 review.getId(), review.getOrderId(), review.getOrderItemId(), review.getProductId(),
                 review.getProductName(), review.getUserId(), review.getNickname(), review.getRating(),
-                review.getContent(), join(review.getImages()), review.getReply(), review.getStatus(),
+                PiiMasker.maskText(review.getContent()), join(review.getImages()),
+                PiiMasker.maskText(review.getReply()), review.getStatus(),
                 review.getStatusLabel(), review.getCreatedAt()
         };
     }
@@ -212,12 +219,15 @@ public class DataExportService {
                 .collect(Collectors.joining("；"));
         return new Object[]{
                 order.getId(), order.getOrderNo(), order.getUserId(), order.getBuyerUsername(),
-                order.getBuyerNickname(), order.getBuyerPhone(), order.getTotalAmount(),
-                order.getDiscountAmount(), order.getPayAmount(), order.getCouponName(),
-                order.getStatus(), order.getStatusLabel(), order.getReceiverName(),
-                order.getReceiverPhone(), order.getReceiverAddress(), order.getStoreName(),
+                order.getBuyerNickname(), PiiMasker.maskPhone(order.getBuyerPhone()),
+                order.getTotalAmount(), order.getDiscountAmount(), order.getPayAmount(),
+                order.getCouponName(), order.getStatus(), order.getStatusLabel(),
+                PiiMasker.maskName(order.getReceiverName()),
+                PiiMasker.maskPhone(order.getReceiverPhone()),
+                PiiMasker.maskAddress(order.getReceiverAddress()), order.getStoreName(),
                 order.getStoreAddress(), order.getDeliveryTypeLabel(), order.getDeliveryDistanceKm(),
-                order.getTrackingNo(), order.getRemark(), order.getGreetingCard(),
+                order.getTrackingNo(), PiiMasker.maskFreeText(order.getRemark()),
+                PiiMasker.maskFreeText(order.getGreetingCard()),
                 order.getDeliveryAt(), order.getPaymentExpireAt(), order.getPaidAt(),
                 order.getCompletedAt(), order.getCreatedAt(), items
         };

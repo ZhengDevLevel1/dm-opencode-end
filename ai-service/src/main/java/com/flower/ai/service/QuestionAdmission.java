@@ -39,6 +39,10 @@ public final class QuestionAdmission {
         String trimmed = text.stripLeading();
         int tagStart = trimmed.indexOf("[[");
         if (tagStart < 0) {
+            int trailingBracket = trimmed.length() - 1;
+            if (trimmed.charAt(trailingBracket) == '[' && trailingBracket <= MAX_TAG_LEADING_CHARS) {
+                return null;
+            }
             return new Parsed(Category.FLOWER, text);
         }
         if (tagStart > MAX_TAG_LEADING_CHARS) {

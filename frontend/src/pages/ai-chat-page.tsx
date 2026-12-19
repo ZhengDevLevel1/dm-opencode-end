@@ -29,6 +29,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
+import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
 import { createDeltaBuffer, useChatRuntime } from "@/stores/chat-runtime";
 import type {
   AiChatCitation,
@@ -433,15 +434,52 @@ function toChatMessage(message: AiConversationMessage): ChatMessage {
   };
 }
 
+interface ChatCapabilities {
+  canView: boolean;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  canExecute: boolean;
+}
+
+const FULL_CHAT_CAPABILITIES: ChatCapabilities = {
+  canView: true,
+  canCreate: true,
+  canUpdate: true,
+  canDelete: true,
+  canExecute: true,
+};
+
 export function AiChatPage() {
-  return <AiChatWorkspace variant={SHOP_CHAT_VARIANT} />;
+  return (
+    <AiChatWorkspace variant={SHOP_CHAT_VARIANT} capabilities={FULL_CHAT_CAPABILITIES} />
+  );
 }
 
 export function StaffAiChatPage() {
-  return <AiChatWorkspace variant={STAFF_CHAT_VARIANT} />;
+  const access = useStaffMenuAccess("staff.ai");
+  return (
+    <AiChatWorkspace
+      variant={STAFF_CHAT_VARIANT}
+      capabilities={{
+        canView: access.canView,
+        canCreate: access.can("CREATE"),
+        canUpdate: access.can("UPDATE"),
+        canDelete: access.can("DELETE"),
+        canExecute: access.can("EXECUTE"),
+      }}
+    />
+  );
 }
 
-function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
+function AiChatWorkspace({
+  variant,
+  capabilities,
+}: {
+  variant: AiChatVariant;
+  capabilities: ChatCapabilities;
+}) {
+  const { canView, canCreate, canUpdate, canDelete, canExecute } = capabilities;
   const service = variant.service;
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === "ADMIN";
@@ -501,13 +539,14 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   const conversationsQuery = useQuery({
     queryKey: [...variant.conversationsKey, userKey],
     queryFn: service.conversations,
+    enabled: canView,
     staleTime: 15_000,
   });
 
   const promptTagsQuery = useQuery({
     queryKey: variant.promptTagsKey,
     queryFn: () => variant.promptTags?.() ?? Promise.resolve(undefined),
-    enabled: Boolean(variant.promptTags),
+    enabled: canView && Boolean(variant.promptTags),
     staleTime: 5 * 60_000,
     retry: 1,
   });
@@ -516,7 +555,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
     queryKey: conversationDetailKey(activeId ?? 0),
     queryFn: () => service.conversation(activeId as number),
     enabled:
-      activeId != null && !streamingKeys.has(chatStoreKey(activeId)),
+      canView && activeId != null && !streamingKeys.has(chatStoreKey(activeId)),
   });
 
   const conversations = useMemo(
@@ -548,7 +587,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   const quickPrompts = followUpPrompts.length > 0 ? followUpPrompts : newPrompts;
   const canShufflePrompts = messages.length === 0;
   const showQuickPrompts =
-    !sending && input.trim().length === 0 && quickPrompts.length > 0;
+    canExecute && !sending && input.trim().length === 0 && quickPrompts.length > 0;
 
   useEffect(() => {
     outlineRef.current = outlineItems;
@@ -688,7 +727,8 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
 
   const send = async (raw: string) => {
     const text = raw.trim();
-    if (!text || sending) return;
+    if (!text || sending || !canExecute) return;
+    if (activeId == null && !canCreate) return;
     const userMessage: ChatMessage = {
       id: createId("user"),
       role: "user",
@@ -862,6 +902,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   };
 
   const startNewChat = () => {
+    if (!canCreate) return;
     if (activeId == null && sending) return;
     setActiveConversation(null);
     setInput("");
@@ -904,6 +945,7 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   }, []);
 
   const selectConversation = (id: number) => {
+    if (!canView) return;
     if (selectionMode) {
       toggleSelected(id);
       return;
@@ -993,12 +1035,13 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   });
 
   const openRename = (conversation: AiConversation) => {
+    if (!canUpdate) return;
     setRenameTarget(conversation);
     setRenameTitle(conversation.title);
   };
 
   const submitRename = () => {
-    if (!renameTarget) return;
+    if (!renameTarget || !canUpdate) return;
     const title = renameTitle.trim();
     if (!title) {
       toast.error("标题不能为空");
@@ -1008,20 +1051,21 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
   };
 
   const confirmDelete = () => {
-    if (pendingDelete) deleteMutation.mutate(pendingDelete);
+    if (pendingDelete && canDelete) deleteMutation.mutate(pendingDelete);
   };
 
   const batchDelete = () => {
-    if (selectedIds.size > 0) setPendingDelete([...selectedIds]);
+    if (canDelete && selectedIds.size > 0) setPendingDelete([...selectedIds]);
   };
 
   const batchPin = () => {
-    if (selectedIds.size > 0) {
+    if (canUpdate && selectedIds.size > 0) {
       pinMutation.mutate({ ids: [...selectedIds], pinned: true });
     }
   };
 
   const togglePin = (conversation: AiConversation) => {
+    if (!canUpdate) return;
     pinMutation.mutate({ ids: [conversation.id], pinned: !conversation.pinned });
   };
 
@@ -1051,7 +1095,8 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
           <Button
             className="w-full justify-start"
             onClick={startNewChat}
-            disabled={activeId == null && sending}
+            disabled={!canCreate || (activeId == null && sending)}
+            title={!canCreate ? "当前账号没有新建对话权限" : undefined}
           >
             <Plus className="h-4 w-4" />
             新建对话
@@ -1063,10 +1108,15 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
             <button
               type="button"
               onClick={() => {
+                if (!canUpdate && !canDelete) return;
                 setSelectionMode((value) => !value);
                 setSelectedIds(new Set());
               }}
-              disabled={sending || conversations.length === 0}
+              disabled={
+                sending ||
+                conversations.length === 0 ||
+                (!canUpdate && !canDelete)
+              }
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40",
                 selectionMode && "bg-accent text-foreground",
@@ -1086,7 +1136,9 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
                   variant="ghost"
                   size="sm"
                   className="h-7 px-2 text-[11px]"
-                  disabled={selectedIds.size === 0 || pinMutation.isPending}
+                  disabled={
+                    !canUpdate || selectedIds.size === 0 || pinMutation.isPending
+                  }
                   onClick={batchPin}
                 >
                   <Pin className="h-3 w-3" />
@@ -1096,7 +1148,9 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
                   variant="ghost"
                   size="sm"
                   className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
-                  disabled={selectedIds.size === 0 || deleteMutation.isPending}
+                  disabled={
+                    !canDelete || selectedIds.size === 0 || deleteMutation.isPending
+                  }
                   onClick={batchDelete}
                 >
                   <Trash2 className="h-3 w-3" />
@@ -1199,39 +1253,45 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
                         >
                           {conversation.title || "新的对话"}
                         </button>
-                        {!selectionMode ? (
+                        {!selectionMode && (canUpdate || canDelete) ? (
                           <DropdownMenu
                             trigger={<MoreHorizontal className="h-4 w-4" />}
                             triggerLabel={`对话操作：${conversation.title}`}
                             contentClassName="min-w-40"
                           >
-                            <DropdownItem
-                              disabled={sending || pinMutation.isPending}
-                              onClick={() => togglePin(conversation)}
-                            >
-                              {conversation.pinned ? (
-                                <PinOff className="h-3.5 w-3.5" />
-                              ) : (
-                                <Pin className="h-3.5 w-3.5" />
-                              )}
-                              {conversation.pinned ? "取消置顶" : "置顶"}
-                            </DropdownItem>
-                            <DropdownItem
-                              disabled={sending || renameMutation.isPending}
-                              onClick={() => openRename(conversation)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                              重命名
-                            </DropdownItem>
-                            <DropdownSeparator />
-                            <DropdownItem
-                              destructive
-                              disabled={sending || deleteMutation.isPending}
-                              onClick={() => setPendingDelete([conversation.id])}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              删除
-                            </DropdownItem>
+                            {canUpdate ? (
+                              <>
+                                <DropdownItem
+                                  disabled={sending || pinMutation.isPending}
+                                  onClick={() => togglePin(conversation)}
+                                >
+                                  {conversation.pinned ? (
+                                    <PinOff className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Pin className="h-3.5 w-3.5" />
+                                  )}
+                                  {conversation.pinned ? "取消置顶" : "置顶"}
+                                </DropdownItem>
+                                <DropdownItem
+                                  disabled={sending || renameMutation.isPending}
+                                  onClick={() => openRename(conversation)}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  重命名
+                                </DropdownItem>
+                              </>
+                            ) : null}
+                            {canUpdate && canDelete ? <DropdownSeparator /> : null}
+                            {canDelete ? (
+                              <DropdownItem
+                                destructive
+                                disabled={sending || deleteMutation.isPending}
+                                onClick={() => setPendingDelete([conversation.id])}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                删除
+                              </DropdownItem>
+                            ) : null}
                           </DropdownMenu>
                         ) : null}
                       </div>
@@ -1417,7 +1477,8 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
               }}
               rows={2}
               maxLength={500}
-              placeholder={variant.placeholder}
+              placeholder={canExecute ? variant.placeholder : "当前账号没有 AI 问答权限"}
+              disabled={!canExecute}
               className="min-h-[52px] resize-none text-sm"
               aria-label={`向 ${variant.title} 提问`}
             />
@@ -1427,7 +1488,12 @@ function AiChatWorkspace({ variant }: { variant: AiChatVariant }) {
                 停止
               </Button>
             ) : (
-              <Button type="submit" disabled={!input.trim()} className="h-[52px]">
+              <Button
+                type="submit"
+                disabled={!canExecute || !input.trim() || (activeId == null && !canCreate)}
+                title={!canExecute ? "当前账号没有 AI 问答权限" : undefined}
+                className="h-[52px]"
+              >
                 <Send className="h-4 w-4" />
                 发送
               </Button>

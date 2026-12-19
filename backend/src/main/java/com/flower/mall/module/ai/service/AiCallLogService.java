@@ -243,7 +243,7 @@ public class AiCallLogService {
                 .ge(start != null, AiCallLog::getCreatedAt, start)
                 .le(end != null, AiCallLog::getCreatedAt, end)
                 .orderByDesc(AiCallLog::getId);
-        Page<AiCallLog> result = mapper.selectPage(new Page<>(page, size), wrapper);
+        Page<AiCallLog> result = mapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size), wrapper);
         return PageResult.of(result, AiCallLogVO::from);
     }
 

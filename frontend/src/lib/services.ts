@@ -1,6 +1,6 @@
 import { api, ApiError } from "./api-client";
 import { getToken } from "./storage";
-import { getClientSessionId } from "./session-id";
+import { getClientSessionId, resetClientSessionId } from "./session-id";
 import type {
   AiCallLogQuery,
   AiCallLogVO,
@@ -601,18 +601,33 @@ export const adminService = {
 };
 
 
-const aiSessionHeaders = () => ({
-  "X-Session-Id": getClientSessionId(),
-});
+const AI_SESSION_INVALID_CODE = 10006;
+
+async function withAiSession<T>(
+  request: (headers: Record<string, string>) => Promise<T>,
+): Promise<T> {
+  let sessionId = await getClientSessionId();
+  try {
+    return await request({ "X-Session-Id": sessionId });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== AI_SESSION_INVALID_CODE) {
+      throw error;
+    }
+    resetClientSessionId();
+    sessionId = await getClientSessionId();
+    return request({ "X-Session-Id": sessionId });
+  }
+}
 
 async function streamAiChat(
   path: string,
   body: AiChatRequest,
   handlers: AiChatHandlers = {},
   signal?: AbortSignal,
-) {
+  retried = false,
+): Promise<void> {
   const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
-  const sessionId = body.sessionId || getClientSessionId();
+  const sessionId = await getClientSessionId();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "text/event-stream",
@@ -620,22 +635,30 @@ async function streamAiChat(
   };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const requestBody = { ...body };
+  delete requestBody.sessionId;
 
   const response = await fetch(`${base}${path}`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ ...body, sessionId }),
+    body: JSON.stringify(requestBody),
     signal,
   });
   if (!response.ok) {
     let message = `AI 服务返回 ${response.status}`;
+    let code = response.status;
     try {
-      const payload = (await response.json()) as { message?: string };
+      const payload = (await response.json()) as { code?: number; message?: string };
+      if (typeof payload?.code === "number") code = payload.code;
       if (payload?.message) message = payload.message;
     } catch {
       // ignore non-JSON error body
     }
-    throw new ApiError(message, response.status, response.status);
+    if (!retried && !token && (code === AI_SESSION_INVALID_CODE || response.status === 401)) {
+      resetClientSessionId();
+      return streamAiChat(path, body, handlers, signal, true);
+    }
+    throw new ApiError(message, code, response.status);
   }
   if (!response.body) {
     throw new ApiError("当前浏览器不支持流式响应", 0, 0);
@@ -720,35 +743,43 @@ export const aiService = {
   promptTags: () => api.get<AiPromptTagBundle>("/ai/prompt-tags"),
 
   conversations: () =>
-    api.get<AiConversation[]>("/ai/conversations", { headers: aiSessionHeaders() }),
+    withAiSession((headers) =>
+      api.get<AiConversation[]>("/ai/conversations", { headers }),
+    ),
 
   createConversation: () =>
-    api.post<AiConversation>("/ai/conversations", undefined, {
-      headers: aiSessionHeaders(),
-    }),
+    withAiSession((headers) =>
+      api.post<AiConversation>("/ai/conversations", undefined, { headers }),
+    ),
 
   conversation: (id: number) =>
-    api.get<AiConversationDetail>(`/ai/conversations/${id}`, {
-      headers: aiSessionHeaders(),
-    }),
+    withAiSession((headers) =>
+      api.get<AiConversationDetail>(`/ai/conversations/${id}`, { headers }),
+    ),
 
   renameConversation: (id: number, title: string) =>
-    api.put<AiConversation>(`/ai/conversations/${id}`, { title }, {
-      headers: aiSessionHeaders(),
-    }),
+    withAiSession((headers) =>
+      api.put<AiConversation>(`/ai/conversations/${id}`, { title }, { headers }),
+    ),
 
   deleteConversation: (id: number) =>
-    api.delete<void>(`/ai/conversations/${id}`, { headers: aiSessionHeaders() }),
+    withAiSession((headers) =>
+      api.delete<void>(`/ai/conversations/${id}`, { headers }),
+    ),
 
   batchDeleteConversations: (ids: number[]) =>
-    api.post<{ count: number }>("/ai/conversations/batch-delete", { ids }, {
-      headers: aiSessionHeaders(),
-    }),
+    withAiSession((headers) =>
+      api.post<{ count: number }>("/ai/conversations/batch-delete", { ids }, { headers }),
+    ),
 
   batchPinConversations: (ids: number[], pinned = true) =>
-    api.post<{ count: number }>("/ai/conversations/batch-pin", { ids, pinned }, {
-      headers: aiSessionHeaders(),
-    }),
+    withAiSession((headers) =>
+      api.post<{ count: number }>(
+        "/ai/conversations/batch-pin",
+        { ids, pinned },
+        { headers },
+      ),
+    ),
 
   chat: (body: AiChatRequest, handlers: AiChatHandlers = {}, signal?: AbortSignal) =>
     streamAiChat("/ai/chat", body, handlers, signal),

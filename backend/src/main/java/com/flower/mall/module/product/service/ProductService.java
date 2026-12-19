@@ -78,8 +78,8 @@ public class ProductService {
     private final FlowerMaterialMapper flowerMaterialMapper;
 
     public IPage<Product> page(ProductQuery query, boolean adminView) {
-        long page = Math.max(query.getPage(), 1);
-        long size = Math.min(Math.max(query.getSize(), 1), 100);
+        long page = com.flower.mall.common.api.PageUtils.normalizePage(query.getPage());
+        long size = com.flower.mall.common.api.PageUtils.normalizeSize(query.getSize());
         LambdaQueryWrapper<Product> wrapper = Wrappers.<Product>lambdaQuery();
         if (adminView) {
             wrapper.eq(StringUtils.hasText(query.getStatus()), Product::getStatus, query.getStatus());
@@ -142,8 +142,8 @@ public class ProductService {
     }
 
     private IPage<Product> recommendPage(ProductQuery query, LambdaQueryWrapper<Product> wrapper) {
-        long page = Math.max(query.getPage(), 1);
-        long size = Math.min(Math.max(query.getSize(), 1), 100);
+        long page = com.flower.mall.common.api.PageUtils.normalizePage(query.getPage());
+        long size = com.flower.mall.common.api.PageUtils.normalizeSize(query.getSize());
         long total = productMapper.selectCount(wrapper);
         int scanLimit = Math.max(properties.getRecommendation().getCatalogScanLimit(), 1);
         if (total > scanLimit) {

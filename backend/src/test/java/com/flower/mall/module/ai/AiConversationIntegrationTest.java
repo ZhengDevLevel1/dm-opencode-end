@@ -236,22 +236,64 @@ class AiConversationIntegrationTest {
     }
 
     @Test
-    void anonymousConversationsAreScopedBySessionKey() throws Exception {
-        long id = createAnonymousConversation("it-ai-session-a");
+    void anonymousConversationsAreScopedBySignedSessionKey() throws Exception {
+        String sessionA = issueAnonymousSession();
+        String sessionB = issueAnonymousSession();
+        long id = createAnonymousConversation(sessionA);
 
         mockMvc.perform(get("/api/ai/conversations")
-                        .header("X-Session-Id", "it-ai-session-a"))
+                        .header("X-Session-Id", sessionA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(id));
 
         mockMvc.perform(get("/api/ai/conversations/" + id)
-                        .header("X-Session-Id", "it-ai-session-a"))
+                        .header("X-Session-Id", sessionA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.id").value(id));
 
         mockMvc.perform(get("/api/ai/conversations/" + id)
-                        .header("X-Session-Id", "it-ai-session-b"))
+                        .header("X-Session-Id", sessionB))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymousSessionMustBeIssuedByServer() throws Exception {
+        String session = issueAnonymousSession();
+        assertThat(session).hasSizeLessThanOrEqualTo(64);
+        assertThat(session).startsWith("as1.");
+
+        mockMvc.perform(get("/api/ai/conversations"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(10006));
+
+        mockMvc.perform(get("/api/ai/conversations")
+                        .header("X-Session-Id", "client-chosen-session"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(10006));
+
+        String tampered = session.substring(0, session.length() - 1)
+                + (session.endsWith("A") ? "B" : "A");
+        mockMvc.perform(get("/api/ai/conversations")
+                        .header("X-Session-Id", tampered))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(10006));
+
+        mockMvc.perform(post("/api/ai/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"推荐一束生日花","sessionId":"client-chosen-session"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(10006));
+
+        mockMvc.perform(post("/api/ai/chat")
+                        .header("X-Session-Id", session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"推荐一束生日花","sessionId":"client-chosen-session"}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(10005));
     }
 
     @Test
@@ -307,6 +349,17 @@ class AiConversationIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         return idFrom(result);
+    }
+
+    private String issueAnonymousSession() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/ai/session"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sessionId").isString())
+                .andExpect(jsonPath("$.data.expiresAt").exists())
+                .andReturn();
+        JsonNode root = objectMapper.readTree(
+                result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        return root.path("data").path("sessionId").asText();
     }
 
     private long idFrom(MvcResult result) throws Exception {

@@ -80,7 +80,7 @@ public class AiMerchantChatService {
 
     public void stream(AiMerchantChatRequest request, Long userId, String userRole, SseEmitter emitter) {
         AppProperties.Ai ai = properties.getAi();
-        if (!ai.isEnabled()) {
+        if (!ai.isEnabled() || !ai.isMerchantEnabled()) {
             throw BusinessException.of(ErrorCode.AI_DISABLED);
         }
         if (request.getMessage() != null && request.getMessage().length() > ai.getChatMaxQuestionChars()) {
@@ -141,16 +141,12 @@ public class AiMerchantChatService {
             messageId = conversationService.saveAssistantMessage(conversationId, result.reply(),
                     null, null, suggestionsJson, usageJson, result.model(), draftJson,
                     result.degraded(), messageStatus);
-            if (messageId != null && "COMPLETE".equals(messageStatus)) {
-                conversationService.scheduleTitle(conversationId);
-            }
         } catch (Exception ex) {
             log.warn("Failed to persist merchant AI message: {}", ex.getMessage());
         }
 
-        if (closed.get()) {
-            messageStatus = "ABORTED";
-        } else {
+        boolean completed = false;
+        if (!closed.get()) {
             Map<String, Object> meta = new LinkedHashMap<>();
             meta.put("requestId", result.requestId());
             meta.put("conversationId", conversationId);
@@ -173,11 +169,32 @@ public class AiMerchantChatService {
             if (result.usage() != null) {
                 send(emitter, closed, "usage", result.usage());
             }
-            Map<String, Object> done = new LinkedHashMap<>();
-            done.put("messageId", messageId);
-            done.put("conversationId", conversationId);
-            send(emitter, closed, "done", done);
-            emitter.complete();
+            if (!closed.get()) {
+                Map<String, Object> done = new LinkedHashMap<>();
+                done.put("messageId", messageId);
+                done.put("conversationId", conversationId);
+                send(emitter, closed, "done", done);
+            }
+            if (!closed.get()) {
+                try {
+                    emitter.complete();
+                    completed = true;
+                } catch (Exception ex) {
+                    log.debug("Merchant AI emitter completion failed: {}", ex.getMessage());
+                }
+            }
+        }
+        if (!completed) {
+            messageStatus = "ABORTED";
+            if (messageId != null) {
+                try {
+                    conversationService.updateMessageStatus(messageId, messageStatus);
+                } catch (Exception ex) {
+                    log.warn("Failed to mark merchant AI message aborted: {}", ex.getMessage());
+                }
+            }
+        } else if (messageId != null) {
+            conversationService.scheduleTitle(conversationId);
         }
 
         int latencyMs = (int) (System.currentTimeMillis() - startedAt);

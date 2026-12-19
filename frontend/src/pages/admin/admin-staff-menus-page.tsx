@@ -110,6 +110,12 @@ const menuActionLabels: Partial<
   "staff.inventory": { CREATE: "调整" },
   "staff.service": { CREATE: "回复", EXECUTE: "解锁" },
   "staff.coupons": { CREATE: "发放" },
+  "staff.ai": {
+    CREATE: "新建对话",
+    UPDATE: "重命名/置顶",
+    DELETE: "删除对话",
+    EXECUTE: "AI 问答",
+  },
 };
 
 const menuIcons: Record<StaffMenuKey, LucideIcon> = {

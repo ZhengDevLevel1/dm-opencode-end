@@ -161,10 +161,10 @@ public class OrderService {
         BigDecimal receiverLatitude = address == null
                 ? request.getReceiverLatitude() : address.getLatitude();
         Store store = storeService.resolveForOrder(request.getStoreId());
-        BigDecimal deliveryDistanceKm = store == null ? null : GeoUtils.distanceKm(
+        BigDecimal deliveryDistanceKm = GeoUtils.distanceKm(
                 store.getLongitude(), store.getLatitude(), receiverLongitude, receiverLatitude);
         DeliveryType deliveryType = DeliveryType.DELIVERY;
-        if (store != null && deliveryDistanceKm != null && store.getDeliveryRadiusKm() != null
+        if (deliveryDistanceKm != null && store.getDeliveryRadiusKm() != null
                 && deliveryDistanceKm.compareTo(store.getDeliveryRadiusKm()) > 0) {
             deliveryType = DeliveryType.EXPRESS;
         }
@@ -188,13 +188,11 @@ public class OrderService {
         order.setReceiverAddress(address == null ? request.getReceiverAddress() : address.getFullAddress());
         order.setReceiverLongitude(receiverLongitude);
         order.setReceiverLatitude(receiverLatitude);
-        if (store != null) {
-            order.setStoreId(store.getId());
-            order.setStoreName(store.getName());
-            order.setStoreAddress(storeService.fullAddress(store));
-            order.setStoreLongitude(store.getLongitude());
-            order.setStoreLatitude(store.getLatitude());
-        }
+        order.setStoreId(store.getId());
+        order.setStoreName(store.getName());
+        order.setStoreAddress(storeService.fullAddress(store));
+        order.setStoreLongitude(store.getLongitude());
+        order.setStoreLatitude(store.getLatitude());
         order.setDeliveryType(deliveryType.name());
         order.setDeliveryDistanceKm(deliveryDistanceKm);
         order.setRemark(request.getRemark());
@@ -264,7 +262,7 @@ public class OrderService {
     public PageResult<OrderVO> pageForUser(Long userId, long page, long size, String status, String keyword) {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
-        IPage<Order> orderPage = orderMapper.selectPage(new Page<>(Math.max(page, 1), clampSize(size)),
+        IPage<Order> orderPage = orderMapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<Order>lambdaQuery()
                         .eq(Order::getUserId, userId)
                         .eq(StringUtils.hasText(status), Order::getStatus, status)
@@ -285,7 +283,7 @@ public class OrderService {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
         Long staffStoreId = currentStaffStoreId();
-        IPage<Order> orderPage = orderMapper.selectPage(new Page<>(Math.max(page, 1), clampSize(size)),
+        IPage<Order> orderPage = orderMapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<Order>lambdaQuery()
                         .eq(StringUtils.hasText(status), Order::getStatus, status)
                         .eq(staffStoreId != null, Order::getStoreId, staffStoreId)
@@ -777,7 +775,4 @@ public class OrderService {
         }
     }
 
-    private long clampSize(long size) {
-        return Math.min(Math.max(size, 1), 100);
-    }
 }

@@ -26,6 +26,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -41,6 +42,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequiredArgsConstructor
 public class AiChatService {
 
+    private static final long RATE_WINDOW_MS = 60_000L;
+    private static final long RATE_CLEANUP_INTERVAL_MS = 60_000L;
+    private static final int MAX_RATE_SUBJECTS = 10_000;
+    private static final int MAX_DAILY_SUBJECTS = 10_000;
+
     private final AiClient aiClient;
     private final AiConversationService conversationService;
     private final AiCallLogService callLogService;
@@ -49,6 +55,8 @@ public class AiChatService {
     private final ObjectMapper objectMapper;
     private final ExecutorService executor = Executors.newFixedThreadPool(8);
     private final Map<String, Deque<Long>> rateWindows = new ConcurrentHashMap<>();
+    private final Map<String, DailyCounter> anonymousDailyWindows = new ConcurrentHashMap<>();
+    private volatile long lastRateCleanupAt = 0L;
 
     @PreDestroy
     public void shutdown() {
@@ -74,9 +82,18 @@ public class AiChatService {
                     "问题不能超过" + ai.getChatMaxQuestionChars() + "字");
         }
         String sessionId = request.getSessionId();
-        String subject = userId != null ? "u:" + userId : "s:" + (sessionId == null ? clientKey : sessionId);
+        if (userId == null && (sessionId == null || sessionId.isBlank())) {
+            throw BusinessException.of(ErrorCode.AI_SESSION_INVALID);
+        }
+        String subject = userId != null ? "u:" + userId : "s:" + sessionId;
         if (!allow(subject, ai.getChatRateLimitPerMinute())) {
             throw BusinessException.of(ErrorCode.AI_RATE_LIMITED);
+        }
+        if (userId == null && !allow("ip:" + clientKey, ai.getChatRateLimitPerMinute())) {
+            throw BusinessException.of(ErrorCode.AI_RATE_LIMITED);
+        }
+        if (userId == null && !allowAnonymousDaily(clientKey, ai.getChatDailyLimit())) {
+            throw BusinessException.of(ErrorCode.AI_RATE_LIMITED, "今日 AI 问答次数已达上限");
         }
         if (callLogService.countTodayChat(userId, sessionId) >= ai.getChatDailyLimit()) {
             throw BusinessException.of(ErrorCode.AI_RATE_LIMITED, "今日 AI 问答次数已达上限");
@@ -304,9 +321,18 @@ public class AiChatService {
 
     private boolean allow(String subject, int limit) {
         long now = System.currentTimeMillis();
-        Deque<Long> window = rateWindows.computeIfAbsent(subject, key -> new ArrayDeque<>());
+        cleanupRateWindows(now);
+        Deque<Long> window = rateWindows.get(subject);
+        if (window == null) {
+            if (rateWindows.size() >= MAX_RATE_SUBJECTS) {
+                return false;
+            }
+            Deque<Long> created = new ArrayDeque<>();
+            Deque<Long> existing = rateWindows.putIfAbsent(subject, created);
+            window = existing == null ? created : existing;
+        }
         synchronized (window) {
-            while (!window.isEmpty() && now - window.peekFirst() > 60_000) {
+            while (!window.isEmpty() && now - window.peekFirst() > RATE_WINDOW_MS) {
                 window.pollFirst();
             }
             if (window.size() >= limit) {
@@ -315,6 +341,49 @@ public class AiChatService {
             window.addLast(now);
             return true;
         }
+    }
+
+    private boolean allowAnonymousDaily(String clientKey, int limit) {
+        LocalDate today = LocalDate.now();
+        cleanupRateWindows(System.currentTimeMillis());
+        DailyCounter counter = anonymousDailyWindows.get(clientKey);
+        if (counter == null) {
+            if (anonymousDailyWindows.size() >= MAX_DAILY_SUBJECTS) {
+                return false;
+            }
+            DailyCounter created = new DailyCounter(today);
+            DailyCounter existing = anonymousDailyWindows.putIfAbsent(clientKey, created);
+            counter = existing == null ? created : existing;
+        }
+        synchronized (counter) {
+            if (!today.equals(counter.date)) {
+                counter.date = today;
+                counter.count = 0;
+            }
+            if (counter.count >= limit) {
+                return false;
+            }
+            counter.count++;
+            return true;
+        }
+    }
+
+    private void cleanupRateWindows(long now) {
+        if (now - lastRateCleanupAt < RATE_CLEANUP_INTERVAL_MS) {
+            return;
+        }
+        lastRateCleanupAt = now;
+        rateWindows.entrySet().removeIf(entry -> {
+            Deque<Long> window = entry.getValue();
+            synchronized (window) {
+                while (!window.isEmpty() && now - window.peekFirst() > RATE_WINDOW_MS) {
+                    window.pollFirst();
+                }
+                return window.isEmpty();
+            }
+        });
+        LocalDate today = LocalDate.now();
+        anonymousDailyWindows.entrySet().removeIf(entry -> !today.equals(entry.getValue().date));
     }
 
     private JsonNode safeRead(String payload) {
@@ -334,5 +403,14 @@ public class AiChatService {
             return null;
         }
         return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private static final class DailyCounter {
+        private LocalDate date;
+        private int count;
+
+        private DailyCounter(LocalDate date) {
+            this.date = date;
+        }
     }
 }

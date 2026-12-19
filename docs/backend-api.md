@@ -82,8 +82,7 @@ Content-Type: application/json
 }
 ```
 
-- 商品、订单、评价、推荐日志的 `page/size` 会在服务层归一到 `>=1`，且 `size` 最大 `100`。
-- 用户、库存记录、操作日志等分页接口按传入的 `page/size` 透传，前端应统一保证 `page >= 1` 且 `size <= 100`。
+- 所有分页接口统一由 `PageUtils` 归一：`page < 1` 按 `1` 处理，`size` 限制在 `1-100`；MyBatis-Plus 分页插件同时设置 `maxLimit=100` 作为兜底。前端仍应主动传合法的 `page >= 1` 与 `size <= 100`。
 - 排序由各接口固定：商品默认销量降序；订单、评价、日志、库存记录、用户默认按 ID 降序。
 
 ### 1.4 数据格式
@@ -152,6 +151,12 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `1008` | `404` | 该邮箱尚未注册 | 邮箱验证码登录或登录场景发送验证码 |
 | `1009` | `409` | 该邮箱已被注册 | 注册场景发送验证码或提交注册 |
 | `1010` | `500` | 验证码邮件发送失败，请稍后重试 | SMTP 连接、鉴权或邮件写入失败 |
+| `10001` | `503` | AI 服务暂不可用 | AI 服务不可达或调用失败 |
+| `10002` | `429` | AI 请求过于频繁，请稍后再试 | 触发 AI 频控（匿名按会话与 IP）或匿名每日次数超限（`AI_RATE_LIMITED`） |
+| `10003` | `429` | AI 今日预算已用完 | 当日 AI 成本达到预算上限 |
+| `10004` | `502` | AI 服务返回异常 | AI 服务返回无法解析的响应 |
+| `10005` | `503` | AI 服务未启用 | 对应 AI 功能被 `app.ai.*` 开关关闭（`AI_DISABLED`） |
+| `10006` | `401` | 匿名会话无效或已过期，请重新获取 | 匿名 AI 请求缺少或携带无效 `X-Session-Id`（`AI_SESSION_INVALID`） |
 | `2001` | `404` | 商品不存在 | 商品 ID 不存在或已删除 |
 | `2002` | `409` | 商品已下架 | 公开详情、收藏、购物车、下单 |
 | `2003` | `409` | 商品库存不足 | 加购、下单、库存调整 |
@@ -183,6 +188,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `8005` | `400` | 图片分类不合法 | `category` 不是 `avatar/product/background/service` |
 | `9101` | `404` | 店铺不存在 | 店铺 ID 不存在或已删除 |
 | `9102` | `409` | 店铺已停用 | 下单时选择了停用店铺 |
+| `9103` | `409` | 暂无可用的配送门店 | 未指定 `storeId` 且系统中没有启用店铺（`STORE_UNAVAILABLE`） |
 | `9201` | `404` | 客服会话不存在 | 会话 ID 不存在 |
 | `9202` | `409` | 该客户正在由其他客服接待 | 其他店员持有有效接待锁 |
 | `9203` | `409` | 客服接待已失效，请重新进入会话 | 接待锁已过期或已被释放 |
@@ -358,14 +364,15 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/reviews/products/{productId}` | 公开 | `ApiResponse<PageResult<ReviewVO>>` |
 | GET | `/api/reviews/my` | 登录 | `ApiResponse<PageResult<ReviewVO>>` |
 | GET | `/api/recommendations` | 公开（可选登录） | `ApiResponse<RecommendationResponse>` |
-| POST | `/api/ai/chat` | 公开（可选登录） | `text/event-stream` |
-| GET | `/api/ai/conversations` | 公开（可选登录） | `ApiResponse<AiConversationVO[]>` |
-| POST | `/api/ai/conversations` | 公开（可选登录） | `ApiResponse<AiConversationVO>` |
-| GET | `/api/ai/conversations/{id}` | 公开（可选登录） | `ApiResponse<AiConversationDetailVO>` |
-| PUT | `/api/ai/conversations/{id}` | 公开（可选登录） | `ApiResponse<AiConversationVO>` |
-| DELETE | `/api/ai/conversations/{id}` | 公开（可选登录） | `ApiResponse<Void>` |
-| POST | `/api/ai/conversations/batch-delete` | 公开（可选登录） | `ApiResponse<{ count }>` |
-| POST | `/api/ai/conversations/batch-pin` | 公开（可选登录） | `ApiResponse<{ count }>` |
+| POST | `/api/ai/session` | 公开 | `ApiResponse<AiSessionVO>` |
+| POST | `/api/ai/chat` | 公开（匿名需匿名会话） | `text/event-stream` |
+| GET | `/api/ai/conversations` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO[]>` |
+| POST | `/api/ai/conversations` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO>` |
+| GET | `/api/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationDetailVO>` |
+| PUT | `/api/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO>` |
+| DELETE | `/api/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<Void>` |
+| POST | `/api/ai/conversations/batch-delete` | 公开（匿名需匿名会话） | `ApiResponse<{ count }>` |
+| POST | `/api/ai/conversations/batch-pin` | 公开（匿名需匿名会话） | `ApiResponse<{ count }>` |
 | GET | `/api/ai/status` | 公开 | `ApiResponse<AiStatusVO>` |
 | GET | `/api/ai/prompt-tags` | 公开 | `ApiResponse<AiPromptTagBundleVO>` |
 | GET | `/api/staff/orders` | 店员 | `ApiResponse<PageResult<OrderVO>>` |
@@ -556,6 +563,8 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 发送规则：
 
 - 验证码为 6 位数字，有效期 5 分钟，同一邮箱同一场景 60 秒内只能发送一次。
+- 启用 Redis 时，验证码与发送冷却分别保存在 `auth:email-code:<SCENE>:<email>` 和 `:cooldown`，通过 Lua 脚本原子预占/校验/消费，多个后端实例共享同一份状态；验证码校验成功后立即删除，不能重复使用。
+- Redis 未启用或不可用时自动回退为本机内存存储，仍保证单实例内原子性；此时多实例之间不共享验证码和发送冷却。邮件发送失败会释放本次预占的验证码与冷却，允许立即重试。
 - `scene=REGISTER`：邮箱已注册时返回 `1009`。
 - `scene=LOGIN`：邮箱未注册返回 `1008`，账号被禁用返回 `1004`。
 - `scene=CHANGE_PASSWORD`：验证码发送到当前账号绑定的邮箱；邮箱未注册返回 `1008`，账号被禁用返回 `1004`。
@@ -1118,7 +1127,7 @@ export interface BusinessHourVO {
 | --- | --- | --- | --- |
 | `cartItemIds` | number[] | 否 | 要结算的购物车记录 ID；不传或空数组表示结算整个购物车 |
 | `addressId` | number | 否 | 地址簿 ID；提供时后端校验归属并覆盖收货快照字段 |
-| `storeId` | number | 否 | 发货店铺 ID；不传时使用排序最前的启用店铺；不存在/停用分别返回 `404/9101`、`409/9102` |
+| `storeId` | number | 否 | 发货店铺 ID；不传时使用 `sortOrder`、`id` 最前的启用店铺，但没有任何启用店铺时返回 `409/9103`；显式指定时店铺不存在/停用分别返回 `404/9101`、`409/9102` |
 | `receiverName` | string | 是 | 最长 50；兼容旧客户端，提供 `addressId` 时以地址簿为准 |
 | `receiverPhone` | string | 是 | 中国大陆手机号；提供 `addressId` 时以地址簿为准 |
 | `receiverAddress` | string | 是 | 最长 255；提供 `addressId` 时以地址簿为准 |
@@ -1427,9 +1436,39 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - `reason`：面向用户展示的推荐理由。
 - `matchedTags`：命中的标签。
 
-### 11.2 AI 挑花顾问
+### 11.2 匿名会话与 AI 挑花顾问
 
-`POST /api/ai/chat` · 公开（可选登录） · `text/event-stream`
+#### 获取匿名 AI 会话
+
+`POST /api/ai/session` · 公开 · `ApiResponse<AiSessionVO>`
+
+请求体为空，成功响应示例：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "sessionId": "as1.m9x2k...",
+    "expiresAt": "2026-12-25T10:00:00"
+  },
+  "timestamp": 1760000000000
+}
+```
+
+- `AiSessionVO` 为 `{ sessionId, expiresAt }`。`sessionId` 是服务端签发的匿名会话令牌，`ai_chat_conversation.session_key` 保存该值；`expiresAt` 为服务端本地时间。
+- 会话有效期由 `app.ai.anonymous-session-ttl-seconds`（环境变量 `APP_AI_ANONYMOUS_SESSION_TTL_SECONDS`）控制，默认 `604800` 秒（7 天），低于 60 秒时按 60 秒签发。
+- 该接口不需要登录。访客在调用 `POST /api/ai/chat` 或 `/api/ai/conversations/**` 前应先获取会话并缓存 `sessionId`，在后续请求中通过 `X-Session-Id` 请求头携带；令牌过期或无效时重新调用本接口获取新会话。
+
+#### 流式问答
+
+`POST /api/ai/chat` · 公开（匿名需匿名会话） · `text/event-stream`
+
+请求头（匿名用户必填）：
+
+```http
+X-Session-Id: as1.m9x2k...
+```
 
 请求体：
 
@@ -1437,8 +1476,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 {
   "message": "送女朋友生日，预算 200 左右",
   "scene": "chat",
-  "conversationId": 12,
-  "sessionId": "s-3a7b9c"
+  "conversationId": 12
 }
 ```
 
@@ -1447,13 +1485,14 @@ AFTER_SALE --店员拒绝--> COMPLETED
 | `message` | string | 是 | 最多 500 字 |
 | `scene` | string | 否 | 默认 `chat` |
 | `conversationId` | number | 否 | 已有对话 ID；省略时自动创建新对话 |
-| `sessionId` | string | 否 | 匿名会话 ID，也可放在 `X-Session-Id` 请求头 |
 
+- 匿名会话统一通过 `X-Session-Id` 请求头传递；请求体中的 `sessionId` 字段已废弃且会被忽略。`X-Session-Id` 缺失、格式错误、签名无效或已过期返回 `401/10006`（`AI_SESSION_INVALID`）。
+- 携带有效 JWT 时按 `user_id` 识别用户并忽略 `X-Session-Id`；匿名用户按 `session_key`（即已验证的 `X-Session-Id`）隔离。越权访问他人对话返回 `403`。
 - 对话历史只从服务端数据库加载，不接受客户端传入的历史；客户端只需传当前问题和 `conversationId`。
-- 登录用户历史按 `user_id` 隔离，匿名用户按 `session_key`（`X-Session-Id`，缺省为远端地址哈希）隔离；越权访问返回 `403`。
 - 服务端在调用 AI 前保存用户消息；流结束后保存助手消息，状态记录为 `COMPLETE`、`ABORTED` 或 `FAILED`，空回复不落库。
 - 新对话标题默认为「新的对话」，首轮成功回复后异步生成标题；AI 标题不超过 16 字，与对话无关时回退为首条问题前 16 字。
-- AI 会先做问题准入：花店相关正常回答；无关但一两句话能回答的简短回答；无关且工作量大时只生成一句礼貌拒答并引导回花店话题，此时不返回商品/引用卡片。
+- AI 会先做问题准入：花店相关正常回答；无关但一两句话能回答的简短回答；无关且工作量大时只生成一句礼貌拒答并引导回花店话题。模型会在回答开头输出 `[[FLOWER]]`、`[[OFF_TOPIC_SMALL]]` 或 `[[OFF_TOPIC_LARGE]]` 内部标记；服务端会跨分片缓冲并解析该标记，标记不会出现在 `delta` 或持久化的消息正文中。缺少标记时回退到确定性分类；非花店相关回答不返回商品卡片、引用卡片和追问。
+- AI 总开关或聊天开关关闭时，聊天请求返回 `503/10005`（`AI_DISABLED`）。
 
 SSE 事件：
 
@@ -1462,7 +1501,7 @@ SSE 事件：
 | `meta` | `{ requestId, model, degraded }` | 开始事件；`degraded=true` 表示降级为本地模板，`model` 仅管理员可见 |
 | `products` | `{ items: [{ productId, name, category, price, ratingAvg, salesCount, reason }] }` | 花店相关问题时检索到的在售商品 |
 | `citations` | `{ items: [{ documentId, title, category, source, snippet }] }` | 花店相关问题的知识库引用；管理员和店员可见 |
-| `delta` | `{ content }` | 增量文本 |
+| `delta` | `{ content }` | 增量文本（已去除内部问题准入标记） |
 | `suggestions` | `{ items: string[] }` | 3–4 条上下文追问；仅花店相关回答返回，随助手消息持久化 |
 | `usage` | `{ promptTokens, completionTokens, totalTokens, estimatedCost, model }` | 用量与估算成本；仅管理员可见 |
 | `done` | `{ requestId, degraded? }` | 流结束 |
@@ -1470,8 +1509,8 @@ SSE 事件：
 
 - `meta`、`products`、`delta`、`suggestions`、`done` 对所有用户返回；非管理员的 `meta` 会移除 `model`。`citations` 对管理员和店员返回，`usage` 仅管理员返回；普通用户两者都不接收。店员履约助手使用独立接口，见「12.3 AI 履约助手接口」。
 - 追问在主回答结束后生成，最多等待 4 秒；超时、AI 不可用或问题被判定为无关时使用本地兜底或直接省略。追问 token 会计入同一条 `usage`。
-- 匿名访问受 IP 限流、每日次数和全局预算限制，超限返回 `429` 或 `AI_RATE_LIMITED`。
-- `GET /api/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, message }`，前端可据此显示入口或维护提示。
+- 匿名访问必须先取得有效匿名会话，并按已签发会话与 IP 限流，同时受每日次数和全局预算限制；超限返回 `429` 或 `10002`/`10003`。
+- `GET /api/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, message }`：`enabled` 为后端 AI 总开关；`available` 表示 AI 服务健康；`chatEnabled` 为 `enabled && app.ai.chat-enabled`；`merchantEnabled` 为 `enabled && app.ai.merchant-enabled`；`anonymousAllowed` 仅反映 `app.ai.chat-allow-anonymous` 配置。`anonymousAllowed=true` 时匿名请求仍必须携带有效匿名会话。
 
 ### 11.3 AI 快捷提问标签
 
@@ -1486,7 +1525,7 @@ SSE 事件：
 
 ### 11.4 AI 对话会话
 
-所有会话接口均为公开（可选登录），归属校验与聊天一致：登录用户按 JWT 用户 ID，匿名用户按 `X-Session-Id`（缺省使用远端地址哈希）。
+所有会话接口均为公开（可选登录；匿名必须携带由 `POST /api/ai/session` 签发的有效 `X-Session-Id`），归属校验与聊天一致：登录用户按 JWT 用户 ID，匿名用户按已验证的 `X-Session-Id`（即 `session_key`）。匿名请求缺少或携带无效/过期的 `X-Session-Id` 返回 `401/10006`。
 
 | 方法 | 路径 | 请求 | 响应 |
 | --- | --- | --- | --- |
@@ -1506,7 +1545,8 @@ SSE 事件：
 
 - 列表仅返回 `ACTIVE` 会话，按置顶优先、最近更新倒序排列；删除为软删除（`DELETED`），不再出现在列表。
 - 标题最长 120 字；`batch-pin` 的 `ids` 不能为空，`pinned` 省略时按 `true` 处理。
-- 会话不存在返回 `404`，访问他人会话返回 `403`。
+- 会话不存在返回 `404`，访问他人或其他匿名会话的对话返回 `403`。
+- `POST /api/ai/conversations` 等请求也需遵守匿名会话规则：先获取匿名会话并在请求头携带 `X-Session-Id`。
 
 ## 12. 店员端
 
@@ -1634,8 +1674,10 @@ SSE 事件：
 | POST | `/api/staff/ai/conversations/batch-pin` | 店员/管理员 | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
 | GET | `/api/staff/ai/prompt-tags` | 店员/管理员 | 无 | `ApiResponse<AiPromptTagBundleVO>` |
 
+- 权限：全部接口受 `staff.ai` 菜单保护，该菜单为必选、始终启用且固定为 `FULL` 范围；`ADMIN` 不受菜单限制。动作映射为：`POST .../chat` 需要 `EXECUTE`；`GET .../prompt-tags`、`GET .../conversations`、`GET .../conversations/{id}` 需要 `VIEW`；`POST .../conversations` 需要 `CREATE`；`PUT .../conversations/{id}`、`POST .../conversations/batch-pin` 需要 `UPDATE`；`DELETE .../conversations/{id}`、`POST .../conversations/batch-delete` 需要 `DELETE`。菜单关闭返回 `403/9601`，动作范围不足返回 `403/9602`。
+- `POST /api/staff/ai/chat` 还要求 `app.ai.enabled=true` 且 `app.ai.chat-enabled=true`，否则返回 `503/10005`。
 - `GET /api/staff/ai/prompt-tags` 返回 `FULFILLMENT` 范围的快捷提问词，`prompts` 即店员工作台展示的可配置问句；`scenes`/`audiences`/`needs` 为空数组。
-- 聊天请求体与 `POST /api/ai/chat` 相同，但服务端强制 `scene=fulfillment`，会话按 `FULFILLMENT` 场景隔离；商城会话、商家会话和履约会话互不可见，跨场景读取返回 `404`。
+- 聊天请求体与 `POST /api/ai/chat` 相同，但服务端强制 `scene=fulfillment`，会话按 `FULFILLMENT` 场景隔离；商城会话、商家会话和履约会话互不可见，跨场景读取返回 `404`。该接口面向已登录店员，不需要 `X-Session-Id`。
 - 履约助手只检索 `assistant_scopes` 包含 `FULFILLMENT` 的知识库文档，不检索或返回商品卡片；SSE 事件为 `meta`、`citations`、`delta`、`suggestions`、`usage`、`done`、`error`。
 - 店员可看到知识库引用 `citations`；`usage` 和 `model` 仅管理员可见，管理员读取自己的履约会话时正常返回。对话按登录用户 ID 隔离，访问他人会话返回 `403`。
 - 会话列表、重命名、删除、批量置顶语义与「11.4 AI 对话会话」一致。
@@ -1860,12 +1902,19 @@ SSE 事件：
 | `method` | string | Controller 方法 |
 | `requestUri` | string | 请求路径 |
 | `requestMethod` | string | HTTP 方法 |
-| `requestParams` | string | 请求参数 JSON 字符串，可能省略 |
+| `requestParams` | string | 已脱敏的请求参数 JSON 字符串，可能省略 |
 | `success` | number | `1` 成功，`0` 失败 |
-| `errorMessage` | string | 失败信息，可能省略 |
+| `errorMessage` | string | 失败信息（内嵌手机号/邮箱已脱敏），可能省略 |
 | `ip` | string | 来源 IP |
 | `durationMs` | number | 耗时毫秒 |
 | `createdAt` | datetime | 创建时间 |
+
+PII 脱敏规则：
+
+- AOP 记录操作日志时，请求参数和失败异常信息在写入数据库前即完成脱敏；查询历史日志和导出 CSV 时还会再次脱敏，以保护升级前已存在的记录。脱敏是幂等的，重复处理不会改变结果。
+- 结构化 JSON 参数按键名递归脱敏：`password`/`oldPassword`/`newPassword`/`emailCode`/`token`/`authorization`/`secret`/`apiKey`/`sessionId`/`sessionKey` 等整段替换为 `******`；电话类键保留前 3 位、后 4 位（`138****8000`）；邮箱类键保留首字符和域名（`a***@example.com`）；收货人、联系人或买家姓名保留首字符（`张三 -> 张*`）；地址保留前 3 个字符（不超过 3 个字符时全部替换为 `*`）；`remark`、`greetingCard`、`afterSaleReason`、`cancelReason` 等自由文本整段替换为 `******`；经纬度替换为 `***`。
+- 任意文本值中内嵌的手机号和邮箱同样会掩码，例如错误信息和菜单变更摘要中的 `13912345678`、`alice@example.com`。普通业务字段（如 `username`、`nickname`、`buyerNickname`、订单号、门店名称、门店地址、快递单号）保持原值。
+- 参数不是合法 JSON 时，对形如 `"key":"value"` 的片段按键名脱敏并处理内嵌联系方式，其他普通文本保持原样。原始密码、验证码、令牌和完整联系方式无法从操作日志接口恢复。
 
 ### 13.5 推荐配置与效果
 
@@ -1969,18 +2018,29 @@ SSE 事件：
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/admin/stats/overview` | 管理员 | 无 | `ApiResponse<OverviewStatsVO>` |
-| GET | `/api/admin/stats/sales-trend` | 管理员 | `days` | `ApiResponse<SalesTrendVO[]>` |
-| GET | `/api/admin/stats/category-sales` | 管理员 | 无 | `ApiResponse<CategorySalesVO[]>` |
-| GET | `/api/admin/stats/order-status` | 管理员 | 无 | `ApiResponse<OrderStatusVO[]>` |
-| GET | `/api/admin/stats/top-products` | 管理员 | 无 | `ApiResponse<TopProductVO[]>` |
-| GET | `/api/admin/stats/staff-completions` | 管理员 | 无 | `ApiResponse<StaffCompletionVO[]>` |
+| GET | `/api/admin/stats/overview` | 管理员 | 可选 `start`、`end` | `ApiResponse<OverviewStatsVO>` |
+| GET | `/api/admin/stats/sales-trend` | 管理员 | 可选 `start`、`end`；未提供日期时用 `days` | `ApiResponse<SalesTrendVO[]>` |
+| GET | `/api/admin/stats/category-sales` | 管理员 | 可选 `start`、`end` | `ApiResponse<CategorySalesVO[]>` |
+| GET | `/api/admin/stats/order-status` | 管理员 | 可选 `start`、`end` | `ApiResponse<OrderStatusVO[]>` |
+| GET | `/api/admin/stats/top-products` | 管理员 | 可选 `start`、`end` | `ApiResponse<TopProductVO[]>` |
+| GET | `/api/admin/stats/staff-completions` | 管理员 | 可选 `start`、`end` | `ApiResponse<StaffCompletionVO[]>` |
 
-- `sales-trend` 的 `days` 默认 30，会被限制在 1-90；返回按日期升序、无数据日期补 0 的连续序列。
-- 销售类统计只计算状态为 `PAID`、`FULFILLING`、`COMPLETED`、`AFTER_SALE` 的订单，不包含待支付、取消、已退款订单。
+日期范围规则：
+
+- `start`、`end` 均为 `yyyy-MM-dd` 格式的闭区间日期，按服务端时区转换为 `[start 00:00:00, end 次日 00:00:00)` 参与查询。
+- 全部统计接口在 `start`、`end` 均省略时统计全部时间；只传 `start` 或只传 `end` 时按该单日统计。
+- `start` 晚于 `end`，或日期跨度超过 366 天（含首尾），返回 `400`。
+- 销售和金额类统计（`overview.totalSales`、`sales-trend`、`category-sales`、`top-products`）用订单支付时间 `COALESCE(paid_at, created_at)` 归属日期；订单数量类统计（`overview.totalOrders`、`overview.pendingFulfillment`、`order-status`）按 `created_at`；`staff-completions` 按 `SIGNED` 履约记录的 `created_at`。
+- `overview.todaySales`、`overview.todayOrders` 始终为当日数据，不受 `start`/`end` 影响；`overview` 中的库存、在售商品数、客户数、评价数和平均分也是当前快照，不受日期影响。
+- `sales-trend` 在两日期均省略时按 `days` 统计：`days` 默认 30，会被限制在 1-90，结束日为当天；只要提供了任一日期参数就忽略 `days` 并使用上述日期范围规则（最多 366 天）。返回按日期升序、无数据日期补 0 的连续序列。
+- 不存在日期参数时，除上述当日/快照字段外，其余统计覆盖全部历史数据。
+
+统计口径：
+
+- 销售类统计只计算状态为 `PAID`、`FULFILLING`、`COMPLETED`、`AFTER_SALE` 的未删除订单，不包含待支付、取消、已退款订单。
 - `overview.pendingFulfillment` 统计 `PAID` 订单；`lowStockProducts` 统计在售且库存低于指标配置中低库存阈值的商品（默认 `<10`）；`overstockProducts` 统计在售且库存达到过量库存阈值的商品（默认 `≥50`）；`averageRating` 基于可见评价。
-- `order-status` 返回全部 7 种订单状态，即使数量为 0。
-- `top-products` 按销量降序，最多 10 条。
+- `order-status` 按订单创建时间筛选并返回全部 7 种订单状态（即使数量为 0），未指定日期时统计全部历史订单。
+- `category-sales` 仅汇总上述计销售状态订单的明细，按金额降序；`top-products` 按销量降序，最多 10 条。
 - `staff-completions` 按最早 `ACCEPTED` 履约记录的接单店员归属统计 `SIGNED` 订单，仅包含未删除的 `STAFF` 账号；`selfSignedOrders` 为接单店员本人签收，`adminSignedOrders` 为管理员代签，`completedOrders` 为两者合计去重订单数。返回 `{ staffId, staffName, completedOrders, selfSignedOrders, adminSignedOrders }`，按完成量降序、姓名升序。
 
 ### 13.7 指标配置
@@ -2120,7 +2180,7 @@ SSE 事件：
 
 `AiCareGuideRequest`：`{ productId?, name?, category?, description?, flowerMeaning?, currentCareGuide? }`；`productId` 与 `name` 至少提供一个。`AiCareGuideVO` 返回 `{ careGuide, degraded, fallbackReason }`，只生成草稿，不会自动保存到商品；AI 不可用时返回模板指南并标记 `degraded=true`。
 
-`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`（以及 `intent`、`model`、`degraded`、`missingFields`），草稿事件为 `{ messageId, draft }`，`done` 后消息已持久化。普通经营问答即使已有历史草稿也保持 `intent=BUSINESS`、不合并草稿、不返回 `draft`；只有明确的商品创建/修改请求才返回 `intent=PRODUCT` 和草稿。商家会话与花艺师、履约会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST` / `FULFILLMENT`），商家会话只在管理端接口可见，履约会话只在店员接口可见。
+`AiMerchantChatRequest`：`{ message: string, conversationId?: number }`。该接口要求 `ai.enabled=true` 且 `ai.merchantEnabled=true`，否则返回 `503/10005`。`POST /api/admin/ai/merchant/chat` 返回 `text/event-stream`，事件顺序为 `meta`、若干 `delta`、可选 `draft`、可选 `suggestions`、`usage`、`done`；`meta` 含 `requestId`、`conversationId`、`messageId`（以及 `intent`、`model`、`degraded`、`missingFields`），草稿事件为 `{ messageId, draft }`，`done` 后消息已持久化。若连接在完成前断开，已持久化的助手消息状态记为 `ABORTED`，不会生成自动标题；只有正常完成（`COMPLETE`）后才调度标题生成，失败消息记为 `FAILED`。普通经营问答即使已有历史草稿也保持 `intent=BUSINESS`、不合并草稿、不返回 `draft`；只有明确的商品创建/修改请求才返回 `intent=PRODUCT` 和草稿。商家会话与花艺师、履约会话通过 `ai_chat_conversation.scene` 隔离（`MERCHANT` / `FLORIST` / `FULFILLMENT`），商家会话只在管理端接口可见，履约会话只在店员接口可见；商家会话与商家助手读取 `MERCHANT` 范围的快捷词库。
 
 `MerchantProductDraft`：`{ draftStatus, productId?, name?, category?, flowerMeaning?, occasionTags?, festivalTags?, price?, originalPrice?, stock?, imageUrl?, imageUrls?, flowerMaterialIds?, specs?, description?, giftAccessories?, careGuide?, seasonSuitability?, productStatus? }`；`specs` 为 `ProductSpecSaveRequest[]`，AI 会同时返回 `flowerMaterialIds` 和基于花材库的规格草案。`draftStatus` 为 `DRAFT`/`CREATED`/`DISCARDED`：`CREATED` 表示该草稿已通过确认接口创建商品，再次确认或放弃返回 `409`（创建时会返回已创建商品）；`DISCARDED` 表示管理员已放弃该草稿，重复放弃幂等返回成功，但不能再次确认创建商品（返回 `409`）。确认接口使用请求体中的最终商品字段创建商品，并把草稿状态回写为 `CREATED`。`POST /api/admin/ai/merchant/messages/{messageId}/discard-draft` 只能放弃当前管理员自己的商家会话消息，消息无草稿返回 `400`；放弃后前端清理本地草稿缓存，后续对话不会把已放弃的草稿作为 `draftState` 传给 AI。
 
@@ -2134,7 +2194,7 @@ SSE 事件：
 
 `AiMetricsVO`：包含 `startDate`、`endDate`、`totalCalls`、`successCalls`、`fallbackCalls`、`failedCalls`、`successRate`、`fallbackRate`、`totalTokens`、`promptTokens`、`completionTokens`、`estimatedCost`、`todayCost`、`monthCost`、`avgLatencyMs`、`p95LatencyMs`、`firstTokenP95Ms`、`qps`、`avgLatencyMs5m`、`p95LatencyMs5m`、`callsByScene`、`costByScene`、`degradedStages`、`daily`、`hourly`、`endpoints`。`qps`/`avgLatencyMs5m`/`p95LatencyMs5m` 来自 5 分钟实时窗口；`daily` 含 `calls/fallback/failed/tokens/promptTokens/completionTokens/cost`，`hourly` 含 `calls/fallback/failed/tokens/cost/avgLatencyMs/p95LatencyMs`，`endpoints` 含 `path/calls/failures/qps/avgLatencyMs/p95LatencyMs/lastStatus/lastCalledAt`。
 
-`AiCallLogVO`：包含 `requestId`、`userId`、`userRole`、`scene`、`model`、`status`、`degraded`、`fallbackReason`、`latencyMs`、`firstTokenMs`、`promptTokens`、`completionTokens`、`totalTokens`、`estimatedCost`、`createdAt` 等字段。场景包含 `CHAT`、`MERCHANT_CHAT`、`PRODUCT_CARE_GUIDE`、`RECOMMENDATION_ADVICE`、`TITLE`、`PROMPT_TAG` 等；自动标题和填写主题后的快捷词生成即使走降级也会记录真实 token/cost（未发生模型调用时记为 0）；快捷词未填写主题时直接使用内置候选词，不写入 AI 调用记录。
+`AiCallLogVO`：包含 `requestId`、`userId`、`userRole`、`scene`、`model`、`status`、`degraded`、`fallbackReason`、`latencyMs`、`firstTokenMs`、`promptTokens`、`completionTokens`、`totalTokens`、`estimatedCost`、`createdAt` 等字段；`fallbackReason` 在返回前会掩码其中的内嵌手机号和邮箱，`sessionId`（如有）在列表、CSV 导出和日志归档中均整体替换为 `******`。场景包含 `CHAT`、`MERCHANT_CHAT`、`FULFILLMENT_CHAT`、`PRODUCT_CARE_GUIDE`、`RECOMMENDATION_ADVICE`、`TITLE`、`PROMPT_TAG` 等；自动标题和填写主题后的快捷词生成即使走降级也会记录真实 token/cost（未发生模型调用时记为 0）；快捷词未填写主题时直接使用内置候选词，不写入 AI 调用记录。
 
 `AiHealthVO`：`{ enabled, reachable, endpoint, service, status, qdrantReady, llmReady, embeddingReady, degraded, message }`。
 
@@ -2155,9 +2215,9 @@ SSE 事件：
 
 知识库是公开内容库：启用的文档只会进入其 `assistantScopes` 对应助手的问答上下文，并可能被用户复述。只允许存放可公开的选花搭配、花材知识、配送、订单服务等内容，不要写入成本、供应商、毛利、内部 SOP、客户信息或密钥。旧的 `花语`、`养护`、`礼仪`、`节日`、`售后` 分类已合并迁移，当前 API 不再接受这些分类值。知识库新增、更新、删除后会尽力触发向量索引重建；AI 服务不可用时 CRUD 仍成功，但向量索引可能滞后。`POST /api/admin/ai/reindex` 可手动重建商品与知识库索引。
 
-`AiPromptTagRequest`：`{ category: 'SCENE' | 'AUDIENCE' | 'NEED', word, sortOrder? }`。`word` 最长 40 字；同一分类内重复返回 `409`；`sortOrder` 省略时自动追加到该分类末尾。
+`AiPromptTagRequest`：`{ assistantScope?, category, word, sortOrder? }`，字段约束见上文。`word` 最长 40 字；同一助手范围、同一分类内重复返回 `409`；`sortOrder` 省略时自动追加到该分类末尾。
 
-`AiPromptTagBulkRequest`：`{ category, words: string[], mode?: 'APPEND' | 'REPLACE' }`。`words` 最多 30 个，默认 `APPEND`，自动去重并跳过空值与超长词；`REPLACE` 会先删除该分类全部标签再写入，适合 AI 生成后整体替换。
+`AiPromptTagBulkRequest`：`{ assistantScope?, category, words: string[], mode?: 'APPEND' | 'REPLACE' }`。`assistantScope` 默认 `MALL`；`words` 最多 30 个，默认 `APPEND`，自动去重并跳过空值与超长词；`REPLACE` 会先删除该助手范围与分类下的全部标签再写入，适合 AI 生成后整体替换。
 
 `AiPromptTagGenerateRequest`：`{ category, theme? }`。`theme` 为空时不会调用 AI 服务，直接返回内置候选词，`degraded=false`、`fallbackReason` 为空，并且不写入 AI 调用记录；填写 `theme`（最长 100 字，会优先作为第一个候选词）后才调用 AI 服务生成 5–10 个候选标签词。AI 未启用或调用失败时返回本地兜底词，`degraded=true` 并带 `fallbackReason`。
 
@@ -2241,6 +2301,7 @@ SSE 事件：
 - 删除为逻辑删除；删除后历史订单仍保留店铺快照。
 - `StoreVO` 返回 `id/name/phone/province/city/district/detailAddress/fullAddress/longitude/latitude/deliveryRadiusKm/enabled/sortOrder/createdAt/updatedAt`。
 - 店铺停用后不能再用于新订单；已下单订单不受影响。所有写操作都会记录操作日志。
+- 创建订单时，显式传入 `storeId` 校验该店铺存在且启用（`404/9101`、`409/9102`）；未传时自动选择排序最前的启用店铺。系统中没有任何启用店铺时创建订单返回 `409/9103`，因此至少需保留一家启用店铺才能接单。
 
 ### 13.12 优惠券管理
 
@@ -2352,16 +2413,20 @@ SSE 事件：
 | GET | `/api/admin/products/export` | 管理员 | `ProductQuery` 的筛选字段 | 商品列表 |
 | GET | `/api/admin/reviews/export` | 管理员 | `productId`、`status`、`keyword` | 评价列表 |
 | GET | `/api/staff/orders/export` | 店员/管理员 | `status`、`keyword`、`start`、`end` | 订单列表（店员仅本店） |
+| GET | `/api/staff/coupon-distributions/export` | 店员/管理员（`staff.coupons`） | 无 | 全部优惠券发放记录 |
 
 说明：
 
 - `start`、`end` 使用 ISO 日期时间，如 `2026-12-14T00:00:00`、`2026-12-14T23:59:59`；`end` 包含该秒。
 - 导出接口忽略前端传入的 `page`/`size`，直接导出全部筛选结果；单次最多 **50000** 行。超过上限返回 `400/9701`，不会生成文件。
 - CSV 带 UTF-8 BOM，兼容 Excel；逗号、双引号、换行会正确转义；以 `=`、`+`、`-`、`@` 开头的文本会加 `'` 前缀，避免公式注入。
-- 操作日志包含操作者、模块、方法、URI、请求参数、成功标记、异常、IP、耗时与创建时间。
-- AI 调用日志包含操作者、场景、状态、模型、延迟、Token、成本、异常与创建时间。
-- 推荐日志包含用户、场景、请求参数、推荐结果与创建时间；匿名请求的用户字段为空。
-- 用户导出不包含密码；商品、评价和订单导出沿用后台列表字段，订单额外包含门店、配送方式、收货信息、快递单号与时间信息。
+- 操作日志包含操作者、模块、方法、URI、请求参数、成功标记、异常、IP、耗时与创建时间；`requestParams` 按结构化 JSON 脱敏，`errorMessage` 掩码内嵌手机号/邮箱，用户名与操作者 ID 保留。
+- AI 调用日志包含操作者、场景、状态、模型、延迟、Token、成本、异常与创建时间；`fallbackReason` 掩码内嵌手机号/邮箱，`sessionId`（会话标识）整体输出为 `******`。
+- 推荐日志包含用户、场景、请求参数、推荐结果与创建时间；匿名请求的用户字段为空；`detailJson` 按结构化 JSON 脱敏。
+- 用户导出不包含密码；`phone` 保留前 3/后 4 位、`email` 保留首字符和域名，`username`/`nickname` 保留。评价导出中评价内容与商家回复仅掩码内嵌手机号/邮箱。
+- 订单导出沿用后台列表字段，并额外包含门店、配送方式、收货信息和时间信息；`buyerPhone`、`receiverName`、`receiverPhone`、`receiverAddress` 脱敏，`remark`/`greetingCard` 整体替换为 `******`，`buyerUsername`、`buyerNickname`、门店名称/地址与快递单号保留；订单商品明细不包含个人联系方式。
+- 优惠券发放导出包含 18 列（发放、领取、核销统计与创建信息），备注仅掩码内嵌手机号/邮箱。
+- 所有 CSV 导出在写入行时应用上述脱敏；导出结果中的掩码为幂等处理，不能据此恢复原始手机号、邮箱、密码、令牌或完整地址/备注。
 - 订单导出与 `GET /api/staff/orders` 一样受门店隔离限制：未绑定门店的店员可导出全部，已绑定门店的店员只能导出本店订单，管理员不受限。
 
 #### 保留策略与归档清理
@@ -2494,7 +2559,7 @@ SSE 事件：
 
 1. 校验白名单表与截止时间；`table` 可传枚举名或物理表名，其他值返回 `400/9703`。
 2. `before` 不能晚于当前时间，否则返回 `400/9707`；待清理数超过单次上限返回 `400/9704`。
-3. 先把命中的全部列写入归档 CSV，再按 ID 每批（默认 1000 条）删除；归档与删除在同一事务内，归档失败返回 `500/9705` 且不删除任何数据。
+3. 先把命中的全部列写入归档 CSV，写入前对敏感列脱敏（`request_params` 按结构化 JSON；`error_message`/`error`/`fallback_reason` 掩码内嵌手机号/邮箱；`session_id`/`session_key`/`token` 整体替换为 `******`），再按 ID 每批（默认 1000 条）删除；归档与删除在同一事务内，归档失败返回 `500/9705` 且不删除任何数据。归档文件本身不保存原始敏感值。
 4. `COUPON_DISTRIBUTION` 只归档 `coupon_distribution` 发放记录，删除时依次删除该批次中状态为 `UNCLAIMED` 的 `user_coupon_product`、同状态 `user_coupon`、`coupon_distribution_user`，最后删除 `coupon_distribution`；已领取/已使用的用户券保留，并允许保留其历史 `distribution_id` 快照。
 5. `STAFF_MENU_OPERATION_LOG` 只归档并删除 `operation_log` 中 `request_uri` 以 `/api/admin/staff-menu` 开头的记录，归档目录为 `archive/retention/staff_menu_operation_log/`；其他操作日志不受影响。
 6. 定时任务默认每天 `03:30`（`Asia/Shanghai`）执行，周期优先读取 `retention_setting.cleanup_cron`（初始值来自 `app.retention.cron`），可通过 `PUT /api/admin/maintenance/retention/schedule` 在线调整；同时受 `app.retention.enabled`、`retention_setting.auto_cleanup_enabled`（`PUT /api/admin/maintenance/retention/enabled`）和 `retention_setting.auto_tables`（`PUT /api/admin/maintenance/retention/auto-tables`）控制，任一关闭或未选择任何自动表都不会调度/执行自动清理，但手动清理仍可用；与手动清理共用单实例运行锁，冲突时手动接口返回 `409/9702`，定时任务跳过本轮。
@@ -2584,6 +2649,8 @@ SSE 事件：
 
 `StaffMenuTemplateSaveRequest`：`{ name, description?, icon, tone, menus }`。`name` 必填、最长 30 字符且不可重名（重复返回 `409/9604`）；`description` 最长 200 字符；`icon` 取值为 `shield`/`flower`/`headset`/`truck`/`package`/`leaf`/`tags`/`sliders`/`clipboard`/`chart`/`ticket`/`sparkles`/`store`/`users`；`tone` 取值为 `sage`/`sand`/`lavender`/`rose`/`blue`。模板保存时会补齐全部 11 个菜单项并规范必选菜单/默认范围；模板不存在返回 `404/9603`，非法图标或色调返回 `400`。
 
+`staff.ai` 是必选菜单且固定为 `FULL`，其下 9 个接口还会校验具体动作：`POST /api/staff/ai/chat` 需要 `EXECUTE`；`GET /api/staff/ai/prompt-tags`、`GET /api/staff/ai/conversations`、`GET /api/staff/ai/conversations/{id}` 需要 `VIEW`；`POST /api/staff/ai/conversations` 需要 `CREATE`；`PUT /api/staff/ai/conversations/{id}` 与 `POST /api/staff/ai/conversations/batch-pin` 需要 `UPDATE`；`DELETE /api/staff/ai/conversations/{id}` 与 `POST /api/staff/ai/conversations/batch-delete` 需要 `DELETE`。未启用 `staff.ai` 返回 `403/9601`，动作未授权返回 `403/9602`（`ADMIN` 不受限）。
+
 ## 14. 前端对接流程
 
 ### 14.1 访客浏览
@@ -2592,7 +2659,7 @@ SSE 事件：
 2. `GET /api/products` 查询商品，或 `GET /api/products/hot` 获取热销。
 3. `GET /api/products/{id}` 查看详情。
 4. `GET /api/recommendations?scene=home` 获取首页推荐，商品详情用 `scene=product&productId={id}` 获取相似商品；不登录时 `coldStart=true`。
-5. 可选：调用 `POST /api/ai/chat` 使用 AI 挑花顾问；前端按 SSE 事件增量渲染 `delta`，并展示 `products`/`citations`。
+5. 使用 AI 挑花顾问时，访客先调用 `POST /api/ai/session` 获取 `sessionId`，再调用 `POST /api/ai/chat`，并在请求头携带 `X-Session-Id: <sessionId>`（登录用户可直接用 JWT，不携带该头）；前端按 SSE 事件增量渲染 `delta`，花店相关回答展示 `products`，管理员/店员额外按权限处理 `citations`/`usage`，非花店回答不展示商品/引用/追问卡片。
 6. `GET /api/reviews/products/{productId}` 查看公开评价。
 
 ### 14.2 登录与个人中心
@@ -2608,7 +2675,7 @@ SSE 事件：
 1. `POST /api/cart/items` 加购。
 2. `GET /api/cart` 查看购物车，检查 `available`。
 3. `PUT /api/cart/items/{id}` 修改数量，`DELETE` 删除。
-4. `GET /api/stores` 获取启用店铺；前端默认选默认地址并按直线距离自动选最近门店，切换地址时重新选最近门店；结算时传 `storeId` 与收货地址，由后端计算同城配送/快递。
+4. `GET /api/stores` 获取启用店铺；前端默认选默认地址并按直线距离自动选最近门店，切换地址时重新选最近门店；结算时传 `storeId` 与收货地址，由后端计算同城配送/快递。无启用门店时 `POST /api/orders` 返回 `409/9103`；显式 `storeId` 不存在返回 `404/9101`、已停用返回 `409/9102`。
 5. `POST /api/orders` 创建订单；不传 `cartItemIds` 表示全部结算。
 6. `POST /api/payments/orders/{orderId}` 获取 `paymentNo`。
 7. `POST /api/payments/{paymentNo}/mock-callback` 模拟支付成功。
@@ -3377,18 +3444,43 @@ export interface AiStatusVO {
   message?: string;
 }
 
+export interface AiSessionVO {
+  sessionId: string;
+  expiresAt: string;
+}
+
+export interface AiChatRequest {
+  message: string;
+  scene?: string;
+  conversationId?: number;
+  sessionId?: string;
+}
+
+export interface AiMerchantChatRequest {
+  message: string;
+  conversationId?: number;
+}
+
+export type AiMessageStatus = 'COMPLETE' | 'ABORTED' | 'FAILED';
+
 export interface AiWeightAdviceRequest {
   scene: RecommendationScene;
   days?: number;
 }
 
 export interface AiWeightAdviceVO {
+  adviceId?: number;
   scene: string;
   currentWeights: Record<'content' | 'popularity' | 'festival' | 'rating', number>;
   suggestedWeights: Record<'content' | 'popularity' | 'festival' | 'rating', number>;
   reason: string;
   confidence: number;
   guardrails: string[];
+  evidence: string[];
+  windowStart?: string;
+  windowEnd?: string;
+  dataQuality?: 'HIGH' | 'MEDIUM' | 'LOW';
+  signals?: Record<string, unknown>;
   degraded: boolean;
   fallbackReason?: string;
 }
@@ -3396,15 +3488,64 @@ export interface AiWeightAdviceVO {
 export interface KnowledgeDocumentRequest {
   title: string;
   category: string;
+  assistantScopes: string[];
   content: string;
   source?: string;
   enabled?: boolean;
 }
 
-export interface AiKnowledgeDocument extends KnowledgeDocumentRequest {
+export interface AiKnowledgeDocument {
   id: number;
-  createdAt: string;
-  updatedAt: string;
+  title: string;
+  category: string;
+  assistantScopes: string[];
+  content: string;
+  source?: string;
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AiMetricsDailyPoint {
+  date: string;
+  calls: number;
+  fallback: number;
+  failed: number;
+  tokens: number;
+  promptTokens: number;
+  completionTokens: number;
+  cost: number;
+}
+
+export interface AiMetricsHourlyPoint {
+  hour: string;
+  calls: number;
+  fallback: number;
+  failed: number;
+  tokens: number;
+  cost: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+}
+
+export interface AiMetricsSceneCost {
+  scene: string;
+  calls: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  cost: number;
+}
+
+export interface AiMetricsEndpointPoint {
+  path: string;
+  calls: number;
+  failures: number;
+  qps: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  lastStatus: string;
+  lastCalledAt: string;
 }
 
 export interface AiMetricsVO {
@@ -3417,19 +3558,23 @@ export interface AiMetricsVO {
   successRate: number;
   fallbackRate: number;
   totalTokens: number;
+  promptTokens: number;
+  completionTokens: number;
   estimatedCost: number;
+  todayCost: number;
+  monthCost: number;
   avgLatencyMs: number;
   p95LatencyMs: number;
   firstTokenP95Ms: number;
+  qps: number;
+  avgLatencyMs5m: number;
+  p95LatencyMs5m: number;
   callsByScene: Record<string, number>;
-  daily: Array<{
-    date: string;
-    calls: number;
-    fallback: number;
-    failed: number;
-    tokens: number;
-    cost: number;
-  }>;
+  costByScene: Record<string, AiMetricsSceneCost>;
+  degradedStages: Record<string, number>;
+  daily: AiMetricsDailyPoint[];
+  hourly: AiMetricsHourlyPoint[];
+  endpoints: AiMetricsEndpointPoint[];
 }
 
 export interface AiCallLogVO {
@@ -3464,6 +3609,8 @@ export interface AiHealthVO {
   status?: string;
   qdrantReady: boolean;
   llmReady: boolean;
+  embeddingReady: boolean;
+  degraded: boolean;
   message?: string;
 }
 
@@ -3473,7 +3620,34 @@ export interface AiReindexVO {
   knowledgeCount: number;
   message?: string;
 }
+
+export type AiPromptTagCategory = 'SCENE' | 'AUDIENCE' | 'NEED' | 'PROMPT';
+export type AiPromptTagScope = 'MALL' | 'FULFILLMENT' | 'MERCHANT';
+
+export interface AiPromptTagBundleVO {
+  scenes: string[];
+  audiences: string[];
+  needs: string[];
+  prompts: string[];
+}
+
+export interface AiPromptTagVO {
+  id: number;
+  assistantScope: AiPromptTagScope;
+  category: AiPromptTagCategory;
+  word: string;
+  sortOrder: number;
+}
+
+export interface AiPromptTagGenerateVO {
+  words: string[];
+  degraded: boolean;
+  fallbackReason?: string;
+  totalTokens?: number;
+}
 ```
+
+`AiChatRequest.sessionId` 已废弃且被服务端忽略，仅为兼容旧客户端保留；匿名调用请使用 `POST /api/ai/session` 获取 `AiSessionVO.sessionId`，并通过 `X-Session-Id` 请求头传递。`AiCallLogVO.fallbackReason` 与 `AiCallLogVO.sessionId` 返回的是已脱敏值；会话消息状态使用 `AiMessageStatus`，商家会话连接中断时可能为 `ABORTED` 且不生成标题。
 
 ### 15.9 客服
 

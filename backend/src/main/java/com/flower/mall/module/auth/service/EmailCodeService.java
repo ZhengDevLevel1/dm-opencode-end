@@ -5,12 +5,14 @@ import com.flower.mall.common.enums.EmailCodeScene;
 import com.flower.mall.common.enums.UserStatus;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
+import com.flower.mall.config.AppProperties;
 import com.flower.mall.module.user.entity.User;
 import com.flower.mall.module.user.mapper.UserMapper;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,35 +20,101 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
  * 邮箱验证码：负责验证码的生成、发送、校验与过期清理。
- * 验证码保存在本机内存中，有效期 5 分钟，同一邮箱同一场景 60 秒内只能发送一次。
+ * 启用 Redis 时验证码与发送频控保存在 Redis 中并通过 Lua 脚本原子操作，
+ * 多个实例共享同一份状态；未启用或 Redis 不可用时回退为本机原子存储。
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class EmailCodeService {
 
     private static final Duration CODE_TTL = Duration.ofMinutes(5);
     private static final Duration SEND_INTERVAL = Duration.ofSeconds(60);
     private static final int MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String REDIS_KEY_PREFIX = "auth:email-code:";
+
+    private static final DefaultRedisScript<Long> RESERVE_SEND_SCRIPT = redisScript("""
+            if redis.call('EXISTS', KEYS[2]) == 1 then
+              return 0
+            end
+            redis.call('SET', KEYS[1], ARGV[1] .. '|0|' .. ARGV[4], 'PX', ARGV[2])
+            redis.call('SET', KEYS[2], ARGV[4], 'PX', ARGV[3])
+            return 1
+            """);
+
+    private static final DefaultRedisScript<Long> VERIFY_CODE_SCRIPT = redisScript("""
+            local value = redis.call('GET', KEYS[1])
+            if not value then
+              return -1
+            end
+            local code, failuresText, token = string.match(value, '^([^|]+)|([^|]+)|([^|]+)$')
+            if not code then
+              redis.call('DEL', KEYS[1])
+              return -1
+            end
+            if code == ARGV[1] then
+              redis.call('DEL', KEYS[1])
+              return 1
+            end
+            local failures = (tonumber(failuresText) or 0) + 1
+            if failures >= tonumber(ARGV[2]) then
+              redis.call('DEL', KEYS[1])
+            else
+              local pttl = redis.call('PTTL', KEYS[1])
+              if pttl > 0 then
+                redis.call('SET', KEYS[1], code .. '|' .. tostring(failures) .. '|' .. token, 'PX', pttl)
+              else
+                redis.call('DEL', KEYS[1])
+              end
+            end
+            return 0
+            """);
+
+    private static final DefaultRedisScript<Long> RELEASE_SEND_SCRIPT = redisScript("""
+            local value = redis.call('GET', KEYS[1])
+            local suffix = '|' .. ARGV[1]
+            if value and string.sub(value, -string.len(suffix)) == suffix then
+              redis.call('DEL', KEYS[1])
+            end
+            if redis.call('GET', KEYS[2]) == ARGV[1] then
+              redis.call('DEL', KEYS[2])
+            end
+            return 1
+            """);
 
     private final JavaMailSender mailSender;
     private final UserMapper userMapper;
+    private final StringRedisTemplate redisTemplate;
+    private final boolean redisEnabled;
 
     @Value("${spring.mail.username:}")
     private String from;
 
     private final Map<String, CodeEntry> codes = new ConcurrentHashMap<>();
+    private final Map<String, CooldownEntry> cooldowns = new ConcurrentHashMap<>();
+    private final Object memoryLock = new Object();
+    private volatile long lastRedisWarningAt = 0L;
+
+    public EmailCodeService(JavaMailSender mailSender, UserMapper userMapper,
+                            StringRedisTemplate redisTemplate, AppProperties properties) {
+        this.mailSender = mailSender;
+        this.userMapper = userMapper;
+        this.redisTemplate = redisTemplate;
+        this.redisEnabled = properties.getRedis().isEnabled();
+    }
 
     /**
      * 发送验证码。注册与更换邮箱场景要求邮箱未注册，登录与修改密码场景要求邮箱已注册且账号未禁用。
@@ -57,14 +125,15 @@ public class EmailCodeService {
 
         String key = cacheKey(normalized, scene);
         Instant now = Instant.now();
-        CodeEntry existing = codes.get(key);
-        if (existing != null && Duration.between(existing.sentAt(), now).compareTo(SEND_INTERVAL) < 0) {
-            throw BusinessException.of(ErrorCode.EMAIL_CODE_TOO_FREQUENT);
-        }
-
         String code = generateCode();
-        sendMail(normalized, scene, code);
-        codes.put(key, new CodeEntry(code, now.plus(CODE_TTL), now));
+        String token = UUID.randomUUID().toString().replace("-", "");
+        boolean shared = reserveSend(key, code, token, now);
+        try {
+            sendMail(normalized, scene, code);
+        } catch (RuntimeException exception) {
+            releaseSend(key, token, shared);
+            throw exception;
+        }
         cleanupExpired(now);
         log.info("邮箱验证码已发送: email={}, scene={}", normalized, scene);
     }
@@ -74,21 +143,28 @@ public class EmailCodeService {
      */
     public void verifyAndConsume(String email, EmailCodeScene scene, String code) {
         String key = cacheKey(normalize(email), scene);
-        CodeEntry entry = codes.get(key);
-        if (entry == null || entry.expiresAt().isBefore(Instant.now())) {
-            codes.remove(key);
-            throw BusinessException.of(ErrorCode.EMAIL_CODE_INVALID);
-        }
-        if (!entry.code().equals(code == null ? "" : code.trim())) {
-            int failures = entry.failures() + 1;
-            if (failures >= MAX_ATTEMPTS) {
-                codes.remove(key);
-            } else {
-                codes.put(key, new CodeEntry(entry.code(), entry.expiresAt(), entry.sentAt(), failures));
+        String submitted = code == null ? "" : code.trim();
+        if (redisEnabled) {
+            try {
+                Long result = redisTemplate.execute(VERIFY_CODE_SCRIPT, List.of(key),
+                        submitted, String.valueOf(MAX_ATTEMPTS));
+                if (result != null) {
+                    if (result == 1L) {
+                        return;
+                    }
+                    if (result == 0L || result == -1L) {
+                        throw BusinessException.of(ErrorCode.EMAIL_CODE_INVALID);
+                    }
+                    throw new IllegalStateException("Unexpected email code script result: " + result);
+                }
+                warnRedisFallback(new IllegalStateException("Redis script returned null"));
+            } catch (BusinessException exception) {
+                throw exception;
+            } catch (RuntimeException exception) {
+                warnRedisFallback(exception);
             }
-            throw BusinessException.of(ErrorCode.EMAIL_CODE_INVALID);
         }
-        codes.remove(key);
+        verifyInMemory(key, submitted);
     }
 
     /**
@@ -179,21 +255,123 @@ public class EmailCodeService {
     }
 
     private void cleanupExpired(Instant now) {
-        codes.entrySet().removeIf(entry -> entry.getValue().expiresAt().isBefore(now));
+        synchronized (memoryLock) {
+            codes.entrySet().removeIf(entry -> !entry.getValue().expiresAt().isAfter(now));
+            cooldowns.entrySet().removeIf(entry -> !entry.getValue().until().isAfter(now));
+        }
+    }
+
+    private boolean reserveSend(String key, String code, String token, Instant now) {
+        if (redisEnabled) {
+            try {
+                Long result = redisTemplate.execute(RESERVE_SEND_SCRIPT,
+                        List.of(key, cooldownKey(key)),
+                        code,
+                        String.valueOf(CODE_TTL.toMillis()),
+                        String.valueOf(SEND_INTERVAL.toMillis()),
+                        token);
+                if (result == null || (result != 0L && result != 1L)) {
+                    throw new IllegalStateException("Unexpected email code send script result: " + result);
+                }
+                if (result == 0L) {
+                    throw BusinessException.of(ErrorCode.EMAIL_CODE_TOO_FREQUENT);
+                }
+                return true;
+            } catch (BusinessException exception) {
+                throw exception;
+            } catch (RuntimeException exception) {
+                warnRedisFallback(exception);
+            }
+        }
+        synchronized (memoryLock) {
+            CooldownEntry cooldown = cooldowns.get(key);
+            if (cooldown != null && cooldown.until().isAfter(now)) {
+                throw BusinessException.of(ErrorCode.EMAIL_CODE_TOO_FREQUENT);
+            }
+            codes.put(key, new CodeEntry(code, now.plus(CODE_TTL), 0, token));
+            cooldowns.put(key, new CooldownEntry(token, now.plus(SEND_INTERVAL)));
+        }
+        return false;
+    }
+
+    private void releaseSend(String key, String token, boolean shared) {
+        if (shared) {
+            try {
+                redisTemplate.execute(RELEASE_SEND_SCRIPT, List.of(key, cooldownKey(key)), token);
+            } catch (RuntimeException exception) {
+                warnRedisFallback(exception);
+            }
+            return;
+        }
+        synchronized (memoryLock) {
+            CodeEntry codeEntry = codes.get(key);
+            if (codeEntry != null && token.equals(codeEntry.token())) {
+                codes.remove(key);
+            }
+            CooldownEntry cooldown = cooldowns.get(key);
+            if (cooldown != null && token.equals(cooldown.token())) {
+                cooldowns.remove(key);
+            }
+        }
+    }
+
+    private void verifyInMemory(String key, String submitted) {
+        synchronized (memoryLock) {
+            Instant now = Instant.now();
+            CodeEntry entry = codes.get(key);
+            if (entry == null || !entry.expiresAt().isAfter(now)) {
+                codes.remove(key);
+                throw BusinessException.of(ErrorCode.EMAIL_CODE_INVALID);
+            }
+            if (!codesMatch(entry.code(), submitted)) {
+                int failures = entry.failures() + 1;
+                if (failures >= MAX_ATTEMPTS) {
+                    codes.remove(key);
+                } else {
+                    codes.put(key, new CodeEntry(entry.code(), entry.expiresAt(), failures, entry.token()));
+                }
+                throw BusinessException.of(ErrorCode.EMAIL_CODE_INVALID);
+            }
+            codes.remove(key);
+        }
+    }
+
+    private boolean codesMatch(String expected, String submitted) {
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                submitted.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void warnRedisFallback(RuntimeException exception) {
+        long now = System.currentTimeMillis();
+        if (now - lastRedisWarningAt > TimeUnit.MINUTES.toMillis(5)) {
+            lastRedisWarningAt = now;
+            log.warn("Redis 验证码存储不可用，已降级为本机存储: {}", exception.getMessage());
+        }
     }
 
     private String cacheKey(String email, EmailCodeScene scene) {
-        return scene.name() + ":" + email;
+        return REDIS_KEY_PREFIX + scene.name() + ":" + email;
+    }
+
+    private String cooldownKey(String key) {
+        return key + ":cooldown";
     }
 
     private String normalize(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private record CodeEntry(String code, Instant expiresAt, Instant sentAt, int failures) {
+    private static DefaultRedisScript<Long> redisScript(String text) {
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setScriptText(text);
+        script.setResultType(Long.class);
+        return script;
+    }
 
-        private CodeEntry(String code, Instant expiresAt, Instant sentAt) {
-            this(code, expiresAt, sentAt, 0);
-        }
+    private record CodeEntry(String code, Instant expiresAt, int failures, String token) {
+    }
+
+    private record CooldownEntry(String token, Instant until) {
     }
 }

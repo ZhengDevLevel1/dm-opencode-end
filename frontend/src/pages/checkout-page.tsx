@@ -334,6 +334,14 @@ export function CheckoutPage() {
       toast.error("请选择收货地址", "可以新增地址或到地址簿管理常用地址。");
       return;
     }
+    if (storesQuery.isLoading) {
+      toast.error("门店加载中", "请稍候再提交订单。");
+      return;
+    }
+    if (!selectedStore) {
+      toast.error("暂无可用的配送门店", "请联系商家启用门店后再下单。");
+      return;
+    }
     if (!isExpress && (!deliveryDate || !deliveryTime)) {
       toast.error("请选择送达时间", "花艺师需要提前 1 小时备花。");
       return;
@@ -349,7 +357,7 @@ export function CheckoutPage() {
       order = await orderService.create({
         cartItemIds: items.map((item) => item.id),
         addressId: selectedAddress.id,
-        storeId: selectedStore?.id,
+        storeId: selectedStore.id,
         userCouponId: selectedCoupon?.id,
         receiverName: selectedAddress.receiverName,
         receiverPhone: selectedAddress.receiverPhone,
@@ -390,6 +398,9 @@ export function CheckoutPage() {
         } else if (error.code === 9001) {
           toast.error("收货地址已失效", "请重新选择地址。");
           void queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
+        } else if (error.code === 9102 || error.code === 9103) {
+          toast.error("暂无可用的配送门店", error.message);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.stores });
         } else {
           toast.error("下单失败", error.message);
         }
@@ -559,8 +570,8 @@ export function CheckoutPage() {
                       className="h-8 w-full text-xs sm:w-64"
                     />
                   ) : (
-                    <span className="text-xs text-muted-foreground">
-                      暂无可用门店，将由花艺师确认发货门店。
+                    <span className="text-xs text-destructive">
+                      暂无可用的配送门店，无法提交订单，请联系商家启用门店。
                     </span>
                   )}
                   {deliveryDistance != null ? (
@@ -905,11 +916,22 @@ export function CheckoutPage() {
               type="submit"
               className="mt-4 w-full"
               loading={submitting}
-              disabled={Boolean(createdOrder) || !selectedAddress || addresses.isLoading}
+              disabled={
+                Boolean(createdOrder) ||
+                !selectedAddress ||
+                !selectedStore ||
+                addresses.isLoading ||
+                storesQuery.isLoading
+              }
             >
               <CreditCard className="h-4 w-4" />
               {createdOrder ? "订单已创建" : "提交订单并支付"}
             </Button>
+            {!storesQuery.isLoading && !selectedStore ? (
+              <p className="mt-2 text-center text-[11px] text-destructive">
+                暂无可用的配送门店，请联系商家启用门店后再下单。
+              </p>
+            ) : null}
             {!selectedAddress && !addresses.isLoading ? (
               <p className="mt-2 text-center text-[11px] text-warning">
                 请先选择或新增收货地址。

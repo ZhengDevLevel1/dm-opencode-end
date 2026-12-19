@@ -2,6 +2,7 @@ package com.flower.mall.module.log.aspect;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.mall.common.util.IpUtils;
+import com.flower.mall.common.util.PiiMasker;
 import com.flower.mall.common.util.SecurityUtils;
 import com.flower.mall.module.log.annotation.OperationLogRecord;
 import com.flower.mall.module.log.entity.OperationLog;
@@ -63,13 +64,13 @@ public class OperationLogAspect {
             return result;
         } catch (Throwable throwable) {
             operationLog.setSuccess(0);
-            operationLog.setErrorMessage(truncate(throwable.getMessage(), 500));
+            operationLog.setErrorMessage(truncate(PiiMasker.maskText(throwable.getMessage()), 500));
             throw throwable;
         } finally {
             if (request != null) {
                 Object detail = request.getAttribute(OperationLogContext.DETAIL_ATTRIBUTE);
                 if (detail instanceof String text && !text.isBlank()) {
-                    operationLog.setRequestParams(truncate(text, MAX_PARAM_LENGTH));
+                    operationLog.setRequestParams(truncate(PiiMasker.maskStructured(text), MAX_PARAM_LENGTH));
                 }
             }
             operationLog.setDurationMs(System.currentTimeMillis() - startedAt);
@@ -95,9 +96,7 @@ public class OperationLogAspect {
             if (serializable.isEmpty()) {
                 return null;
             }
-            String json = objectMapper.writeValueAsString(serializable);
-            json = json.replaceAll("(?i)\"(password|oldPassword|newPassword)\"\\s*:\\s*\"[^\"]*\"",
-                    "\"$1\":\"******\"");
+            String json = PiiMasker.maskStructured(objectMapper.writeValueAsString(serializable));
             return truncate(json, MAX_PARAM_LENGTH);
         } catch (Exception exception) {
             return null;

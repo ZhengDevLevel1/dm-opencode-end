@@ -119,6 +119,7 @@ app:
     chat-enabled: ${APP_AI_CHAT_ENABLED:true}
     merchant-enabled: ${APP_AI_MERCHANT_ENABLED:true}
     chat-allow-anonymous: ${APP_AI_CHAT_ALLOW_ANONYMOUS:true}
+    anonymous-session-ttl-seconds: ${APP_AI_ANONYMOUS_SESSION_TTL_SECONDS:604800}
     base-url: ${AI_BASE_URL:http://127.0.0.1:8081}
     nacos-enabled: ${NACOS_ENABLED:false}
     nacos-server-addr: ${NACOS_ADDR:127.0.0.1:8848}

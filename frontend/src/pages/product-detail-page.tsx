@@ -735,7 +735,8 @@ export function ProductDetailPage() {
   const related = recommendations.data?.items.filter((item) => item.productId !== id).slice(0, 4) ?? [];
   const activeSrc = images[activeImage] ? resolveImageUrl(images[activeImage]) : undefined;
   const detailImageSrc = resolveImageUrl(images[1] ?? images[0] ?? data.imageUrl);
-  const canAdd = !soldOut && (isExpress || (Boolean(deliveryTime) && !deliveryError));
+  const canAdd =
+    stores.length > 0 && !soldOut && (isExpress || (Boolean(deliveryTime) && !deliveryError));
   const salePrice = unitPrice;
   const strikePrice =
     selectedSpec?.originalPrice ?? (salePrice === data.price ? data.originalPrice : undefined);
@@ -1193,8 +1194,10 @@ export function ProductDetailPage() {
                     className="h-10 text-xs"
                   />
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    暂无可用门店，将由花艺师确认发货门店。
+                  <p className="text-xs text-destructive">
+                    {storesQuery.isLoading
+                      ? "正在加载可配送门店…"
+                      : "暂无可用的配送门店，暂时无法下单。"}
                   </p>
                 )}
               </div>
@@ -1442,6 +1445,12 @@ export function ProductDetailPage() {
             </Button>
             {soldOut ? (
               <p className="text-xs text-destructive">这件花礼暂时售罄，补货后即可购买。</p>
+            ) : storesQuery.isLoading ? (
+              <p className="text-xs text-muted-foreground">正在加载可配送门店…</p>
+            ) : stores.length === 0 ? (
+              <p className="text-xs text-destructive">
+                暂无可用的配送门店，请联系商家启用门店后再下单。
+              </p>
             ) : !deliveryTime ? (
               <p className="text-xs text-muted-foreground">请选择可预约的送达时间后再下单。</p>
             ) : !isLoggedIn ? (

@@ -3,14 +3,16 @@ import { Navigate, useLocation } from "react-router-dom";
 import { PageLoading } from "@/components/ui/page-loading";
 import { useStaffMenuAccess, staffLandingPath } from "@/hooks/use-staff-menu";
 import { useAuthStore } from "@/stores/auth";
-import type { StaffMenuKey } from "@/types/api";
+import type { StaffMenuAction, StaffMenuKey } from "@/types/api";
 import { ForbiddenPage } from "@/pages/forbidden";
 
 export function RequireStaffMenu({
   menuKey,
+  action = "VIEW",
   children,
 }: {
   menuKey: StaffMenuKey;
+  action?: StaffMenuAction;
   children: ReactNode;
 }) {
   const user = useAuthStore((state) => state.user);
@@ -28,5 +30,6 @@ export function RequireStaffMenu({
   if (!access.enabled) {
     return <Navigate to={staffLandingPath(access.menus)} replace />;
   }
+  if (!access.can(action)) return <ForbiddenPage />;
   return <>{children}</>;
 }

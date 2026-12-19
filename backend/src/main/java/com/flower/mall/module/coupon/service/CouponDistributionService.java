@@ -80,7 +80,7 @@ public class CouponDistributionService {
     }
 
     public PageResult<CouponDistributionVO> page(long page, long size) {
-        Page<CouponDistribution> request = new Page<>(Math.max(1, page), Math.max(1, size));
+        Page<CouponDistribution> request = com.flower.mall.common.api.PageUtils.of(page, size);
         IPage<CouponDistribution> result = distributionMapper.selectPage(request,
                 Wrappers.<CouponDistribution>lambdaQuery()
                         .orderByDesc(CouponDistribution::getId));

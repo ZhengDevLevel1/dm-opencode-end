@@ -569,6 +569,55 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void salesStatsUsePaymentDateForRangeAndTrend() throws Exception {
+        LocalDate createdDate = LocalDate.now().minusDays(40);
+        LocalDate paidDate = LocalDate.now().minusDays(39);
+        jdbcTemplate.update("UPDATE shop_order SET created_at = ?, paid_at = ? WHERE id = 1",
+                Timestamp.valueOf(createdDate.atTime(23, 30)),
+                Timestamp.valueOf(paidDate.atTime(0, 30)));
+
+        String token = login("admin", "admin123");
+        MvcResult paidOverview = mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", paidDate.toString())
+                        .param("end", paidDate.toString()))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode paidOverviewData = objectMapper.readTree(
+                        paidOverview.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data");
+        assertThat(paidOverviewData.path("totalSales").decimalValue())
+                .isEqualByComparingTo("358.00");
+        assertThat(paidOverviewData.path("totalOrders").asLong()).isZero();
+
+        MvcResult trend = mockMvc.perform(get("/api/admin/stats/sales-trend")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", paidDate.toString())
+                        .param("end", paidDate.toString()))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode trendData = objectMapper.readTree(
+                        trend.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data");
+        assertThat(trendData).hasSize(1);
+        assertThat(trendData.get(0).path("amount").decimalValue())
+                .isEqualByComparingTo("358.00");
+        assertThat(trendData.get(0).path("orderCount").asLong()).isEqualTo(1);
+
+        MvcResult createdOverview = mockMvc.perform(get("/api/admin/stats/overview")
+                        .header("Authorization", "Bearer " + token)
+                        .param("start", createdDate.toString())
+                        .param("end", createdDate.toString()))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode createdOverviewData = objectMapper.readTree(
+                        createdOverview.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data");
+        assertThat(createdOverviewData.path("totalSales").decimalValue()).isZero();
+        assertThat(createdOverviewData.path("totalOrders").asLong()).isEqualTo(1);
+    }
+
     private List<Long> productIds(MvcResult result) throws Exception {
         JsonNode records = objectMapper.readTree(
                         result.getResponse().getContentAsString(StandardCharsets.UTF_8))

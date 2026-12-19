@@ -2,6 +2,8 @@ package com.flower.mall.module.store;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flower.mall.module.store.entity.Store;
+import com.flower.mall.module.store.mapper.StoreMapper;
 import com.flower.mall.module.user.entity.User;
 import com.flower.mall.module.user.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,9 @@ class StoreDeliveryIntegrationTest {
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private StoreMapper storeMapper;
 
     @Test
     void publicStoreListAndAdminCrudWork() throws Exception {
@@ -210,6 +215,27 @@ class StoreDeliveryIntegrationTest {
                         .content(orderPayload(secondCartItem, disabledStoreId, 121.4468, 31.2043)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9102));
+    }
+
+    @Test
+    void orderRejectedWhenNoEnabledStoreExists() throws Exception {
+        for (Store store : storeMapper.selectList(null)) {
+            store.setEnabled(0);
+            storeMapper.updateById(store);
+        }
+        String customerToken = login("customer", "customer123");
+        long cartItemId = addToCart(customerToken, 16L, 1);
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(customerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cartItemIds":[%d],
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"测试收货地址","receiverLongitude":121.4468,
+                                 "receiverLatitude":31.2043}
+                                """.formatted(cartItemId)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(9103));
     }
 
     private String login(String username, String password) throws Exception {

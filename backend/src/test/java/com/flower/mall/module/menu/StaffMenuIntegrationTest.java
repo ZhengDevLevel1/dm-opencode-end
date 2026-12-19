@@ -69,6 +69,8 @@ class StaffMenuIntegrationTest {
         assertEquals("READ_ONLY", menu(defaultMenus, "staff.store").path("scope").asText());
         assertEquals(1, menu(defaultMenus, "staff.store").path("actions").size());
         assertTrue(menu(defaultMenus, "staff.ai").path("required").asBoolean());
+        assertEquals("FULL", menu(defaultMenus, "staff.ai").path("scope").asText());
+        assertTrue(hasAction(menu(defaultMenus, "staff.ai"), "EXECUTE"));
 
         mockMvc.perform(get("/api/admin/staff-menus")
                         .header("Authorization", bearer(staffToken)))
@@ -128,6 +130,8 @@ class StaffMenuIntegrationTest {
         assertTrue(menu(configured, "staff.store").path("enabled").asBoolean());
         assertEquals("READ_ONLY", menu(configured, "staff.store").path("scope").asText());
         assertTrue(menu(configured, "staff.ai").path("enabled").asBoolean());
+        assertEquals("FULL", menu(configured, "staff.ai").path("scope").asText());
+        assertTrue(hasAction(menu(configured, "staff.ai"), "EXECUTE"));
 
         mockMvc.perform(get("/api/staff/orders")
                         .header("Authorization", bearer(staffToken)))

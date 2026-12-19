@@ -46,8 +46,8 @@ public class FeedbackService {
     }
 
     public PageResult<FeedbackVO> page(long page, long size, String keyword, String status) {
-        long current = Math.max(1, page);
-        long pageSize = Math.min(100, Math.max(1, size));
+        long current = com.flower.mall.common.api.PageUtils.normalizePage(page);
+        long pageSize = com.flower.mall.common.api.PageUtils.normalizeSize(size);
         String normalizedStatus = normalizeStatus(status, false);
         LambdaQueryWrapper<UserFeedback> wrapper = new LambdaQueryWrapper<>();
         if (normalizedStatus != null) {
@@ -66,7 +66,8 @@ public class FeedbackService {
         }
         wrapper.orderByDesc(UserFeedback::getCreatedAt)
                 .orderByDesc(UserFeedback::getId);
-        Page<UserFeedback> result = feedbackMapper.selectPage(new Page<>(current, pageSize), wrapper);
+        Page<UserFeedback> result = feedbackMapper.selectPage(
+                com.flower.mall.common.api.PageUtils.of(current, pageSize), wrapper);
         return PageResult.of(result, FeedbackVO::from);
     }
 

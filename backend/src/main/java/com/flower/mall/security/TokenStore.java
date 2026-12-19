@@ -56,7 +56,7 @@ public class TokenStore {
             return value != null && value.equals(String.valueOf(userId));
         } catch (RuntimeException exception) {
             warnRedisUnavailable(exception);
-            return true;
+            return false;
         }
     }
 

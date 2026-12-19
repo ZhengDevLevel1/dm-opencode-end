@@ -15,6 +15,7 @@ import com.flower.mall.module.ai.service.AiChatService;
 import com.flower.mall.module.ai.service.AiConversationService;
 import com.flower.mall.module.ai.service.AiPromptTagService;
 import com.flower.mall.module.ai.support.AiPromptTagScope;
+import com.flower.mall.module.menu.enums.StaffMenuAction;
 import com.flower.mall.module.menu.enums.StaffMenuKey;
 import com.flower.mall.module.menu.security.RequireStaffMenu;
 import com.flower.mall.security.AuthUser;
@@ -40,7 +41,7 @@ import java.util.Map;
 @Tag(name = "店员 AI 履约助手")
 @RestController
 @RequestMapping("/api/staff/ai")
-@RequireStaffMenu(StaffMenuKey.AI)
+@RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
 @RequiredArgsConstructor
 public class StaffAiController {
 
@@ -51,6 +52,7 @@ public class StaffAiController {
 
     @Operation(summary = "店员 AI 履约助手流式问答")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.EXECUTE)
     public SseEmitter chat(@Valid @RequestBody AiChatRequest request, HttpServletRequest httpRequest) {
         AuthUser user = SecurityUtils.currentUser();
         request.setScene("fulfillment");
@@ -63,12 +65,14 @@ public class StaffAiController {
 
     @Operation(summary = "履约 AI 快捷提问")
     @GetMapping("/prompt-tags")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
     public ApiResponse<AiPromptTagBundleVO> promptTags() {
         return ApiResponse.ok(promptTagService.bundle(AiPromptTagScope.FULFILLMENT));
     }
 
     @Operation(summary = "店员 AI 对话列表")
     @GetMapping("/conversations")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
     public ApiResponse<List<AiConversationVO>> conversations() {
         AuthUser user = SecurityUtils.currentUser();
         return ApiResponse.ok(conversationService.list(user.getId(), null,
@@ -77,6 +81,7 @@ public class StaffAiController {
 
     @Operation(summary = "新建店员 AI 对话")
     @PostMapping("/conversations")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.CREATE)
     public ApiResponse<AiConversationVO> createConversation() {
         AuthUser user = SecurityUtils.currentUser();
         return ApiResponse.ok(conversationService.create(user.getId(), null,
@@ -85,6 +90,7 @@ public class StaffAiController {
 
     @Operation(summary = "店员 AI 对话详情")
     @GetMapping("/conversations/{id}")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
     public ApiResponse<AiConversationDetailVO> conversation(@PathVariable Long id) {
         AuthUser user = SecurityUtils.currentUser();
         boolean admin = user.getRole() == UserRole.ADMIN;
@@ -94,6 +100,7 @@ public class StaffAiController {
 
     @Operation(summary = "重命名店员 AI 对话")
     @PutMapping("/conversations/{id}")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.UPDATE)
     public ApiResponse<AiConversationVO> renameConversation(
             @PathVariable Long id,
             @Valid @RequestBody AiConversationRenameRequest body) {
@@ -104,6 +111,7 @@ public class StaffAiController {
 
     @Operation(summary = "删除店员 AI 对话")
     @DeleteMapping("/conversations/{id}")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.DELETE)
     public ApiResponse<Void> deleteConversation(@PathVariable Long id) {
         AuthUser user = SecurityUtils.currentUser();
         conversationService.delete(id, user.getId(), null, AiConversationService.SCENE_FULFILLMENT);
@@ -112,6 +120,7 @@ public class StaffAiController {
 
     @Operation(summary = "批量删除店员 AI 对话")
     @PostMapping("/conversations/batch-delete")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.DELETE)
     public ApiResponse<Map<String, Integer>> batchDeleteConversations(
             @Valid @RequestBody AiConversationBatchRequest body) {
         AuthUser user = SecurityUtils.currentUser();
@@ -122,6 +131,7 @@ public class StaffAiController {
 
     @Operation(summary = "批量置顶店员 AI 对话")
     @PostMapping("/conversations/batch-pin")
+    @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.UPDATE)
     public ApiResponse<Map<String, Integer>> batchPinConversations(
             @Valid @RequestBody AiConversationBatchRequest body) {
         AuthUser user = SecurityUtils.currentUser();

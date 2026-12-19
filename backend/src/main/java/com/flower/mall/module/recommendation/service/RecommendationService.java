@@ -299,7 +299,7 @@ public class RecommendationService {
         List<String> sceneMatches = RecommendationLogLabels.matchingScenes(search);
         List<String> seasonMatches = RecommendationLogLabels.matchingSeasons(search);
         IPage<RecommendationLog> logPage = logMapper.selectPage(
-                new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), 100)),
+                com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<RecommendationLog>lambdaQuery()
                         .eq(userId != null, RecommendationLog::getUserId, userId)
                         .eq(sceneFilter != null, RecommendationLog::getScene, sceneFilter)

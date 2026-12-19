@@ -3,6 +3,7 @@ package com.flower.mall.module.menu.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.mall.common.api.PageResult;
+import com.flower.mall.common.api.PageUtils;
 import com.flower.mall.common.enums.UserRole;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
@@ -37,8 +38,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StaffMenuService {
 
-    private static final int STAFF_PAGE_SIZE = 500;
-
     private final StaffUserMenuConfigMapper configMapper;
     private final UserService userService;
     private final StoreService storeService;
@@ -70,8 +69,17 @@ public class StaffMenuService {
     }
 
     public List<StaffMenuUserVO> listStaff() {
-        PageResult<UserVO> page = userService.page(1, STAFF_PAGE_SIZE, null, UserRole.STAFF.name(), null);
-        return page.getRecords().stream().map(this::toUserVO).toList();
+        List<StaffMenuUserVO> staff = new ArrayList<>();
+        long pageNo = 1;
+        while (true) {
+            PageResult<UserVO> page = userService.page(pageNo, PageUtils.MAX_SIZE,
+                    null, UserRole.STAFF.name(), null);
+            page.getRecords().stream().map(this::toUserVO).forEach(staff::add);
+            if (page.getRecords().size() < PageUtils.MAX_SIZE || pageNo >= page.getPages()) {
+                return staff;
+            }
+            pageNo++;
+        }
     }
 
     public StaffMenuUserVO getStaff(Long userId) {

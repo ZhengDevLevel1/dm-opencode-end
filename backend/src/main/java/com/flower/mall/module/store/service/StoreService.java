@@ -97,11 +97,15 @@ public class StoreService {
         if (storeId != null) {
             return getEnabledRequired(storeId);
         }
-        return storeMapper.selectOne(Wrappers.<Store>lambdaQuery()
+        Store store = storeMapper.selectOne(Wrappers.<Store>lambdaQuery()
                 .eq(Store::getEnabled, 1)
                 .orderByAsc(Store::getSortOrder)
                 .orderByAsc(Store::getId)
                 .last("LIMIT 1"));
+        if (store == null) {
+            throw BusinessException.of(ErrorCode.STORE_UNAVAILABLE);
+        }
+        return store;
     }
 
     public String fullAddress(Store store) {

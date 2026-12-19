@@ -37,6 +37,42 @@ class QuestionAdmissionTest {
     void waitsForIncompleteTag() {
         assertThat(QuestionAdmission.parseLeading("[[OFF")).isNull();
         assertThat(QuestionAdmission.parseLeading("[[OFF_TOPIC_LARGE")).isNull();
+        assertThat(QuestionAdmission.parseLeading("[[")).isNull();
+    }
+
+    @Test
+    void waitsForPartialOpeningBracketAcrossChunks() {
+        assertThat(QuestionAdmission.parseLeading("[")).isNull();
+        assertThat(QuestionAdmission.parseLeading("  [")).isNull();
+        assertThat(QuestionAdmission.parseLeading("好的，[")).isNull();
+
+        String pending = "[" + "[OFF_TOPIC_LARGE]]\n超出范围";
+        QuestionAdmission.Parsed parsed = QuestionAdmission.parseLeading(pending);
+        assertThat(parsed.category()).isEqualTo(QuestionAdmission.Category.OFF_TOPIC_LARGE);
+        assertThat(parsed.content()).isEqualTo("超出范围");
+    }
+
+    @Test
+    void waitsUntilEveryLeadingTagBoundaryIsClosed() {
+        String full = "[[OFF_TOPIC_LARGE]]\n这个问题超出了我的服务范围";
+        int closeIndex = full.indexOf("]]") + 2;
+        for (int split = 1; split < closeIndex; split++) {
+            assertThat(QuestionAdmission.parseLeading(full.substring(0, split)))
+                    .as("split at %d", split)
+                    .isNull();
+        }
+        QuestionAdmission.Parsed parsed = QuestionAdmission.parseLeading(full);
+        assertThat(parsed.category()).isEqualTo(QuestionAdmission.Category.OFF_TOPIC_LARGE);
+        assertThat(parsed.content()).isEqualTo("这个问题超出了我的服务范围");
+    }
+
+    @Test
+    void lateOpeningBracketDoesNotBlockFlowerContent() {
+        QuestionAdmission.Parsed parsed = QuestionAdmission.parseLeading(
+                "这是一段普通的花艺回答，后面有方括号[");
+
+        assertThat(parsed.category()).isEqualTo(QuestionAdmission.Category.FLOWER);
+        assertThat(parsed.content()).contains("方括号[");
     }
 
     @Test

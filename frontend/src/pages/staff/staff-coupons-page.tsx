@@ -182,6 +182,10 @@ const statToneStyles = {
     blob: "bg-violet-500",
     icon: "bg-violet-500/10 text-violet-500",
   },
+  rose: {
+    blob: "bg-rose-500",
+    icon: "bg-rose-500/10 text-rose-500",
+  },
 } as const;
 
 function audienceBadgeClass(audience: CouponDistributionAudience) {
@@ -308,7 +312,7 @@ function DistributionCard({
       track: "bg-blue-50 dark:bg-blue-400/10",
     },
     {
-      label: "已发",
+      label: "总量",
       value: distribution.issuedCount,
       dot: "bg-primary",
       text: "text-primary",
@@ -332,13 +336,7 @@ function DistributionCard({
       track: "bg-amber-50 dark:bg-amber-400/10",
     },
   ];
-  const cardTotal = Math.max(
-    1,
-    distribution.recipientCount +
-      distribution.issuedCount +
-      distribution.claimedCount +
-      distribution.usedCount,
-  );
+  const issuedTotal = Math.max(1, distribution.issuedCount);
   return (
     <article className="group relative flex h-full flex-col rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-[380ms] ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10">
       <div className="h-1 w-full rounded-t-[calc(1rem-1px)] bg-gradient-to-r from-primary via-cyan-400 to-teal-400" />
@@ -385,10 +383,10 @@ function DistributionCard({
           <div className="overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-muted/40 to-muted/20 p-3.5">
               <div className="space-y-2.5">
                 {visualStats.map((stat, index) => {
-                  const percentage =
-                    cardTotal > 0 ? (stat.value / cardTotal) * 100 : 0;
                   const displayPct =
-                    stat.value > 0 ? Math.max(percentage, 12) : 0;
+                    stat.value > 0
+                      ? Math.min((stat.value / issuedTotal) * 100, 100)
+                      : 0;
                   return (
                     <div key={stat.label} className="flex items-center gap-2.5">
                       <div className="flex w-10 shrink-0 items-center gap-1.5">
@@ -648,22 +646,31 @@ export function StaffCouponsPage() {
     () =>
       distributions.reduce(
         (result, item) => ({
+          issued: result.issued + item.issuedCount,
           recipients: result.recipients + item.recipientCount,
           claimed: result.claimed + item.claimedCount,
           used: result.used + item.usedCount,
         }),
-        { recipients: 0, claimed: 0, used: 0 },
+        { issued: 0, recipients: 0, claimed: 0, used: 0 },
       ),
     [distributions],
   );
-  const summaryData = useMemo(
-    () => [
+  const summaryData = useMemo(() => {
+    const covered = Math.max(totals.recipients, totals.claimed, totals.used);
+    return [
+      {
+        name: "待领取",
+        value: Math.max(covered - totals.claimed, 0),
+        color: "#3b82f6",
+      },
+      {
+        name: "已领未用",
+        value: Math.max(totals.claimed - totals.used, 0),
+        color: "#10b981",
+      },
       { name: "已使用", value: totals.used, color: "#f59e0b" },
-      { name: "已领取", value: totals.claimed, color: "#10b981" },
-      { name: "覆盖用户", value: totals.recipients, color: "#3b82f6" },
-    ],
-    [totals],
-  );
+    ];
+  }, [totals]);
   const summaryTotal = summaryData.reduce((sum, item) => sum + item.value, 0);
   const chartDistributions = useMemo(
     () =>
@@ -900,11 +907,17 @@ export function StaffCouponsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <SummaryStatCard
           icon={<Layers className="h-5 w-5" />}
           label="发放批次"
           value={distributions.length}
+          tone="violet"
+        />
+        <SummaryStatCard
+          icon={<TicketPercent className="h-5 w-5" />}
+          label="发放总量"
+          value={totals.issued}
           tone="blue"
         />
         <SummaryStatCard
@@ -923,7 +936,7 @@ export function StaffCouponsPage() {
           icon={<TrendingUp className="h-5 w-5" />}
           label="已使用"
           value={totals.used}
-          tone="violet"
+          tone="rose"
         />
       </div>
 
@@ -962,7 +975,7 @@ export function StaffCouponsPage() {
                 options={distributions.map((distribution) => ({
                   id: distribution.id,
                   label: distribution.title ?? distribution.couponName,
-                  description: `${distribution.couponName} · 已发 ${formatNumber(distribution.issuedCount)} 张`,
+                  description: `${distribution.couponName} · 总量 ${formatNumber(distribution.issuedCount)} 张`,
                 }))}
                 selectedIds={chartSelectedIds}
                 onToggle={toggleChartDistribution}
@@ -1033,7 +1046,7 @@ export function StaffCouponsPage() {
                     />
                     <Bar
                       dataKey="issued"
-                      name="已发"
+                      name="总量"
                       fill="var(--primary)"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={32}
@@ -1061,7 +1074,7 @@ export function StaffCouponsPage() {
           <div className="rounded-3xl border border-border/60 bg-card/70 p-5 shadow-sm backdrop-blur-sm sm:p-6">
             <div className="mb-5 flex items-center gap-2">
               <PieChartIcon className="h-5 w-5 text-violet-500" />
-              <h2 className="text-lg font-bold tracking-tight">用户覆盖比例</h2>
+              <h2 className="text-lg font-bold tracking-tight">覆盖用户领取分布</h2>
             </div>
             {summaryTotal === 0 ? (
               <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
@@ -1233,7 +1246,7 @@ export function StaffCouponsPage() {
                       <TH>人群</TH>
                       <TH>优惠内容</TH>
                       <TH>覆盖</TH>
-                      <TH>已发</TH>
+                      <TH>总量</TH>
                       <TH>已领</TH>
                       <TH>已用</TH>
                       <TH>领取窗口</TH>

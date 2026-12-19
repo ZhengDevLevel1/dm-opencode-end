@@ -95,7 +95,7 @@ public class InventoryService {
                                        LocalDateTime end) {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
-        return inventoryRecordMapper.selectPage(new Page<>(page, size),
+        return inventoryRecordMapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<InventoryRecord>lambdaQuery()
                         .eq(productId != null, InventoryRecord::getProductId, productId)
                         .eq(StringUtils.hasText(changeType), InventoryRecord::getChangeType, changeType)

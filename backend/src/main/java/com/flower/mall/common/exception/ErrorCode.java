@@ -65,6 +65,7 @@ public enum ErrorCode {
 
     STORE_NOT_FOUND(9101, 404, "店铺不存在"),
     STORE_DISABLED(9102, 409, "店铺已停用"),
+    STORE_UNAVAILABLE(9103, 409, "暂无可用的配送门店"),
 
     SERVICE_CONVERSATION_NOT_FOUND(9201, 404, "客服会话不存在"),
     SERVICE_CONVERSATION_LOCKED(9202, 409, "该客户正在由其他客服接待"),
@@ -98,6 +99,7 @@ public enum ErrorCode {
     AI_BUDGET_EXCEEDED(10003, 429, "AI 今日预算已用完"),
     AI_INVALID_RESPONSE(10004, 502, "AI 服务返回异常"),
     AI_DISABLED(10005, 503, "AI 服务未启用"),
+    AI_SESSION_INVALID(10006, 401, "匿名会话无效或已过期，请重新获取"),
 
     EXPORT_TOO_LARGE(9701, 400, "导出数据超过上限，请缩小筛选范围"),
     RETENTION_RUNNING(9702, 409, "数据维护任务正在执行，请稍后重试"),

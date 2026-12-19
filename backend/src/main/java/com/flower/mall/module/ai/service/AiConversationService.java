@@ -308,6 +308,17 @@ public class AiConversationService {
                 .last("FOR UPDATE"));
     }
 
+    @Transactional
+    public void updateMessageStatus(Long messageId, String status) {
+        if (messageId == null) {
+            return;
+        }
+        AiChatMessageEntity message = new AiChatMessageEntity();
+        message.setId(messageId);
+        message.setStatus(status);
+        messageMapper.updateById(message);
+    }
+
     public AiChatConversation requireOwned(Long conversationId, Long userId, String sessionKey, String scene) {
         return owned(conversationId, userId, sessionKey, scene);
     }

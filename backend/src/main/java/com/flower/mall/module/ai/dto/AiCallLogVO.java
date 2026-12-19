@@ -1,5 +1,6 @@
 package com.flower.mall.module.ai.dto;
 
+import com.flower.mall.common.util.PiiMasker;
 import com.flower.mall.module.ai.entity.AiCallLog;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -47,7 +48,7 @@ public class AiCallLogVO {
                 .status(log.getStatus())
                 .degraded(Boolean.TRUE.equals(log.getDegraded()))
                 .degradedStage(log.getDegradedStage())
-                .fallbackReason(log.getFallbackReason())
+                .fallbackReason(PiiMasker.maskText(log.getFallbackReason()))
                 .latencyMs(log.getLatencyMs())
                 .firstTokenMs(log.getFirstTokenMs())
                 .promptTokens(log.getPromptTokens())
@@ -56,7 +57,7 @@ public class AiCallLogVO {
                 .estimatedCost(log.getEstimatedCost())
                 .requestChars(log.getRequestChars())
                 .responseChars(log.getResponseChars())
-                .sessionId(log.getSessionId())
+                .sessionId(PiiMasker.maskToken(log.getSessionId()))
                 .errorCode(log.getErrorCode())
                 .createdAt(log.getCreatedAt())
                 .build();

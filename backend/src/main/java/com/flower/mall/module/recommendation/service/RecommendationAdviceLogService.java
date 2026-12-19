@@ -95,9 +95,7 @@ public class RecommendationAdviceLogService {
         if (start != null && end != null && start.isAfter(end)) {
             throw BusinessException.of(ErrorCode.BAD_REQUEST, "开始日期不能晚于结束日期");
         }
-        long pageNo = Math.max(1, page);
-        long pageSize = Math.max(1, Math.min(100, size));
-        Page<RecommendationAdviceLog> query = new Page<>(pageNo, pageSize);
+        Page<RecommendationAdviceLog> query = com.flower.mall.common.api.PageUtils.of(page, size);
         var wrapper = Wrappers.<RecommendationAdviceLog>lambdaQuery()
                 .orderByDesc(RecommendationAdviceLog::getId);
         if (StringUtils.hasText(scene)) {

@@ -43,7 +43,8 @@ public enum StaffMenuKey {
             StaffMenuAction.VIEW),
     AI("staff.ai", "AI 履约助手", "养护、打包与配送处理", "/staff/ai", "门店",
             StaffMenuScope.FULL, true,
-            StaffMenuAction.VIEW, StaffMenuAction.CREATE, StaffMenuAction.UPDATE, StaffMenuAction.DELETE);
+            StaffMenuAction.VIEW, StaffMenuAction.CREATE, StaffMenuAction.UPDATE,
+            StaffMenuAction.DELETE, StaffMenuAction.EXECUTE);
 
     private final String key;
     private final String label;

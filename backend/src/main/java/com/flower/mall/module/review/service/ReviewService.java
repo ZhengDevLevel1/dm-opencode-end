@@ -101,7 +101,7 @@ public class ReviewService {
     }
 
     public PageResult<ReviewVO> pageByProduct(Long productId, long page, long size) {
-        IPage<Review> reviewPage = reviewMapper.selectPage(new Page<>(Math.max(page, 1), clampSize(size)),
+        IPage<Review> reviewPage = reviewMapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<Review>lambdaQuery()
                         .eq(Review::getProductId, productId)
                         .eq(Review::getStatus, ReviewStatus.VISIBLE.name())
@@ -114,7 +114,7 @@ public class ReviewService {
         Long userId = SecurityUtils.currentUserId();
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
-        IPage<Review> reviewPage = reviewMapper.selectPage(new Page<>(Math.max(page, 1), clampSize(size)),
+        IPage<Review> reviewPage = reviewMapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<Review>lambdaQuery()
                         .eq(Review::getUserId, userId)
                         .and(pattern != null, wrapper -> wrapper
@@ -133,7 +133,7 @@ public class ReviewService {
                                           String keyword) {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String pattern = search == null ? null : "%" + search + "%";
-        IPage<Review> reviewPage = reviewMapper.selectPage(new Page<>(Math.max(page, 1), clampSize(size)),
+        IPage<Review> reviewPage = reviewMapper.selectPage(com.flower.mall.common.api.PageUtils.of(page, size),
                 Wrappers.<Review>lambdaQuery()
                         .eq(productId != null, Review::getProductId, productId)
                         .eq(StringUtils.hasText(status), Review::getStatus, status)
@@ -272,7 +272,4 @@ public class ReviewService {
         }
     }
 
-    private long clampSize(long size) {
-        return Math.min(Math.max(size, 1), 100);
-    }
 }

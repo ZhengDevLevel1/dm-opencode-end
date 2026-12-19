@@ -281,13 +281,13 @@ function CouponOverviewChart({
     );
     return [
       {
-        name: "已发放（未领取）",
-        value: Math.max(totals.issued - totals.claimed, 0),
+        name: "待领取",
+        value: Math.max(totals.issued - totals.claimed - totals.expired, 0),
         color: "var(--primary)",
       },
       {
-        name: "已领取（未使用）",
-        value: Math.max(totals.claimed - totals.used - totals.expired, 0),
+        name: "已领未用",
+        value: Math.max(totals.claimed - totals.used, 0),
         color: "#06b6d4",
       },
       { name: "已使用", value: totals.used, color: "#10b981" },
@@ -424,7 +424,7 @@ function CouponOverviewChart({
 
           <div>
             <p className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              总量分布
+              发放状态分布
             </p>
             <div className="h-[260px] w-full">
               {pieTotal === 0 ? (

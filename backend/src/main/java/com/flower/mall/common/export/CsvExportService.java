@@ -35,6 +35,9 @@ public class CsvExportService {
         int maxRows = Math.max(1, properties.getExport().getMaxRows());
         long pageSize = Math.max(1, properties.getExport().getBatchSize());
         PageResult<T> first = source.fetch(1, pageSize);
+        if (first.getSize() > 0) {
+            pageSize = first.getSize();
+        }
         if (first.getTotal() > maxRows) {
             throw BusinessException.of(ErrorCode.EXPORT_TOO_LARGE,
                     "导出数据共 " + first.getTotal() + " 条，超过上限 " + maxRows + " 条，请缩小筛选范围");

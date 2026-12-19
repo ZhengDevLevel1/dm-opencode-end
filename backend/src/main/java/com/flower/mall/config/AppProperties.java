@@ -62,6 +62,7 @@ public class AppProperties {
         private boolean chatEnabled = true;
         private boolean merchantEnabled = true;
         private boolean chatAllowAnonymous = true;
+        private long anonymousSessionTtlSeconds = 7 * 24 * 60 * 60L;
         private String baseUrl = "http://127.0.0.1:8081";
         private boolean nacosEnabled = false;
         private String nacosServerAddr = "127.0.0.1:8848";

@@ -3,6 +3,7 @@ package com.flower.mall.module.retention.service;
 import com.flower.mall.common.exception.BusinessException;
 import com.flower.mall.common.exception.ErrorCode;
 import com.flower.mall.common.export.CsvFormat;
+import com.flower.mall.common.util.PiiMasker;
 import com.flower.mall.config.AppProperties;
 import com.flower.mall.module.retention.RetentionTable;
 import com.flower.mall.module.retention.dto.RetentionArchiveVO;
@@ -86,9 +87,13 @@ public class RetentionArchiveService {
                                 Object[] values = new Object[columnCount];
                                 for (int i = 0; i < columnCount; i++) {
                                     Object value = resultSet.getObject(i + 1);
-                                    values[i] = value instanceof Timestamp timestamp
-                                            ? timestamp.toLocalDateTime()
-                                            : value;
+                                    if (value instanceof Timestamp timestamp) {
+                                        value = timestamp.toLocalDateTime();
+                                    } else {
+                                        value = PiiMasker.maskColumnValue(
+                                                metaData.getColumnLabel(i + 1), value);
+                                    }
+                                    values[i] = value;
                                 }
                                 CsvFormat.writeRow(writer, values);
                             }

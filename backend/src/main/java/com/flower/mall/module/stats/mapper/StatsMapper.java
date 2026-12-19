@@ -22,8 +22,8 @@ public interface StatsMapper {
             FROM shop_order
             WHERE deleted_at IS NULL
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
-              <if test="start != null">AND created_at &gt;= #{start}</if>
-              <if test="end != null">AND created_at &lt; #{end}</if>
+              <if test="start != null">AND COALESCE(paid_at, created_at) &gt;= #{start}</if>
+              <if test="end != null">AND COALESCE(paid_at, created_at) &lt; #{end}</if>
             </script>
             """)
     BigDecimal totalSales(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
@@ -33,7 +33,7 @@ public interface StatsMapper {
             FROM shop_order
             WHERE deleted_at IS NULL
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
-              AND CAST(created_at AS DATE) = CURRENT_DATE
+              AND CAST(COALESCE(paid_at, created_at) AS DATE) = CURRENT_DATE
             """)
     BigDecimal todaySales();
 
@@ -98,8 +98,8 @@ public interface StatsMapper {
             FROM shop_order
             WHERE deleted_at IS NULL
               AND status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
-              <if test="start != null">AND created_at &gt;= #{start}</if>
-              <if test="end != null">AND created_at &lt; #{end}</if>
+              <if test="start != null">AND COALESCE(paid_at, created_at) &gt;= #{start}</if>
+              <if test="end != null">AND COALESCE(paid_at, created_at) &lt; #{end}</if>
             GROUP BY CAST(COALESCE(paid_at, created_at) AS DATE)
             ORDER BY stat_date
             </script>
@@ -117,8 +117,8 @@ public interface StatsMapper {
             JOIN product p ON oi.product_id = p.id
             WHERE o.deleted_at IS NULL
               AND o.status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
-              <if test="start != null">AND o.created_at &gt;= #{start}</if>
-              <if test="end != null">AND o.created_at &lt; #{end}</if>
+              <if test="start != null">AND COALESCE(o.paid_at, o.created_at) &gt;= #{start}</if>
+              <if test="end != null">AND COALESCE(o.paid_at, o.created_at) &lt; #{end}</if>
             GROUP BY p.category
             ORDER BY amount DESC
             </script>
@@ -149,8 +149,8 @@ public interface StatsMapper {
             JOIN shop_order o ON oi.order_id = o.id
             WHERE o.deleted_at IS NULL
               AND o.status IN ('PAID', 'FULFILLING', 'COMPLETED', 'AFTER_SALE')
-              <if test="start != null">AND o.created_at &gt;= #{start}</if>
-              <if test="end != null">AND o.created_at &lt; #{end}</if>
+              <if test="start != null">AND COALESCE(o.paid_at, o.created_at) &gt;= #{start}</if>
+              <if test="end != null">AND COALESCE(o.paid_at, o.created_at) &lt; #{end}</if>
             GROUP BY oi.product_id, oi.product_name
             ORDER BY quantity DESC
             LIMIT 10
