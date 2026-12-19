@@ -865,7 +865,7 @@ CREATE TABLE operation_log (
 CREATE TABLE appearance_setting (
     id BIGINT NOT NULL,
     auth_background_image VARCHAR(500) DEFAULT NULL,
-    background_type VARCHAR(20) DEFAULT NULL COMMENT 'NONE/GRADIENT/IMAGE',
+    background_type VARCHAR(20) DEFAULT NULL COMMENT 'NONE/GRADIENT/IMAGE/ANIMATED',
     background_opacity DECIMAL(4,3) NOT NULL DEFAULT 0.780,
     background_blur INT NOT NULL DEFAULT 0,
     component_opacity DECIMAL(4,3) NOT NULL DEFAULT 1.000,
@@ -883,7 +883,7 @@ CREATE TABLE appearance_setting (
     KEY idx_appearance_updater (updated_by),
     CONSTRAINT fk_appearance_updater FOREIGN KEY (updated_by) REFERENCES sys_user (id) ON DELETE SET NULL,
     CONSTRAINT ck_appearance_singleton CHECK (id = 1),
-    CONSTRAINT ck_appearance_bg_type CHECK (background_type IS NULL OR background_type IN ('NONE', 'GRADIENT', 'IMAGE')),
+    CONSTRAINT ck_appearance_bg_type CHECK (background_type IS NULL OR background_type IN ('NONE', 'GRADIENT', 'IMAGE', 'ANIMATED')),
     CONSTRAINT ck_appearance_opacity CHECK (
         background_opacity BETWEEN 0 AND 1 AND component_opacity BETWEEN 0 AND 1
     ),

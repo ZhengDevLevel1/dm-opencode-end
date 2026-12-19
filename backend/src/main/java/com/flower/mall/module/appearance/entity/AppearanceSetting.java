@@ -21,7 +21,7 @@ public class AppearanceSetting {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String authBackgroundImage;
 
-    /** NONE / GRADIENT / IMAGE */
+    /** NONE / GRADIENT / IMAGE / ANIMATED */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String backgroundType;
 

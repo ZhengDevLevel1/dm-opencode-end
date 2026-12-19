@@ -14,7 +14,7 @@ public class AuthBackgroundRequest {
     @Size(max = 500, message = "背景图片地址不能超过500个字符")
     private String imageUrl;
 
-    @Pattern(regexp = "(?i)^(NONE|GRADIENT|IMAGE)$", message = "背景类型不合法")
+    @Pattern(regexp = "(?i)^(NONE|GRADIENT|IMAGE|ANIMATED)$", message = "背景类型不合法")
     private String backgroundType;
 
     @DecimalMin(value = "0.4", message = "遮罩不透明度不能低于0.4")

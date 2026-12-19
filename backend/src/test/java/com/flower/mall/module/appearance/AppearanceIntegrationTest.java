@@ -142,6 +142,24 @@ class AppearanceIntegrationTest {
     }
 
     @Test
+    void adminCanSelectAnimatedBackgroundType() throws Exception {
+        String token = login("admin", "admin123");
+        mockMvc.perform(put("/api/admin/appearance/auth-background")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"imageUrl":"","backgroundType":"ANIMATED"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.backgroundType").value("ANIMATED"))
+                .andExpect(jsonPath("$.data.imageUrl").doesNotExist());
+
+        mockMvc.perform(get("/api/appearance/auth-background"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.backgroundType").value("ANIMATED"));
+    }
+
+    @Test
     void customerCannotUpdateBackground() throws Exception {
         String token = login("customer", "customer123");
         mockMvc.perform(put("/api/admin/appearance/auth-background")

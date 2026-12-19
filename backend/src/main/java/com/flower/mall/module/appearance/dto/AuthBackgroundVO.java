@@ -31,7 +31,7 @@ public class AuthBackgroundVO {
     /** 默认显示装饰置顶按钮 */
     public static final boolean DEFAULT_SHOW_BACK_TO_TOP = true;
 
-    /** NONE / GRADIENT / IMAGE */
+    /** NONE / GRADIENT / IMAGE / ANIMATED */
     private String backgroundType;
 
     private String imageUrl;

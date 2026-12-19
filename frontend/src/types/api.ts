@@ -248,7 +248,7 @@ export interface FileUploadVO {
   size: number;
 }
 
-export type AuthBackgroundType = "NONE" | "GRADIENT" | "IMAGE";
+export type AuthBackgroundType = "NONE" | "GRADIENT" | "IMAGE" | "ANIMATED";
 
 export interface AuthBackgroundVO {
   backgroundType?: AuthBackgroundType;

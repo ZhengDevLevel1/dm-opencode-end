@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Flower2, Moon, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
@@ -11,7 +11,12 @@ import { cn } from "@/lib/cn";
 import { EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { resolveImageUrl } from "@/lib/image";
-import { AUTH_AMBIENT_BACKGROUND, AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
+import {
+  AUTH_AMBIENT_BACKGROUND,
+  AUTH_ANIMATED_BACKGROUND_POSTER,
+  AUTH_ANIMATED_BACKGROUND_SRC,
+  AUTH_GRADIENT_BACKGROUND,
+} from "@/lib/auth-background";
 import { Button } from "@/components/ui/button";
 import { AuthThemeScope } from "@/components/domain/auth-theme-scope";
 import { AuthPetals } from "@/components/domain/auth-petals";
@@ -36,6 +41,113 @@ const GROUP: Variants = {
   hidden: {},
   show: { transition: { staggerChildren: 0.14, delayChildren: 0.22 } },
 };
+
+type NomadicBackgroundWindow = Window & {
+  __NOMADIC_BG__?: {
+    pointer?: (x?: number, y?: number, down?: boolean) => void;
+  };
+};
+
+function isInteractiveTarget(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    Boolean(
+      target.closest(
+        "a, button, input, textarea, select, label, form, [role='button'], [contenteditable='true'], [data-auth-panel]",
+      ),
+    )
+  );
+}
+
+function AnimatedAuthBackground({ active }: { active: boolean }) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const pressedRef = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!active) return;
+    setReady(false);
+    setFailed(false);
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { source?: string; type?: string } | null;
+      if (!data || data.source !== "nomadic-tribe-bg") return;
+      if (data.type === "ready") setReady(true);
+      if (data.type === "error") setFailed(true);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [active]);
+
+  useEffect(() => {
+    if (!active || failed) return;
+    const pointer = (x?: number, y?: number, down?: boolean) => {
+      const api = (
+        frameRef.current?.contentWindow as NomadicBackgroundWindow | null
+      )?.__NOMADIC_BG__;
+      if (!api?.pointer) return;
+      api.pointer(x, y, down);
+    };
+    const release = () => {
+      if (!pressedRef.current) return;
+      pressedRef.current = false;
+      pointer(undefined, undefined, false);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      pointer(event.clientX, event.clientY);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0 || isInteractiveTarget(event.target)) return;
+      pressedRef.current = true;
+      pointer(event.clientX, event.clientY, true);
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (!pressedRef.current) return;
+      pressedRef.current = false;
+      pointer(event.clientX, event.clientY, false);
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", release);
+    };
+  }, [active, failed]);
+
+  return (
+    <div
+      className="absolute inset-0 overflow-hidden"
+      style={{ background: AUTH_AMBIENT_BACKGROUND }}
+    >
+      <img
+        src={AUTH_ANIMATED_BACKGROUND_POSTER}
+        alt=""
+        className="h-full w-full object-cover"
+      />
+      {active && !failed ? (
+        <iframe
+          ref={frameRef}
+          src={AUTH_ANIMATED_BACKGROUND_SRC}
+          title="动态场景背景"
+          aria-hidden="true"
+          tabIndex={-1}
+          className={cn(
+            "pointer-events-none absolute inset-0 h-full w-full border-0 transition-opacity duration-700",
+            ready ? "opacity-100" : "opacity-0",
+          )}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 export function AuthLayout({
   title,
@@ -81,8 +193,9 @@ export function AuthLayout({
     authBackground?.backgroundType ?? (authBackground?.imageUrl ? "IMAGE" : "NONE")
   ).toUpperCase();
   const showGradient = backgroundType === "GRADIENT";
+  const showAnimated = backgroundType === "ANIMATED";
   const showImage = backgroundType === "IMAGE" && Boolean(backgroundImage);
-  const hasBackdrop = showGradient || showImage;
+  const hasBackdrop = showGradient || showAnimated || showImage;
   const maskOpacity = authBackground?.backgroundOpacity ?? 0.78;
   const blur = authBackground?.backgroundBlur ?? 0;
   const surfaceOpacity = authBackground?.componentOpacity ?? 1;
@@ -96,8 +209,9 @@ export function AuthLayout({
       fontFamily={authBackground?.fontFamily ?? "default"}
       className="relative flex min-h-screen bg-background"
     >
-      {/* 背景：管理端配置的图片 / 渐变，未配置时使用品牌色环境光 */}
+      {/* 背景：管理端配置的图片 / 渐变 / 动态场景，未配置时使用品牌色环境光 */}
       <div className="fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        {showAnimated ? <AnimatedAuthBackground active={!reduced} /> : null}
         {showGradient ? (
           <div
             className="absolute inset-0"
@@ -127,8 +241,8 @@ export function AuthLayout({
         ) : null}
       </div>
 
-      <AuthPetals className="z-[1]" />
-      <div className="grain fixed inset-0 z-[1]" aria-hidden />
+      {!showAnimated ? <AuthPetals className="z-[1]" /> : null}
+      {!showAnimated ? <div className="grain fixed inset-0 z-[1]" aria-hidden /> : null}
 
       <aside className="relative z-[2] hidden w-[42%] max-w-[620px] flex-col justify-between p-10 lg:flex xl:p-14">
         <motion.div
@@ -245,6 +359,14 @@ export function AuthLayout({
             variant="ghost"
             size="icon"
             aria-label={dark ? "切换到亮色模式" : "切换到暗色模式"}
+            style={
+              showAnimated
+                ? {
+                    color: "#ffffff",
+                    filter: "drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55))",
+                  }
+                : undefined
+            }
             onClick={() =>
               runWithThemeTransition(() => setTheme({ mode: nextThemeMode(dark) }))
             }
@@ -273,6 +395,7 @@ export function AuthLayout({
             </div>
             <div
               className="glass-panel rounded-2xl p-6 sm:p-7"
+              data-auth-panel
               style={{
                 backgroundColor: `color-mix(in oklab, var(--card) ${surfacePercent}%, transparent)`,
               }}

@@ -48,7 +48,12 @@ import { roleLabelOf } from "@/lib/permissions";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { resolveImageUrl } from "@/lib/image";
-import { AUTH_AMBIENT_BACKGROUND, AUTH_GRADIENT_BACKGROUND } from "@/lib/auth-background";
+import {
+  AUTH_AMBIENT_BACKGROUND,
+  AUTH_ANIMATED_BACKGROUND_POSTER,
+  AUTH_ANIMATED_BACKGROUND_SRC,
+  AUTH_GRADIENT_BACKGROUND,
+} from "@/lib/auth-background";
 import { runWithThemeTransition } from "@/lib/theme-transition";
 import { themeAccents as accents, themePalettes as palettes } from "@/lib/theme-options";
 import { toast } from "@/stores/toast";
@@ -1082,7 +1087,7 @@ function ComponentOpacitySlider() {
   );
 }
 
-type AuthBackgroundType = "none" | "gradient" | "image";
+type AuthBackgroundType = "none" | "gradient" | "image" | "animated";
 
 interface AuthBackgroundDraft {
   image: string;
@@ -1162,7 +1167,13 @@ function AuthBackgroundSection() {
     };
     const storedType = (data.backgroundType ?? (next.image ? "IMAGE" : "NONE")).toLowerCase();
     const nextType: AuthBackgroundType =
-      storedType === "gradient" ? "gradient" : storedType === "image" ? "image" : "none";
+      storedType === "gradient"
+        ? "gradient"
+        : storedType === "image"
+          ? "image"
+          : storedType === "animated"
+            ? "animated"
+            : "none";
     setDraft(next);
     setType(nextType);
     savedRef.current = serializeAuthDraft(next, nextType);
@@ -1172,7 +1183,14 @@ function AuthBackgroundSection() {
   const save = useMutation({
     mutationFn: ({ next, mode }: { next: AuthBackgroundDraft; mode: AuthBackgroundType }) =>
       appearanceService.updateAuthBackground({
-        backgroundType: mode === "none" ? "NONE" : mode === "gradient" ? "GRADIENT" : "IMAGE",
+        backgroundType:
+          mode === "none"
+            ? "NONE"
+            : mode === "gradient"
+              ? "GRADIENT"
+              : mode === "animated"
+                ? "ANIMATED"
+                : "IMAGE",
         imageUrl: mode === "none" ? "" : next.image,
         backgroundOpacity: next.opacity,
         backgroundBlur: Math.round(next.blur),
@@ -1376,10 +1394,18 @@ function AuthBackgroundSection() {
               <Pill active={type === "gradient"} onClick={() => setType("gradient")}>
                 渐变光晕
               </Pill>
+              <Pill active={type === "animated"} onClick={() => setType("animated")}>
+                动态场景
+              </Pill>
               <Pill active={type === "image"} onClick={() => setType("image")}>
                 自定义图片
               </Pill>
             </OptionRow>
+            {type === "animated" ? (
+              <div className="rounded-xl border border-border/60 bg-muted/25 p-3 text-[11px] leading-relaxed text-muted-foreground">
+                内置 WebGL 动态插画：包含粒子、飞鸟与瀑布水流等动画，在登录与注册页全屏播放。动态场景不读取上传图片，也不应用遮罩与模糊；访客开启系统“减少动态效果”时将显示静态画面。
+              </div>
+            ) : null}
             {type === "image" ? (
               <>
                 <ImageUpload
@@ -1398,7 +1424,9 @@ function AuthBackgroundSection() {
             ) : null}
             <AuthComponentOpacitySlider draft={draft} onChange={patchDraft} />
             <p className="text-[11px] text-muted-foreground">
-              建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于登录卡片与左侧介绍栏。
+              {type === "animated"
+                ? "组件不透明度作用于登录卡片与左侧介绍栏，改动会自动保存。"
+                : "建议使用 16:9 横图（至少 1920×1080）；组件不透明度作用于登录卡片与左侧介绍栏。"}
             </p>
           </div>
         </section>
@@ -1433,6 +1461,7 @@ function AuthBackgroundSection() {
             <li>· 表面配色、强调色与字体风格只作用于登录 / 注册页，不会改变已登录用户自己的外观偏好。</li>
             <li>· 同时作用于登录页与注册页的背景区域，所有访客共享。</li>
             <li>· 自定义图片会先上传到图床，再作为背景地址保存。</li>
+            <li>· 动态场景为内置 WebGL 动画，不读取上传图片，也不应用遮罩与模糊。</li>
             <li>· 拖动滑块后约 0.6 秒自动保存，无需手动提交。</li>
           </ul>
         </section>
@@ -1445,7 +1474,7 @@ function AuthBackgroundSection() {
             <AuthBackgroundPreview draft={draft} type={type} />
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-            预览与登录页使用同一套配色、字体、背景、遮罩与模糊参数。
+            预览与登录页使用同一套配色、字体与背景配置；动态场景会在预览中播放同一段 WebGL 动画。
           </p>
         </section>
         <section className="ui-card p-4">
@@ -1485,14 +1514,17 @@ function AuthBackgroundPreview({
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const hasImage = type === "image" && image.length > 0 && image !== brokenUrl;
   const showAmbient = type === "none" || (type === "image" && !hasImage);
+  const isAnimated = type === "animated";
   const label =
     type === "none"
       ? "纯色"
       : type === "gradient"
         ? "渐变光晕"
-        : hasImage
-          ? "自定义图片"
-          : "等待上传图片";
+        : isAnimated
+          ? "动态场景"
+          : hasImage
+            ? "自定义图片"
+            : "等待上传图片";
 
   return (
     <AuthThemeScope
@@ -1513,6 +1545,22 @@ function AuthBackgroundPreview({
           className="absolute inset-0"
           style={{ backgroundImage: AUTH_GRADIENT_BACKGROUND }}
         />
+      ) : null}
+      {isAnimated ? (
+        <>
+          <img
+            src={AUTH_ANIMATED_BACKGROUND_POSTER}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <iframe
+            src={AUTH_ANIMATED_BACKGROUND_SRC}
+            title="动态场景预览"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="pointer-events-none absolute inset-0 h-full w-full border-0"
+          />
+        </>
       ) : null}
       {hasImage ? (
         <>
@@ -1541,27 +1589,29 @@ function AuthBackgroundPreview({
             {label}
           </Badge>
         </div>
-        <div
-          className="max-w-[72%] rounded-lg border border-border/60 p-2.5 shadow-sm backdrop-blur-sm"
-          style={{
-            backgroundColor: `color-mix(in oklab, var(--card) ${Math.round(
-              draft.component * 100,
-            )}%, transparent)`,
-          }}
-        >
-          <p className="text-[11px] font-semibold">登录页效果实时预览</p>
-          <div className="mt-1.5 h-1.5 w-24 rounded-full bg-muted" />
-          <div className="mt-1 h-1.5 w-16 rounded-full bg-muted" />
-          <span className="mt-2 inline-flex rounded-md bg-primary-solid px-2 py-1 text-[10px] font-medium text-primary-solid-foreground">
-            主按钮
-          </span>
-          {type === "image" ? (
-            <p className="mt-1.5 text-[10px] text-muted-foreground tabular">
-              遮罩 {Math.round(draft.opacity * 100)}% · 模糊 {Math.round(draft.blur)}px ·
-              组件 {Math.round(draft.component * 100)}%
-            </p>
-          ) : null}
-        </div>
+        {isAnimated ? null : (
+          <div
+            className="max-w-[72%] rounded-lg border border-border/60 p-2.5 shadow-sm backdrop-blur-sm"
+            style={{
+              backgroundColor: `color-mix(in oklab, var(--card) ${Math.round(
+                draft.component * 100,
+              )}%, transparent)`,
+            }}
+          >
+            <p className="text-[11px] font-semibold">登录页效果实时预览</p>
+            <div className="mt-1.5 h-1.5 w-24 rounded-full bg-muted" />
+            <div className="mt-1 h-1.5 w-16 rounded-full bg-muted" />
+            <span className="mt-2 inline-flex rounded-md bg-primary-solid px-2 py-1 text-[10px] font-medium text-primary-solid-foreground">
+              主按钮
+            </span>
+            {type === "image" ? (
+              <p className="mt-1.5 text-[10px] text-muted-foreground tabular">
+                遮罩 {Math.round(draft.opacity * 100)}% · 模糊 {Math.round(draft.blur)}px ·
+                组件 {Math.round(draft.component * 100)}%
+              </p>
+            ) : null}
+          </div>
+        )}
       </div>
     </AuthThemeScope>
   );
