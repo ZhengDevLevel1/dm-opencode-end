@@ -467,6 +467,8 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/admin/staff-menus` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO[]>` |
 | GET | `/api/admin/staff-menus/{userId}` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO>` |
 | PUT | `/api/admin/staff-menus/{userId}` | 管理员 | `StaffMenuConfigRequest` | `ApiResponse<StaffMenuUserVO>` |
+| GET | `/api/admin/staff-menus/activity` | 管理员 | `page`、`size`、`targetUserId` 可选 | `ApiResponse<PageResult<OperationLog>>` |
+| GET | `/api/admin/staff-menus/activity/export` | 管理员 | `targetUserId` 可选 | `text/csv` 文件流 |
 | GET | `/api/admin/staff-menu-templates` | 管理员 | 无 | `ApiResponse<StaffMenuTemplateVO[]>` |
 | POST | `/api/admin/staff-menu-templates` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
 | PUT | `/api/admin/staff-menu-templates/{id}` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
@@ -2683,6 +2685,8 @@ PII 脱敏规则：
 | GET | `/api/admin/staff-menus` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO[]>` |
 | GET | `/api/admin/staff-menus/{userId}` | 管理员 | 无 | `ApiResponse<StaffMenuUserVO>` |
 | PUT | `/api/admin/staff-menus/{userId}` | 管理员 | `StaffMenuConfigRequest` | `ApiResponse<StaffMenuUserVO>` |
+| GET | `/api/admin/staff-menus/activity` | 管理员 | `page`、`size`、`targetUserId` 可选 | `ApiResponse<PageResult<OperationLog>>` |
+| GET | `/api/admin/staff-menus/activity/export` | 管理员 | `targetUserId` 可选 | `text/csv` 文件流 |
 | GET | `/api/admin/staff-menu-templates` | 管理员 | 无 | `ApiResponse<StaffMenuTemplateVO[]>` |
 | POST | `/api/admin/staff-menu-templates` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
 | PUT | `/api/admin/staff-menu-templates/{id}` | 管理员 | `StaffMenuTemplateSaveRequest` | `ApiResponse<StaffMenuTemplateVO>` |
@@ -2700,6 +2704,8 @@ PII 脱敏规则：
 | `FULL` | `VIEW`、`CREATE`、`UPDATE`、`DELETE`、`EXECUTE` |
 
 `StaffMenuConfigItem` 为 `{ key, enabled, scope }`；`StaffMenuConfigRequest` 为 `{ menus: StaffMenuConfigItem[] }`，`menus` 不能为空。未知 key、非法 scope 或重复 key 返回 `400`；目标用户不是 `STAFF` 返回 `400`。`staff.store` 与 `staff.ai` 为必选菜单，始终启用且分别固定为 `READ_ONLY`、`FULL`。未单独配置的店员默认使用各菜单默认范围：`staff.insights`/`staff.store` 为 `READ_ONLY`，其他菜单默认 `MAINTAIN`（`staff.coupons` 默认 `FULL`）；范围超过菜单最大范围时会被收敛。店员调用超出当前菜单开关或动作范围的接口时：菜单被关闭返回 `403/9601`，动作未授权返回 `403/9602`；`ADMIN` 不受菜单配置限制。`StaffMenuVO` 返回 `key/label/description/path/group/scope/scopeLabel/defaultScope/maxScope/enabled/required/actions/availableActions`，`GET /api/staff/menus` 返回当前登录账号生效的菜单列表。保存店员菜单配置会写入操作日志（含开关/范围变更摘要）。
+
+活动记录接口只返回模块为「店员菜单权限」的保存记录，按 `request_uri` 以 `/{userId}` 结尾匹配目标店员，按日志 ID 倒序；角色模板操作（模块为「角色模板」）不进入该列表。`GET /api/admin/staff-menus/activity` 的 `page` 默认 `1`、`size` 默认 `10`（复用通用分页上限），`targetUserId` 可选；省略时返回全部店员记录。`GET /api/admin/staff-menus/activity/export` 使用相同的 `targetUserId` 过滤，并导出全部匹配记录（受通用导出 `50000` 行上限保护，超限返回 `400/9701`），CSV 列为：时间、操作人、操作、目标店员、变更摘要、权限统计、结果、耗时(ms)、IP。前端活动记录页使用服务端分页、真实总数、服务端筛选与导出；保存菜单配置成功后会使活动记录查询失效并刷新。
 
 `StaffMenuTemplateSaveRequest`：`{ name, description?, icon, tone, menus }`。`name` 必填、最长 30 字符且不可重名（重复返回 `409/9604`）；`description` 最长 200 字符；`icon` 取值为 `shield`/`flower`/`headset`/`truck`/`package`/`leaf`/`tags`/`sliders`/`clipboard`/`chart`/`ticket`/`sparkles`/`store`/`users`；`tone` 取值为 `sage`/`sand`/`lavender`/`rose`/`blue`。模板保存时会补齐全部 11 个菜单项并规范必选菜单/默认范围；模板不存在返回 `404/9603`，非法图标或色调返回 `400`。
 
@@ -3278,6 +3284,12 @@ export interface OperationLog {
   ip: string;
   durationMs: number;
   createdAt: string;
+}
+
+export interface StaffMenuActivityQuery {
+  page?: number;
+  size?: number;
+  targetUserId?: number;
 }
 ```
 

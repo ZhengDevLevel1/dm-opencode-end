@@ -34,6 +34,8 @@ test("root query keys prefix their related query keys", () => {
     [queryKeys.adminReviewsRoot, queryKeys.adminReviews({ page: 1 })],
     [queryKeys.adminLogsRoot, queryKeys.adminLogs({ page: 1 })],
     [queryKeys.adminFeedbackRoot, queryKeys.adminFeedback({ page: 1 })],
+    [queryKeys.adminRoot, queryKeys.adminStaffMenuActivity({ page: 1 })],
+    [queryKeys.adminStaffMenuActivityRoot, queryKeys.adminStaffMenuActivity({ page: 1 })],
     [queryKeys.adminAiRoot, queryKeys.adminAiHealth],
     [queryKeys.adminAiKnowledgeRoot, queryKeys.adminAiKnowledge({ page: 1 })],
     [queryKeys.adminAiPromptTagsRoot, queryKeys.adminAiPromptTags("MERCHANT")],

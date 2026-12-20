@@ -17,6 +17,7 @@ const adminUsersRoot = ["admin", "users"] as const;
 const adminReviewsRoot = ["admin", "reviews"] as const;
 const adminLogsRoot = ["admin", "logs"] as const;
 const adminFeedbackRoot = ["admin", "feedback"] as const;
+const adminStaffMenuActivityRoot = ["admin", "staff-menu-activity"] as const;
 const adminAiRoot = ["admin", "ai"] as const;
 const adminAiKnowledgeRoot = ["admin", "ai", "knowledge"] as const;
 const adminAiPromptTagsRoot = ["admin", "ai", "prompt-tags"] as const;
@@ -55,6 +56,7 @@ export const queryKeys = {
   adminReviewsRoot,
   adminLogsRoot,
   adminFeedbackRoot,
+  adminStaffMenuActivityRoot,
   adminAiRoot,
   adminAiKnowledgeRoot,
   adminAiPromptTagsRoot,
@@ -162,6 +164,8 @@ export const queryKeys = {
   adminUsers: (params: object) => ["admin", "users", params] as const,
   adminUser: (id: number) => ["admin", "user", id] as const,
   adminStaffMenus: ["admin", "staff-menus"] as const,
+  adminStaffMenuActivity: (params: object) =>
+    ["admin", "staff-menu-activity", params] as const,
   adminStaffMenuTemplates: ["admin", "staff-menu-templates"] as const,
   adminReviews: (params: object) => ["admin", "reviews", params] as const,
   adminTags: ["admin", "tags"] as const,

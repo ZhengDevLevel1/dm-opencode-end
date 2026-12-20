@@ -147,6 +147,7 @@ import type {
   StaffMenuConfigRequest,
   StaffMenuTemplateSaveRequest,
   StaffMenuTemplateVO,
+  StaffMenuActivityQuery,
   StaffMenuUserVO,
   StaffMenuVO,
   StaffOrderQuery,
@@ -452,6 +453,8 @@ export const adminService = {
     api.get<StaffMenuUserVO>(`/admin/staff-menus/${userId}`),
   saveStaffMenu: (userId: number, body: StaffMenuConfigRequest) =>
     api.put<StaffMenuUserVO>(`/admin/staff-menus/${userId}`, body),
+  staffMenuActivity: (query: StaffMenuActivityQuery) =>
+    api.get<PageResult<OperationLog>>("/admin/staff-menus/activity", { query }),
   staffMenuTemplates: () =>
     api.get<StaffMenuTemplateVO[]>("/admin/staff-menu-templates"),
   createStaffMenuTemplate: (body: StaffMenuTemplateSaveRequest) =>

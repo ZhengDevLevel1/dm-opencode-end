@@ -1207,6 +1207,12 @@ export interface OperationLogQuery {
   end?: string;
 }
 
+export interface StaffMenuActivityQuery {
+  page?: number;
+  size?: number;
+  targetUserId?: number;
+}
+
 export interface RecommendationQueryParams {
   limit?: number;
   festival?: string;

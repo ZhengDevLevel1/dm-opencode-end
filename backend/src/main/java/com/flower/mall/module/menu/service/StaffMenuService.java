@@ -243,8 +243,9 @@ public class StaffMenuService {
     }
 
     private StaffMenuUserVO toUserVO(User user) {
-        String storeName = storeService.namesByIds(
-                user.getStoreId() == null ? List.of() : List.of(user.getStoreId())).get(user.getStoreId());
+        String storeName = user.getStoreId() == null
+                ? null
+                : storeService.namesByIds(List.of(user.getStoreId())).get(user.getStoreId());
         return toUserVO(user.getId(), user.getUsername(), user.getNickname(), user.getAvatarUrl(),
                 user.getStoreId(), storeName);
     }

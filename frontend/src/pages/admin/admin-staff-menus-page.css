@@ -1505,6 +1505,11 @@
   display: none;
 }
 
+.smn-activity-pagination {
+  flex-shrink: 0;
+  padding: 12px 0;
+}
+
 .smn-activity-entry {
   display: flex;
   align-items: flex-start;

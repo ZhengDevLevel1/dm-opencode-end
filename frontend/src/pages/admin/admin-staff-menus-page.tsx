@@ -41,13 +41,15 @@ import {
 import { useNavigate } from "react-router-dom";
 import { adminService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
-import { getErrorMessage } from "@/lib/api-client";
+import { download, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { DURATION, EASE_OUT_SOFT, SPRING_LAYOUT } from "@/lib/motion";
+import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { toast } from "@/stores/toast";
 import type {
   OperationLog,
   StaffMenuAction,
+  StaffMenuActivityQuery,
   StaffMenuConfigItem,
   StaffMenuKey,
   StaffMenuScope,
@@ -72,10 +74,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import "@/pages/admin/admin-staff-menus-page.css";
-
-const STAFF_MENU_LOG_MODULE = "店员菜单权限";
 
 const scopeOptions: Array<{ value: StaffMenuScope; label: string }> = [
   { value: "READ_ONLY", label: "只读" },
@@ -345,33 +346,6 @@ function parseStaffMenuDetail(log: OperationLog): StaffMenuLogDetail | null {
   }
 }
 
-function logPermissionsText(detail: StaffMenuLogDetail | null) {
-  if (!detail) return "";
-  return `启用 ${detail.enabled ?? 0}/${detail.total ?? 0} · 只读 ${
-    detail.readOnly ?? 0
-  } · 可维护 ${detail.maintain ?? 0} · 全部 ${detail.full ?? 0}`;
-}
-
-function escapeCsvCell(value: unknown) {
-  const text = value === null || value === undefined ? "" : String(value);
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
-
-function downloadCsv(rows: Array<Array<string | number | null | undefined>>, filename: string) {
-  const content =
-    "\uFEFF" + rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function StaffAvatar({
   name,
   avatarUrl,
@@ -406,6 +380,9 @@ export function AdminStaffMenusPage() {
   const [menuKeyword, setMenuKeyword] = useState("");
   const [showMenuSearch, setShowMenuSearch] = useState(false);
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityPageSize, setActivityPageSize] = useState(10);
+  const [activityExporting, setActivityExporting] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState<StaffMenuTemplateVO | null>(null);
@@ -519,6 +496,9 @@ export function AdminStaffMenusPage() {
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.staffMenus });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminStaffMenus });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminStaffMenuActivityRoot,
+      });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminLogsRoot });
     },
     onError: (error) => toast.error("保存菜单权限失败", getErrorMessage(error)),
@@ -561,20 +541,27 @@ export function AdminStaffMenusPage() {
     onError: (error) => toast.error("删除角色模板失败", getErrorMessage(error)),
   });
 
+  useEffect(() => {
+    setActivityPage(1);
+  }, [selectedUserId, activityFilter]);
+
+  const activityParams = useMemo<StaffMenuActivityQuery>(() => {
+    const query: StaffMenuActivityQuery = {
+      page: activityPage,
+      size: activityPageSize,
+    };
+    if (activityFilter === "selected" && selectedUserId) {
+      query.targetUserId = selectedUserId;
+    }
+    return query;
+  }, [activityFilter, activityPage, activityPageSize, selectedUserId]);
+
   const logQuery = useQuery({
-    queryKey: queryKeys.adminLogs({
-      module: STAFF_MENU_LOG_MODULE,
-      page: 1,
-      size: 100,
-    }),
-    queryFn: () =>
-      adminService.logs({
-        module: STAFF_MENU_LOG_MODULE,
-        page: 1,
-        size: 100,
-      }),
+    queryKey: queryKeys.adminStaffMenuActivity(activityParams),
+    queryFn: () => adminService.staffMenuActivity(activityParams),
     enabled: activeTab === "activity",
     staleTime: 15000,
+    placeholderData: (previous) => previous,
   });
 
   const draftMap = useMemo(
@@ -639,12 +626,9 @@ export function AdminStaffMenusPage() {
       ? enabledMenus
       : item.menus.filter((menu) => menu.enabled).length;
 
-  const activityLogs = useMemo(() => {
-    const records = logQuery.data?.records ?? [];
-    if (activityFilter === "all") return records;
-    if (!selectedUserId) return [];
-    return records.filter((log) => targetUserIdOf(log) === selectedUserId);
-  }, [activityFilter, logQuery.data, selectedUserId]);
+  const activityLogs = logQuery.data?.records ?? [];
+  const activityTotal = logQuery.data?.total ?? 0;
+  const activityPages = logQuery.data?.pages ?? 1;
 
   const previewConfig = useMemo(() => {
     if (!previewTemplate || !selectedUser) return [];
@@ -821,33 +805,21 @@ export function AdminStaffMenusPage() {
     setStoreFilter("all");
   };
 
-  const exportActivity = () => {
-    if (activityLogs.length === 0) return;
-    const rows: Array<Array<string | number | null | undefined>> = [
-      ["时间", "操作人", "操作", "目标店员", "变更摘要", "权限统计", "结果", "耗时(ms)", "IP"],
-      ...activityLogs.map((log) => {
-        const targetId = targetUserIdOf(log);
-        const detail = parseStaffMenuDetail(log);
-        const target = targetId ? staffById.get(targetId) : null;
-        const targetName = target
-          ? target.nickname || target.username
-          : detail?.targetName ||
-            (targetId ? `店员 #${targetId}` : "未知店员");
-        return [
-          formatFullMoment(log.createdAt),
-          log.username,
-          log.operation,
-          targetName,
-          log.success === 1 ? detail?.summary || "配置已生效" : log.errorMessage || "保存失败",
-          logPermissionsText(detail),
-          log.success === 1 ? "成功" : "失败",
-          String(log.durationMs),
-          log.ip,
-        ];
-      }),
-    ];
-    downloadCsv(rows, `staff-menu-activity-${new Date().toISOString().slice(0, 10)}.csv`);
-    toast.success("操作记录已导出", `${activityLogs.length} 条记录`);
+  const exportActivity = async () => {
+    if (activityExporting || activityTotal === 0) return;
+    setActivityExporting(true);
+    try {
+      const query =
+        activityFilter === "selected" && selectedUserId
+          ? { targetUserId: selectedUserId }
+          : undefined;
+      await download("/admin/staff-menus/activity/export", { query });
+      toast.success("操作记录已导出", `${activityTotal} 条记录`);
+    } catch (error) {
+      toast.error("导出失败", getErrorMessage(error));
+    } finally {
+      setActivityExporting(false);
+    }
   };
 
   const selectedDisplayName = selectedUser
@@ -1675,11 +1647,18 @@ export function AdminStaffMenusPage() {
                           <button
                             type="button"
                             className="smn-button smn-button-secondary"
-                            disabled={activityLogs.length === 0}
-                            onClick={exportActivity}
+                            disabled={activityTotal === 0 || activityExporting}
+                            onClick={() => void exportActivity()}
                           >
-                            <Download size={14} />
-                            导出记录
+                            {activityExporting ? (
+                              <LoaderCircle
+                                size={14}
+                                className="animate-spin"
+                              />
+                            ) : (
+                              <Download size={14} />
+                            )}
+                            {activityExporting ? "导出中…" : "导出记录"}
                           </button>
                         </div>
 
@@ -1691,7 +1670,10 @@ export function AdminStaffMenusPage() {
                           <button
                             type="button"
                             aria-pressed={activityFilter === "all"}
-                            onClick={() => setActivityFilter("all")}
+                            onClick={() => {
+                              setActivityFilter("all");
+                              setActivityPage(1);
+                            }}
                             className={cn(
                               activityFilter === "all" &&
                                 "smn-activity-filter-active",
@@ -1702,7 +1684,10 @@ export function AdminStaffMenusPage() {
                           <button
                             type="button"
                             aria-pressed={activityFilter === "selected"}
-                            onClick={() => setActivityFilter("selected")}
+                            onClick={() => {
+                              setActivityFilter("selected");
+                              setActivityPage(1);
+                            }}
                             className={cn(
                               activityFilter === "selected" &&
                                 "smn-activity-filter-active",
@@ -1710,7 +1695,7 @@ export function AdminStaffMenusPage() {
                           >
                             仅看{selectedDisplayName}
                           </button>
-                          <span>{activityLogs.length} 条记录</span>
+                          <span>{activityTotal} 条记录</span>
                         </div>
 
                         <div className="smn-activity-list">
@@ -1847,6 +1832,20 @@ export function AdminStaffMenusPage() {
                             })
                           )}
                         </div>
+
+                        <Pagination
+                          className="smn-activity-pagination"
+                          page={activityPage}
+                          pages={activityPages}
+                          total={activityTotal}
+                          pageSize={activityPageSize}
+                          pageSizeOptions={PAGE_SIZE_OPTIONS.standard}
+                          onPageChange={setActivityPage}
+                          onPageSizeChange={(next) => {
+                            setActivityPageSize(next);
+                            setActivityPage(1);
+                          }}
+                        />
 
                         <div className="smn-template-bottom-note">
                           <LockKeyhole size={13} />

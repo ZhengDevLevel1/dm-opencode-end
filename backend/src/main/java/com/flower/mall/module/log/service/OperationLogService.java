@@ -46,6 +46,19 @@ public class OperationLogService {
         return result;
     }
 
+    public IPage<OperationLog> pageByRequestUriSuffix(long page, long size, String module,
+                                                      String requestUriSuffix) {
+        IPage<OperationLog> result = operationLogMapper.selectPage(
+                com.flower.mall.common.api.PageUtils.of(page, size),
+                Wrappers.<OperationLog>lambdaQuery()
+                        .eq(OperationLog::getModule, module)
+                        .likeLeft(StringUtils.hasText(requestUriSuffix),
+                                OperationLog::getRequestUri, requestUriSuffix)
+                        .orderByDesc(OperationLog::getId));
+        result.getRecords().forEach(this::wash);
+        return result;
+    }
+
     private void wash(OperationLog operationLog) {
         operationLog.setRequestParams(PiiMasker.maskStructured(operationLog.getRequestParams()));
         operationLog.setErrorMessage(PiiMasker.maskText(operationLog.getErrorMessage()));
