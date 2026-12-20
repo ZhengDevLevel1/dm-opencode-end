@@ -3,6 +3,21 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 
+const vendorChunks: Array<[string, RegExp]> = [
+  [
+    "vendor-react",
+    /[\\/]node_modules[\\/](?:react|react-dom|react-router|react-router-dom|scheduler|cookie|set-cookie-parser)[\\/]/,
+  ],
+  [
+    "vendor-data",
+    /[\\/]node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core)|@hookform[\\/]resolvers|react-hook-form|zod|zustand)[\\/]/,
+  ],
+  [
+    "vendor-motion",
+    /[\\/]node_modules[\\/](?:framer-motion|motion-dom|motion-utils|tslib)[\\/]/,
+  ],
+];
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -13,16 +28,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          "vendor-react": ["react", "react-dom", "react-router-dom"],
-          "vendor-data": [
-            "@tanstack/react-query",
-            "@hookform/resolvers",
-            "react-hook-form",
-            "zod",
-            "zustand",
-          ],
-          "vendor-motion": ["framer-motion"],
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          for (const [name, pattern] of vendorChunks) {
+            if (pattern.test(id)) return name;
+          }
+          return undefined;
         },
       },
     },

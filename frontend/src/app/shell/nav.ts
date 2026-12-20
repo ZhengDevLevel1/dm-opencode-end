@@ -629,19 +629,45 @@ export function getPageTabTitle(pathname: string): string {
   return getRouteMeta(normalizePageTabPath(pathname)).title;
 }
 
+const productDetailMeta: RouteMeta = {
+  title: "商品详情",
+  description: "花材信息、公开评价与相似推荐",
+  icon: Flower2,
+};
+const orderDetailMeta: RouteMeta = {
+  title: "订单详情",
+  description: "支付、履约轨迹与售后",
+  icon: ReceiptText,
+};
+const staffOrderDetailMeta: RouteMeta = {
+  title: "履约订单详情",
+  description: "推进节点、取消与售后处理",
+  icon: ClipboardList,
+};
+const adminOrderDetailMeta: RouteMeta = {
+  title: "订单详情",
+  description: "订单信息、履约轨迹与售后处理",
+  icon: ClipboardList,
+};
+const fallbackRouteMeta: RouteMeta = {
+  title: "花屿",
+  description: "清透的花艺经营台",
+  icon: Flower2,
+};
+
 export function getRouteMeta(pathname: string): RouteMeta {
   if (staticMeta[pathname]) return staticMeta[pathname];
   if (/^\/products\/\d+$/.test(pathname)) {
-    return { title: "商品详情", description: "花材信息、公开评价与相似推荐", icon: Flower2 };
+    return productDetailMeta;
   }
   if (/^\/orders\/\d+$/.test(pathname)) {
-    return { title: "订单详情", description: "支付、履约轨迹与售后", icon: ReceiptText };
+    return orderDetailMeta;
   }
   if (/^\/staff\/orders\/\d+$/.test(pathname)) {
-    return { title: "履约订单详情", description: "推进节点、取消与售后处理", icon: ClipboardList };
+    return staffOrderDetailMeta;
   }
   if (/^\/admin\/orders\/\d+$/.test(pathname)) {
-    return { title: "订单详情", description: "订单信息、履约轨迹与售后处理", icon: ClipboardList };
+    return adminOrderDetailMeta;
   }
   if (pathname.startsWith("/products")) {
     return staticMeta["/products"];
@@ -715,5 +741,5 @@ export function getRouteMeta(pathname: string): RouteMeta {
   if (pathname.startsWith("/admin")) {
     return staticMeta["/admin"];
   }
-  return { title: "花屿", description: "清透的花艺经营台", icon: Flower2 };
+  return fallbackRouteMeta;
 }

@@ -9,9 +9,15 @@ import {
 } from "@/lib/coupon-price";
 import { canUseCoupons } from "@/lib/permissions";
 import { useAuthStore } from "@/stores/auth";
-import type { CustomerCouponVO, ProductVO } from "@/types/api";
+import type { CustomerCouponVO, ProductVO, RecommendationItemVO } from "@/types/api";
 
 type CouponChoiceBase = Omit<CouponChoice, "appliesToProduct">;
+
+interface CouponPriceTarget {
+  id: number;
+  price: number;
+  unavailable?: boolean;
+}
 
 function fromCustomerCoupon(coupon: CustomerCouponVO): CouponChoiceBase {
   return {
@@ -120,6 +126,52 @@ export function useCouponPrice(
   }, [choices, enabled, manualCouponId, price, productId]);
 }
 
+function buildCouponPriceMap(
+  pool: readonly CouponChoiceBase[],
+  targets: readonly CouponPriceTarget[],
+): ReadonlyMap<number, ProductCouponPrice | null> {
+  const prices = new Map<number, ProductCouponPrice | null>();
+  for (const target of targets) {
+    if (target.unavailable) {
+      prices.set(target.id, null);
+      continue;
+    }
+    const choices = pool.map((coupon) => ({
+      ...coupon,
+      appliesToProduct: couponAppliesToProduct(coupon, target.id),
+    }));
+    prices.set(target.id, bestCouponPrice(choices, target.price));
+  }
+  return prices;
+}
+
+/**
+ * 商品列表共享一次优惠券池，批量计算卡片最优券后价。
+ */
+export function couponPricesForProducts(
+  pool: readonly CouponChoiceBase[],
+  products: readonly ProductVO[],
+): ReadonlyMap<number, ProductCouponPrice | null> {
+  return buildCouponPriceMap(
+    pool,
+    products.map((product) => ({
+      id: product.id,
+      price: product.price,
+      unavailable: product.status === "OFF_SHELF" || product.stock <= 0,
+    })),
+  );
+}
+
+export function couponPricesForRecommendations(
+  pool: readonly CouponChoiceBase[],
+  items: readonly Pick<RecommendationItemVO, "productId" | "price">[],
+): ReadonlyMap<number, ProductCouponPrice | null> {
+  return buildCouponPriceMap(
+    pool,
+    items.map((item) => ({ id: item.productId, price: item.price })),
+  );
+}
+
 /**
  * 批量计算商品卡片的最优券后价：整个列表共享一次优惠券查询与计算。
  */
@@ -129,20 +181,20 @@ export function useProductCouponPrices(
 ): ReadonlyMap<number, ProductCouponPrice | null> {
   const pool = useCouponChoicePool(enabled);
 
-  return useMemo(() => {
-    const prices = new Map<number, ProductCouponPrice | null>();
-    if (!enabled) return prices;
-    for (const product of products) {
-      if (product.status === "OFF_SHELF" || product.stock <= 0) {
-        prices.set(product.id, null);
-        continue;
-      }
-      const choices = pool.map((coupon) => ({
-        ...coupon,
-        appliesToProduct: couponAppliesToProduct(coupon, product.id),
-      }));
-      prices.set(product.id, bestCouponPrice(choices, product.price));
-    }
-    return prices;
-  }, [enabled, pool, products]);
+  return useMemo(
+    () => (enabled ? couponPricesForProducts(pool, products) : new Map()),
+    [enabled, pool, products],
+  );
+}
+
+export function useRecommendationCouponPrices(
+  items: readonly Pick<RecommendationItemVO, "productId" | "price">[],
+  enabled = true,
+): ReadonlyMap<number, ProductCouponPrice | null> {
+  const pool = useCouponChoicePool(enabled);
+
+  return useMemo(
+    () => (enabled ? couponPricesForRecommendations(pool, items) : new Map()),
+    [enabled, items, pool],
+  );
 }

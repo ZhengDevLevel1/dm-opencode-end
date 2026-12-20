@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarHeart, RotateCcw, Sparkles, Sprout } from "lucide-react";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import { cartService, favoriteService, recommendationService } from "@/lib/services";
 import { useDict, useFavoritesQuery } from "@/hooks/queries";
+import { useRecommendationCouponPrices } from "@/hooks/use-coupon-price";
 import { useLoginGuard } from "@/hooks/use-login-guard";
 import { getErrorMessage } from "@/lib/api-client";
 import { formatDateTime, formatPercent } from "@/lib/format";
@@ -83,6 +84,15 @@ export function RecommendationsPage() {
     () => new Set(favorites.data?.map((product) => product.id) ?? []),
     [favorites.data],
   );
+  const favoriteIdsRef = useRef(favoriteIds);
+  useEffect(() => {
+    favoriteIdsRef.current = favoriteIds;
+  }, [favoriteIds]);
+  const recommendationItems = useMemo(
+    () => recommendations.data?.items ?? [],
+    [recommendations.data],
+  );
+  const couponPrices = useRecommendationCouponPrices(recommendationItems);
 
   const favoriteMutation = useMutation({
     mutationFn: ({ productId, favorite }: { productId: number; favorite: boolean }) =>
@@ -103,32 +113,40 @@ export function RecommendationsPage() {
     setParams(next);
   };
 
-  const handleFavorite = async (item: RecommendationItemVO) => {
-    if (!requireLogin()) return;
-    setFavPendingId(item.productId);
-    try {
-      await favoriteMutation.mutateAsync({
-        productId: item.productId,
-        favorite: !favoriteIds.has(item.productId),
-      });
-    } finally {
-      setFavPendingId(null);
-    }
-  };
+  const { mutateAsync: toggleFavorite } = favoriteMutation;
 
-  const handleAdd = async (item: RecommendationItemVO) => {
-    if (!requireLogin()) return;
-    setAddingId(item.productId);
-    try {
-      await cartService.add({ productId: item.productId, quantity: 1 });
-      toast.success("已加入购物车", `${item.name} 正在购物车里等你。`);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-    } catch (error) {
-      toast.error("加入购物车失败", getErrorMessage(error));
-    } finally {
-      setAddingId(null);
-    }
-  };
+  const handleFavorite = useCallback(
+    async (item: RecommendationItemVO) => {
+      if (!requireLogin()) return;
+      setFavPendingId(item.productId);
+      try {
+        await toggleFavorite({
+          productId: item.productId,
+          favorite: !favoriteIdsRef.current.has(item.productId),
+        });
+      } finally {
+        setFavPendingId(null);
+      }
+    },
+    [requireLogin, toggleFavorite],
+  );
+
+  const handleAdd = useCallback(
+    async (item: RecommendationItemVO) => {
+      if (!requireLogin()) return;
+      setAddingId(item.productId);
+      try {
+        await cartService.add({ productId: item.productId, quantity: 1 });
+        toast.success("已加入购物车", `${item.name} 正在购物车里等你。`);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      } catch (error) {
+        toast.error("加入购物车失败", getErrorMessage(error));
+      } finally {
+        setAddingId(null);
+      }
+    },
+    [queryClient, requireLogin],
+  );
 
   const data = recommendations.data;
   const currentSeasonLabel =
@@ -258,6 +276,7 @@ export function RecommendationsPage() {
               isFavorite={favoriteIds.has(item.productId)}
               favoritePending={favPendingId === item.productId}
               addPending={addingId === item.productId}
+              couponPrice={couponPrices.get(item.productId) ?? null}
               onFavorite={handleFavorite}
               onAddToCart={handleAdd}
               showScores

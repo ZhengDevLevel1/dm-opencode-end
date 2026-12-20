@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,6 +26,11 @@ import {
   useFavoritesQuery,
   useMyCouponsQuery,
 } from "@/hooks/queries";
+import {
+  couponPricesForProducts,
+  couponPricesForRecommendations,
+  useCouponChoicePool,
+} from "@/hooks/use-coupon-price";
 import { useLoginGuard } from "@/hooks/use-login-guard";
 import { getErrorMessage } from "@/lib/api-client";
 import { businessHourFor, timeToMinutes } from "@/lib/business-hours";
@@ -95,6 +100,34 @@ export function HomePage() {
     () => new Set(favorites.data?.map((product) => product.id) ?? []),
     [favorites.data],
   );
+  const favoriteIdsRef = useRef(favoriteIds);
+  useEffect(() => {
+    favoriteIdsRef.current = favoriteIds;
+  }, [favoriteIds]);
+
+  const hotProducts = useMemo(() => hot.data?.slice(0, 4) ?? [], [hot.data]);
+  const newestProducts = useMemo(
+    () => newest.data?.records.slice(0, 4) ?? [],
+    [newest.data],
+  );
+  const recommendationCards = useMemo(
+    () => recommendations.data?.items.slice(1, 5) ?? [],
+    [recommendations.data],
+  );
+  const couponPool = useCouponChoicePool();
+  const hotCouponPrices = useMemo(
+    () => couponPricesForProducts(couponPool, hotProducts),
+    [couponPool, hotProducts],
+  );
+  const newestCouponPrices = useMemo(
+    () => couponPricesForProducts(couponPool, newestProducts),
+    [couponPool, newestProducts],
+  );
+  const recommendationCouponPrices = useMemo(
+    () => couponPricesForRecommendations(couponPool, recommendationCards),
+    [couponPool, recommendationCards],
+  );
+  const stockLowThreshold = dict.data?.metrics?.stockLowThreshold ?? 10;
 
   const addMutation = useMutation({
     mutationFn: (product: ProductVO) =>
@@ -118,54 +151,68 @@ export function HomePage() {
     onError: (error) => toast.error("收藏操作失败", getErrorMessage(error)),
   });
 
-  const handleAdd = async (product: ProductVO) => {
-    if (!requireLogin()) return;
-    setAddingId(product.id);
-    try {
-      await addMutation.mutateAsync(product);
-    } finally {
-      setAddingId(null);
-    }
-  };
+  const { mutateAsync: addToCart } = addMutation;
+  const { mutateAsync: toggleFavorite } = favoriteMutation;
 
-  const handleFavorite = async (product: ProductVO) => {
-    if (!requireLogin()) return;
-    const favorite = !favoriteIds.has(product.id);
-    setFavPendingId(product.id);
-    try {
-      await favoriteMutation.mutateAsync({ productId: product.id, favorite });
-    } finally {
-      setFavPendingId(null);
-    }
-  };
+  const handleAdd = useCallback(
+    async (product: ProductVO) => {
+      if (!requireLogin()) return;
+      setAddingId(product.id);
+      try {
+        await addToCart(product);
+      } finally {
+        setAddingId(null);
+      }
+    },
+    [addToCart, requireLogin],
+  );
 
-  const handleRecommendationFavorite = async (item: { productId: number; name: string }) => {
-    if (!requireLogin()) return;
-    const favorite = !favoriteIds.has(item.productId);
-    setFavPendingId(item.productId);
-    try {
-      await favoriteMutation.mutateAsync({ productId: item.productId, favorite });
-    } finally {
-      setFavPendingId(null);
-    }
-  };
+  const handleFavorite = useCallback(
+    async (product: ProductVO) => {
+      if (!requireLogin()) return;
+      const favorite = !favoriteIdsRef.current.has(product.id);
+      setFavPendingId(product.id);
+      try {
+        await toggleFavorite({ productId: product.id, favorite });
+      } finally {
+        setFavPendingId(null);
+      }
+    },
+    [requireLogin, toggleFavorite],
+  );
 
-  const handleRecommendationAdd = async (item: { productId: number; name: string }) => {
-    if (!requireLogin()) return;
-    setAddingId(item.productId);
-    try {
-      await cartService.add({ productId: item.productId, quantity: 1 });
-      toast.success("已加入购物车", `${item.name} 正在购物车里等你。`);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-    } catch (error) {
-      toast.error("加入购物车失败", getErrorMessage(error));
-    } finally {
-      setAddingId(null);
-    }
-  };
+  const handleRecommendationFavorite = useCallback(
+    async (item: { productId: number; name: string }) => {
+      if (!requireLogin()) return;
+      const favorite = !favoriteIdsRef.current.has(item.productId);
+      setFavPendingId(item.productId);
+      try {
+        await toggleFavorite({ productId: item.productId, favorite });
+      } finally {
+        setFavPendingId(null);
+      }
+    },
+    [requireLogin, toggleFavorite],
+  );
+
+  const handleRecommendationAdd = useCallback(
+    async (item: { productId: number; name: string }) => {
+      if (!requireLogin()) return;
+      setAddingId(item.productId);
+      try {
+        await cartService.add({ productId: item.productId, quantity: 1 });
+        toast.success("已加入购物车", `${item.name} 正在购物车里等你。`);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      } catch (error) {
+        toast.error("加入购物车失败", getErrorMessage(error));
+      } finally {
+        setAddingId(null);
+      }
+    },
+    [queryClient, requireLogin],
+  );
 
   const heroRec = recommendations.data?.items[0];
-  const recommendationCards = recommendations.data?.items.slice(1, 5) ?? [];
   const categories = dict.data?.homeCategories ?? dict.data?.categories ?? [];
   const occasions =
     dict.data?.homeOccasions ?? (dict.data?.occasions ?? OCCASION_TAG_OPTIONS).slice(0, 6);
@@ -538,6 +585,7 @@ export function HomePage() {
                 isFavorite={favoriteIds.has(item.productId)}
                 favoritePending={favPendingId === item.productId}
                 addPending={addingId === item.productId}
+                couponPrice={recommendationCouponPrices.get(item.productId) ?? null}
                 onFavorite={handleRecommendationFavorite}
                 onAddToCart={handleRecommendationAdd}
               />
@@ -567,13 +615,15 @@ export function HomePage() {
           <EmptyState className="mt-4" title="热销花礼正在补货" />
         ) : (
           <div className="stagger-list mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {hot.data?.slice(0, 4).map((product) => (
+            {hotProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
                 isFavorite={favoriteIds.has(product.id)}
                 favoritePending={favPendingId === product.id}
                 addPending={addingId === product.id}
+                couponPrice={hotCouponPrices.get(product.id) ?? null}
+                stockLowThreshold={stockLowThreshold}
                 onFavorite={handleFavorite}
                 onAddToCart={handleAdd}
               />
@@ -612,13 +662,15 @@ export function HomePage() {
           <EmptyState className="mt-4" title="新品正在整理中" />
         ) : (
           <div className="stagger-list mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {newest.data?.records.slice(0, 4).map((product) => (
+            {newestProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
                 isFavorite={favoriteIds.has(product.id)}
                 favoritePending={favPendingId === product.id}
                 addPending={addingId === product.id}
+                couponPrice={newestCouponPrices.get(product.id) ?? null}
+                stockLowThreshold={stockLowThreshold}
                 onFavorite={handleFavorite}
                 onAddToCart={handleAdd}
               />

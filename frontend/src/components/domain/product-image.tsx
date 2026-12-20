@@ -37,6 +37,7 @@ export function ProductImage({
           src={resolved ?? undefined}
           alt={alt}
           loading="lazy"
+          decoding="async"
           onLoad={() => {
             if (resolved) setLoadedSrc(resolved);
           }}

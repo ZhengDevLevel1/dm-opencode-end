@@ -63,22 +63,39 @@ export function DynamicSceneBackground({
       if (!api?.pointer) return;
       api.pointer(x, y, down);
     };
+    let frame = 0;
+    let pendingX = 0;
+    let pendingY = 0;
+    const cancelPending = () => {
+      if (frame === 0) return;
+      window.cancelAnimationFrame(frame);
+      frame = 0;
+    };
     const release = () => {
       if (!pressedRef.current) return;
+      cancelPending();
       pressedRef.current = false;
       pointer(undefined, undefined, false);
     };
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-      pointer(event.clientX, event.clientY);
+      pendingX = event.clientX;
+      pendingY = event.clientY;
+      if (frame !== 0) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        pointer(pendingX, pendingY);
+      });
     };
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || isInteractiveTarget(event.target)) return;
+      cancelPending();
       pressedRef.current = true;
       pointer(event.clientX, event.clientY, true);
     };
     const onPointerUp = (event: PointerEvent) => {
       if (!pressedRef.current) return;
+      cancelPending();
       pressedRef.current = false;
       pointer(event.clientX, event.clientY, false);
     };
@@ -88,6 +105,7 @@ export function DynamicSceneBackground({
     window.addEventListener("pointercancel", release);
     window.addEventListener("blur", release);
     return () => {
+      cancelPending();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);

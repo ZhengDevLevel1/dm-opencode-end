@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   useCartQuery,
@@ -41,14 +42,42 @@ export function useBadgeCounts() {
   );
   const unreadReviews = useMyReviewUnreadQuery(authenticated);
   const coupons = useMyCouponsAllQuery(authenticated);
-  return {
-    cart: cart.data?.reduce((total, item) => total + item.quantity, 0) ?? 0,
-    favorites: favorites.data?.length ?? 0,
-    pending: (pendingOrders.data?.total ?? 0) + (pendingAfterSales.data?.total ?? 0),
-    messages: customerMessages.data ?? 0,
-    service:
+
+  const cartCount = useMemo(
+    () => cart.data?.reduce((total, item) => total + item.quantity, 0) ?? 0,
+    [cart.data],
+  );
+  const favoriteCount = favorites.data?.length ?? 0;
+  const pendingCount =
+    (pendingOrders.data?.total ?? 0) + (pendingAfterSales.data?.total ?? 0);
+  const serviceUnread = useMemo(
+    () =>
       staffConversations.data?.reduce((total, item) => total + item.staffUnread, 0) ?? 0,
-    reviews: unreadReviews.data ?? 0,
-    coupons: coupons.data?.filter((coupon) => coupon.status === "UNUSED").length ?? 0,
-  };
+    [staffConversations.data],
+  );
+  const unusedCouponCount = useMemo(
+    () => coupons.data?.filter((coupon) => coupon.status === "UNUSED").length ?? 0,
+    [coupons.data],
+  );
+
+  return useMemo(
+    () => ({
+      cart: cartCount,
+      favorites: favoriteCount,
+      pending: pendingCount,
+      messages: customerMessages.data ?? 0,
+      service: serviceUnread,
+      reviews: unreadReviews.data ?? 0,
+      coupons: unusedCouponCount,
+    }),
+    [
+      cartCount,
+      favoriteCount,
+      pendingCount,
+      customerMessages.data,
+      serviceUnread,
+      unreadReviews.data,
+      unusedCouponCount,
+    ],
+  );
 }

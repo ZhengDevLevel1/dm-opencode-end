@@ -46,6 +46,8 @@ export function formatNoticeRelative(value?: string | null): string {
   return formatRelative(value);
 }
 
+const integerFormatter = new Intl.NumberFormat("zh-CN");
+
 export function formatCompactCount(value?: number | null): string {
   const count = value ?? 0;
   const abs = Math.abs(count);
@@ -57,7 +59,7 @@ export function formatCompactCount(value?: number | null): string {
         : tenThousands.toFixed(1).replace(/\.0$/, "");
     return `${text} 万`;
   }
-  if (abs >= 1000) return Math.round(count).toLocaleString("zh-CN");
+  if (abs >= 1000) return integerFormatter.format(Math.round(count));
   return `${count}`;
 }
 
@@ -78,7 +80,7 @@ export function formatMoneyParts(value?: number | null) {
   const safe = value === undefined || value === null || Number.isNaN(value) ? 0 : value;
   const [integer, decimal] = safe.toFixed(2).split(".");
   return {
-    integer: Number(integer).toLocaleString("zh-CN"),
+    integer: integerFormatter.format(Number(integer)),
     decimal,
   };
 }
@@ -102,7 +104,7 @@ export function formatMoney(value?: number | null): string {
 
 export function formatNumber(value?: number | null): string {
   if (value === undefined || value === null || Number.isNaN(value)) return "0";
-  return new Intl.NumberFormat("zh-CN").format(value);
+  return integerFormatter.format(value);
 }
 
 /** 销量展示：1.1 万，一万以下按千分位展示。 */

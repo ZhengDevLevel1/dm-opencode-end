@@ -40,18 +40,22 @@ export function TopNav() {
     () => workbenches.filter((item) => canSeeRole(user?.role, item.roles)),
     [user?.role],
   );
-  const groups = navGroups
-    .filter((group) => {
-      if (group.workbench !== workbench) return false;
-      if (group.roles && !canSeeRole(user?.role, group.roles)) return false;
-      if (group.auth && !user) return false;
-      return true;
-    })
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => menuVisibility.canSee(item.menuKey)),
-    }))
-    .filter((group) => group.items.length > 0);
+  const groups = useMemo(
+    () =>
+      navGroups
+        .filter((group) => {
+          if (group.workbench !== workbench) return false;
+          if (group.roles && !canSeeRole(user?.role, group.roles)) return false;
+          if (group.auth && !user) return false;
+          return true;
+        })
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => menuVisibility.canSee(item.menuKey)),
+        }))
+        .filter((group) => group.items.length > 0),
+    [menuVisibility, user, workbench],
+  );
   const storefrontGroup =
     workbench === "mall" ? groups.find((group) => group.label === "花礼") ?? null : null;
   const menuGroups = storefrontGroup

@@ -9,11 +9,15 @@ const MUNICIPALITIES = new Set(["北京市", "天津市", "上海市", "重庆�
 const MUNICIPALITY_GROUPS = new Set(["市辖区", "县"]);
 
 const citiesByProvince = new Map<string, string[]>();
-const districtsByCity = new Map<string, string[]>();
+const districtsByCity = new Map<string, readonly string[]>();
+const districtNamesByCity = new Map<string, readonly string[]>();
 const directCountyByProvince = new Map<string, Map<string, string>>();
+const directCountyNamesByProvince = new Map<string, readonly string[]>();
 const cityOptionCache = new Map<string, readonly RegionOption[]>();
 const districtOptionCache = new Map<string, readonly RegionOption[]>();
 const EMPTY_OPTIONS: readonly RegionOption[] = [];
+const EMPTY_NAMES: readonly string[] = [];
+const provinceNames: string[] = [];
 
 function cityKey(province: string, city: string) {
   return `${province}\u0000${city}`;
@@ -24,6 +28,7 @@ function toOptions(names: readonly string[]): readonly RegionOption[] {
 }
 
 for (const province of CHINA_REGIONS) {
+  provinceNames.push(province.name);
   const cityNames: string[] = [];
   if (MUNICIPALITIES.has(province.name)) {
     const districts = new Set<string>();
@@ -33,11 +38,15 @@ for (const province of CHINA_REGIONS) {
       }
     }
     cityNames.push(province.name);
-    districtsByCity.set(cityKey(province.name, province.name), [...districts]);
+    const districtNames = [...districts];
+    districtsByCity.set(cityKey(province.name, province.name), districtNames);
+    districtNamesByCity.set(cityKey(province.name, province.name), districtNames);
   } else {
     for (const city of province.children ?? []) {
       cityNames.push(city.name);
-      districtsByCity.set(cityKey(province.name, city.name), districtsOf(city));
+      const districtNames = districtsOf(city);
+      districtsByCity.set(cityKey(province.name, city.name), districtNames);
+      districtNamesByCity.set(cityKey(province.name, city.name), districtNames);
       if (city.name.includes("直辖县级行政区划")) {
         let direct = directCountyByProvince.get(province.name);
         if (!direct) {
@@ -47,6 +56,7 @@ for (const province of CHINA_REGIONS) {
         for (const child of city.children ?? []) {
           direct.set(child.name, city.name);
         }
+        directCountyNamesByProvince.set(province.name, [...direct.keys()]);
       }
     }
   }
@@ -57,9 +67,7 @@ function districtsOf(node: RegionNode): string[] {
   return (node.children ?? []).map((child) => child.name);
 }
 
-export const PROVINCE_OPTIONS: readonly RegionOption[] = toOptions(
-  CHINA_REGIONS.map((province) => province.name),
-);
+export const PROVINCE_OPTIONS: readonly RegionOption[] = toOptions(provinceNames);
 
 export function getCityOptions(
   province: string | undefined,
@@ -139,9 +147,13 @@ function longestMatch(
   if (!value) {
     return undefined;
   }
-  return options
-    .filter((option) => value.includes(option))
-    .sort((left, right) => right.length - left.length)[0];
+  let best: string | undefined;
+  for (const option of options) {
+    if (value.includes(option) && (!best || option.length > best.length)) {
+      best = option;
+    }
+  }
+  return best;
 }
 
 function resolveDistrict(
@@ -150,7 +162,7 @@ function resolveDistrict(
   township: string | undefined,
   formattedAddress: string | undefined,
 ): string | undefined {
-  const options = getDistrictOptions(province, city).map((option) => option.value);
+  const options = districtNamesByCity.get(cityKey(province, city)) ?? EMPTY_NAMES;
   if (township && options.includes(township)) {
     return township;
   }
@@ -165,10 +177,7 @@ export function normalizeRegionParts(input: RegionPartsInput): RegionParts {
   const formattedAddress = textValue(input.formattedAddress);
 
   if (!province && formattedAddress) {
-    province = longestMatch(
-      CHINA_REGIONS.map((item) => item.name),
-      formattedAddress,
-    );
+    province = longestMatch(provinceNames, formattedAddress);
   }
   if (!province) {
     return { province, city, district };
@@ -195,7 +204,10 @@ export function normalizeRegionParts(input: RegionPartsInput): RegionParts {
     return { province, city: direct.get(county), district: county };
   }
   if (direct && !city && !district && formattedAddress) {
-    const county = longestMatch([...direct.keys()], formattedAddress);
+    const county = longestMatch(
+      directCountyNamesByProvince.get(province) ?? EMPTY_NAMES,
+      formattedAddress,
+    );
     if (county) {
       return { province, city: direct.get(county), district: county };
     }

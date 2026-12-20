@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -122,8 +123,10 @@ export function BloomTransitionProvider({ children }: { children: ReactNode }) {
     [reduced],
   );
 
+  const contextValue = useMemo(() => ({ play }), [play]);
+
   return (
-    <BloomTransitionContext.Provider value={{ play }}>
+    <BloomTransitionContext.Provider value={contextValue}>
       {children}
       <AnimatePresence>
         {active ? (

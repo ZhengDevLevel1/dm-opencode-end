@@ -283,6 +283,7 @@ export function ProductDetailPage() {
   const [showAllAddresses, setShowAllAddresses] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
+  const stickyVisibleRef = useRef(false);
   const [consultOpen, setConsultOpen] = useState(false);
   const [legalDoc, setLegalDoc] = useState<"privacy" | "terms" | null>(null);
   const [mainFrame, setMainFrame] = useState<{ left: number; width: number } | null>(null);
@@ -561,17 +562,30 @@ export function ProductDetailPage() {
     if (!product.isSuccess) return;
     const main = document.getElementById("main-content");
     if (!main) return;
-    const onScroll = () => {
+    let frame = 0;
+    const evaluate = () => {
+      frame = 0;
       const hero = heroRef.current;
       if (!hero) return;
-      setShowStickyBar(hero.getBoundingClientRect().bottom < 96);
+      const visible = hero.getBoundingClientRect().bottom < 96;
+      if (visible === stickyVisibleRef.current) return;
+      stickyVisibleRef.current = visible;
+      setShowStickyBar(visible);
     };
-    onScroll();
+    const onScroll = () => {
+      if (frame !== 0) return;
+      frame = window.requestAnimationFrame(evaluate);
+    };
+    evaluate();
     main.addEventListener("scroll", onScroll, { passive: true });
-    return () => main.removeEventListener("scroll", onScroll);
+    return () => {
+      main.removeEventListener("scroll", onScroll);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
   }, [product.isSuccess]);
 
   useEffect(() => {
+    stickyVisibleRef.current = false;
     setShowStickyBar(false);
   }, [id]);
 

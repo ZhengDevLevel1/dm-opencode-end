@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CouponTicketCard } from "@/components/domain/coupon-ticket-card";
 import { useClaimableCouponsQuery, useMyCouponsAllQuery } from "@/hooks/queries";
+import { useNow } from "@/hooks/use-now";
 import { getErrorMessage } from "@/lib/api-client";
 import { pad2 } from "@/lib/business-hours";
 import { cn } from "@/lib/cn";
@@ -41,12 +42,7 @@ export function CouponClaimSection({
   const myCouponsQuery = useMyCouponsAllQuery(canClaimCoupons);
   const [claimed, setClaimed] = useState<CustomerCouponVO[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useNow(60_000).getTime();
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.claimableCoupons });
@@ -346,13 +342,7 @@ export function CouponClaimSection({
 }
 
 function Countdown({ target }: { target?: string }) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!target) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [target]);
+  const now = useNow(1000).getTime();
 
   const remain = target ? Math.max(0, new Date(target).getTime() - now) : 0;
   if (!target || remain <= 0) return null;

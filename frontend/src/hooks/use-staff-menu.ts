@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { staffService } from "@/lib/services";
@@ -19,6 +19,7 @@ const ALL_ACTIONS: StaffMenuAction[] = [
   "DELETE",
   "EXECUTE",
 ];
+const NO_ACTIONS: StaffMenuAction[] = [];
 
 export function useStaffMenusQuery(enabled = true) {
   const role = useAuthStore((state) => state.user?.role);
@@ -51,43 +52,85 @@ export function useStaffMenuVisibility() {
   const query = useStaffMenusQuery(role === "STAFF");
   const menuMap = useMemo(() => buildStaffMenuMap(query.data), [query.data]);
 
-  return {
-    isAdmin,
-    menus: query.data,
-    menuMap,
-    isLoading: query.isLoading,
-    ready: isAdmin || role !== "STAFF" || Boolean(query.data),
-    canSee: (key?: StaffMenuKey | null) =>
-      canSeeStaffMenu(role, menuMap, key),
-    canSeePath: (pathname: string) =>
-      canSeeStaffMenuPath(role, menuMap, pathname),
-    landingPath: staffLandingPath(query.data),
-  };
+  const canSee = useCallback(
+    (key?: StaffMenuKey | null) => canSeeStaffMenu(role, menuMap, key),
+    [role, menuMap],
+  );
+  const canSeePath = useCallback(
+    (pathname: string) => canSeeStaffMenuPath(role, menuMap, pathname),
+    [role, menuMap],
+  );
+  const landingPath = useMemo(() => staffLandingPath(query.data), [query.data]);
+  const isLoading = query.isLoading;
+  const ready = isAdmin || role !== "STAFF" || Boolean(query.data);
+
+  return useMemo(
+    () => ({
+      isAdmin,
+      menus: query.data,
+      menuMap,
+      isLoading,
+      ready,
+      canSee,
+      canSeePath,
+      landingPath,
+    }),
+    [isAdmin, query.data, menuMap, isLoading, ready, canSee, canSeePath, landingPath],
+  );
 }
 
 export function useStaffMenuAccess(menuKey: StaffMenuKey, enabled = true) {
   const role = useAuthStore((state) => state.user?.role);
   const isAdmin = role === "ADMIN";
   const query = useStaffMenusQuery(enabled && role === "STAFF" && !isAdmin);
-  const menu = query.data?.find((item) => item.key === menuKey);
-  const actions: StaffMenuAction[] = isAdmin
-    ? ALL_ACTIONS
-    : menu?.enabled
-      ? menu.actions
-      : [];
+  const menu = useMemo(
+    () => query.data?.find((item) => item.key === menuKey),
+    [query.data, menuKey],
+  );
+  const actions = useMemo<StaffMenuAction[]>(
+    () => (isAdmin ? ALL_ACTIONS : menu?.enabled ? menu.actions : NO_ACTIONS),
+    [isAdmin, menu],
+  );
+  const can = useCallback(
+    (action: StaffMenuAction) => isAdmin || actions.includes(action),
+    [isAdmin, actions],
+  );
+  const canView = isAdmin || (Boolean(menu?.enabled) && actions.includes("VIEW"));
+  const isLoading = query.isLoading;
+  const isError = query.isError;
+  const error = query.error;
+  const refetch = query.refetch;
+  const ready = isAdmin || role !== "STAFF" || Boolean(query.data);
+  const accessEnabled = isAdmin || Boolean(menu?.enabled);
 
-  return {
-    menu,
-    menus: query.data,
-    isAdmin,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
-    ready: isAdmin || role !== "STAFF" || Boolean(query.data),
-    enabled: isAdmin || Boolean(menu?.enabled),
-    actions,
-    can: (action: StaffMenuAction) => isAdmin || actions.includes(action),
-    canView: isAdmin || (Boolean(menu?.enabled) && actions.includes("VIEW")),
-  };
+  return useMemo(
+    () => ({
+      menu,
+      menus: query.data,
+      isAdmin,
+      isLoading,
+      isError,
+      error,
+      refetch,
+      ready,
+      enabled: accessEnabled,
+      actions,
+      can,
+      canView,
+    }),
+    [
+      menu,
+      query.data,
+      isAdmin,
+      isLoading,
+      isError,
+      error,
+      refetch,
+      ready,
+      accessEnabled,
+      actions,
+      can,
+      canView,
+    ],
+  );
 }

@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
-import Sortable from "sortablejs";
+import type Sortable from "sortablejs";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
@@ -200,66 +200,74 @@ export function PageTabs() {
   useEffect(() => {
     const strip = stripRef.current;
     if (!strip || visibleTabs.length < 2) return;
-    const instance = Sortable.create(strip, {
-      animation: reduceMotion ? 0 : 320,
-      easing: "cubic-bezier(0.33, 1, 0.68, 1)",
-      draggable: "[data-page-tab]",
-      filter: "[data-tab-close]",
-      preventOnFilter: false,
-      forceFallback: true,
-      fallbackOnBody: true,
-      fallbackTolerance: 4,
-      delay: 180,
-      delayOnTouchOnly: true,
-      touchStartThreshold: 6,
-      ghostClass: "catalog-sort-ghost",
-      chosenClass: "catalog-sort-chosen",
-      dragClass: "catalog-sort-drag",
-      scroll: true,
-      scrollSensitivity: 80,
-      scrollSpeed: 16,
-      bubbleScroll: false,
-      swapThreshold: 0.6,
-      onStart: (event) => {
-        const path = (event.item as HTMLElement).dataset.pageTab;
-        if (!path) return;
-        suppressClickRef.current = true;
-        setDraggingPath(path);
-        setMenu(null);
-        document.body.style.cursor = "grabbing";
-      },
-      onEnd: (event) => {
-        const path = (event.item as HTMLElement).dataset.pageTab;
-        document.body.style.cursor = "";
-        setDraggingPath(null);
-        const current = visibleTabsRef.current;
-        const byPath = new Map(current.map((tab) => [tab.path, tab]));
-        const ordered = Array.from(
-          strip.querySelectorAll<HTMLElement>("[data-page-tab]"),
-        )
-          .map((item) => byPath.get(item.dataset.pageTab ?? ""))
-          .filter((tab): tab is PageTab => Boolean(tab));
-        if (
-          ordered.length === current.length &&
-          ordered.some((tab, index) => tab.path !== current[index]?.path)
-        ) {
-          reorderTabsRef.current(ordered.map((tab) => tab.path));
-        }
-        if (path) {
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() =>
-              revealPageTabByPath(strip, path),
-            );
-          });
-        }
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      },
-    });
+    let cancelled = false;
+    let instance: Sortable | null = null;
+    void import("sortablejs")
+      .then(({ default: SortableCtor }) => {
+        if (cancelled || !stripRef.current) return;
+        instance = SortableCtor.create(strip, {
+          animation: reduceMotion ? 0 : 320,
+          easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+          draggable: "[data-page-tab]",
+          filter: "[data-tab-close]",
+          preventOnFilter: false,
+          forceFallback: true,
+          fallbackOnBody: true,
+          fallbackTolerance: 4,
+          delay: 180,
+          delayOnTouchOnly: true,
+          touchStartThreshold: 6,
+          ghostClass: "catalog-sort-ghost",
+          chosenClass: "catalog-sort-chosen",
+          dragClass: "catalog-sort-drag",
+          scroll: true,
+          scrollSensitivity: 80,
+          scrollSpeed: 16,
+          bubbleScroll: false,
+          swapThreshold: 0.6,
+          onStart: (event) => {
+            const path = (event.item as HTMLElement).dataset.pageTab;
+            if (!path) return;
+            suppressClickRef.current = true;
+            setDraggingPath(path);
+            setMenu(null);
+            document.body.style.cursor = "grabbing";
+          },
+          onEnd: (event) => {
+            const path = (event.item as HTMLElement).dataset.pageTab;
+            document.body.style.cursor = "";
+            setDraggingPath(null);
+            const current = visibleTabsRef.current;
+            const byPath = new Map(current.map((tab) => [tab.path, tab]));
+            const ordered = Array.from(
+              strip.querySelectorAll<HTMLElement>("[data-page-tab]"),
+            )
+              .map((item) => byPath.get(item.dataset.pageTab ?? ""))
+              .filter((tab): tab is PageTab => Boolean(tab));
+            if (
+              ordered.length === current.length &&
+              ordered.some((tab, index) => tab.path !== current[index]?.path)
+            ) {
+              reorderTabsRef.current(ordered.map((tab) => tab.path));
+            }
+            if (path) {
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() =>
+                  revealPageTabByPath(strip, path),
+                );
+              });
+            }
+            window.setTimeout(() => {
+              suppressClickRef.current = false;
+            }, 0);
+          },
+        });
+      })
+      .catch(() => undefined);
     return () => {
+      cancelled = true;
       document.body.style.cursor = "";
-      instance.destroy();
+      instance?.destroy();
     };
   }, [reduceMotion, tabsKey, visibleTabs.length]);
 

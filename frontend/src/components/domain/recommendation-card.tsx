@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, Flower2, Loader2, ShoppingBag, Sparkles } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { couponShortLabel } from "@/lib/coupon-price";
+import { couponShortLabel, type ProductCouponPrice } from "@/lib/coupon-price";
 import { formatSalesVolume, formatScore } from "@/lib/format";
 import type { RecommendationItemVO } from "@/types/api";
-import { useCouponPrice } from "@/hooks/use-coupon-price";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -20,6 +19,7 @@ interface RecommendationCardProps {
   addPending?: boolean;
   onFavorite?: (item: RecommendationItemVO) => void;
   onAddToCart?: (item: RecommendationItemVO) => void;
+  couponPrice: ProductCouponPrice | null;
   showScores?: boolean;
 }
 
@@ -30,17 +30,17 @@ const scoreItems = [
   { key: "ratingScore", label: "评分表现" },
 ] as const;
 
-export function RecommendationCard({
+export const RecommendationCard = memo(function RecommendationCard({
   item,
   isFavorite,
   favoritePending,
   addPending,
   onFavorite,
   onAddToCart,
+  couponPrice,
   showScores,
 }: RecommendationCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const couponPrice = useCouponPrice(item.productId, item.price);
   const tags = [...item.matchedTags, ...item.occasionTags, ...item.festivalTags].filter(
     (tag, index, list) => list.indexOf(tag) === index,
   );
@@ -187,4 +187,4 @@ export function RecommendationCard({
       </div>
     </article>
   );
-}
+});
