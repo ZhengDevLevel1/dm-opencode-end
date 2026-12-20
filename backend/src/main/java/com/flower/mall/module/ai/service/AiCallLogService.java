@@ -58,12 +58,8 @@ public class AiCallLogService {
     }
 
     private BigDecimal costSince(LocalDateTime start) {
-        List<AiCallLog> logs = mapper.selectList(new LambdaQueryWrapper<AiCallLog>()
-                .ge(AiCallLog::getCreatedAt, start));
-        return logs.stream()
-                .map(AiCallLog::getEstimatedCost)
-                .filter(java.util.Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cost = mapper.sumEstimatedCostSince(start);
+        return cost == null ? BigDecimal.ZERO : cost;
     }
 
     public AiMetricsVO metrics(int days) {

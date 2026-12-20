@@ -372,12 +372,13 @@ public class OrderService {
         if (updated == 0) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单状态已变化，请刷新后重试");
         }
-        restoreStock(order, InventoryChangeType.ORDER_CANCEL, "取消订单回补库存");
+        List<OrderItem> orderItems = items(orderId);
+        restoreStock(order, orderItems, InventoryChangeType.ORDER_CANCEL, "取消订单回补库存");
         closePendingPayments(orderId);
         couponService.releaseForOrder(orderId);
-        evictProductCaches(items(orderId).stream().map(OrderItem::getProductId).toList());
+        evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(userId);
-        return OrderVO.from(getRequired(orderId), items(orderId));
+        return OrderVO.from(getRequired(orderId), orderItems);
     }
 
     @Transactional
@@ -398,17 +399,18 @@ public class OrderService {
         if (updated == 0) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单状态已变化，请刷新后重试");
         }
-        restoreStock(order, InventoryChangeType.ORDER_CANCEL, "取消订单回补库存");
+        List<OrderItem> orderItems = items(orderId);
+        restoreStock(order, orderItems, InventoryChangeType.ORDER_CANCEL, "取消订单回补库存");
         if (paid) {
             refundPayments(orderId);
-            decreaseSales(items(orderId));
+            decreaseSales(orderItems);
         } else {
             closePendingPayments(orderId);
         }
         couponService.releaseForOrder(orderId);
-        evictProductCaches(items(orderId).stream().map(OrderItem::getProductId).toList());
+        evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(order.getUserId());
-        return OrderVO.from(getRequired(orderId), items(orderId));
+        return OrderVO.from(getRequired(orderId), orderItems);
     }
 
     @Transactional
@@ -446,11 +448,11 @@ public class OrderService {
         List<OrderItem> orderItems = items(orderId);
         refundPayments(orderId);
         couponService.releaseForOrder(orderId);
-        restoreStock(order, InventoryChangeType.AFTER_SALE_RESTORE, "快速退款回补库存");
+        restoreStock(order, orderItems, InventoryChangeType.AFTER_SALE_RESTORE, "快速退款回补库存");
         decreaseSales(orderItems);
         evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
         userBehaviorService.evict(order.getUserId());
-        return OrderVO.from(getRequired(orderId), items(orderId));
+        return OrderVO.from(getRequired(orderId), orderItems);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -481,7 +483,7 @@ public class OrderService {
             return false;
         }
         List<OrderItem> orderItems = items(orderId);
-        restoreStock(order, InventoryChangeType.ORDER_CANCEL, "支付超时自动取消，回补库存");
+        restoreStock(order, orderItems, InventoryChangeType.ORDER_CANCEL, "支付超时自动取消，回补库存");
         closePendingPayments(orderId);
         couponService.releaseForOrder(orderId);
         evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
@@ -534,16 +536,16 @@ public class OrderService {
         if (updated == 0) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "订单状态已变化，请刷新后重试");
         }
+        List<OrderItem> orderItems = items(orderId);
         if (approved) {
             refundPayments(orderId);
             couponService.releaseForOrder(orderId);
-            List<OrderItem> orderItems = items(orderId);
-            restoreStock(order, InventoryChangeType.AFTER_SALE_RESTORE, "售后退款回补库存");
+            restoreStock(order, orderItems, InventoryChangeType.AFTER_SALE_RESTORE, "售后退款回补库存");
             decreaseSales(orderItems);
             evictProductCaches(orderItems.stream().map(OrderItem::getProductId).toList());
         }
         userBehaviorService.evict(order.getUserId());
-        return OrderVO.from(getRequired(orderId), items(orderId));
+        return OrderVO.from(getRequired(orderId), orderItems);
     }
 
     @Transactional
@@ -567,8 +569,9 @@ public class OrderService {
                 .set(PaymentRecord::getStatus, PaymentStatus.FAILED.name()));
     }
 
-    private void restoreStock(Order order, InventoryChangeType changeType, String remark) {
-        List<OrderItem> sortedItems = items(order.getId()).stream()
+    private void restoreStock(Order order, List<OrderItem> orderItems,
+                              InventoryChangeType changeType, String remark) {
+        List<OrderItem> sortedItems = orderItems.stream()
                 .sorted(Comparator.comparing(OrderItem::getProductId))
                 .toList();
         for (OrderItem item : sortedItems) {

@@ -57,7 +57,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -66,6 +66,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -212,9 +213,28 @@ public class RecommendationService {
     }
 
     public List<RecommendationSceneWeightVO> getSceneWeights() {
-        return Arrays.stream(RecommendationScene.values())
-                .map(this::toSceneWeightVO)
-                .toList();
+        Map<String, RecommendationSceneWeight> entities = sceneWeightMapper.selectList(null).stream()
+                .collect(Collectors.toMap(RecommendationSceneWeight::getScene, Function.identity(),
+                        (left, right) -> left));
+        Map<Long, User> users = loadUsersByIds(entities.values().stream()
+                .map(RecommendationSceneWeight::getUpdatedBy)
+                .toList());
+        RecommendationWeights fallback = null;
+        List<RecommendationSceneWeightVO> result = new ArrayList<>();
+        for (RecommendationScene scene : RecommendationScene.values()) {
+            RecommendationSceneWeight entity = entities.get(scene.code());
+            RecommendationWeights weights;
+            if (entity != null && Boolean.TRUE.equals(entity.getEnabled())) {
+                weights = RecommendationWeights.from(entity);
+            } else {
+                if (fallback == null) {
+                    fallback = RecommendationWeights.from(getOrCreateWeights());
+                }
+                weights = fallback;
+            }
+            result.add(toSceneWeightVO(scene, entity, weights, users));
+        }
+        return result;
     }
 
     @Transactional
@@ -270,11 +290,12 @@ public class RecommendationService {
         return RecommendationWeights.from(getOrCreateWeights());
     }
 
-    private RecommendationSceneWeightVO toSceneWeightVO(RecommendationScene scene) {
-        RecommendationSceneWeight entity = sceneWeightMapper.selectById(scene.code());
-        RecommendationWeights weights = entity != null && Boolean.TRUE.equals(entity.getEnabled())
-                ? RecommendationWeights.from(entity)
-                : RecommendationWeights.from(getOrCreateWeights());
+    private RecommendationSceneWeightVO toSceneWeightVO(RecommendationScene scene,
+                                                         RecommendationSceneWeight entity,
+                                                         RecommendationWeights weights,
+                                                         Map<Long, User> users) {
+        User updater = entity == null || entity.getUpdatedBy() == null
+                ? null : users.get(entity.getUpdatedBy());
         return RecommendationSceneWeightVO.builder()
                 .scene(scene.code())
                 .sceneLabel(scene.label())
@@ -286,7 +307,7 @@ public class RecommendationService {
                 .seedRequired(scene.seedRequired())
                 .enabled(entity == null || Boolean.TRUE.equals(entity.getEnabled()))
                 .updatedBy(entity == null ? null : entity.getUpdatedBy())
-                .updatedByName(entity == null ? null : resolveDisplayName(entity.getUpdatedBy()))
+                .updatedByName(entity == null ? null : displayName(updater))
                 .updatedAt(entity == null ? null : entity.getUpdatedAt())
                 .build();
     }
@@ -335,16 +356,21 @@ public class RecommendationService {
     }
 
     private Map<Long, User> loadLogUsers(List<RecommendationLog> logs) {
-        List<Long> userIds = logs.stream()
+        return loadUsersByIds(logs.stream()
                 .map(RecommendationLog::getUserId)
+                .toList());
+    }
+
+    private Map<Long, User> loadUsersByIds(Collection<Long> userIds) {
+        List<Long> ids = userIds.stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        if (userIds.isEmpty()) {
+        if (ids.isEmpty()) {
             return Map.of();
         }
-        return userMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(User::getId, user -> user));
+        return userMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
     }
 
     public RecommendationStatsVO stats() {
@@ -751,7 +777,10 @@ public class RecommendationService {
         if (userId == null) {
             return null;
         }
-        User user = userMapper.selectById(userId);
+        return displayName(userMapper.selectById(userId));
+    }
+
+    private String displayName(User user) {
         if (user == null) {
             return null;
         }

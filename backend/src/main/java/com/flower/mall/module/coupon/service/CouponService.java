@@ -72,9 +72,12 @@ public class CouponService {
                 coupons.stream().map(Coupon::getId).toList());
         Map<Long, Product> products = loadProducts(productIdsByCoupon.values().stream()
                 .flatMap(Collection::stream).toList());
+        Map<Long, CouponFestival> festivals = couponFestivalService.listByIds(
+                        coupons.stream().map(Coupon::getFestivalId).toList()).stream()
+                .collect(Collectors.toMap(CouponFestival::getId, Function.identity()));
         return coupons.stream()
                 .map(coupon -> toCouponVO(coupon, productIdsByCoupon.getOrDefault(coupon.getId(), List.of()),
-                        products))
+                        products, coupon.getFestivalId() == null ? null : festivals.get(coupon.getFestivalId())))
                 .toList();
     }
 
@@ -674,11 +677,17 @@ public class CouponService {
     }
 
     private CouponVO toCouponVO(Coupon coupon, List<Long> productIds, Map<Long, Product> products) {
+        CouponFestival festival = coupon.getFestivalId() == null
+                ? null : couponFestivalService.getOptional(coupon.getFestivalId());
+        return toCouponVO(coupon, productIds, products, festival);
+    }
+
+    private CouponVO toCouponVO(Coupon coupon, List<Long> productIds, Map<Long, Product> products,
+                                CouponFestival festival) {
         CouponScopeType scope = CouponScopeType.valueOf(coupon.getScopeType());
         CouponStatus status = CouponStatus.valueOf(coupon.getStatus());
         CouponValidityType validityType = parseValidityTypeOrFixed(coupon.getValidityType());
-        CouponValidity effective = effectiveTemplateValidity(coupon);
-        CouponFestival festival = couponFestivalService.getOptional(coupon.getFestivalId());
+        CouponValidity effective = effectiveTemplateValidity(coupon, festival, LocalDateTime.now());
         return CouponVO.builder()
                 .id(coupon.getId())
                 .name(coupon.getName())
@@ -910,10 +919,15 @@ public class CouponService {
     }
 
     private CouponValidity effectiveTemplateValidity(Coupon coupon) {
-        LocalDateTime now = LocalDateTime.now();
+        CouponFestival festival = coupon.getFestivalId() == null
+                ? null : couponFestivalService.getOptional(coupon.getFestivalId());
+        return effectiveTemplateValidity(coupon, festival, LocalDateTime.now());
+    }
+
+    private CouponValidity effectiveTemplateValidity(Coupon coupon, CouponFestival festival,
+                                                     LocalDateTime now) {
         CouponValidityType type = parseValidityTypeOrFixed(coupon.getValidityType());
         if (type == CouponValidityType.FESTIVAL && coupon.getFestivalId() != null) {
-            CouponFestival festival = couponFestivalService.getOptional(coupon.getFestivalId());
             if (festival != null) {
                 CouponFestivalService.Occurrence occurrence =
                         couponFestivalService.resolveOccurrence(festival, now);

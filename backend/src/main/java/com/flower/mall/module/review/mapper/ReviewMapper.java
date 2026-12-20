@@ -1,6 +1,7 @@
 package com.flower.mall.module.review.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.flower.mall.module.insights.dto.UserMetricCountRow;
 import com.flower.mall.module.review.entity.Review;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -8,9 +9,13 @@ import org.apache.ibatis.annotations.Select;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Mapper
 public interface ReviewMapper extends BaseMapper<Review> {
+
+    @Select("SELECT user_id, COUNT(*) AS metric_count FROM review GROUP BY user_id")
+    List<UserMetricCountRow> countByUser();
 
     @Select("""
             SELECT COALESCE(AVG(rating), 0) AS avg_rating, COUNT(*) AS review_count

@@ -406,6 +406,50 @@ class CouponIntegrationTest {
                 .andExpect(jsonPath("$.code").value(9401));
     }
 
+    @Test
+    void festivalCouponListKeepsFestivalAndEffectiveValidity() throws Exception {
+        String adminToken = login("admin", "admin123");
+        MvcResult festivalResult = mockMvc.perform(post("/api/admin/coupon-festivals")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"测试节日","startMonth":1,"startDay":1,
+                                 "endMonth":12,"endDay":31}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        long festivalId = read(festivalResult).path("data").path("id").asLong();
+
+        MvcResult couponResult = mockMvc.perform(post("/api/admin/coupons")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"节日花礼券","thresholdAmount":100,"discountAmount":15,
+                                 "scopeType":"ALL","validityType":"FESTIVAL","festivalId":%d}
+                                """.formatted(festivalId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.festivalName").value("测试节日"))
+                .andExpect(jsonPath("$.data.validityType").value("FESTIVAL"))
+                .andExpect(jsonPath("$.data.effectiveValidFrom").isNotEmpty())
+                .andReturn();
+        long couponId = read(couponResult).path("data").path("id").asLong();
+
+        MvcResult listResult = mockMvc.perform(get("/api/admin/coupons")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode listed = null;
+        for (JsonNode node : read(listResult).path("data")) {
+            if (node.path("id").asLong() == couponId) {
+                listed = node;
+            }
+        }
+        assertThat(listed).isNotNull();
+        assertThat(listed.path("festivalId").asLong()).isEqualTo(festivalId);
+        assertThat(listed.path("festivalName").asText()).isEqualTo("测试节日");
+        assertThat(listed.path("effectiveValidFrom").asText()).isNotBlank();
+    }
+
     private long userCouponId(String token, String name) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/coupons/my")
                         .header("Authorization", bearer(token)))

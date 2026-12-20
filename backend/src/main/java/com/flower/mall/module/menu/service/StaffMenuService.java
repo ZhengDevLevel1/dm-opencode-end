@@ -90,8 +90,8 @@ public class StaffMenuService {
     @Transactional
     public StaffMenuUserVO save(Long userId, StaffMenuConfigRequest request) {
         User user = getStaffUser(userId);
-        List<StaffMenuVO> before = effectiveMenus(userId, true);
         Map<String, StaffUserMenuConfig> existing = configMap(userId);
+        List<StaffMenuVO> before = effectiveMenus(existing, true);
         Long operatorId = SecurityUtils.currentUserId();
         LocalDateTime now = LocalDateTime.now();
         for (StaffMenuConfigItem item : request.getMenus()) {
@@ -126,7 +126,7 @@ public class StaffMenuService {
                 configMapper.updateById(config);
             }
         }
-        recordConfigDetail(user, before, effectiveMenus(userId, true));
+        recordConfigDetail(user, before, effectiveMenus(existing, true));
         return toUserVO(user);
     }
 
@@ -208,7 +208,11 @@ public class StaffMenuService {
     }
 
     private List<StaffMenuVO> effectiveMenus(Long userId, boolean includeDisabledActions) {
-        Map<String, StaffUserMenuConfig> configs = configMap(userId);
+        return effectiveMenus(configMap(userId), includeDisabledActions);
+    }
+
+    private List<StaffMenuVO> effectiveMenus(Map<String, StaffUserMenuConfig> configs,
+                                              boolean includeDisabledActions) {
         return java.util.Arrays.stream(StaffMenuKey.values())
                 .map(menu -> toMenuVO(menu, configs.get(menu.getKey()), includeDisabledActions))
                 .toList();
@@ -252,8 +256,9 @@ public class StaffMenuService {
 
     private StaffMenuUserVO toUserVO(Long userId, String username, String nickname, String avatarUrl,
                                      Long storeId, String storeName) {
-        List<StaffMenuVO> menus = effectiveMenus(userId, true);
-        LocalDateTime updatedAt = configMap(userId).values().stream()
+        Map<String, StaffUserMenuConfig> configs = configMap(userId);
+        List<StaffMenuVO> menus = effectiveMenus(configs, true);
+        LocalDateTime updatedAt = configs.values().stream()
                 .map(StaffUserMenuConfig::getUpdatedAt)
                 .filter(java.util.Objects::nonNull)
                 .max(LocalDateTime::compareTo)

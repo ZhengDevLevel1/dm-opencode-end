@@ -22,6 +22,7 @@ import com.flower.mall.module.insights.dto.FavoriteInsightVO;
 import com.flower.mall.module.insights.dto.InsightsOverviewVO;
 import com.flower.mall.module.insights.dto.ProductInsightVO;
 import com.flower.mall.module.insights.dto.ReviewInsightVO;
+import com.flower.mall.module.insights.dto.UserMetricCountRow;
 import com.flower.mall.module.product.entity.Product;
 import com.flower.mall.module.product.mapper.ProductMapper;
 import com.flower.mall.module.review.entity.Review;
@@ -85,9 +86,7 @@ public class CustomerInsightsService {
                 .divide(BigDecimal.valueOf(customers.size()), 1, RoundingMode.HALF_UP);
 
         long favoriteCount = userFavoriteMapper.selectCount(null);
-        long cartItemCount = cartItemMapper.selectList(null).stream()
-                .mapToLong(item -> item.getQuantity() == null ? 0 : item.getQuantity())
-                .sum();
+        long cartItemCount = cartItemMapper.sumQuantity();
         long reviewCount = reviewMapper.selectCount(null);
 
         return InsightsOverviewVO.builder()
@@ -118,19 +117,9 @@ public class CustomerInsightsService {
         RangeMetrics metrics = metrics(range);
         Set<Long> onlineUsers = new HashSet<>(onlineUserIds());
 
-        Map<Long, Long> favoriteCounts = new HashMap<>();
-        for (UserFavorite favorite : userFavoriteMapper.selectList(null)) {
-            favoriteCounts.merge(favorite.getUserId(), 1L, Long::sum);
-        }
-        Map<Long, Long> cartCounts = new HashMap<>();
-        for (CartItem item : cartItemMapper.selectList(null)) {
-            long quantity = item.getQuantity() == null ? 0 : item.getQuantity();
-            cartCounts.merge(item.getUserId(), quantity, Long::sum);
-        }
-        Map<Long, Long> reviewCounts = new HashMap<>();
-        for (Review review : reviewMapper.selectList(null)) {
-            reviewCounts.merge(review.getUserId(), 1L, Long::sum);
-        }
+        Map<Long, Long> favoriteCounts = toUserMetricCounts(userFavoriteMapper.countByUser());
+        Map<Long, Long> cartCounts = toUserMetricCounts(cartItemMapper.sumQuantityByUser());
+        Map<Long, Long> reviewCounts = toUserMetricCounts(reviewMapper.countByUser());
 
         List<CustomerInsightVO> records = customers.stream()
                 .filter(user -> !onlineOnly || onlineUsers.contains(user.getId()))
@@ -242,6 +231,14 @@ public class CustomerInsightsService {
                 .cartItems(cart)
                 .reviews(reviewVOs)
                 .build();
+    }
+
+    private Map<Long, Long> toUserMetricCounts(List<UserMetricCountRow> rows) {
+        Map<Long, Long> counts = new HashMap<>();
+        for (UserMetricCountRow row : rows) {
+            counts.merge(row.getUserId(), row.getMetricCount(), Long::sum);
+        }
+        return counts;
     }
 
     private CustomerInsightVO toCustomerInsight(User user, RangeMetrics metrics, boolean online,

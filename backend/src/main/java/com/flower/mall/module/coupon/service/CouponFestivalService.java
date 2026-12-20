@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -79,6 +80,11 @@ public class CouponFestivalService {
 
     public CouponFestival getOptional(Long id) {
         return id == null ? null : festivalMapper.selectById(id);
+    }
+
+    public List<CouponFestival> listByIds(Collection<Long> ids) {
+        List<Long> validIds = ids.stream().filter(Objects::nonNull).distinct().toList();
+        return validIds.isEmpty() ? List.of() : festivalMapper.selectBatchIds(validIds);
     }
 
     public Occurrence resolveOccurrence(CouponFestival festival, LocalDateTime now) {

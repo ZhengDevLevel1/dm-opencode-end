@@ -2,6 +2,7 @@ package com.flower.mall.module.favorite.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.flower.mall.module.favorite.entity.UserFavorite;
+import com.flower.mall.module.insights.dto.UserMetricCountRow;
 import com.flower.mall.module.recommendation.dto.RecommendationSignalRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -12,6 +13,9 @@ import java.util.List;
 
 @Mapper
 public interface UserFavoriteMapper extends BaseMapper<UserFavorite> {
+
+    @Select("SELECT user_id, COUNT(*) AS metric_count FROM user_favorite GROUP BY user_id")
+    List<UserMetricCountRow> countByUser();
 
     @Select("""
             <script>

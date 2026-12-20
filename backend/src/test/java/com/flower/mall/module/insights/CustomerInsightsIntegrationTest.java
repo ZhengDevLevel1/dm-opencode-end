@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -37,6 +38,43 @@ class CustomerInsightsIntegrationTest {
 
     @Autowired
     private CustomerOnlineSessionMapper sessionMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Test
+    void customerMetricsAreAggregatedByUser() throws Exception {
+        String staffToken = login("staff", "staff123");
+        jdbcTemplate.update("""
+                INSERT INTO cart_item (user_id, product_id, spec_id, wrap_id, quantity) VALUES
+                (3, 1, 0, 0, 2),
+                (3, 4, 0, 0, 3),
+                (4, 5, 0, 0, 4)
+                """);
+
+        mockMvc.perform(get("/api/staff/insights")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.favoriteCount").value(6))
+                .andExpect(jsonPath("$.data.cartItemCount").value(9))
+                .andExpect(jsonPath("$.data.reviewCount").value(2));
+
+        mockMvc.perform(get("/api/staff/insights/customers")
+                        .header("Authorization", bearer(staffToken))
+                        .param("keyword", "customer"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].favoriteCount").value(3))
+                .andExpect(jsonPath("$.data.records[0].cartCount").value(5))
+                .andExpect(jsonPath("$.data.records[0].reviewCount").value(1));
+
+        mockMvc.perform(get("/api/staff/insights/customers")
+                        .header("Authorization", bearer(staffToken))
+                        .param("keyword", "alice"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].favoriteCount").value(3))
+                .andExpect(jsonPath("$.data.records[0].cartCount").value(4))
+                .andExpect(jsonPath("$.data.records[0].reviewCount").value(1));
+    }
 
     @Test
     void insightsAreStaffOnlyAndReturnRangeValidation() throws Exception {
