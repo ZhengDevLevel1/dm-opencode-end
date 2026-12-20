@@ -833,7 +833,7 @@ export function ProductDetailPage() {
         <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             {images.length > 1 ? (
-              <div className="no-scrollbar flex gap-2 overflow-x-auto sm:flex-col sm:overflow-visible">
+              <div className="no-scrollbar -m-1 flex gap-2 overflow-x-auto p-1 sm:m-0 sm:flex-col sm:overflow-visible sm:p-0">
                 {images.map((image, index) => {
                   return (
                     <button

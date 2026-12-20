@@ -1445,7 +1445,7 @@ export function AdminCouponsPage() {
         }
         headerClassName="border-b border-border/60 bg-gradient-to-r from-primary/[0.08] via-primary/[0.04] to-primary/[0.02] px-6 py-5"
         contentClassName="px-6 py-5"
-        footerClassName="border-t border-border/60 bg-muted/20 px-6 py-4"
+        footerClassName="border-t border-border/60 bg-muted/20 pl-6 pr-[24px] pt-4 pb-[44px]"
         footer={
           <>
             <button

@@ -1013,7 +1013,7 @@ h1, h2, h3, h4, h5, h6 {
   [role="button"].ui-card:hover,
   .motion-lift:hover {
     transform: translate3d(0, -2px, 0);
-    box-shadow: var(--shadow-card-hover);
+    box-shadow: var(--motion-lift-hover-shadow, var(--shadow-card-hover));
   }
 }
 

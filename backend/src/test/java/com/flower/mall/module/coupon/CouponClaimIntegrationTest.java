@@ -298,6 +298,35 @@ class CouponClaimIntegrationTest {
     }
 
     @Test
+    void claimableExcludesUserCouponExpiredByValidity() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        String customerToken = login("customer", "customer123");
+        long couponId = createCoupon(adminToken, "有效期已过领取券", 0, 3);
+        createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
+
+        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long userCouponId = findUserCouponId(read(claimable).path("data"), couponId);
+        UserCoupon userCoupon = userCouponMapper.selectById(userCouponId);
+        userCoupon.setValidTo(LocalDateTime.now().minusMinutes(1));
+        userCouponMapper.updateById(userCoupon);
+
+        mockMvc.perform(get("/api/coupons/claimable")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isEmpty());
+
+        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(9409));
+        assertThat(userCouponMapper.selectById(userCouponId).getStatus()).isEqualTo("EXPIRED");
+    }
+
+    @Test
     void expiredUnclaimedCouponDoesNotBlockNewDistribution() throws Exception {
         String adminToken = login("admin", "admin123");
         String staffToken = login("staff", "staff123");

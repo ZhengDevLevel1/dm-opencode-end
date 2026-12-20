@@ -161,6 +161,8 @@ public class CouponService {
                 .eq(UserCoupon::getStatus, UserCouponStatus.UNCLAIMED.name())
                 .and(wrapper -> wrapper.isNull(UserCoupon::getClaimExpireAt)
                         .or().gt(UserCoupon::getClaimExpireAt, now))
+                .and(wrapper -> wrapper.isNull(UserCoupon::getValidTo)
+                        .or().gt(UserCoupon::getValidTo, now))
                 .orderByAsc(UserCoupon::getClaimExpireAt)
                 .orderByAsc(UserCoupon::getId));
         if (coupons.isEmpty()) {

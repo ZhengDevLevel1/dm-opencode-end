@@ -1320,7 +1320,7 @@ export function StaffCouponsPage() {
         className="max-w-3xl rounded-3xl sm:rounded-3xl"
         headerClassName="items-center bg-gradient-to-r from-primary/[0.08] via-primary/[0.04] to-primary/[0.02] px-6 py-5 [&_h2]:text-xl [&_h2]:font-bold [&_p]:mt-1 [&_p]:text-sm"
         contentClassName="space-y-6 px-6 py-6"
-        footerClassName="justify-between gap-3 border-border/60 bg-muted/20 px-6 py-4"
+        footerClassName="justify-between gap-3 border-border/60 bg-muted/20 pl-6 pr-[24px] pt-4 pb-[44px]"
         footer={
           <>
             <p className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">

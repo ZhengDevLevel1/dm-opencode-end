@@ -93,10 +93,27 @@ export function CouponClaimSection({
     });
     return counts;
   }, [myCoupons]);
+  const activeCoupons = useMemo(() => {
+    const isExpired = (value?: string | null) => {
+      if (!value) return false;
+      const time = new Date(value).getTime();
+      return Number.isFinite(time) && time <= now;
+    };
+    return coupons.filter(
+      (coupon) =>
+        coupon.status === "UNCLAIMED" &&
+        !isExpired(coupon.claimExpireAt) &&
+        !isExpired(coupon.validTo),
+    );
+  }, [coupons, now]);
   const displayItems = useMemo(() => {
     const recentClaimed = myCoupons
       .filter((coupon) => {
-        if (coupon.status === "UNCLAIMED" || !coupon.claimedAt) return false;
+        if (coupon.status !== "UNUSED" || !coupon.claimedAt) return false;
+        if (coupon.validTo) {
+          const validTo = new Date(coupon.validTo).getTime();
+          if (Number.isFinite(validTo) && validTo <= now) return false;
+        }
         const claimedTime = new Date(coupon.claimedAt).getTime();
         return Number.isFinite(claimedTime) && now - claimedTime <= 60 * 60 * 1000;
       })
@@ -105,7 +122,7 @@ export function CouponClaimSection({
           new Date(right.claimedAt ?? 0).getTime() -
           new Date(left.claimedAt ?? 0).getTime(),
       );
-    const claimableItems = coupons.map((coupon) => ({ coupon, claimed: false }));
+    const claimableItems = activeCoupons.map((coupon) => ({ coupon, claimed: false }));
     const claimedItems = recentClaimed.map((coupon) => ({ coupon, claimed: true }));
     const progressOf = (coupon: CustomerCouponVO) => {
       const total = Math.max(0, coupon.totalQuantity);
@@ -119,7 +136,7 @@ export function CouponClaimSection({
         progressOf(right.coupon) - progressOf(left.coupon) ||
         right.coupon.id - left.coupon.id,
     );
-  }, [coupons, myCoupons, now]);
+  }, [activeCoupons, myCoupons, now]);
   const rowCount = displayItems.length > 3 ? 2 : 1;
   const layoutItems = useMemo(() => {
     const items: Array<(typeof displayItems)[number] | null> = [];
@@ -138,13 +155,13 @@ export function CouponClaimSection({
   }, [displayItems, rowCount]);
   const featuredClaimableId = displayItems.find((item) => !item.claimed)?.coupon.id;
   const deadline = useMemo(() => {
-    const times = coupons
+    const times = activeCoupons
       .map((coupon) =>
         coupon.claimExpireAt ? new Date(coupon.claimExpireAt).getTime() : null,
       )
       .filter((time): time is number => time !== null && Number.isFinite(time));
     return times.length > 0 ? new Date(Math.min(...times)).toISOString() : undefined;
-  }, [coupons]);
+  }, [activeCoupons]);
 
   useEffect(() => {
     if (!deadline) return;
@@ -195,7 +212,7 @@ export function CouponClaimSection({
             <div>
               <p className="text-sm font-semibold">优惠券领取</p>
               <p className="text-[11px] text-muted-foreground">
-                {coupons.length > 0 ? `共 ${coupons.length} 张可领取` : "暂无可以领取的优惠券"}
+                {activeCoupons.length > 0 ? `共 ${activeCoupons.length} 张可领取` : "暂无可以领取的优惠券"}
               </p>
             </div>
           </div>
@@ -207,7 +224,7 @@ export function CouponClaimSection({
         <Button
           className="rounded-xl bg-gradient-to-r from-flower-rose to-flower-lilac text-white hover:brightness-105"
           loading={claimAllMutation.isPending}
-          disabled={claimMutation.isPending || coupons.length === 0}
+          disabled={claimMutation.isPending || activeCoupons.length === 0}
           onClick={() => claimAllMutation.mutate()}
         >
           <Zap className="h-4 w-4" />
@@ -236,7 +253,7 @@ export function CouponClaimSection({
           description="商家发放的券会在这里展示；已经领取的券可前往「我的优惠券」查看。"
         />
       ) : (
-        <div className="mt-5 -mx-3 overflow-x-auto px-3 pb-3">
+        <div className="mt-5 -mx-4 overflow-x-auto px-4 pt-2 pb-[36px] md:-mx-6 md:px-6">
           <div
             className={cn(
               "stagger-list grid grid-flow-col gap-4 auto-cols-[100%] md:auto-cols-[calc((100%_-_1rem)/2)] xl:auto-cols-[calc((100%_-_2rem)/3)]",

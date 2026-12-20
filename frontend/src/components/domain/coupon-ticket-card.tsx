@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -115,8 +115,14 @@ export function CouponTicketCard({
             setDetailOpen(true);
           }
         }}
+        style={
+          {
+            "--motion-lift-hover-shadow":
+              "0 24px 36px -29px rgba(112, 45, 70, 0.55)",
+          } as CSSProperties
+        }
         className={cn(
-          "motion-lift relative flex min-h-[196px] cursor-pointer rounded-[18px] border bg-card shadow-[0_18px_46px_-30px_rgba(112,45,70,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "motion-lift relative flex min-h-[196px] cursor-pointer rounded-[18px] border bg-card shadow-[0_24px_36px_-29px_rgba(112,45,70,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           highlighted ? "border-[#e7bccb]" : "border-[#efd9df]",
           muted && "opacity-80",
           className,

@@ -858,7 +858,7 @@ export function CheckoutPage() {
                       </Button>
                     </div>
                   ) : (
-                    <div className="mt-3 max-h-[18rem] overflow-y-auto overscroll-contain pr-1">
+                    <div className="-mx-1.5 mt-1.5 max-h-[18rem] overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
                       <div className="grid gap-3 sm:grid-cols-2">
                         {filteredAddressList.map((address) => (
                           <AddressOptionCard
