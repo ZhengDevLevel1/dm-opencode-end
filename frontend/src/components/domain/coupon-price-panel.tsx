@@ -128,7 +128,7 @@ export function CouponPricePanel({
                 hasCoupon ? "text-primary" : "text-muted-foreground",
               )}
             >
-              {hasCoupon ? "券后价" : "到手价"}
+              {hasCoupon ? "券后价" : "售价"}
             </span>
             <div
               key={`${unitPrice.toFixed(2)}-${discount}`}

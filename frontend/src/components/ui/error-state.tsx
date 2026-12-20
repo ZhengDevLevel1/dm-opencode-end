@@ -11,7 +11,7 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = "数据没送到",
+  title = "加载失败",
   description = "请稍后重试，或刷新页面。",
   onRetry,
   className,

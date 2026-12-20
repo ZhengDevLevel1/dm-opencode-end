@@ -17,7 +17,7 @@ function preloadImage(url: string): Promise<void> {
     const image = new Image();
     image.onload = () => resolve();
     image.onerror = () =>
-      reject(new Error("图片已上传，但公开地址无法访问，请检查 MinIO 的 public-url 与公开读配置。"));
+      reject(new Error("图片已上传，但暂时无法访问，请稍后重试。"));
     image.src = url;
   });
 }

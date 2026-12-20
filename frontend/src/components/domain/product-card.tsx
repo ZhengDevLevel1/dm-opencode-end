@@ -114,7 +114,7 @@ function ProductCardView({
         </Link>
 
         <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[12px] text-muted-foreground tabular">
-          <span>月销 {formatSalesVolume(product.salesCount)}</span>
+          <span>已售 {formatSalesVolume(product.salesCount)}</span>
           {product.ratingCount > 0 ? (
             <>
               <span>·</span>

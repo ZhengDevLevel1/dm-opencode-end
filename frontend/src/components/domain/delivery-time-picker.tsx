@@ -192,7 +192,7 @@ export function DeliveryTimePicker({
                     active ? "text-primary-solid-foreground/75" : "text-flower-rose",
                   )}
                 >
-                  {!soldOut && day.offset === 0 ? "3 小时达" : `${day.date.getMonth() + 1}月`}
+                  {!soldOut && day.offset === 0 ? "今天" : `${day.date.getMonth() + 1}月`}
                 </span>
                 <span className="mt-0.5 whitespace-nowrap text-[13px] font-medium">
                   {weekdayDateLabel(day.date, day.offset)}

@@ -108,8 +108,8 @@ const sidebars: Array<{ value: SidebarStyleId; label: string; hint: string }> = 
 ];
 
 const navLayouts: Array<{ value: NavLayout; label: string; hint: string }> = [
-  { value: "sidebar", label: "左侧菜单", hint: "商城、履约与管理后台统一使用左侧菜单" },
-  { value: "top", label: "顶部菜单", hint: "商城、履约与管理后台统一使用顶部菜单" },
+  { value: "sidebar", label: "左侧菜单", hint: "各工作区统一使用左侧菜单" },
+  { value: "top", label: "顶部菜单", hint: "各工作区统一使用顶部菜单" },
 ];
 
 const backgrounds: Array<{ value: BackgroundId; label: string }> = [
@@ -215,7 +215,7 @@ export function SettingsPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">设置</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          个人外观偏好会同步到当前账号；登录页外观由管理员单独配置。
+          个人外观偏好会同步到当前账号；登录页外观由平台统一配置。
         </p>
       </div>
 
@@ -507,7 +507,7 @@ export function SettingsPage() {
                 <h2 className="text-sm font-semibold tracking-tight">效果预览</h2>
                 <div className="mt-3 rounded-lg border border-border/60 bg-background p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold">花屿 Bloom Isle</span>
+                    <span className="text-xs font-semibold">花屿</span>
                     <Badge variant="secondary">预览</Badge>
                   </div>
                   <div className="mt-3 space-y-2">
@@ -524,7 +524,7 @@ export function SettingsPage() {
                   </div>
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-                  外观只影响当前浏览器，不会写入后端。
+                  外观只保存在当前浏览器，不会同步到其他设备。
                 </p>
               </section>
 
@@ -1808,7 +1808,7 @@ function FontStylePicker({
             >
               <span className="flex items-baseline justify-between gap-2">
                 <span className="font-display text-lg leading-none">花屿</span>
-                <span className="text-[10px] text-muted-foreground">Bloom Isle</span>
+                <span className="text-[10px] text-muted-foreground">花艺商城</span>
               </span>
               <span className="mt-1.5 block truncate text-[11px] text-muted-foreground">
                 朝露玫瑰 · 春日花礼

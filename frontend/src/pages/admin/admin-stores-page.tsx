@@ -55,12 +55,12 @@ const STORES_PAGE_SIZE = 6;
 
 const storeSchema = z
   .object({
-    name: z.string().trim().min(1, "请输入店铺名称").max(60, "店铺名称最多 60 个字符"),
+    name: z.string().trim().min(1, "请输入门店名称").max(60, "门店名称最多 60 个字符"),
     phone: z.string().trim().min(1, "请输入联系电话").max(30, "联系电话最多 30 个字符"),
     province: z.string().trim().max(30, "省份最多 30 个字符"),
     city: z.string().trim().max(30, "城市最多 30 个字符"),
     district: z.string().trim().max(30, "区县最多 30 个字符"),
-    detailAddress: z.string().trim().min(1, "请选择或填写店铺地址").max(150, "详细地址最多 150 个字符"),
+    detailAddress: z.string().trim().min(1, "请选择或填写门店地址").max(150, "详细地址最多 150 个字符"),
     formattedAddress: z.string().trim().max(200, "地图地址最多 200 个字符"),
     longitude: z.number().optional(),
     latitude: z.number().optional(),
@@ -72,7 +72,7 @@ const storeSchema = z
   })
   .refine((values) => typeof values.longitude === "number" && typeof values.latitude === "number", {
     path: ["longitude"],
-    message: "请在地图上选择店铺位置",
+    message: "请在地图上选择门店位置",
   });
 
 type StoreValues = z.infer<typeof storeSchema>;
@@ -110,11 +110,11 @@ export function AdminStoresPage() {
   const deleteMutation = useMutation({
     mutationFn: adminService.deleteStore,
     onSuccess: () => {
-      toast.success("店铺已删除", "历史订单仍保留店铺快照。");
+      toast.success("门店已删除", "历史订单仍保留门店快照。");
       invalidateStores(queryClient);
       setDeleting(null);
     },
-    onError: (error) => toast.error("删除店铺失败", getErrorMessage(error)),
+    onError: (error) => toast.error("删除门店失败", getErrorMessage(error)),
   });
 
   const stores = useMemo(() => query.data ?? [], [query.data]);
@@ -153,14 +153,14 @@ export function AdminStoresPage() {
       return { previous };
     },
     onSuccess: () => {
-      toast.success("店铺顺序已更新");
+      toast.success("门店顺序已更新");
       invalidateStores(queryClient);
     },
     onError: (error, _ordered, context) => {
       if (context?.previous) {
         queryClient.setQueryData(queryKeys.adminStores, context.previous);
       }
-      toast.error("调整店铺顺序失败", getErrorMessage(error));
+      toast.error("调整门店顺序失败", getErrorMessage(error));
     },
   });
 
@@ -184,24 +184,24 @@ export function AdminStoresPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">店铺管理</h1>
+          <h1 className="text-xl font-semibold tracking-tight">门店管理</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             维护门店位置与配送半径，订单会按收货地址距离自动判断同城配送或快递发货。
             {stores.length > 0
               ? search
-                ? ` 当前已有 ${stores.length} 家店铺，筛选出 ${filteredStores.length} 家。`
-                : ` 当前已有 ${stores.length} 家店铺。`
+                ? ` 当前已有 ${stores.length} 家门店，筛选出 ${filteredStores.length} 家。`
+                : ` 当前已有 ${stores.length} 家门店。`
               : ""}
             {stores.length > 0
               ? search
                 ? " 清空搜索后可拖动排序。"
-                : " 长按店铺卡片可拖动排序。"
+                : " 长按门店卡片可拖动排序。"
               : ""}
           </p>
         </div>
         <Button size="sm" onClick={() => setCreating(true)}>
           <Plus className="h-3.5 w-3.5" />
-          新增店铺
+          新增门店
         </Button>
       </div>
 
@@ -210,8 +210,8 @@ export function AdminStoresPage() {
           <ListSearch
             value={keyword}
             onChange={setKeyword}
-            placeholder="搜索店铺名称、电话、地址或状态"
-            aria-label="搜索店铺"
+            placeholder="搜索门店名称、电话、地址或状态"
+            aria-label="搜索门店"
           />
         </div>
       ) : null}
@@ -224,19 +224,19 @@ export function AdminStoresPage() {
         </div>
       ) : query.isError ? (
         <ErrorState
-          title="店铺列表没送到"
+          title="门店列表加载失败"
           description={getErrorMessage(query.error)}
           onRetry={() => void query.refetch()}
         />
       ) : stores.length === 0 ? (
         <EmptyState
           icon={StoreIcon}
-          title="还没有店铺"
+          title="还没有门店"
           description="新增第一家门店后，顾客下单时就能选择它并按距离判断配送方式。"
           action={
             <Button onClick={() => setCreating(true)}>
               <Plus className="h-4 w-4" />
-              新增第一家店铺
+              新增第一家门店
             </Button>
           }
           className="py-24"
@@ -244,8 +244,8 @@ export function AdminStoresPage() {
       ) : filteredStores.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="没有匹配的店铺"
-          description={`没有匹配“${keyword.trim()}”的店铺，换个名称、电话、地址或状态试试。`}
+          title="没有匹配的门店"
+          description={`没有匹配“${keyword.trim()}”的门店，换个名称、电话、地址或状态试试。`}
           action={
             <Button variant="outline" onClick={() => setKeyword("")}>
               清空搜索
@@ -267,7 +267,7 @@ export function AdminStoresPage() {
                 title={
                   search
                     ? "清空搜索后可拖动排序"
-                    : "长按整张店铺卡片拖动排序；聚焦后可用方向键调整"
+                    : "长按整张门店卡片拖动排序；聚焦后可用方向键调整"
                 }
                 className={cn(
                   "ui-card group relative flex flex-col p-5 outline-none transition-[border-color,box-shadow] select-none focus-visible:ring-2 focus-visible:ring-primary/30",
@@ -284,7 +284,7 @@ export function AdminStoresPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="编辑店铺"
+                      aria-label="编辑门店"
                       onClick={() => setEditing(store)}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -292,7 +292,7 @@ export function AdminStoresPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="删除店铺"
+                      aria-label="删除门店"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => setDeleting(store)}
                     >
@@ -405,8 +405,8 @@ export function AdminStoresPage() {
 
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="删除店铺"
-        description={`确认删除「${deleting?.name ?? ""}」？已绑定该店铺的店员将失去店铺过滤，历史订单保留快照。`}
+        title="删除门店"
+        description={`确认删除「${deleting?.name ?? ""}」？已绑定该门店的店员将失去门店过滤，历史订单保留快照。`}
         confirmText="删除"
         destructive
         loading={deleteMutation.isPending}
@@ -594,11 +594,11 @@ function StoreDialog({
         : adminService.createStore(body);
     },
     onSuccess: (saved) => {
-      toast.success(store ? "店铺已更新" : "店铺已创建", saved.name);
+      toast.success(store ? "门店已更新" : "门店已创建", saved.name);
       invalidateStores(queryClient);
       onOpenChange(false);
     },
-    onError: (error) => toast.error(store ? "更新店铺失败" : "创建店铺失败", getErrorMessage(error)),
+    onError: (error) => toast.error(store ? "更新门店失败" : "创建门店失败", getErrorMessage(error)),
   });
 
   return (
@@ -607,7 +607,7 @@ function StoreDialog({
       onOpenChange={(next) => {
         if (!mutation.isPending) onOpenChange(next);
       }}
-      title={store ? "编辑店铺" : "新增店铺"}
+      title={store ? "编辑门店" : "新增门店"}
       description="维护门店位置与配送半径，订单会按收货地址距离自动判断同城配送或快递发货。"
       size="xl"
       footer={
@@ -619,7 +619,7 @@ function StoreDialog({
             onClick={handleSubmit((values) => mutation.mutate(values))}
             loading={mutation.isPending}
           >
-            {store ? "保存修改" : "保存店铺"}
+            {store ? "保存修改" : "保存门店"}
           </Button>
         </>
       }
@@ -631,13 +631,13 @@ function StoreDialog({
       >
         <div className="space-y-4">
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold tracking-tight">店铺信息</h3>
+            <h3 className="text-sm font-semibold tracking-tight">门店信息</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="store-name">店铺名称 *</Label>
+                <Label htmlFor="store-name">门店名称 *</Label>
                 <Input
                   id="store-name"
-                  placeholder="例如：花间集·徐汇旗舰店"
+                  placeholder="例如：花屿·徐汇旗舰店"
                   aria-invalid={Boolean(errors.name)}
                   data-autofocus
                   {...register("name")}
@@ -765,7 +765,7 @@ function StoreDialog({
               />
               <FieldError message={errors.deliveryRadiusKm?.message} />
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                门店展示顺序在店铺列表中长按卡片拖动调整，新增店铺会排在最后。
+                门店展示顺序在门店列表中长按卡片拖动调整，新增门店会排在最后。
               </p>
             </div>
             <div className="flex items-start justify-between gap-3 rounded-lg border border-border/60 px-3 py-3">

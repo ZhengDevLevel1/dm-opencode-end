@@ -192,7 +192,7 @@ export function CouponClaimSection({
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-flower-rose/10 px-3 py-1 text-[11px] font-semibold tracking-widest text-flower-rose">
               <Ticket className="h-3.5 w-3.5" />
-              COUPON CENTER
+              领券中心
             </span>
             <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
               领券中心

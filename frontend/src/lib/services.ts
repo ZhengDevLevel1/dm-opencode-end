@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api-client";
+import { AI_ASSISTANT_LABELS } from "./ui-copy";
 import { getToken } from "./storage";
 import { getClientSessionId, resetClientSessionId } from "./session-id";
 import type {
@@ -652,13 +653,16 @@ async function streamAiChat(
     body: JSON.stringify(requestBody),
     signal,
   });
+  const assistantLabel = path.includes("/staff/")
+    ? AI_ASSISTANT_LABELS.fulfillment
+    : AI_ASSISTANT_LABELS.shop;
+  const unavailableMessage = `${assistantLabel}暂时无法回答，请稍后重试。`;
   if (!response.ok) {
-    let message = `AI 服务返回 ${response.status}`;
+    const message = unavailableMessage;
     let code = response.status;
     try {
-      const payload = (await response.json()) as { code?: number; message?: string };
+      const payload = (await response.json()) as { code?: number };
       if (typeof payload?.code === "number") code = payload.code;
-      if (payload?.message) message = payload.message;
     } catch {
       // ignore non-JSON error body
     }
@@ -669,7 +673,7 @@ async function streamAiChat(
     throw new ApiError(message, code, response.status);
   }
   if (!response.body) {
-    throw new ApiError("当前浏览器不支持流式响应", 0, 0);
+    throw new ApiError(unavailableMessage, 0, 0);
   }
 
   const reader = response.body.getReader();
@@ -720,9 +724,7 @@ async function streamAiChat(
     } else if (eventName === "usage") {
       handlers.onUsage?.(payload as never);
     } else if (eventName === "error") {
-      const message =
-        typeof payload.message === "string" ? payload.message : "AI 服务暂时不可用";
-      handlers.onError?.(message);
+      handlers.onError?.(unavailableMessage);
     } else if (eventName === "done") {
       finish();
     }
@@ -921,18 +923,12 @@ export const merchantAiService = {
       body: JSON.stringify(body),
       signal,
     });
+    const merchantUnavailableMessage = `${AI_ASSISTANT_LABELS.merchant}暂时不可用，请稍后重试。`;
     if (!response.ok) {
-      let message = `商家 AI 助手请求失败 ${response.status}`;
-      try {
-        const payload = (await response.json()) as { message?: string };
-        if (payload?.message) message = payload.message;
-      } catch {
-        // ignore non-JSON error body
-      }
-      throw new ApiError(message, response.status, response.status);
+      throw new ApiError(merchantUnavailableMessage, response.status, response.status);
     }
     if (!response.body) {
-      throw new ApiError("浏览器不支持流式响应", 0, 0);
+      throw new ApiError(merchantUnavailableMessage, 0, 0);
     }
 
     const reader = response.body.getReader();
@@ -983,9 +979,7 @@ export const merchantAiService = {
       } else if (eventName === "usage") {
         handlers.onUsage?.(payload as never);
       } else if (eventName === "error") {
-        const message =
-          typeof payload.message === "string" ? payload.message : "商家 AI 助手暂不可用";
-        handlers.onError?.(message);
+        handlers.onError?.(merchantUnavailableMessage);
       } else if (eventName === "done") {
         finish();
       }

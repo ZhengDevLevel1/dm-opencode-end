@@ -24,6 +24,7 @@ import {
 import { adminService, aiService, merchantAiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
+import { AI_ASSISTANT_LABELS } from "@/lib/ui-copy";
 import { formatAiCost, formatCurrency, formatDateTime, formatPercent } from "@/lib/format";
 import {
   joinLocalizedAdviceTexts,
@@ -224,7 +225,7 @@ export function AdminMerchantAiPage() {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-sm font-semibold tracking-tight">商家 AI 助手</h1>
+            <h1 className="text-sm font-semibold tracking-tight">{AI_ASSISTANT_LABELS.merchant}</h1>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               用自然语言创建商品、询问经营数据；推荐权重调参在独立页签中完成。
             </p>
@@ -233,7 +234,7 @@ export function AdminMerchantAiPage() {
             <TabsTrigger value="chat">
               <span className="inline-flex items-center gap-1.5">
                 <Bot className="h-3.5 w-3.5" />
-                商家 AI 助手
+                {AI_ASSISTANT_LABELS.merchant}
               </span>
             </TabsTrigger>
             <TabsTrigger value="advice">
@@ -1367,7 +1368,7 @@ function AdviceSection() {
     const entries = Object.entries(weights);
     const total = entries.reduce((sum, [, value]) => sum + value, 0);
     if (total <= 0) {
-      toast.error("无法归一化", "权重合计为 0，请先填写建议权重。");
+      toast.error("无法按比例配平", "权重合计为 0，请先填写建议权重。");
       return;
     }
     const scaled = entries.map(([key, value]) => ({
@@ -1385,7 +1386,7 @@ function AdviceSection() {
     setWeights(
       Object.fromEntries(scaled.map((item) => [item.key, item.value / 1000])),
     );
-    toast.success("权重已归一化", "四项权重合计已调整为 1.000。");
+    toast.success("权重已按比例配平", "四项权重合计已调整为 1.000。");
   };
 
   const clearDraft = () => {
@@ -1478,7 +1479,7 @@ function AdviceSection() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">建议草稿</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              四项权重合计须为 1.000；可点击「归一化」按比例调整后再应用。
+              四项权重合计须为 1.000；可点击「按比例配平」调整后再应用。
             </p>
           </div>
           {result ? (
@@ -1622,7 +1623,7 @@ function AdviceSection() {
                 )}
               >
                 权重合计 {weightTotal.toFixed(3)}
-                {canApply ? "，可以应用。" : "，需归一化到 1.000 后才能应用。"}
+                {canApply ? "，可以应用。" : "，需按比例配平到 1.000 后才能应用。"}
               </p>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" asChild>
@@ -1638,7 +1639,7 @@ function AdviceSection() {
                   disabled={!weights || weightTotal <= 0}
                 >
                   <Scale className="h-3.5 w-3.5" />
-                  归一化
+                  按比例配平
                 </Button>
                 <Button
                   size="sm"

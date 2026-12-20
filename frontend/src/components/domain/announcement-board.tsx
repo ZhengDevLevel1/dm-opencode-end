@@ -141,10 +141,10 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
             </span>
             <div>
               <h2 className="font-display text-2xl font-semibold tracking-tight">
-                店铺公告栏
+                门店公告栏
               </h2>
               <p className="mt-0.5 text-[11px] tracking-[0.28em] text-flower-rose/60 uppercase">
-                Announcements
+                门店动态
               </p>
             </div>
           </div>
@@ -261,12 +261,12 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
                       </span>
                       {isNew ? (
                         <span className="motion-badge-in shrink-0 rounded bg-flower-rose px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          NEW
+                          最新
                         </span>
                       ) : null}
                       {notice.hot ? (
                         <span className="hidden shrink-0 rounded bg-flower-amber/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 sm:inline">
-                          HOT
+                          热门
                         </span>
                       ) : null}
                     </span>
@@ -341,12 +341,12 @@ export function AnnouncementBoard({ notices }: { notices: AnnouncementVO[] }) {
               {Date.now() - +new Date(activeNotice.publishedAt ?? 0) <
               36 * 3600 * 1000 ? (
                 <span className="rounded-full bg-flower-rose px-2.5 py-1 text-[11px] font-semibold text-white">
-                  NEW
+                  最新
                 </span>
               ) : null}
               {activeNotice.hot ? (
                 <span className="rounded-full bg-flower-amber/20 px-2.5 py-1 text-[11px] font-semibold text-amber-600">
-                  HOT
+                  热门
                 </span>
               ) : null}
             </div>

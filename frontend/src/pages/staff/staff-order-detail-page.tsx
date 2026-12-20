@@ -30,6 +30,7 @@ import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { ERROR_CODES } from "@/lib/error-codes";
+import { QUICK_REFUND_STAFF_NOTICE, QUICK_REFUND_SUCCESS } from "@/lib/ui-copy";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { useCouponQuantityLimitQuery } from "@/hooks/queries";
 import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
@@ -60,13 +61,13 @@ const nextNodeMap: Record<FulfillmentNode, FulfillmentNode | null> = {
 };
 
 const statusHint: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "订单尚未支付。可以取消订单并回补库存。",
+  PENDING_PAYMENT: "订单尚未支付。可以取消订单并关闭支付。",
   PAID: "已支付，等待接单。未接单前可快速退款，接单后进入备花流程。",
   FULFILLING: "履约中。请按备花、配送、签收的顺序推进。",
   COMPLETED: "订单已完成并签收。",
-  CANCELLED: "订单已取消，库存已回补。",
+  CANCELLED: "订单已取消。",
   AFTER_SALE: "用户已申请售后，请确认退款或拒绝并填写处理备注。",
-  REFUNDED: "订单已退款，库存与销量已自动回补。",
+  REFUNDED: "订单已退款，实付款已退回，本单使用的优惠券已自动退回。",
 };
 
 type ActionDialog = "advance" | "cancel" | "quickRefund" | "approve" | "reject" | null;
@@ -82,20 +83,19 @@ const actionMeta: Record<
   },
   cancel: {
     title: "取消订单",
-    description: "待支付订单会关闭支付并回补库存，优惠券会退回。",
+    description: "待支付订单会关闭支付，优惠券会自动退回。",
     confirmText: "确认取消",
     destructive: true,
   },
   quickRefund: {
     title: "快速退款",
-    description:
-      "仅已支付且未接单的订单可以快速退款。退款后订单变为已退款，支付原路退回，库存与销量回补，本单使用的优惠券会自动退回。接单后不可快速退款。",
+    description: QUICK_REFUND_STAFF_NOTICE,
     confirmText: "确认快速退款",
     destructive: true,
   },
   approve: {
     title: "同意售后并退款",
-    description: "订单将变为已退款，支付记录退回，库存回补并减少销量。此操作不可撤销。",
+    description: "订单将变为已退款，实付款将退回，本单使用的优惠券会自动退回。此操作不可撤销。",
     confirmText: "同意退款",
     destructive: true,
   },
@@ -336,7 +336,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     mutationFn: () =>
       staffService.quickRefund(orderId, remark.trim() ? { reason: remark.trim() } : undefined),
     onSuccess: () => {
-      toast.success("已快速退款", "支付、库存、销量与优惠券已自动处理。");
+      toast.success("已快速退款", QUICK_REFUND_SUCCESS);
       closeDialog();
       invalidate();
     },
@@ -474,7 +474,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
     }
     return (
       <ErrorState
-        title="订单没送到"
+        title="订单加载失败"
         description={getErrorMessage(order.error)}
         onRetry={() => void order.refetch()}
       />
@@ -828,7 +828,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                 </InfoCard>
               </div>
               {orderData.storeName ? (
-                <InfoCard icon={MapPin} label="发货店铺">
+                <InfoCard icon={MapPin} label="发货门店">
                   <span className="leading-relaxed">
                     {orderData.storeName}
                     {orderData.storeAddress ? (
@@ -960,7 +960,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
             <section className="ui-card p-5">
               <SmallSectionHeader icon={TicketPercent} title="优惠券发放" />
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                订单已完成，可按数量向买家发放启用中的优惠券，数量上限为 1 亿张。同一订单同一优惠券只能发放一次。
+                订单完成后，可向买家发放优惠券作为回馈；同一订单的同一优惠券不会重复发放。
               </p>
               <div className="mt-3 space-y-2">
                 <CustomSelect
@@ -989,11 +989,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
                     />
                     {maxCouponQuantity != null ? (
                       <p className="text-[10px] text-muted-foreground">
-                        上限{" "}
-                        {maxCouponQuantity >= 100_000_000
-                          ? "1亿"
-                          : maxCouponQuantity.toLocaleString("zh-CN")}
-                        张
+                        最多 {maxCouponQuantity.toLocaleString("zh-CN")} 张
                       </p>
                     ) : null}
                   </div>
@@ -1027,7 +1023,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               </div>
               {!couponOptionsQuery.isLoading && couponOptions.length === 0 ? (
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  暂无启用中的优惠券，请先到优惠券管理中创建。
+                  暂无可发放的优惠券，请联系管理员在优惠券管理中配置。
                 </p>
               ) : null}
               <div className="mt-3 space-y-2">
@@ -1068,7 +1064,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
               <li>· 节点必须按备花、配送、签收顺序推进。</li>
               <li>· 签收后订单自动完成，用户即可评价与申请售后。</li>
               <li>· 已支付未接单可快速退款，接单后需完成履约再走售后流程。</li>
-              <li>· 取消、快速退款与售后会同步回补库存、退款并调整销量。</li>
+              <li>· 取消、快速退款与售后会同步恢复库存与销量，并退回相应款项。</li>
             </ul>
           </section>
         </aside>
@@ -1138,7 +1134,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
             <div className="rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2.5 text-xs leading-relaxed">
               <p className="font-medium">退款金额 {formatCurrency(orderData.payAmount)}</p>
               <p className="mt-1 text-muted-foreground">
-                退款后订单变为已退款，库存、销量与本单使用的优惠券会自动恢复。接单后不可快速退款。
+                退款后订单变为已退款，实付款将退回，本单使用的优惠券会自动退回。接单后不可快速退款。
               </p>
             </div>
           ) : null}

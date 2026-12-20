@@ -480,7 +480,7 @@ export function CommandMenu() {
         </div>
         <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-[10px] text-muted-foreground">
           <span>↑↓ 选择 · Enter 打开 · Esc 关闭</span>
-          <span>花屿 Bloom Isle</span>
+          <span>花屿</span>
         </div>
       </div>
     </div>

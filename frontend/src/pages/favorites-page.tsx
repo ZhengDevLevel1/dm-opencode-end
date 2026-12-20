@@ -132,7 +132,7 @@ export function FavoritesPage() {
         <ProductGridSkeleton count={8} />
       ) : favorites.isError ? (
         <ErrorState
-          title="收藏夹没送到"
+          title="收藏夹加载失败"
           description={getErrorMessage(favorites.error)}
           onRetry={() => void favorites.refetch()}
         />

@@ -149,7 +149,7 @@ export function AddressesPage() {
         </div>
       ) : addresses.isError ? (
         <ErrorState
-          title="地址簿没送到"
+          title="地址簿加载失败"
           description={getErrorMessage(addresses.error)}
           onRetry={() => void addresses.refetch()}
         />

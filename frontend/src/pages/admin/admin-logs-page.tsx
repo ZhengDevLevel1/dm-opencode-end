@@ -186,7 +186,7 @@ export function AdminLogsPage() {
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="操作日志没送到"
+            title="操作日志加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />

@@ -147,7 +147,7 @@ export function ProductReviews({
   return (
     <div className={cn("space-y-5", className)}>
       <SectionHeading
-        eyebrow="Reviews"
+        eyebrow="花友评价"
         title="他们收到花之后"
         description="来自真实订单的评价，愿每一束花都被温柔记录。"
         action={

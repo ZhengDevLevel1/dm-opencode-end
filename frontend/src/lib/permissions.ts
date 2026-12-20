@@ -29,7 +29,7 @@ export function roleLabelOf(
   role: UserRole | undefined | null,
   fallbackLabel?: string | null,
 ): string {
-  if (role === "CUSTOMER") return "消费者";
+  if (role === "CUSTOMER") return "用户";
   return fallbackLabel ?? "";
 }
 

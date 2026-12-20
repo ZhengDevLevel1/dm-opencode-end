@@ -228,7 +228,7 @@ export function OrderFulfillmentPanel({
         </div>
       ) : orders.isError ? (
         <ErrorState
-          title="订单列表没送到"
+          title="订单列表加载失败"
           description={getErrorMessage(orders.error)}
           onRetry={() => void orders.refetch()}
         />
@@ -295,7 +295,7 @@ export function OrderFulfillmentPanel({
                         {formatDateTime(order.createdAt)}
                       </p>
                       <p className="mt-0.5 text-[10px] text-muted-foreground">
-                        {order.storeName || "未分配店铺"} · {order.deliveryTypeLabel}
+                        {order.storeName || "未分配门店"} · {order.deliveryTypeLabel}
                       </p>
                     </TD>
                     <TD>

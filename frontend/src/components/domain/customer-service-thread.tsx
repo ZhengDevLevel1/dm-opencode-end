@@ -50,7 +50,7 @@ export function CustomerServiceThread({
   const [imageUrl, setImageUrl] = useState("");
   const [imageUploading, setImageUploading] = useState(false);
   const [contextSettled, setContextSettled] = useState(!context);
-  const [contextError, setContextError] = useState<string | null>(null);
+  const [contextError, setContextError] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const chatScrollCollapsed = useUiStore((state) => state.chatScrollCollapsed);
   const setChatScrollCollapsed = useUiStore((state) => state.setChatScrollCollapsed);
@@ -66,11 +66,11 @@ export function CustomerServiceThread({
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.serviceConversation(userId), data);
       setContextSettled(true);
-      setContextError(null);
+      setContextError(false);
     },
-    onError: (error) => {
+    onError: () => {
       setContextSettled(true);
-      setContextError(getErrorMessage(error));
+      setContextError(true);
     },
   });
 
@@ -115,7 +115,7 @@ export function CustomerServiceThread({
     if (handledContextRef.current === key) return;
     handledContextRef.current = key;
     setContextSettled(false);
-    setContextError(null);
+    setContextError(false);
     contextMutation.mutate(context);
   }, [context, contextMutation]);
 
@@ -159,7 +159,7 @@ export function CustomerServiceThread({
         >
           {contextError ? (
             <p className="motion-reveal rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-              咨询信息发送失败：{contextError}，您仍可以直接留言。
+              咨询信息未自动带入，您可以直接留言。
             </p>
           ) : null}
           {loading ? (
@@ -171,7 +171,7 @@ export function CustomerServiceThread({
               bare
               icon={AlertCircle}
               title="客服会话加载失败"
-              description={getErrorMessage(conversationQuery.error)}
+              description="请稍后重试，或直接发送留言。"
               action={
                 <Button size="sm" variant="outline" onClick={() => conversationQuery.refetch()}>
                   重新加载
@@ -250,7 +250,7 @@ export function CustomerServiceThread({
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <p className="text-[10px] text-muted-foreground">
-            客服在线时间以店铺营业时间为准，非营业时间留言后会尽快回复。
+            客服在线时间以门店营业时间为准，非营业时间留言后会尽快回复。
           </p>
           {allowClear && messages.length > 0 ? (
             <Button

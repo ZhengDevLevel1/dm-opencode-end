@@ -833,9 +833,9 @@ export function AdminStaffMenusPage() {
     <div className="smn-root">
       <div className="smn-page-heading">
         <div>
-          <div className="smn-page-eyebrow">TEAM & ACCESS</div>
+          <div className="smn-page-eyebrow">团队与权限</div>
           <h1>店员菜单权限</h1>
-          <p>为每位店员配置可见菜单与操作范围，让门店协作井然有序。</p>
+          <p>为每位店员配置启用的菜单与权限范围，让门店协作井然有序。</p>
         </div>
         <div className="smn-page-actions">
           <button
@@ -929,7 +929,7 @@ export function AdminStaffMenusPage() {
       ) : query.isError ? (
         <div className="smn-surface">
           <ErrorState
-            title="店员列表没送到"
+            title="店员列表加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -1260,7 +1260,7 @@ export function AdminStaffMenusPage() {
                                 disabled={visibleMenus.length === 0}
                               >
                                 <Check className="h-3.5 w-3.5" />
-                                全部开启
+                                全部启用
                               </DropdownItem>
                               <DropdownItem
                                 onClick={() => bulkUpdate("readonly")}
@@ -1275,7 +1275,7 @@ export function AdminStaffMenusPage() {
                                 disabled={visibleMenus.length === 0}
                               >
                                 <X className="h-3.5 w-3.5" />
-                                关闭可选菜单
+                                停用可选菜单
                               </DropdownItem>
                             </DropdownMenu>
                           </div>
@@ -1285,12 +1285,12 @@ export function AdminStaffMenusPage() {
                           <span>
                             菜单名称
                             <span className="smn-enabled-summary">
-                              已开启 {enabledMenus} / {totalMenus}
+                              已启用 {enabledMenus} / {totalMenus}
                             </span>
                           </span>
                           <span>权限范围</span>
                           <span className="smn-actions-heading">可用操作</span>
-                          <span className="smn-switch-heading">可见</span>
+                          <span className="smn-switch-heading">启用</span>
                         </div>
 
                         <div className="smn-permission-scroll">
@@ -1411,7 +1411,7 @@ export function AdminStaffMenusPage() {
                                           )
                                         ) : (
                                           <span className="smn-not-enabled">
-                                            未开启
+                                            未启用
                                           </span>
                                         )}
                                       </div>
@@ -1421,14 +1421,14 @@ export function AdminStaffMenusPage() {
                                           type="button"
                                           role="switch"
                                           aria-checked={config.enabled}
-                                          aria-label={`${menu.label}菜单可见`}
+                                          aria-label={`${menu.label}菜单启用状态`}
                                           disabled={menu.required}
                                           title={
                                             menu.required
-                                              ? "系统必选菜单，始终开启"
+                                              ? "必选菜单，始终启用"
                                               : config.enabled
-                                                ? "点击关闭此菜单"
-                                                : "点击开启此菜单"
+                                                ? "点击停用此菜单"
+                                                : "点击启用此菜单"
                                           }
                                           onClick={() =>
                                             handleToggleMenu(
@@ -1466,7 +1466,7 @@ export function AdminStaffMenusPage() {
                           <div>
                             <LockKeyhole size={13} />
                             <span>
-                              门店与 AI 助手为系统必选菜单，始终保持开启。
+                              门店与 AI 履约助手为必选菜单，始终保持启用。
                             </span>
                           </div>
                           <button
@@ -1528,7 +1528,7 @@ export function AdminStaffMenusPage() {
                           <div className="py-6">
                             <ErrorState
                               compact
-                              title="角色模板没送到"
+                              title="角色模板加载失败"
                               description={getErrorMessage(templatesQuery.error)}
                               onRetry={() => void templatesQuery.refetch()}
                             />
@@ -1709,7 +1709,7 @@ export function AdminStaffMenusPage() {
                             <div className="py-5">
                               <ErrorState
                                 compact
-                                title="操作记录没送到"
+                                title="操作记录加载失败"
                                 description={getErrorMessage(logQuery.error)}
                                 onRetry={() => void logQuery.refetch()}
                               />
@@ -1877,7 +1877,7 @@ export function AdminStaffMenusPage() {
         open={guideOpen}
         onOpenChange={setGuideOpen}
         title="让权限，恰到好处"
-        description="按需分配，安心协作。花间集帮你把每一份权限安排妥当。"
+        description="按需分配，安心协作。花屿帮你把每一份权限安排妥当。"
         size="lg"
         className="smn-guide-dialog"
         headerClassName="smn-guide-dialog-header"
@@ -1913,7 +1913,7 @@ export function AdminStaffMenusPage() {
             {
               icon: ShieldCheck,
               title: "全部权限",
-              tag: "完整操作范围",
+              tag: "完整权限范围",
               description:
                 "拥有页面支持的全部操作，包含删除等敏感操作，请谨慎分配。",
             },
@@ -1939,9 +1939,9 @@ export function AdminStaffMenusPage() {
         <div className="smn-guide-required">
           <LockKeyhole size={17} />
           <p>
-            <strong>关于系统必选菜单</strong>
+            <strong>关于必选菜单</strong>
             <span>
-              「我的门店」与「AI 履约助手」用于提供基础门店信息与智能协作，系统会始终开启，无法手动关闭。
+              「我的门店」与「AI 履约助手」用于提供基础门店信息与智能协作，始终保持启用，无法手动停用。
             </span>
           </p>
         </div>
@@ -2083,7 +2083,7 @@ export function AdminStaffMenusPage() {
         }
         description={
           templateEditor?.mode === "edit"
-            ? "调整模板的菜单与操作范围，已应用该模板的店员不会被改动。"
+            ? "调整模板的菜单启用状态与权限范围，已应用该模板的店员不会被改动。"
             : "从当前店员的配置开始，保存后可在模板列表中随时应用。"
         }
         icon={
@@ -2210,7 +2210,7 @@ export function AdminStaffMenusPage() {
               <div className="smn-template-editor-heading">
                 <span>菜单权限</span>
                 <span>
-                  已开启 {editorEnabledCount} / {templateForm.menus.length}
+                  已启用 {editorEnabledCount} / {templateForm.menus.length}
                 </span>
               </div>
               {groups.map((group) => (
@@ -2261,7 +2261,7 @@ export function AdminStaffMenusPage() {
                           type="button"
                           role="switch"
                           aria-checked={config.enabled}
-                          aria-label={`${menu.label}菜单可见`}
+                           aria-label={`${menu.label}菜单启用状态`}
                           disabled={menu.required}
                           onClick={() =>
                             toggleTemplateMenu(menu, !config.enabled)

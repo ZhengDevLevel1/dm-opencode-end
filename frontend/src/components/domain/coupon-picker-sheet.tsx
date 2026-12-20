@@ -25,7 +25,7 @@ function couponTag(coupon: CouponChoice) {
   if (coupon.thresholdAmount <= 99) return "新客专享";
   if (coupon.discountAmount >= 100) return "大额立减";
   if (coupon.discountAmount >= 50) return "品类补贴";
-  return "店铺神券";
+  return "门店神券";
 }
 
 function expiryText(coupon: CouponChoice) {
@@ -72,7 +72,7 @@ export function CouponPickerSheet({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="店铺优惠券"
+      title="门店优惠券"
       description={`当前商品合计 ${formatCurrency(totalOriginalPrice)}，已为您标注可用券`}
       icon={
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-destructive/10 text-destructive">

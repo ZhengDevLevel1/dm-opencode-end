@@ -38,7 +38,7 @@ export function StaffOrdersPage() {
       <OrderFulfillmentPanel />
 
       <p className="text-[11px] text-muted-foreground">
-        待接单为已支付订单；订单状态以服务端为准，操作冲突时会自动刷新。
+        待接单为已支付订单；订单状态会实时更新，操作冲突时会自动刷新。
       </p>
     </div>
   );

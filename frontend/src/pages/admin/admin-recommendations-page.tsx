@@ -346,7 +346,7 @@ function SceneWeightsSection() {
   if (sceneQuery.isError) {
     return (
       <ErrorState
-        title="场景权重没送到"
+        title="场景权重加载失败"
         description={getErrorMessage(sceneQuery.error)}
         onRetry={() => void sceneQuery.refetch()}
       />
@@ -450,7 +450,7 @@ function SceneWeightsSection() {
                   }
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  归一化
+                  按比例配平
                 </Button>
                 <span className={sceneValid ? "text-[11px] text-muted-foreground" : "text-[11px] text-destructive"}>
                   当前总和 {sum.toFixed(3)}
@@ -460,7 +460,7 @@ function SceneWeightsSection() {
               </div>
               {!sceneValid ? (
                 <p className="mt-2 rounded-md border border-destructive/30 bg-destructive/[0.04] px-3 py-2 text-[11px] text-destructive">
-                  该场景权重之和需要等于 1，可点击「归一化」自动调整。
+                  该场景权重之和需要等于 1，可点击「按比例配平」自动调整。
                 </p>
               ) : null}
               {scene.updatedAt ? (
@@ -564,7 +564,7 @@ function WeightsSection() {
   if (weightsQuery.isError) {
     return (
       <ErrorState
-        title="推荐权重没送到"
+        title="推荐权重加载失败"
         description={getErrorMessage(weightsQuery.error)}
         onRetry={() => void weightsQuery.refetch()}
       />
@@ -644,7 +644,7 @@ function WeightsSection() {
               onClick={() => setWeights(normalizeWeights(current))}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              归一化
+              按比例配平
             </Button>
             <Button
               variant="ghost"
@@ -677,7 +677,7 @@ function WeightsSection() {
 
         {!valid ? (
           <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/[0.04] px-3 py-2 text-xs text-destructive">
-            权重之和需要等于 1。当前为 {sum.toFixed(3)}，可以点击「归一化」自动调整。
+            权重之和需要等于 1。当前为 {sum.toFixed(3)}，可以点击「按比例配平」自动调整。
           </p>
         ) : null}
       </section>
@@ -745,7 +745,7 @@ function EvaluationSection() {
   if (evaluation.isError) {
     return (
       <ErrorState
-        title="推荐评估没送到"
+        title="推荐评估加载失败"
         description={getErrorMessage(evaluation.error)}
         onRetry={() => void evaluation.refetch()}
       />
@@ -1013,7 +1013,7 @@ function StatsSection() {
   if (stats.isError) {
     return (
       <ErrorState
-        title="推荐覆盖率没送到"
+        title="推荐覆盖率加载失败"
         description={getErrorMessage(stats.error)}
         onRetry={() => void stats.refetch()}
       />
@@ -1451,7 +1451,7 @@ function LogsSection() {
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="推荐日志没送到"
+            title="推荐日志加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -1635,8 +1635,8 @@ function LogsSection() {
                 ) : null}
               </div>
             </div>
-            <JsonBlock label="权重快照 weightsJson" value={detail.weightsJson} />
-            <JsonBlock label="推荐明细 detailJson" value={detail.detailJson} />
+            <JsonBlock label="权重快照" value={detail.weightsJson} />
+            <JsonBlock label="推荐明细" value={detail.detailJson} />
           </div>
         ) : null}
       </Dialog>

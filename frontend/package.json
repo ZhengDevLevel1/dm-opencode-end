@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "lint": "eslint .",
-    "test": "node --test src/lib/error-codes.test.ts src/lib/query-keys.test.ts src/lib/permissions.test.ts src/lib/coupon-price.test.ts src/lib/date-range.test.ts src/lib/staff-menu-visibility.test.ts",
+    "test": "node --test src/lib/error-codes.test.ts src/lib/query-keys.test.ts src/lib/permissions.test.ts src/lib/coupon-price.test.ts src/lib/date-range.test.ts src/lib/staff-menu-visibility.test.ts src/lib/api-error.test.ts src/lib/ui-copy.test.ts src/lib/format.test.ts",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },

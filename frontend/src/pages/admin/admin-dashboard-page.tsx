@@ -106,7 +106,7 @@ const dashboardWidgets: Array<{
   {
     key: "breakdown",
     label: "品类与热销",
-    description: "品类销售与热销花礼 Top 10",
+    description: "品类销售与热销花礼前 10",
   },
 ];
 
@@ -267,7 +267,7 @@ export function AdminDashboardPage() {
   if (overview.isError) {
     return (
       <ErrorState
-        title="经营数据没送到"
+        title="经营数据加载失败"
         description={getErrorMessage(overview.error)}
         onRetry={() => void overview.refetch()}
       />
@@ -646,7 +646,7 @@ export function AdminDashboardPage() {
         <div className="ui-card p-4 md:p-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold tracking-tight">热销花礼 Top 10</h2>
+              <h2 className="text-sm font-semibold tracking-tight">热销花礼前 10</h2>
               <p className="mt-0.5 text-[11px] text-muted-foreground">按销量降序，最多 10 条。</p>
             </div>
             <Button variant="ghost" size="sm" asChild>

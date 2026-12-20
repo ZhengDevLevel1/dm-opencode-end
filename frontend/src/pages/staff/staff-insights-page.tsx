@@ -451,8 +451,8 @@ export function StaffInsightsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="ui-card p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold tracking-tight">浏览量 Top 5</h2>
-                <Badge variant="secondary">VIEW</Badge>
+                <h2 className="text-sm font-semibold tracking-tight">浏览量前 5</h2>
+                <Badge variant="secondary">浏览</Badge>
               </div>
               <ProductRankList
                 items={overview.topViewedProducts}
@@ -461,8 +461,8 @@ export function StaffInsightsPage() {
             </section>
             <section className="ui-card p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold tracking-tight">点击量 Top 5</h2>
-                <Badge variant="secondary">CLICK</Badge>
+                <h2 className="text-sm font-semibold tracking-tight">点击量前 5</h2>
+                <Badge variant="secondary">点击</Badge>
               </div>
               <ProductRankList
                 items={overview.topClickedProducts}

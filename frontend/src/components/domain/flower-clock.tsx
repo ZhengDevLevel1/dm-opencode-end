@@ -231,7 +231,7 @@ export function FlowerClock({
       )}
     >
       <p className="text-[10px] font-semibold tracking-[0.3em] text-flower-rose/80">
-        SHIHUA TIME
+        花时
       </p>
 
       <FlowerClockDial dialId={dialId} svgRef={svgRef} />

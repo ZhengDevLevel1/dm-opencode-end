@@ -414,7 +414,7 @@ export function CartPage() {
           </div>
         </dl>
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-          没有配送费或优惠接口，最终金额以下单结果为准。
+          配送费与优惠将在结算页确认，最终金额以下单结果为准。
         </p>
         <Button
           className="mt-4 w-full"

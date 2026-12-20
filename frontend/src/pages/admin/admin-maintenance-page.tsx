@@ -362,7 +362,7 @@ export function AdminMaintenancePage() {
         </div>
       ) : policy.isError ? (
         <ErrorState
-          title="保留策略没送到"
+          title="保留策略加载失败"
           description={getErrorMessage(policy.error)}
           onRetry={() => void policy.refetch()}
         />
@@ -733,7 +733,7 @@ export function AdminMaintenancePage() {
           </div>
         ) : archives.isError ? (
           <ErrorState
-            title="归档列表没送到"
+            title="归档列表加载失败"
             description={getErrorMessage(archives.error)}
             onRetry={() => void archives.refetch()}
           />

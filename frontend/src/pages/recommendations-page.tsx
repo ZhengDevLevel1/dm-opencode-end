@@ -149,7 +149,7 @@ export function RecommendationsPage() {
           <div className="max-w-2xl">
             <p className="motion-pop inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.14em] text-primary uppercase">
               <Sparkles className="motion-icon-float h-3 w-3" />
-              Explainable recommendation
+              推荐有理由
             </p>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">
               为你挑一束，理由也说清楚。
@@ -209,7 +209,7 @@ export function RecommendationsPage() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">正在按当季与热度推荐</p>
             <p className="text-xs text-muted-foreground">
-              登录后，系统会结合你的收藏、评价与近期订单生成更贴合的花礼推荐。
+              登录后，会结合你的收藏、评价与近期订单生成更贴合的花礼推荐。
             </p>
           </div>
           <Badge variant="secondary" className="motion-badge-in text-[11px]">
@@ -270,7 +270,7 @@ export function RecommendationsPage() {
         <section className="ui-card p-5">
           <SectionHeading
             title="本轮推荐权重"
-            description="权重由管理员配置，可解释、可追溯。"
+            description="推荐依据可解释、可追溯。"
           />
           <div className="stagger-list mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {weightLabels.map((item) => {

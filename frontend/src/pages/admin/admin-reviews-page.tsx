@@ -198,7 +198,7 @@ export function AdminReviewsPage() {
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="评价列表没送到"
+            title="评价列表加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -449,7 +449,7 @@ function ReplyDialog({
               maxLength={500}
               value={reply}
               onChange={(event) => setReply(event.target.value)}
-              placeholder="以店铺身份回复这条评价…"
+              placeholder="以门店身份回复这条评价…"
               className="flex w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
             />
             <p className="text-[11px] text-muted-foreground">

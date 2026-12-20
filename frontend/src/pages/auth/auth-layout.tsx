@@ -150,10 +150,10 @@ export function AuthLayout({
               </span>
               <span>
                 <span className="block text-sm font-semibold tracking-tight">
-                  花屿 Bloom Isle
+                  花屿
                 </span>
                 <span className="block text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-                  Floral Studio &amp; Shop
+                  花艺工作室
                 </span>
               </span>
             </Link>
@@ -170,7 +170,7 @@ export function AuthLayout({
             variants={REVEAL}
             className="text-[10px] font-medium tracking-[0.22em] text-primary uppercase"
           >
-            A quiet flower studio
+            安静的花艺工作室
           </motion.p>
           <h1 className="mt-4 font-display text-[2rem] leading-[1.28] font-semibold tracking-tight xl:text-[2.5rem]">
             <span className="block overflow-hidden pb-0.5">
@@ -245,7 +245,7 @@ export function AuthLayout({
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
               <Flower2 className="h-4 w-4" strokeWidth={1.8} />
             </span>
-            <span className="text-sm font-semibold">花屿 Bloom Isle</span>
+            <span className="text-sm font-semibold">花屿</span>
           </Link>
           <Button
             variant="ghost"

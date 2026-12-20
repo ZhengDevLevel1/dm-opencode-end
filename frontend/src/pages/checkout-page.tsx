@@ -554,7 +554,7 @@ export function CheckoutPage() {
           toast.error("收货地址已失效", "请重新选择地址");
           void queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
         } else if (error.code === ERROR_CODES.STORE_DISABLED || error.code === ERROR_CODES.STORE_UNAVAILABLE) {
-          toast.error("暂无可用的配送门店", error.message);
+          toast.error("暂无可用的配送门店", "请刷新门店列表后重试。");
           void queryClient.invalidateQueries({ queryKey: queryKeys.stores });
         } else if (buyNowMode) {
           if (
@@ -571,10 +571,10 @@ export function CheckoutPage() {
                   : error.code === ERROR_CODES.STOCK_INSUFFICIENT
                     ? "库存不足"
                     : "下单信息已变化";
-            toast.error(title, error.message);
+            toast.error(title, getErrorMessage(error, "下单信息已变化，请返回后重试。"));
             navigate(backPath);
           } else {
-            toast.error("下单失败", error.message);
+            toast.error("下单失败", getErrorMessage(error, "下单失败，请稍后重试。"));
           }
         } else if (error.code === ERROR_CODES.CART_EMPTY) {
           toast.error("购物车为空", "请返回购物车重新选择花礼");
@@ -583,16 +583,16 @@ export function CheckoutPage() {
           toast.error("花礼已下架", "请返回购物车，调整后重新下单");
           navigate("/cart");
         } else if (error.code === ERROR_CODES.STOCK_INSUFFICIENT) {
-          toast.error("库存不足", error.message);
+          toast.error("库存不足", getErrorMessage(error, "库存不足，请调整数量后重试。"));
           navigate("/cart");
         } else if (error.code === ERROR_CODES.CART_ITEM_NOT_FOUND) {
           toast.error("购物车已变化", "已刷新购物车，请重新确认。");
           void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         } else {
-          toast.error("下单失败", error.message);
+          toast.error("下单失败", getErrorMessage(error, "下单失败，请稍后重试。"));
         }
       } else {
-        toast.error("下单失败", "数据没送到，请稍后重试。");
+        toast.error("下单失败", getErrorMessage(error, "下单失败，请稍后重试。"));
       }
     } finally {
       setSubmitting(false);
@@ -621,7 +621,7 @@ export function CheckoutPage() {
           setPaymentOpen(false);
           if (createdOrder) navigate(`/orders/${createdOrder.id}`, { replace: true });
         } else {
-          toast.error("支付未完成", error.message);
+          toast.error("支付未完成", getErrorMessage(error, "支付未完成，请稍后重试。"));
         }
       } else {
         toast.error("支付未完成", "请稍后重试。");
@@ -920,16 +920,16 @@ export function CheckoutPage() {
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-medium">显示全部店铺</p>
+                        <p className="text-xs font-medium">显示全部门店</p>
                         <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          点击地图中的店铺标记切换配送门店
+                          点击地图中的门店标记切换配送门店
                         </p>
                       </div>
                       <Switch
                         id="checkout-show-all-stores"
                         checked={showAllStores}
                         onCheckedChange={setShowAllStores}
-                        label="显示全部店铺"
+                        label="显示全部门店"
                       />
                     </div>
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
@@ -1117,7 +1117,7 @@ export function CheckoutPage() {
               </div>
             </dl>
             <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-              优惠券门槛与适用商品由服务端最终校验，下单后如有差额以订单结果为准。
+              优惠券使用条件会在下单时再次核对，最终金额以订单结果为准。
             </p>
             <Button
               type="submit"

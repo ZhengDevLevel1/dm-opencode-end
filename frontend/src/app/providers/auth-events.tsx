@@ -13,9 +13,9 @@ function BootSplash() {
         <Flower2 className="h-7 w-7" strokeWidth={1.7} />
       </span>
       <div className="text-center">
-        <p className="text-sm font-semibold tracking-tight">花屿 Bloom Isle</p>
+        <p className="text-sm font-semibold tracking-tight">花屿</p>
         <p className="mt-1 text-[11px] tracking-wider text-muted-foreground uppercase">
-          Preparing your flowers
+          正在为你准备花礼
         </p>
       </div>
     </div>

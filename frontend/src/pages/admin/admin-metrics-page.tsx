@@ -120,7 +120,7 @@ export function AdminMetricsPage({ mode = "admin" }: { mode?: "admin" | "staff" 
       ) : query.isError ? (
         <div className="ui-card">
           <ErrorState
-            title="指标没送到"
+            title="指标加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -303,7 +303,7 @@ export function AdminMetricsPage({ mode = "admin" }: { mode?: "admin" | "staff" 
           <ErrorState
             className="mt-5"
             compact
-            title="分布统计没送到"
+            title="分布统计加载失败"
             description={getErrorMessage(distribution.error)}
             onRetry={() => void distribution.refetch()}
           />

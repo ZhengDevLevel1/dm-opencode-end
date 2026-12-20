@@ -87,7 +87,7 @@ export function AdminStyleGalleryPage() {
                 </p>
               </div>
               <span className="text-[0.625rem] uppercase tracking-[0.24em] text-muted-foreground">
-                Copy collection
+                复制合集
               </span>
             </div>
 

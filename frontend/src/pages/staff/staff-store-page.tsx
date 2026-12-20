@@ -37,7 +37,7 @@ export function StaffStorePage() {
           <h1 className="text-xl font-semibold tracking-tight">我的门店</h1>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
             {isAdmin
-              ? "管理员可查看全部门店的位置、地址与配送范围；门店编辑请前往「店铺管理」。"
+              ? "管理员可查看全部门店的位置、地址与配送范围；门店编辑请前往「门店管理」。"
               : "查看当前账号绑定的门店、地址与配送范围。门店由管理员在用户管理中分配，店员不可自行修改。"}
           </p>
         </div>
@@ -90,7 +90,7 @@ function AdminStoreOverview({ stores }: { stores: StoreVO[] }) {
       <EmptyState
         icon={StoreIcon}
         title="暂无门店"
-        description="还没有创建门店。请前往「店铺管理」新增门店并设置地图位置。"
+        description="还没有创建门店。请前往「门店管理」新增门店并设置地图位置。"
       />
     );
   }

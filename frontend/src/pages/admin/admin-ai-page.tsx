@@ -30,6 +30,7 @@ import {
 import { aiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
+import { AI_ASSISTANT_LABELS } from "@/lib/ui-copy";
 import { formatAiCost, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { toast } from "@/stores/toast";
@@ -76,9 +77,9 @@ const KNOWLEDGE_CATEGORIES = [
 ];
 
 const ASSISTANT_SCOPE_OPTIONS = [
-  { value: "MALL", label: "商城 AI 花艺师" },
-  { value: "FULFILLMENT", label: "履约 AI 助手" },
-  { value: "MANAGEMENT", label: "管理 AI 助手" },
+  { value: "MALL", label: AI_ASSISTANT_LABELS.shop },
+  { value: "FULFILLMENT", label: AI_ASSISTANT_LABELS.fulfillment },
+  { value: "MANAGEMENT", label: AI_ASSISTANT_LABELS.management },
 ];
 
 const DEFAULT_ASSISTANT_SCOPES = ASSISTANT_SCOPE_OPTIONS.map((option) => option.value);
@@ -110,11 +111,11 @@ function formatQps(value?: number) {
 }
 
 const sceneLabels: Record<string, string> = {
-  CHAT: "商城 AI 花艺师-对话",
-  MERCHANT_CHAT: "商家 AI 助手-对话",
-  FULFILLMENT_CHAT: "履约 AI 助手-对话",
+  CHAT: `${AI_ASSISTANT_LABELS.shop}-对话`,
+  MERCHANT_CHAT: `${AI_ASSISTANT_LABELS.merchant}-对话`,
+  FULFILLMENT_CHAT: `${AI_ASSISTANT_LABELS.fulfillment}-对话`,
   PRODUCT_CARE_GUIDE: "商品管理-养护指南生成",
-  RECOMMENDATION_ADVICE: "商家 AI 助手-经营建议",
+  RECOMMENDATION_ADVICE: `${AI_ASSISTANT_LABELS.merchant}-经营建议`,
   PROMPT_TAG: "AI 运营看板-快捷提问生成",
   TITLE: "AI 对话-标题生成",
   UNKNOWN: "未知场景",
@@ -296,7 +297,7 @@ function StatusSection() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">AI 服务连接</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              后端通过内部令牌访问 AI 服务，Nacos 开启时自动发现实例。
+              平台通过内部令牌访问 AI 服务，Nacos 开启时自动发现实例。
             </p>
           </div>
           <div className="flex gap-2">
@@ -323,7 +324,7 @@ function StatusSection() {
           <ErrorState
             className="mt-4"
             compact
-            title="AI 健康状态没送到"
+            title="AI 健康状态加载失败"
             description={getErrorMessage(health.error)}
             onRetry={() => void health.refetch()}
           />
@@ -399,7 +400,7 @@ function StatusSection() {
           <ErrorState
             className="mt-4"
             compact
-            title="调用指标没送到"
+            title="调用指标加载失败"
             description={getErrorMessage(metrics.error)}
             onRetry={() => void metrics.refetch()}
           />
@@ -909,7 +910,7 @@ function StatusSection() {
           </div>
         ) : calls.isError ? (
           <ErrorState
-            title="调用日志没送到"
+            title="调用日志加载失败"
             description={getErrorMessage(calls.error)}
             onRetry={() => void calls.refetch()}
           />
@@ -1134,7 +1135,7 @@ function KnowledgeSection() {
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="知识库没送到"
+            title="知识库加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />

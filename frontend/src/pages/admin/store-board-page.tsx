@@ -114,7 +114,7 @@ export function StoreBoardPage() {
         <header className="flex flex-wrap items-end justify-between gap-3 pr-14">
           <div>
             <p className="text-[11px] font-medium tracking-[0.2em] text-muted-foreground uppercase">
-              Bloom Isle · Store Board
+              花屿 · 门店看板
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
               门店经营看板
@@ -324,7 +324,7 @@ export function StoreBoardPage() {
             <section className="ui-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-semibold tracking-tight">热销花礼 Top 5</h2>
+                  <h2 className="text-base font-semibold tracking-tight">热销花礼前 5</h2>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     按销量降序，仅展示前 5 件
                   </p>
@@ -371,7 +371,7 @@ export function StoreBoardPage() {
         )}
 
         <footer className="flex flex-wrap items-center justify-between gap-2 pb-2 text-[11px] text-muted-foreground">
-          <span>花屿 Bloom Isle · 门店看板只读模式</span>
+          <span>花屿 · 门店看板只读模式</span>
           <span>
             数据生成于{" "}
             {overview.dataUpdatedAt

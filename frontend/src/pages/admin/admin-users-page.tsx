@@ -50,7 +50,7 @@ import { TableCard } from "@/components/ui/table-toolbar";
 const PAGE_SIZE = 10;
 
 const roleOptions: Array<{ value: UserRole; label: string }> = [
-  { value: "CUSTOMER", label: "消费者" },
+  { value: "CUSTOMER", label: "用户" },
   { value: "STAFF", label: "店员" },
   { value: "ADMIN", label: "管理员" },
 ];
@@ -269,7 +269,7 @@ export function AdminUsersPage() {
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="用户列表没送到"
+            title="用户列表加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -335,7 +335,7 @@ export function AdminUsersPage() {
                       </Badge>
                       {user.role === "STAFF" ? (
                         <p className="mt-1 text-[10px] text-muted-foreground">
-                          {user.storeName || "未绑定店铺"}
+                          {user.storeName || "未绑定门店"}
                         </p>
                       ) : null}
                     </TD>
@@ -471,7 +471,7 @@ function CreateUserDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="新建用户"
-      description="管理员可以创建消费者、店员或管理员账号。注册接口不会自动登录新账号。"
+      description="管理员可以创建用户、店员或管理员账号。新账号不会自动登录。"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -535,7 +535,7 @@ function CreateUserDialog({
           </div>
           {role === "STAFF" ? (
             <div className="space-y-1.5">
-              <Label htmlFor="create-store">所属店铺</Label>
+              <Label htmlFor="create-store">所属门店</Label>
               <Controller
                 control={control}
                 name="storeId"
@@ -545,12 +545,12 @@ function CreateUserDialog({
                     value={field.value}
                     onChange={field.onChange}
                     options={storeOptions}
-                    placeholder="不绑定店铺"
+                    placeholder="不绑定门店"
                   />
                 )}
               />
               <p className="text-[11px] text-muted-foreground">
-                绑定后店员只能处理该店铺的订单，留空表示暂不绑定。
+                绑定后店员只能处理该门店的订单，留空表示暂不绑定。
               </p>
             </div>
           ) : null}
@@ -733,7 +733,7 @@ function EditUserDialog({
           </div>
           {role === "STAFF" ? (
             <div className="space-y-1.5">
-              <Label htmlFor="edit-store">所属店铺</Label>
+              <Label htmlFor="edit-store">所属门店</Label>
               <Controller
                 control={control}
                 name="storeId"
@@ -743,12 +743,12 @@ function EditUserDialog({
                     value={field.value}
                     onChange={field.onChange}
                     options={storeOptions}
-                    placeholder="不绑定店铺"
+                    placeholder="不绑定门店"
                   />
                 )}
               />
               <p className="text-[11px] text-muted-foreground">
-                绑定后店员只能查看和处理该店铺的订单。
+                绑定后店员只能查看和处理该门店的订单。
               </p>
             </div>
           ) : null}

@@ -339,7 +339,7 @@ export function MyReviewsPage() {
             </div>
           ) : completedOrders.isError ? (
             <ErrorState
-              title="待评价的花礼没送到"
+              title="待评价的花礼加载失败"
               description={getErrorMessage(completedOrders.error)}
               onRetry={() => void completedOrders.refetch()}
             />
@@ -456,7 +456,7 @@ export function MyReviewsPage() {
             </div>
           ) : history.isError ? (
             <ErrorState
-              title="评价记录没送到"
+              title="评价记录加载失败"
               description={getErrorMessage(history.error)}
               onRetry={() => void history.refetch()}
             />

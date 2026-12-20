@@ -25,6 +25,7 @@ import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatMoney } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { ERROR_CODES } from "@/lib/error-codes";
+import { QUICK_REFUND_NOTICE, QUICK_REFUND_SUCCESS } from "@/lib/ui-copy";
 import { toast } from "@/stores/toast";
 import type { OrderVO, PaymentVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
@@ -193,7 +194,7 @@ export function OrderDetailPage() {
   const quickRefundMutation = useMutation({
     mutationFn: () => orderService.quickRefund(orderId),
     onSuccess: () => {
-      toast.success("已快速退款", "实付款将原路退回，本单使用的优惠券已自动退回。");
+      toast.success("已快速退款", QUICK_REFUND_SUCCESS);
       setActionDialog(null);
       setReason("");
       invalidateOrder();
@@ -277,7 +278,7 @@ export function OrderDetailPage() {
           invalidateOrder();
           void order.refetch();
         } else {
-          toast.error("支付未完成", error.message);
+          toast.error("支付未完成", getErrorMessage(error, "支付未完成，请稍后重试。"));
         }
       } else {
         toast.error("支付未完成", "请稍后重试。");
@@ -328,7 +329,7 @@ export function OrderDetailPage() {
     }
     return (
       <ErrorState
-        title={apiError?.code === ERROR_CODES.ORDER_ACCESS_DENIED ? "无权查看该订单" : "订单没送到"}
+        title={apiError?.code === ERROR_CODES.ORDER_ACCESS_DENIED ? "无权查看该订单" : "订单加载失败"}
         description={getErrorMessage(order.error)}
         onRetry={() => void order.refetch()}
       />
@@ -631,7 +632,7 @@ export function OrderDetailPage() {
                 </InfoCard>
               </div>
               {orderData.storeName ? (
-                <InfoCard icon={MapPin} label="发货店铺">
+                <InfoCard icon={MapPin} label="发货门店">
                   <span className="leading-relaxed">
                     {orderData.storeName}
                     {orderData.storeAddress ? (
@@ -811,7 +812,7 @@ export function OrderDetailPage() {
               </div>
               <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
                 <Sparkles className="mt-0.5 h-3 w-3 shrink-0" />
-                订单状态由后台实时返回，页面在待支付、待发货与配送中会自动刷新。
+                订单状态会实时更新，页面在待支付、待发货与配送中会自动刷新。
               </p>
             </div>
           </section>
@@ -888,7 +889,7 @@ export function OrderDetailPage() {
           actionDialog === "cancel"
             ? "取消后库存会自动回补，操作不可撤销。仅待支付订单可取消。"
             : actionDialog === "quick-refund"
-              ? "当前订单尚未接单，可立即退款，无需人工审核。实付款将原路退回，本单使用的优惠券会自动退回。"
+              ? `当前订单${QUICK_REFUND_NOTICE}`
               : "售后申请仅支持已完成的订单。请说明遇到的问题与期望处理方式。"
         }
         size="sm"
@@ -914,7 +915,7 @@ export function OrderDetailPage() {
       >
         {actionDialog === "quick-refund" ? (
           <div className="space-y-1.5 rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            <p>退款成功后订单将变为「已退款」，支付原路退回，库存与销量同步回补。</p>
+            <p>退款成功后订单将变为「已退款」，实付款将退回。</p>
             <p>本单使用的优惠券会自动退回，可在有效期内继续使用。接单后不可快速退款。</p>
           </div>
         ) : (

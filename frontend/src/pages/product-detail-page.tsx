@@ -921,7 +921,7 @@ export function ProductDetailPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/30 px-3 py-1 text-[10.5px] tracking-[0.14em] text-muted-foreground">
                 <BadgeCheck className="h-3.5 w-3.5 text-primary" />
-                Bloom Isle · 花艺工作室
+                花屿 · 花艺工作室
               </span>
               <span className="font-display text-[10px] tracking-[0.24em] text-muted-foreground">
                 {sku}
@@ -1256,16 +1256,16 @@ export function ProductDetailPage() {
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium">显示全部店铺</p>
+                      <p className="text-xs font-medium">显示全部门店</p>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        点击地图中的店铺标记切换配送门店
+                        点击地图中的门店标记切换配送门店
                       </p>
                     </div>
                     <Switch
                       id="product-show-all-stores"
                       checked={showAllStores}
                       onCheckedChange={setShowAllStores}
-                      label="显示全部店铺"
+                      label="显示全部门店"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
@@ -1451,7 +1451,7 @@ export function ProductDetailPage() {
             {[
               { icon: Leaf, title: "当日鲜切", desc: "清晨到店，修剪后制作" },
               { icon: Scissors, title: "手工包装", desc: "按所选色系现场搭配" },
-              { icon: ShieldCheck, title: "花材保障", desc: "不新鲜可申请售后" },
+              { icon: ShieldCheck, title: "花材保障", desc: "如有品质问题可申请售后" },
               { icon: Clock3, title: "准时送达", desc: "按预约时间前完成打包" },
             ].map((item) => {
               const Icon = item.icon;
@@ -1475,7 +1475,7 @@ export function ProductDetailPage() {
 
       <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/60 bg-border/50 sm:grid-cols-3 lg:grid-cols-6">
         {[
-          { icon: ShieldCheck, title: "7 天售后", desc: "不新鲜可重做" },
+          { icon: ShieldCheck, title: "售后保障", desc: "签收后可申请售后" },
           { icon: Truck, title: "全国配送", desc: "全程冷链跟踪" },
           { icon: Leaf, title: "花材溯源", desc: "当季产地直采" },
           { icon: Scissors, title: "当日鲜切", desc: "清晨修剪制作" },
@@ -1528,7 +1528,7 @@ export function ProductDetailPage() {
               <div className="grid gap-8 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14">
                 <div>
                   <p className="font-display text-[10px] tracking-[0.3em] text-primary uppercase">
-                    Design Notes
+                    设计手记
                   </p>
                   <h2 className="mt-3 font-display text-[28px] leading-[1.3] font-semibold tracking-tight text-balance sm:text-[32px]">
                     关于「{data.name}」的设计自述
@@ -1570,7 +1570,7 @@ export function ProductDetailPage() {
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5 sm:p-6">
                       <p className="font-display text-[10px] tracking-[0.3em] text-white/70">
-                        IN-STUDIO · 每一束皆为当日现制
+                        <span>花房现场 · 每一束皆为当日现制</span>
                       </p>
                       <p className="mt-2 font-display text-lg text-white">
                         下单后 90 分钟内，由驻店花艺师亲手完成
@@ -1590,7 +1590,7 @@ export function ProductDetailPage() {
               </div>
 
               <div>
-                <OptionHeading index="01" title="规格参数" note="Measured & specified" />
+                <OptionHeading index="01" title="规格参数" note="实物测量" />
                 <dl className="grid gap-x-10 sm:grid-cols-2">
                   {attrRows.map(([key, value]) => (
                     <div key={key} className="flex gap-4 border-b border-border/60 py-3.5 text-[13px]">
@@ -1605,7 +1605,7 @@ export function ProductDetailPage() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/50 pb-3">
                   <span className="font-display text-[10px] tracking-[0.2em] text-primary">02</span>
                   <h3 className="font-display text-[22px] font-semibold tracking-tight">花材构成</h3>
-                  <span className="text-[11px] text-muted-foreground">Stem by stem</span>
+                  <span className="text-[11px] text-muted-foreground">一枝一叶</span>
                   <span className="h-px min-w-8 flex-1 bg-border/70" />
                 </div>
                 {flowerLines.length === 0 ? (
@@ -1675,7 +1675,7 @@ export function ProductDetailPage() {
               {showTroubleshooting ? (
                 <aside className="h-fit rounded-2xl border border-border/60 bg-card p-5">
                   <p className="text-[10px] tracking-[0.3em] text-primary uppercase">
-                    Troubleshooting
+                    养护答疑
                   </p>
                   <p className="mt-2 text-base font-semibold">常见小状况</p>
                   <ul className="mt-3 space-y-3 text-xs leading-6 text-muted-foreground">
@@ -1737,8 +1737,8 @@ export function ProductDetailPage() {
               <div className="rounded-2xl border border-border/60 bg-card p-5">
                 <p className="text-base font-semibold">售后保障</p>
                 <ul className="mt-3 space-y-2 text-xs leading-6 text-muted-foreground">
-                  <li>· 花材不新鲜：照片反馈后免费重做。</li>
-                  <li>· 配送损坏：全额退款或当日补发。</li>
+                  <li>· 如对花材状态有疑问，请保留照片并联系客服，由门店核实处理。</li>
+                  <li>· 配送过程中出现破损，请及时反馈，由门店核实处理。</li>
                   <li>· 已完成订单可发起售后，由门店审核。</li>
                   <li>· 贺卡内容可在结算前随时修改。</li>
                 </ul>
@@ -1764,7 +1764,7 @@ export function ProductDetailPage() {
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-4">
           <div>
             <p className="font-display text-[10px] tracking-[0.3em] text-primary uppercase">
-              You may also love
+              你可能也喜欢
             </p>
             <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
               常被一起带走的它们
@@ -1845,7 +1845,7 @@ export function ProductDetailPage() {
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <SectionHeading
-            eyebrow="Keep exploring"
+            eyebrow="继续探索"
             title="继续逛花店"
             description="挑一束花，或者让花艺师帮你做决定。"
           />
@@ -1873,7 +1873,7 @@ export function ProductDetailPage() {
             },
             {
               to: "/ai",
-              label: "花艺师 AI",
+              label: "商城 AI 花艺师",
               desc: "说说场合，帮你搭一束花",
               icon: Sparkles,
             },
@@ -1918,10 +1918,10 @@ export function ProductDetailPage() {
               </span>
               <span>
                 <span className="block font-display text-lg font-semibold tracking-[0.16em] text-foreground">
-                  Bloom Isle
+                  花屿
                 </span>
                 <span className="mt-0.5 block font-display text-[9px] tracking-[0.3em] text-muted-foreground">
-                  PETALS &amp; POEMS
+                  以花传情
                 </span>
               </span>
             </div>
@@ -1955,7 +1955,7 @@ export function ProductDetailPage() {
               links: [
                 { label: "全部花礼", to: "/products" },
                 { label: "智能推荐", to: "/recommendations" },
-                { label: "花艺师 AI", to: "/ai" },
+                { label: "商城 AI 花艺师", to: "/ai" },
                 { label: "我的收藏", to: "/favorites" },
               ],
             },
@@ -1969,10 +1969,10 @@ export function ProductDetailPage() {
               ],
             },
             {
-              title: "关于 Bloom Isle",
+              title: "关于花屿",
               links: [
                 { label: "花艺师手记", to: "/recommendations" },
-                { label: "与 AI 聊聊", to: "/ai" },
+                { label: "与花艺师聊聊", to: "/ai" },
                 { label: "售后与帮助", to: "/orders" },
                 { label: "回到首页", to: "/" },
               ],
@@ -1997,7 +1997,7 @@ export function ProductDetailPage() {
         </div>
 
         <div className="mt-9 flex flex-col items-center justify-between gap-2 border-t border-border/60 pt-5 text-[10px] text-muted-foreground sm:flex-row">
-          <p>© 2026 Bloom Isle 花艺工作室 · 让花替你说出口</p>
+          <p>© 2026 花屿 · 让花替你说出口</p>
           <p className="flex items-center gap-3">
             <button
               type="button"
@@ -2015,7 +2015,7 @@ export function ProductDetailPage() {
               服务条款
             </button>
             <span className="h-3 w-px bg-border" />
-            <span className="font-display tracking-[0.2em]">MADE WITH BLOOM</span>
+            <span className="font-display tracking-[0.2em]">用心制作</span>
           </p>
         </div>
       </footer>
@@ -2172,13 +2172,13 @@ export function ProductDetailPage() {
           if (!open) setLegalDoc(null);
         }}
         title={legalDoc === "terms" ? "服务条款" : "隐私说明"}
-        description="Bloom Isle 花艺工作室"
+        description="花屿 Bloom Isle 花艺工作室"
         size="lg"
       >
         {legalDoc === "terms" ? (
           <div className="space-y-4 text-xs leading-relaxed text-muted-foreground">
             <p>
-              欢迎使用 Bloom Isle 花艺工作室的线上服务。下单前请确认花礼规格、配送时间与收货信息，提交订单即表示您同意以下条款。
+              欢迎使用花屿（Bloom Isle）花艺工作室的线上服务。下单前请确认花礼规格、配送时间与收货信息，提交订单即表示您同意以下条款。
             </p>
             <div>
               <p className="font-medium text-foreground">一、订单与支付</p>
@@ -2208,7 +2208,7 @@ export function ProductDetailPage() {
         ) : (
           <div className="space-y-4 text-xs leading-relaxed text-muted-foreground">
             <p>
-              Bloom Isle 重视您的个人信息保护，仅在提供花礼销售、配送与售后服务所必需的范围内收集和使用信息。
+              花屿（Bloom Isle）重视您的个人信息保护，仅在提供花礼销售、配送与售后服务所必需的范围内收集和使用信息。
             </p>
             <div>
               <p className="font-medium text-foreground">收集范围</p>

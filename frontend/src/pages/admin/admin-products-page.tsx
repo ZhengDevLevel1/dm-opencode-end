@@ -563,7 +563,7 @@ export function AdminProductsPage({ mode = "admin" }: { mode?: "admin" | "staff"
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="商品列表没送到"
+            title="商品列表加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />

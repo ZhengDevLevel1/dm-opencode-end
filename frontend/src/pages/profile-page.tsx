@@ -185,7 +185,7 @@ export function ProfilePage() {
   if (me.isError && !profile) {
     return (
       <ErrorState
-        title="个人资料没送到"
+        title="个人资料加载失败"
         description={getErrorMessage(me.error)}
         onRetry={() => void me.refetch()}
       />
@@ -215,7 +215,7 @@ export function ProfilePage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">个人中心</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          管理你的昵称与联系方式。账号、角色与状态由后端返回，不可在此修改。
+          管理你的昵称与联系方式。账号、角色与状态不可在此修改。
         </p>
       </div>
 

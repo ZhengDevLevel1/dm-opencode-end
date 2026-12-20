@@ -511,7 +511,7 @@ export function StaffInventoryPage() {
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="库存流水没送到"
+            title="库存流水加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -683,7 +683,7 @@ export function StaffInventoryPage() {
         footer={
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] text-muted-foreground">
-              实际库存以服务端校验为准。
+              实际库存以保存后的结果为准。
             </p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setAdjustOpen(false)}>
@@ -716,7 +716,7 @@ export function StaffInventoryPage() {
               />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              搜索使用店员库存商品接口，已上架和下架商品都可以调整库存。
+              可按商品名称搜索，已上架和下架商品都可以调整库存。
             </p>
             {productKeyword.trim() ? (
               <div className="h-44 overflow-y-auto rounded-lg border border-border/60">
@@ -1131,7 +1131,7 @@ function InventoryCardsSection({
           </div>
         ) : query.isError ? (
           <ErrorState
-            title="商品库存没送到"
+            title="商品库存加载失败"
             description={getErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />

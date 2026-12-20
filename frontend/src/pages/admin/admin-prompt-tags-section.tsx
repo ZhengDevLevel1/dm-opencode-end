@@ -4,6 +4,7 @@ import { AlertTriangle, Plus, Sparkles, X } from "lucide-react";
 import { aiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
+import { AI_ASSISTANT_LABELS } from "@/lib/ui-copy";
 import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast";
 import type {
@@ -61,20 +62,20 @@ const SCOPE_SECTIONS: Array<{
 }> = [
   {
     value: "MALL",
-    label: "商城 AI 花艺师",
+    label: AI_ASSISTANT_LABELS.shop,
     description: "新对话会从三类标签中随机组合 4 条可编辑提示词；用户点击后只填入输入框，不会直接发送。",
     groups: MALL_GROUPS,
   },
   {
     value: "FULFILLMENT",
-    label: "履约 AI 助手",
+    label: AI_ASSISTANT_LABELS.fulfillment,
     description: "店员履约助手的新对话会优先展示这里的整句快捷提问，点击后填入输入框。",
     groups: PROMPT_GROUPS,
   },
   {
     value: "MERCHANT",
-    label: "商家 AI 助手",
-    description: "商家 AI 助手的新对话会优先展示这里的整句快捷提问，点击后填入输入框。",
+    label: AI_ASSISTANT_LABELS.merchant,
+    description: `${AI_ASSISTANT_LABELS.merchant}的新对话会优先展示这里的整句快捷提问，点击后填入输入框。`,
     groups: PROMPT_GROUPS,
   },
 ];

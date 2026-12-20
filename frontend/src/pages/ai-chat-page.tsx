@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { aiService, staffAiService } from "@/lib/services";
 import { getErrorMessage } from "@/lib/api-client";
+import { AI_ASSISTANT_LABELS } from "@/lib/ui-copy";
 import { formatAiCost } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/cn";
@@ -324,7 +325,7 @@ const SHOP_CHAT_VARIANT: AiChatVariant = {
   promptTags: aiService.promptTags,
   buildPrompts: buildNewPrompts,
   emptyStateIntros: EMPTY_STATE_INTROS,
-  title: "AI 花艺师",
+  title: AI_ASSISTANT_LABELS.shop,
   subtitle: "选花、搭配、养护，一站式花艺解答",
   emptyHint: "从下方快捷提问开始，或直接输入你的需求。",
   placeholder: "例如：送妈妈生日花束，预算 150 元，喜欢淡雅一点",
@@ -346,7 +347,7 @@ const STAFF_CHAT_VARIANT: AiChatVariant = {
     return shuffle(configured.length > 0 ? configured : FULFILLMENT_PROMPTS).slice(0, 4);
   },
   emptyStateIntros: FULFILLMENT_INTROS,
-  title: "AI 履约助手",
+  title: AI_ASSISTANT_LABELS.fulfillment,
   subtitle: "花材养护、制作配送、异常处理，一站式履约解答",
   emptyHint: "从下方快捷提问开始，或直接输入履约问题。",
   placeholder: "例如：玫瑰到货后怎么养护？配送时怎么避免压花？",
@@ -1794,10 +1795,15 @@ function AssistantBubble({
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </button>
           ) : null}
-          {message.degraded ? (
+          {showUsage && message.degraded ? (
             <Badge variant="warning" className="text-[9px]">
               降级回答
             </Badge>
+          ) : null}
+          {!showUsage && message.degraded ? (
+            <span className="text-[10px] text-muted-foreground">
+              本次回答可能不完整，建议稍后重试。
+            </span>
           ) : null}
           {message.status === "ABORTED" ? (
             <Badge variant="outline" className="text-[9px]">

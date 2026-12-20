@@ -172,7 +172,7 @@ export function AdminOrdersPage() {
   if (overview.isError) {
     return (
       <ErrorState
-        title="订单数据没送到"
+        title="订单数据加载失败"
         description={getErrorMessage(overview.error)}
         onRetry={() => void overview.refetch()}
       />

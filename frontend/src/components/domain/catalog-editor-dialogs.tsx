@@ -164,7 +164,7 @@ export function FlowerMaterialDialog({
             id="flower-latin"
             value={form.latinName}
             maxLength={80}
-            placeholder="Rosa 'Lychee'"
+            placeholder="例如：荔枝玫瑰"
             onChange={(event) =>
               setForm((current) => ({ ...current, latinName: event.target.value }))
             }

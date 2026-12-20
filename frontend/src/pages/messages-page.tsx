@@ -71,7 +71,7 @@ export function MessagesPage() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">在线客服</p>
               <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                商品与订单咨询会自动带入上下文
+                咨询商品或订单时会自动附上对应信息
               </p>
             </div>
             <Badge variant="outline" className="shrink-0 text-[10px]">

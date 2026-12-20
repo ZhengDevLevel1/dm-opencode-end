@@ -7,7 +7,7 @@ import { z } from "zod";
 import { AlertCircle, Check, CheckCircle2, LogIn, Mail } from "lucide-react";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { ERROR_CODES } from "@/lib/error-codes";
 import { defaultLandingFor } from "@/lib/permissions";
 import { handleFormFieldNavigation } from "@/lib/form-navigation";
@@ -118,11 +118,11 @@ export function LoginPage() {
         if (error.code === ERROR_CODES.LOGIN_FAILED) {
           passwordForm.setError("password", { message: "用户名或密码错误" });
         } else if (error.code === ERROR_CODES.USER_DISABLED) {
-          setFormError("账号已被禁用，请联系管理员。");
+          setFormError("账号已被禁用，请联系客服处理。");
         } else if (error.status === 401) {
           setFormError("用户名或密码错误，请重新输入。");
         } else {
-          setFormError(error.message);
+          setFormError(getErrorMessage(error, "登录失败，请稍后重试。"));
         }
       } else {
         setFormError("登录失败，请稍后重试。");
@@ -143,9 +143,9 @@ export function LoginPage() {
         } else if (error.code === ERROR_CODES.EMAIL_NOT_REGISTERED) {
           emailForm.setError("email", { message: "该邮箱尚未注册，请先创建账号" });
         } else if (error.code === ERROR_CODES.USER_DISABLED) {
-          setFormError("账号已被禁用，请联系管理员。");
+          setFormError("账号已被禁用，请联系客服处理。");
         } else {
-          setFormError(error.message);
+          setFormError(getErrorMessage(error, "登录失败，请稍后重试。"));
         }
       } else {
         setFormError("登录失败，请稍后重试。");
@@ -161,7 +161,7 @@ export function LoginPage() {
         <>
           还没有账号？
           <Link to="/register" className="ml-1 font-medium text-primary hover:underline">
-            注册消费者账号
+            注册用户账号
           </Link>
         </>
       }

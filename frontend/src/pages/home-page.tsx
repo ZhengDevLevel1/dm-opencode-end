@@ -202,7 +202,7 @@ export function HomePage() {
         ? `${todayBusinessHour.openTime} - ${todayBusinessHour.closeTime}`
         : "休息",
     ],
-    ["同城极送", "3 小时达"],
+    ["配送方式", "同城配送 / 快递"],
     ["服务方式", "现扎现送"],
     ["今日花材", heroRec?.name ?? "当季鲜花"],
   ];
@@ -230,7 +230,7 @@ export function HomePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/80 px-3.5 py-1.5 text-xs font-medium text-primary shadow-[var(--shadow-card)] backdrop-blur">
               <Truck className="h-3.5 w-3.5" />
-              同城 3 小时送达 · 当季鲜花每日到店
+              同城配送 · 当季鲜花每日到店
             </span>
 
             <h1 className="mt-5 max-w-xl font-display text-4xl leading-[1.15] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
@@ -438,7 +438,7 @@ export function HomePage() {
 
       <section>
         <SectionHeading
-          eyebrow="Browse by category"
+          eyebrow="品类精选"
           title="按品类挑花"
           description="从玫瑰到绿植，每一种都有适合的场景。"
           action={
@@ -462,7 +462,7 @@ export function HomePage() {
           />
         ) : categories.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-            首页暂未配置品类展示，可在「标签管理 → 品类标签」中开启。
+            更多类别正在整理中，先看看全部花礼吧。
           </p>
         ) : (
           <div className="stagger-list mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
@@ -491,7 +491,7 @@ export function HomePage() {
 
       <section id="for-you" className="scroll-mt-24">
         <SectionHeading
-          eyebrow={coldStart ? "Cold start picks" : "For you"}
+          eyebrow={coldStart ? "当季新选" : "为你推荐"}
           title="为今天挑的推荐"
           description={
             coldStart
@@ -514,7 +514,7 @@ export function HomePage() {
           <ErrorState
             className="mt-4"
             compact
-            description="推荐结果没有送达，稍后再试。"
+            description="推荐结果加载失败，请稍后重试。"
             onRetry={() => void recommendations.refetch()}
           />
         ) : (recommendations.data?.items.length ?? 0) === 0 ? (
@@ -548,7 +548,7 @@ export function HomePage() {
 
       <section>
         <SectionHeading
-          eyebrow="Best sellers"
+          eyebrow="人气热销"
           title="热销花礼"
           description="被更多人选择的花，也许正适合今天。"
         />
@@ -584,7 +584,7 @@ export function HomePage() {
 
       <section>
         <SectionHeading
-          eyebrow="New arrivals"
+          eyebrow="本周上新"
           title="新品上架"
           description="新到的花材与刚刚完成的花束。"
           action={

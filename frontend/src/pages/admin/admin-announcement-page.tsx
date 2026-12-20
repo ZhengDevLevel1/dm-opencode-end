@@ -282,7 +282,7 @@ export function AdminAnnouncementPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">公告栏管理</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            管理首页「店铺公告栏」的多条动态：置顶活动、分类公告、浏览量、热门与展示状态。
+            管理首页「门店公告栏」的多条动态：置顶活动、分类公告、浏览量、热门与展示状态。
           </p>
         </div>
         <Button onClick={openCreate}>
@@ -514,7 +514,7 @@ export function AdminAnnouncementPage() {
           if (!open) setFormError("");
         }}
         title={editing ? "编辑公告" : "新建公告"}
-        description="公告会同步展示在商城首页的店铺公告栏。"
+        description="公告会同步展示在商城首页的门店公告栏。"
         size="lg"
         footer={
           <>
@@ -622,7 +622,7 @@ export function AdminAnnouncementPage() {
             />
             <ToggleRow
               label="热门"
-              description="列表展示 HOT 徽章"
+              description="列表展示「热门」徽章"
               checked={form.hot}
               onChange={(value) =>
                 setForm((current) => ({ ...current, hot: value }))

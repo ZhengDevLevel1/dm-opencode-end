@@ -301,7 +301,7 @@ export function StoreOverviewMap({
         <MapPinned className="h-7 w-7 text-muted-foreground opacity-50" />
         <p className="text-sm font-medium">暂无可显示的门店坐标</p>
         <p className="max-w-sm text-xs text-muted-foreground">
-          请编辑店铺并在地图上选点，保存后门店会出现在这里。
+          请编辑门店并在地图上选点，保存后门店会出现在这里。
         </p>
       </div>
     );
@@ -342,7 +342,7 @@ export function StoreOverviewMap({
             <AlertCircle className="h-6 w-6 text-warning" />
             <p className="text-sm font-medium">地图暂时不可用</p>
             <p className="max-w-sm text-xs text-muted-foreground">
-              请检查高德地图配置，门店坐标与店铺信息仍保存在列表中。
+              请检查高德地图配置，门店坐标与门店信息仍保存在列表中。
             </p>
           </div>
         ) : null}

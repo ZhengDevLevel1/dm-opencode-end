@@ -1,22 +1,12 @@
 import type { ApiResponse } from "@/types/api";
+import { ApiError, getErrorMessage } from "./api-error";
 import { getToken } from "./storage";
+import { GENERIC_LOAD_ERROR } from "./ui-copy";
+
+export { ApiError, getErrorMessage };
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
 const TIMEOUT_MS = 15000;
-
-export class ApiError extends Error {
-  code: number;
-  status: number;
-  details?: unknown;
-
-  constructor(message: string, code: number, status: number, details?: unknown) {
-    super(message);
-    this.name = "ApiError";
-    this.code = code;
-    this.status = status;
-    this.details = details;
-  }
-}
 
 export interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
@@ -32,7 +22,6 @@ const STATUS_FALLBACK: Record<number, string> = {
   404: "请求的资源不存在。",
   405: "请求方式不被支持。",
   409: "当前数据状态已变化，请刷新后重试。",
-  500: "服务器开小差了，请稍后重试。",
 };
 
 function buildQuery(query?: object): string {
@@ -53,7 +42,7 @@ function buildQuery(query?: object): string {
 
 function normalizeMessage(status: number, message?: string): string {
   if (message && message.trim()) return message;
-  return STATUS_FALLBACK[status] ?? "数据没送到，请稍后重试。";
+  return STATUS_FALLBACK[status] ?? GENERIC_LOAD_ERROR;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -98,7 +87,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    throw new ApiError("无法连接服务器，请检查网络或后端是否启动。", 0, 0);
+    throw new ApiError("网络连接失败，请检查网络后重试。", 0, 0);
   }
 
   window.clearTimeout(timer);
@@ -110,7 +99,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     try {
       payload = JSON.parse(raw) as ApiResponse<T>;
     } catch {
-      throw new ApiError("服务器返回了无法解析的响应。", 0, response.status);
+      throw new ApiError("响应内容异常，请稍后重试。", 0, response.status);
     }
   }
 
@@ -170,7 +159,7 @@ export async function download(path: string, options: RequestOptions = {}): Prom
     if (signal) signal.removeEventListener("abort", onAbort);
     if (timedOut) throw new ApiError("下载超时，请缩小筛选范围后重试。", 0, 0);
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("无法连接服务器，请检查网络或后端是否启动。", 0, 0);
+    throw new ApiError("网络连接失败，请检查网络后重试。", 0, 0);
   }
 
   window.clearTimeout(timer);
@@ -222,12 +211,6 @@ function resolveFileName(header: string | null): string | null {
   }
   const plain = /filename="?([^";]+)"?/i.exec(header);
   return plain?.[1]?.trim() || null;
-}
-
-export function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error && error.message) return error.message;
-  return "数据没送到，请稍后重试。";
 }
 
 export function isAbortError(error: unknown): boolean {

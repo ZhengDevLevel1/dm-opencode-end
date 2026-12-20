@@ -20,7 +20,7 @@ export const workspaceMeta: Record<WorkbenchKey, WorkspaceMeta> = {
     badge: "顾客端",
     brandTitle: "花屿",
     brandSubtitle: "花礼商城",
-    brandEnglish: "Bloom Isle",
+    brandEnglish: "Floral Shop",
     description: "选花、下单与售后",
     icon: Flower2,
     contentClassName: "max-w-[1440px]",

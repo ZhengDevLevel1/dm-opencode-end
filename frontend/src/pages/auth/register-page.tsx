@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmailCodeField } from "@/components/domain/email-code-field";
 import { authService } from "@/lib/services";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { ERROR_CODES } from "@/lib/error-codes";
 import { handleFormFieldNavigation } from "@/lib/form-navigation";
 import { toast } from "@/stores/toast";
@@ -96,7 +96,7 @@ export function RegisterPage() {
         } else if (error.code === ERROR_CODES.EMAIL_CODE_INVALID) {
           setError("emailCode", { message: "验证码错误或已过期，请重新获取" });
         } else {
-          setFormError(error.message);
+          setFormError(getErrorMessage(error, "注册失败，请稍后重试。"));
         }
       } else {
         setFormError("注册失败，请稍后重试。");

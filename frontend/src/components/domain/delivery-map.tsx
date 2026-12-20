@@ -66,7 +66,7 @@ function createMarkerContent(
   }
 
   const text = document.createElement("span");
-  text.textContent = label || (kind === "store" ? "发货店铺" : "收货地址");
+  text.textContent = label || (kind === "store" ? "发货门店" : "收货地址");
   text.title = text.textContent;
   text.style.maxWidth = "170px";
   text.style.overflow = "hidden";
@@ -308,14 +308,14 @@ export function DeliveryMap({
         }
         if (hasStoreCoordinate && !showStoreList) {
           const content = createMarkerContent("store", {
-            label: "发货店铺",
+            label: "发货门店",
             offsetX: markersOverlap ? -28 : 0,
           });
           const marker = new amap.Marker({
             map,
             position: [storeLongitude as number, storeLatitude as number],
             anchor: "bottom-center",
-            title: storeAddress || "发货店铺",
+            title: storeAddress || "发货门店",
             content: content.wrapper,
             zIndex: 120,
           });
@@ -603,7 +603,7 @@ export function DeliveryMap({
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1 rounded-lg bg-card/92 px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-primary" />
-                  发货店铺
+                  发货门店
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-flower-rose" />

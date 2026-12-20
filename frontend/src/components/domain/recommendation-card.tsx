@@ -100,7 +100,7 @@ export function RecommendationCard({
 
         <div className="flex items-center justify-between gap-2">
           <p className="flex flex-wrap items-center gap-x-1 text-[12px] text-muted-foreground tabular">
-            <span>月销 {formatSalesVolume(item.salesCount)}</span>
+            <span>已售 {formatSalesVolume(item.salesCount)}</span>
             {item.ratingCount > 0 ? (
               <>
                 <span>·</span>

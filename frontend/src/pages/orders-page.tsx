@@ -17,6 +17,7 @@ import { formatCurrency, formatDateTime } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import { ERROR_CODES } from "@/lib/error-codes";
+import { QUICK_REFUND_NOTICE, QUICK_REFUND_SUCCESS } from "@/lib/ui-copy";
 import { toast } from "@/stores/toast";
 import type { OrderStatus, OrderVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
@@ -167,7 +168,7 @@ export function OrdersPage() {
   const quickRefundMutation = useMutation({
     mutationFn: (id: number) => orderService.quickRefund(id),
     onSuccess: (order) => {
-      toast.success("已快速退款", "实付款将原路退回，本单使用的优惠券已自动退回。");
+      toast.success("已快速退款", QUICK_REFUND_SUCCESS);
       invalidateOrder(order.id);
       setDialog(null);
       setReason("");
@@ -223,7 +224,7 @@ export function OrdersPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">我的订单</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            查看支付、配送与售后进度。订单状态由后台实时返回。
+            查看支付、配送与售后进度。订单状态会实时更新。
           </p>
         </div>
         <Button variant="outline" size="sm" asChild>
@@ -384,7 +385,7 @@ export function OrdersPage() {
           dialog?.type === "cancel"
             ? `订单 ${dialog.order.orderNo} 取消后库存会自动回补，操作不可撤销。`
             : dialog?.type === "quick-refund"
-              ? `订单 ${dialog.order.orderNo} 尚未接单，可立即退款，无需人工审核。实付款将原路退回，本单使用的优惠券会自动退回。`
+              ? `订单 ${dialog.order.orderNo} ${QUICK_REFUND_NOTICE}`
               : "请描述遇到的问题，例如花材与描述不符、配送破损等。"
         }
         size="sm"
@@ -410,7 +411,7 @@ export function OrdersPage() {
       >
         {dialog?.type === "quick-refund" ? (
           <div className="space-y-1.5 rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            <p>退款成功后订单将变为「已退款」，支付原路退回，库存与销量同步回补。</p>
+            <p>退款成功后订单将变为「已退款」，实付款将退回。</p>
             <p>本单使用的优惠券会自动退回，可在有效期内继续使用。接单后不可快速退款。</p>
           </div>
         ) : (

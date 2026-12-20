@@ -29,6 +29,7 @@ import { merchantAiService } from "@/lib/services";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import { AI_ASSISTANT_LABELS } from "@/lib/ui-copy";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
 import { createDeltaBuffer, useChatRuntime } from "@/stores/chat-runtime";
@@ -1032,7 +1033,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 truncate text-sm font-semibold">
               <Bot className="h-4 w-4 text-primary" />
-              {activeConversation?.title || "商家 AI 助手"}
+              {activeConversation?.title || AI_ASSISTANT_LABELS.merchant}
             </h1>
             <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
               商品创建、经营数据与推荐建议，一站式经营协助
@@ -1202,7 +1203,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
               maxLength={500}
               placeholder="描述要创建的商品，或询问经营数据…"
               className="min-h-[52px] resize-none text-sm"
-              aria-label="向商家 AI 助手提问"
+              aria-label={`向${AI_ASSISTANT_LABELS.merchant}提问`}
             />
             {sending ? (
               <Button type="button" variant="outline" onClick={stop} className="h-[52px]">
