@@ -33,6 +33,7 @@ interface PanelPosition {
 export interface CustomSelectOption {
   value: string;
   label: string;
+  description?: string;
   disabled?: boolean;
 }
 
@@ -56,6 +57,7 @@ export interface CustomSelectProps
   placeholder?: string;
   placeholderSelectable?: boolean;
   panelClassName?: string;
+  panelMaxHeight?: number;
   searchable?: boolean;
   searchPlaceholder?: string;
 }
@@ -68,6 +70,7 @@ export function CustomSelect({
   placeholderSelectable = true,
   className,
   panelClassName,
+  panelMaxHeight = PANEL_MAX_HEIGHT,
   searchable = false,
   searchPlaceholder = "搜索选项",
   disabled,
@@ -100,8 +103,11 @@ export function CustomSelect({
     return true;
   });
   const normalizedQuery = searchable ? query.trim().toLowerCase() : "";
+  const matchesQuery = (option: CustomSelectOption, normalized: string) =>
+    !normalized ||
+    `${option.label} ${option.description ?? ""}`.toLowerCase().includes(normalized);
   const allOptions = normalizedQuery
-    ? baseOptions.filter((option) => option.label.toLowerCase().includes(normalizedQuery))
+    ? baseOptions.filter((option) => matchesQuery(option, normalizedQuery))
     : baseOptions;
 
   const selectedOption = baseOptions.find((option) => option.value === value);
@@ -135,7 +141,7 @@ export function CustomSelect({
       spaceBelow < 200 && spaceAbove > spaceBelow ? "top" : "bottom";
     const maxHeight = Math.max(
       120,
-      Math.min(PANEL_MAX_HEIGHT, placement === "bottom" ? spaceBelow : spaceAbove),
+      Math.min(panelMaxHeight, placement === "bottom" ? spaceBelow : spaceAbove),
     );
 
     if (placement === "bottom") {
@@ -155,7 +161,7 @@ export function CustomSelect({
         bottom: viewportHeight - rect.top + PANEL_GAP,
       });
     }
-  }, []);
+  }, [panelMaxHeight]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -243,7 +249,7 @@ export function CustomSelect({
     setQuery(next);
     const normalized = next.trim().toLowerCase();
     const matches = normalized
-      ? baseOptions.filter((option) => option.label.toLowerCase().includes(normalized))
+      ? baseOptions.filter((option) => matchesQuery(option, normalized))
       : baseOptions;
     setHighlightedIndex(matches.findIndex((option) => !option.disabled));
   };
@@ -468,7 +474,14 @@ export function CustomSelect({
                           option.disabled && "pointer-events-none opacity-50",
                         )}
                       >
-                        <span className="truncate">{option.label}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{option.label}</span>
+                          {option.description ? (
+                            <span className="mt-0.5 line-clamp-2 text-[11px] leading-4 font-normal text-muted-foreground">
+                              {option.description}
+                            </span>
+                          ) : null}
+                        </span>
                         <Check
                           aria-hidden
                           className={cn(

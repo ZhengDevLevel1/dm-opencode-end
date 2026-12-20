@@ -62,6 +62,52 @@ class FileUploadIntegrationTest {
     }
 
     @Test
+    void catalogUploadCategoriesAreRestrictedByRole() throws Exception {
+        String customerToken = login("customer", "customer123");
+        String staffToken = login("staff", "staff123");
+        String adminToken = login("admin", "admin123");
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "image.png", "image/png", new byte[]{1, 2, 3, 4});
+
+        mockMvc.perform(multipart("/api/files/images")
+                        .file(file)
+                        .param("category", "product")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+        mockMvc.perform(multipart("/api/files/images")
+                        .file(file)
+                        .param("category", "flower")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        mockMvc.perform(multipart("/api/files/images")
+                        .file(file)
+                        .param("category", "background")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(8001));
+        mockMvc.perform(multipart("/api/files/images")
+                        .file(file)
+                        .param("category", "product")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(8001));
+        mockMvc.perform(multipart("/api/files/images")
+                        .file(file)
+                        .param("category", "flower")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(8001));
+
+        mockMvc.perform(multipart("/api/files/images")
+                        .file(file)
+                        .param("category", "background"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void uploadIsRejectedWhenMinioIsDisabled() throws Exception {
         String token = login("customer", "customer123");
         MockMultipartFile file = new MockMultipartFile(

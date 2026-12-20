@@ -244,8 +244,8 @@ export function StaffInventoryPage() {
     },
     onError: (error) => {
       setAdjustError(getErrorMessage(error));
-      void queryClient.invalidateQueries({ queryKey: ["staff", "products"] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffProductsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
     },
   });
 

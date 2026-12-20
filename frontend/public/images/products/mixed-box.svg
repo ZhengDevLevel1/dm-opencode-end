@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Mixed flower gift box">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff7ed"/>
+      <stop offset="1" stop-color="#fce7f3"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fda4af"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="350" r="270" fill="#fff" opacity=".45"/>
+  <g stroke="#5f8a6d" stroke-width="6" fill="none" stroke-linecap="round">
+    <path d="M330 520 C300 420 285 320 255 230"/>
+    <path d="M365 510 C350 390 350 270 350 175"/>
+    <path d="M405 505 C410 380 425 280 450 180"/>
+    <path d="M455 510 C490 400 520 320 560 245"/>
+    <path d="M355 530 C300 480 245 440 195 420"/>
+    <path d="M465 525 C530 470 575 430 620 405"/>
+  </g>
+  <g fill="#5f9a72">
+    <ellipse cx="270" cy="400" rx="20" ry="62" transform="rotate(-35 270 400)"/>
+    <ellipse cx="530" cy="405" rx="20" ry="62" transform="rotate(35 530 405)"/>
+    <ellipse cx="400" cy="340" rx="19" ry="65"/>
+  </g>
+  <g>
+    <g transform="translate(255 230)"><circle r="55" fill="#fb7185"/><circle cx="28" cy="-30" r="32" fill="#fda4af"/><circle cx="-30" cy="-28" r="32" fill="#fda4af"/><circle cx="22" cy="36" r="31" fill="#fda4af"/><circle cx="-24" cy="34" r="31" fill="#fda4af"/><circle r="26" fill="#e11d48"/></g>
+    <g transform="translate(350 175)"><circle r="55" fill="#facc15"/><circle cx="28" cy="-30" r="31" fill="#fde047"/><circle cx="-30" cy="-28" r="31" fill="#fde047"/><circle cx="22" cy="36" r="30" fill="#fde047"/><circle cx="-24" cy="34" r="30" fill="#fde047"/><circle r="24" fill="#ca8a04"/></g>
+    <g transform="translate(450 180)"><circle r="54" fill="#c084fc"/><circle cx="28" cy="-30" r="31" fill="#d8b4fe"/><circle cx="-30" cy="-28" r="31" fill="#d8b4fe"/><circle cx="22" cy="36" r="30" fill="#d8b4fe"/><circle cx="-24" cy="34" r="30" fill="#d8b4fe"/><circle r="24" fill="#7e22ce"/></g>
+    <g transform="translate(560 245)"><circle r="53" fill="#fb923c"/><circle cx="28" cy="-30" r="30" fill="#fdba74"/><circle cx="-30" cy="-28" r="30" fill="#fdba74"/><circle cx="22" cy="36" r="29" fill="#fdba74"/><circle cx="-24" cy="34" r="29" fill="#fdba74"/><circle r="23" fill="#c2410c"/></g>
+    <g transform="translate(195 420)"><circle r="45" fill="#f9a8d4"/><circle cx="24" cy="-24" r="26" fill="#fbcfe8"/><circle cx="-24" cy="-24" r="26" fill="#fbcfe8"/><circle cx="18" cy="28" r="25" fill="#fbcfe8"/><circle cx="-18" cy="28" r="25" fill="#fbcfe8"/><circle r="20" fill="#be185d"/></g>
+    <g transform="translate(620 405)"><circle r="45" fill="#7dd3fc"/><circle cx="24" cy="-24" r="26" fill="#bae6fd"/><circle cx="-24" cy="-24" r="26" fill="#bae6fd"/><circle cx="18" cy="28" r="25" fill="#bae6fd"/><circle cx="-18" cy="28" r="25" fill="#bae6fd"/><circle r="20" fill="#0369a1"/></g>
+  </g>
+  <path d="M225 515 L575 515 L545 730 L255 730 Z" fill="url(#box)" stroke="#f9a8d4" stroke-width="5"/>
+  <path d="M240 555 H560" stroke="#fff" stroke-width="12" opacity=".65"/>
+  <path d="M400 515 C350 455 280 470 300 530 C320 575 380 550 400 530 C420 550 480 575 500 530 C520 470 450 455 400 515 Z" fill="#fff" opacity=".9"/>
+  <circle cx="400" cy="520" r="18" fill="#fde68a"/>
+</svg>

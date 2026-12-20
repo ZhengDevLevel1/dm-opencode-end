@@ -129,7 +129,7 @@ export function AdminPromptTagsSection() {
   const mallGrouped = useMemo(() => groupTags(mallTags ?? []), [mallTags]);
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["admin", "ai", "prompt-tags"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminAiPromptTagsRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.aiPromptTags });
     void queryClient.invalidateQueries({ queryKey: queryKeys.staffAiPromptTags });
   };

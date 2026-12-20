@@ -91,9 +91,9 @@ export function AdminReviewsPage() {
         review.status === "VISIBLE" ? "评价已显示" : "评价已隐藏",
         "商品评分与公开评价列表会同步更新。",
       );
-      void queryClient.invalidateQueries({ queryKey: ["admin", "reviews"] });
-      void queryClient.invalidateQueries({ queryKey: ["reviews"] });
-      void queryClient.invalidateQueries({ queryKey: ["product"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminReviewsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reviewsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
       setStatusTarget(null);
     },
     onError: (error) => toast.error("状态更新失败", getErrorMessage(error)),
@@ -394,8 +394,8 @@ function ReplyDialog({
     },
     onSuccess: () => {
       toast.success("回复已保存", "回复会覆盖原有内容。");
-      void queryClient.invalidateQueries({ queryKey: ["admin", "reviews"] });
-      void queryClient.invalidateQueries({ queryKey: ["reviews"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminReviewsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reviewsRoot });
       onOpenChange(false);
     },
     onError: (error) => toast.error("回复失败", getErrorMessage(error)),

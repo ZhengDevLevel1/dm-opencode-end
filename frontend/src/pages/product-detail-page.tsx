@@ -61,6 +61,7 @@ import { CouponBadge } from "@/components/domain/coupon-badge";
 import { bestCouponPrice } from "@/lib/coupon-price";
 import { trackProductView } from "@/lib/activity-tracker";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { cn } from "@/lib/cn";
 import {
   CHECKOUT_SESSION_KEYS,
@@ -687,7 +688,7 @@ export function ProductDetailPage() {
   if (product.isError) {
     const error = product.error;
     const code = error instanceof ApiError ? error.code : 0;
-    if (code === 2001 || code === 404) {
+    if (code === ERROR_CODES.PRODUCT_NOT_FOUND || code === 404) {
       return (
         <EmptyState
           title="商品不存在"
@@ -696,7 +697,7 @@ export function ProductDetailPage() {
         />
       );
     }
-    if (code === 2002) {
+    if (code === ERROR_CODES.PRODUCT_OFF_SHELF) {
       return (
         <EmptyState
           title="这件花礼已下架"

@@ -82,9 +82,9 @@ export function AdminMetricsPage({ mode = "admin" }: { mode?: "admin" | "staff" 
       void queryClient.invalidateQueries({ queryKey: queryKeys.staffMetrics });
       void queryClient.invalidateQueries({ queryKey: queryKeys.staffMetricDistribution });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dict });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
-      void queryClient.invalidateQueries({ queryKey: ["staff", "products"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminProductsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffProductsRoot });
     },
     onError: (error) => toast.error("保存指标失败", getErrorMessage(error)),
   });

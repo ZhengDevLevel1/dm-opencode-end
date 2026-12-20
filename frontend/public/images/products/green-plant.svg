@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Potted green plant">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0fdf4"/>
+      <stop offset="1" stop-color="#d9f99d" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fef3c7"/>
+      <stop offset="1" stop-color="#fcd34d"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="340" r="260" fill="#fff" opacity=".45"/>
+  <g fill="#166534">
+    <path d="M390 530 C300 390 195 360 180 260 C300 270 375 350 405 510 Z"/>
+    <path d="M410 530 C480 380 590 330 640 235 C535 235 450 315 400 500 Z"/>
+    <path d="M395 500 C350 340 370 190 425 105 C470 220 470 365 415 510 Z"/>
+  </g>
+  <g fill="#22c55e">
+    <path d="M390 530 C290 455 230 495 225 560 C305 585 365 560 395 535 Z"/>
+    <path d="M410 530 C500 440 580 470 605 530 C525 575 455 555 410 535 Z"/>
+    <path d="M385 520 C320 310 235 230 150 185 C210 315 285 425 390 525 Z"/>
+    <path d="M415 520 C495 320 575 245 665 200 C600 330 515 430 420 525 Z"/>
+  </g>
+  <g stroke="#166534" stroke-width="4" fill="none" opacity=".55" stroke-linecap="round">
+    <path d="M400 520 L400 180 M400 480 L235 410 M400 450 L570 390"/>
+  </g>
+  <path d="M270 550 L530 550 L495 725 L305 725 Z" fill="url(#pot)" stroke="#f59e0b" stroke-width="4"/>
+  <rect x="250" y="525" width="300" height="45" rx="18" fill="#fbbf24" stroke="#f59e0b" stroke-width="4"/>
+  <path d="M330 620 H470" stroke="#d97706" stroke-width="10" stroke-linecap="round" opacity=".6"/>
+  <circle cx="590" cy="170" r="9" fill="#86efac"/>
+  <circle cx="190" cy="150" r="7" fill="#86efac"/>
+</svg>

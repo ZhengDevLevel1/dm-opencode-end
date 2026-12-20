@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Baby's breath bouquet">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef6ff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e7e5e4"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="360" r="245" fill="#ffffff" opacity=".45"/>
+  <g stroke="#7c9c88" stroke-width="5" fill="none" stroke-linecap="round">
+    <path d="M400 570 C360 460 320 330 250 225"/>
+    <path d="M400 570 C380 430 370 290 345 160"/>
+    <path d="M400 570 C415 430 445 300 480 180"/>
+    <path d="M400 570 C455 460 510 350 565 260"/>
+    <path d="M400 570 C340 480 260 400 185 360"/>
+    <path d="M400 570 C465 500 555 430 620 395"/>
+  </g>
+  <g fill="#ffffff" stroke="#cbd5e1" stroke-width="2">
+    <g transform="translate(250 225)"><circle r="24"/><circle cx="26" cy="-18" r="18"/><circle cx="-24" cy="-18" r="16"/><circle cx="0" cy="32" r="17"/><circle cx="7" cy="0" r="8" fill="#fef3c7"/></g>
+    <g transform="translate(345 160)"><circle r="22"/><circle cx="24" cy="12" r="16"/><circle cx="-24" cy="10" r="17"/><circle cx="-4" cy="-27" r="15"/><circle cx="0" cy="0" r="8" fill="#fef3c7"/></g>
+    <g transform="translate(480 180)"><circle r="24"/><circle cx="26" cy="-18" r="17"/><circle cx="-25" cy="-15" r="18"/><circle cx="0" cy="32" r="16"/><circle cx="2" cy="0" r="8" fill="#fef3c7"/></g>
+    <g transform="translate(565 260)"><circle r="23"/><circle cx="25" cy="-15" r="17"/><circle cx="-22" cy="-20" r="16"/><circle cx="-8" cy="30" r="17"/><circle cx="0" cy="0" r="8" fill="#fef3c7"/></g>
+    <g transform="translate(185 360)"><circle r="22"/><circle cx="27" cy="-10" r="16"/><circle cx="-20" cy="-23" r="17"/><circle cx="5" cy="29" r="16"/><circle cx="0" cy="0" r="8" fill="#fef3c7"/></g>
+    <g transform="translate(620 395)"><circle r="21"/><circle cx="22" cy="17" r="16"/><circle cx="-24" cy="-10" r="16"/><circle cx="-3" cy="-30" r="15"/><circle cx="0" cy="0" r="8" fill="#fef3c7"/></g>
+    <g transform="translate(330 320)"><circle r="18"/><circle cx="22" cy="13" r="14"/><circle cx="-20" cy="10" r="14"/><circle cx="0" cy="-23" r="13"/><circle cx="0" cy="0" r="7" fill="#fef3c7"/></g>
+    <g transform="translate(470 330)"><circle r="18"/><circle cx="-22" cy="12" r="14"/><circle cx="21" cy="10" r="14"/><circle cx="2" cy="-23" r="13"/><circle cx="0" cy="0" r="7" fill="#fef3c7"/></g>
+  </g>
+  <path d="M270 520 L530 520 L455 735 L345 735 Z" fill="url(#paper)" stroke="#d6d3d1" stroke-width="4"/>
+  <path d="M400 520 L455 735 M400 520 L345 735" stroke="#d6d3d1" stroke-width="3"/>
+  <path d="M295 585 Q400 625 505 585" fill="none" stroke="#93c5fd" stroke-width="14" opacity=".8"/>
+  <path d="M325 585 Q300 620 300 690" fill="none" stroke="#93c5fd" stroke-width="14" stroke-linecap="round"/>
+</svg>

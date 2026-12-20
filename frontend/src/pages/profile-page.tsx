@@ -20,6 +20,7 @@ import { authService, orderService, reviewService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
 import { useFavoritesQuery, useMyReviewUnreadQuery } from "@/hooks/queries";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { formatDate, formatNumber, maskPhone } from "@/lib/format";
 import { roleLabelOf } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-keys";
@@ -138,11 +139,11 @@ export function ProfilePage() {
     },
     onError: (error) => {
       if (error instanceof ApiError) {
-        if (error.code === 1006) {
+        if (error.code === ERROR_CODES.EMAIL_CODE_INVALID) {
           setError("emailCode", { message: "验证码错误或已过期，请重新获取" });
           return;
         }
-        if (error.code === 1009) {
+        if (error.code === ERROR_CODES.EMAIL_ALREADY_REGISTERED) {
           setError("email", { message: "该邮箱已被其他账号使用" });
           return;
         }

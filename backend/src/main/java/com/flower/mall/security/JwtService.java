@@ -36,17 +36,14 @@ public class JwtService {
         this.properties = properties;
         String configuredSecret = properties.getJwt().getSecret();
         if (!StringUtils.hasText(configuredSecret)) {
-            byte[] generated = new byte[64];
-            new SecureRandom().nextBytes(generated);
-            this.secretKey = Keys.hmacShaKeyFor(generated);
-            log.warn("JWT_SECRET 未配置，已生成临时密钥；重启后现有登录会话将失效");
-            return;
+            throw new IllegalStateException("JWT_SECRET must be configured and at least 32 bytes long");
         }
         byte[] secret = configuredSecret.getBytes(StandardCharsets.UTF_8);
         if (secret.length < 32) {
             throw new IllegalStateException("JWT secret must be at least 32 bytes long");
         }
         this.secretKey = Keys.hmacShaKeyFor(secret);
+        log.info("JWT signing key loaded from configuration");
     }
 
     public TokenInfo generateToken(Long userId, String username, UserRole role) {

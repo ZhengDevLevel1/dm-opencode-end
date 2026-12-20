@@ -241,7 +241,7 @@ function StatusSection() {
     mutationFn: aiService.adminReindex,
     onSuccess: (result) => {
       toast.success("索引重建完成", result.message);
-      void queryClient.invalidateQueries({ queryKey: ["admin", "ai"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminAiRoot });
     },
     onError: (error) => toast.error("索引重建失败", getErrorMessage(error)),
   });
@@ -1005,7 +1005,7 @@ function KnowledgeSection() {
   });
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["admin", "ai", "knowledge"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminAiKnowledgeRoot });
   };
 
   const save = useMutation({

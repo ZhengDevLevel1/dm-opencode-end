@@ -24,6 +24,7 @@ import { orderService, paymentService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, formatMoney } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { toast } from "@/stores/toast";
 import type { OrderVO, PaymentVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
@@ -119,17 +120,17 @@ export function OrderDetailPage() {
   }, [paymentQuery.data]);
 
   const invalidateOrder = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ["orders"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.order(orderId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.payment(orderId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.fulfillments(orderId) });
-    void queryClient.invalidateQueries({ queryKey: ["coupons"] });
-    void queryClient.invalidateQueries({ queryKey: ["products"] });
-    void queryClient.invalidateQueries({ queryKey: ["product"] });
-    void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.couponsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.recommendationsRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.hotProducts });
-    void queryClient.invalidateQueries({ queryKey: ["staff"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.staffRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminRoot });
   }, [orderId, queryClient]);
 
   const startPayment = useCallback(async () => {
@@ -152,11 +153,11 @@ export function OrderDetailPage() {
       void queryClient.setQueryData(queryKeys.payment(orderId), record);
       setPaymentOpen(true);
     } catch (error) {
-      if (error instanceof ApiError && error.code === 4005) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_PAYMENT_EXPIRED) {
         toast.error("支付时间已到", "订单已自动取消，请重新下单。");
         invalidateOrder();
         void order.refetch();
-      } else if (error instanceof ApiError && error.code === 4002) {
+      } else if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("当前订单状态无法支付", "正在刷新订单。");
         void order.refetch();
       } else {
@@ -198,7 +199,7 @@ export function OrderDetailPage() {
       invalidateOrder();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("当前状态无法快速退款", "订单已接单或状态已变化，正在刷新订单。");
         setActionDialog(null);
         setReason("");
@@ -260,17 +261,17 @@ export function OrderDetailPage() {
       void order.refetch();
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 5003) {
+        if (error.code === ERROR_CODES.PAYMENT_DUPLICATE) {
           toast.info("订单已支付", "无需重复支付。");
           setPaymentOpen(false);
           invalidateOrder();
           void order.refetch();
-        } else if (error.code === 4005) {
+        } else if (error.code === ERROR_CODES.ORDER_PAYMENT_EXPIRED) {
           toast.error("支付时间已到", "订单已自动取消，请重新下单。");
           setPaymentOpen(false);
           invalidateOrder();
           void order.refetch();
-        } else if (error.code === 4002 || error.code === 5002) {
+        } else if (error.code === ERROR_CODES.ORDER_STATE_INVALID || error.code === ERROR_CODES.PAYMENT_STATE_INVALID) {
           toast.error("当前状态无法完成支付", "正在刷新订单与支付状态。");
           setPaymentOpen(false);
           invalidateOrder();
@@ -314,7 +315,7 @@ export function OrderDetailPage() {
 
   if (order.isError) {
     const apiError = order.error instanceof ApiError ? order.error : null;
-    const notFound = apiError?.code === 4001;
+    const notFound = apiError?.code === ERROR_CODES.ORDER_NOT_FOUND;
     if (notFound) {
       return (
         <EmptyState
@@ -327,7 +328,7 @@ export function OrderDetailPage() {
     }
     return (
       <ErrorState
-        title={apiError?.code === 4003 ? "无权查看该订单" : "订单没送到"}
+        title={apiError?.code === ERROR_CODES.ORDER_ACCESS_DENIED ? "无权查看该订单" : "订单没送到"}
         description={getErrorMessage(order.error)}
         onRetry={() => void order.refetch()}
       />

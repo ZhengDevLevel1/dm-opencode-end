@@ -460,7 +460,7 @@ function CreateUserDialog({
     },
     onSuccess: (user) => {
       toast.success("用户已创建", `@${user.username} 可以立即登录。`);
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsersRoot });
       onOpenChange(false);
     },
     onError: (error) => toast.error("创建用户失败", getErrorMessage(error)),
@@ -655,7 +655,7 @@ function EditUserDialog({
       if (saved.id === currentUserId) {
         setUser(saved);
       }
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsersRoot });
       onOpenChange(false);
     },
     onError: (error) => toast.error("更新用户失败", getErrorMessage(error)),

@@ -10,7 +10,7 @@
 | 店员 `STAFF` | 按可配置菜单权限使用履约接单与节点推进、库存调整与流水、商品/花材包装/标签维护、履约后发券与发放中心、客户洞察、客服接待、履约 AI 助手、指标配置、查看绑定门店 |
 | 管理员 `ADMIN` | 用户与门店管理、商品/花材包装/标签/优惠券/公告管理、评价审核与回复、推荐权重调整与评估、AI 运营与知识库、店员菜单权限与角色模板、数据统计、导出与保留维护、操作日志、外观与登录页配置、用户反馈 |
 
-核心业务还包括：JWT 认证与 RBAC（含店员可配置菜单权限）、商品图片/头像/登录页背景上传（MinIO + 文件头魔数校验）、地址簿与高德地图选点、多门店配送范围与快递单号、库存原子扣减、订单超时自动取消、售后/退款、优惠券领取与发放、客服会话与图片消息、客户行为洞察、操作日志与 CSV 导出、数据保留归档、AI 花艺师/商家助手/履约助手、全局主题与外观设置。
+核心业务还包括：JWT 认证与 RBAC（含店员可配置菜单权限）、商品图片/头像/登录页背景上传（MinIO + 文件头魔数校验 + 目录分类权限）、地址簿与高德地图选点、多门店配送范围与快递单号、库存原子扣减、订单超时自动取消、售后/退款、优惠券领取与发放、客服会话与图片消息、客户行为洞察、操作日志与 CSV 导出、数据保留归档、AI 花艺师/商家助手/履约助手、全局主题与外观设置。
 
 ## 技术栈
 
@@ -42,7 +42,7 @@
 ```text
 .
 ├── backend/                 # Spring Boot 后端
-│   ├── db/                  # flower_shop.sql 一键初始化 / 增量迁移
+│   ├── db/                  # flower_shop.sql 一键初始化（无增量迁移脚本）
 │   ├── src/main/java/com/flower/mall/
 │   │   ├── common/          # 统一响应、分页、枚举、异常、CSV 导出
 │   │   ├── config/          # 安全、MyBatis-Plus、OpenAPI 配置
@@ -86,25 +86,7 @@
 mysql -uroot -p < backend/db/flower_shop.sql
 ```
 
-`flower_shop.sql` 已整合建库、全部表结构、演示数据和默认配置，会自动创建并使用 `flower_shop`。
-
-已有旧库升级时，先备份并核对目标库已执行的迁移，再按时间顺序执行 `backend/db/` 下尚未应用的增量脚本。当前保留的增量脚本共 11 个：
-
-```text
-migration_20261214_add_auth_element_visibility.sql
-migration_20261215_add_retention_auto_all_tables.sql
-migration_20261215_add_retention_auto_enabled.sql
-migration_20261215_add_retention_auto_tables.sql
-migration_20261215_add_retention_days.sql
-migration_20261215_add_retention_setting.sql
-migration_20261216_add_staff_menu_operation_log_retention.sql
-migration_20261216_add_staff_menu_templates.sql
-migration_20261216_add_user_feedback.sql
-migration_20261217_schema_hardening.sql
-migration_20261218_add_fulfillment_unique_node.sql
-```
-
-部分脚本不是幂等的，确认未执行后再导入；新环境直接导入 `flower_shop.sql`，无需再执行这些增量脚本。
+`flower_shop.sql` 已整合建库、全部表结构、演示数据和默认配置，会自动创建并使用 `flower_shop`，新环境无需再执行任何迁移脚本。仓库当前仅提供这一份初始化脚本；已有旧库升级时，请先备份并对比目标库与 `flower_shop.sql` 的结构差异，手工执行必要的增量变更，切勿在已有数据的库上直接重复导入初始化脚本。
 
 ### 2. 启动后端
 
@@ -113,7 +95,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-默认监听 `http://localhost:8080`，数据库默认 `localhost:3306/flower_shop`（`root/1234`）。
+启动前必须通过环境变量或未提交的本地配置提供数据库密码与 JWT 密钥，仓库不提供可用的默认值。可创建被 Git 忽略的 `backend/config/application-local.yml` 填写本地配置；默认监听 `http://localhost:8080`，数据库默认 `localhost:3306/flower_shop`（用户 `root`，密码由 `DB_PASSWORD` 提供）。
 
 ### 3. 启动前端
 
@@ -129,7 +111,7 @@ npm run dev
 ### 4. 可选服务与 AI 服务
 
 - **Redis**：默认启用（`APP_REDIS_ENABLED=true`），用于商品详情/热销缓存与 JWT 会话校验；本地没有 Redis 时设为 `false` 即自动降级为内存实现与跳过缓存。
-- **MinIO**：图片上传需要。设置 `MINIO_ENABLED=true` 并配置 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`（bucket 需可公开读，或配置 `MINIO_PUBLIC_URL`）。
+- **MinIO**：默认关闭（`MINIO_ENABLED=false`），启用后必须显式配置 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET`；`MINIO_PUBLIC_READ` 默认 `false`，仅在需要公开读取时开启，也可配置 `MINIO_PUBLIC_URL`。
 - **QQ SMTP**：邮箱验证码需要配置 `MAIL_USERNAME` 与 `MAIL_PASSWORD`（QQ 邮箱 SMTP 授权码）；未配置时发送验证码会返回错误，请通过环境变量或未提交的本地配置提供。
 - **AI 服务**：主后端默认启用 AI（`APP_AI_ENABLED=true`）并指向 `AI_BASE_URL=http://127.0.0.1:8081`。启动方式：
 
@@ -148,14 +130,15 @@ mvn spring-boot:run
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `DB_URL` | `jdbc:mysql://localhost:3306/flower_shop...` | 数据库连接 |
-| `DB_USERNAME` / `DB_PASSWORD` | `root` / `1234` | 数据库账号 |
+| `DB_USERNAME` / `DB_PASSWORD` | `root` / 空（需配置） | 数据库账号；密码无可用默认值，启动时校验 |
 | `SERVER_PORT` | `8080` | 服务端口 |
 | `APP_REDIS_ENABLED` | `true` | 是否启用 Redis |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / 空 | Redis 连接 |
-| `MINIO_ENABLED` | `false` | 是否启用 MinIO |
-| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` | - | MinIO 配置 |
+| `MINIO_ENABLED` | `false` | 是否启用 MinIO；启用时必须显式提供凭据 |
+| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` | 凭据为空 | MinIO 配置 |
+| `MINIO_AUTO_CREATE_BUCKET` / `MINIO_PUBLIC_READ` | `true` / `false` | 自动创建 bucket / 设置公开读策略 |
 | `MINIO_PUBLIC_URL` | 空 | 对象公开访问前缀 |
-| `JWT_SECRET` | 空 | 建议至少 32 字节；未设置时启动生成临时密钥，重启后已有登录失效 |
+| `JWT_SECRET` | 空（需配置） | 必须至少 32 字节，配置缺失或过短时启动失败，不会生成临时密钥或使旧令牌静默失效 |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | 空 | QQ 邮箱账号与 SMTP 授权码，仅通过未提交环境配置提供 |
 | `APP_AI_ENABLED` | `true` | 是否启用主后端 AI 代理 |
 | `AI_BASE_URL` | `http://127.0.0.1:8081` | AI 服务地址 |
@@ -184,6 +167,10 @@ AI 服务还通过环境变量读取 `DEEPSEEK_API_KEY`、`SILICONFLOW_API_KEY`�
 | `alice` | `alice123` | 顾客（可用于冷启动推荐） |
 | `bob` | `customer123` | 顾客 |
 | `disabled` | `customer123` | 已禁用账号 |
+
+### 演示数据范围
+
+初始化脚本提供 6 个账号、16 个花礼商品（含 1 个下架商品和低库存商品）、1 家上海徐汇门店、3 条收货地址、5 笔订单（已完成 / 待支付 / 已取消 / 已支付）、2 条可见评价、5 个优惠券模板（含已停用模板）、3 张不可领取的已发放用户券和 3 张未领取的定向券，以及花材/包装/规格、收藏、库存流水、推荐权重与日志、公告、AI 提示词与知识库等示例配置。演示数据未预置多门店、进行中履约或售后中的订单，这些流程需通过页面操作生成。
 
 ## 推荐算法
 
@@ -219,8 +206,9 @@ AI 服务还通过环境变量读取 `DEEPSEEK_API_KEY`、`SILICONFLOW_API_KEY`�
 cd backend
 mvn -B -ntp test
 
-# 前端类型检查 / 代码检查 / 构建
+# 前端测试（Node.js 原生测试运行器，需 Node.js 22.18+ 或 24）
 cd frontend
+npm test
 npm run typecheck
 npm run lint
 npm run build

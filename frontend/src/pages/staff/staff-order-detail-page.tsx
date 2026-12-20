@@ -29,6 +29,7 @@ import { useAuthStore } from "@/stores/auth";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { usePageTabTitle } from "@/hooks/use-page-tab-title";
 import { useCouponQuantityLimitQuery } from "@/hooks/queries";
 import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
@@ -233,14 +234,14 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
   );
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["staff"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin"] });
-    void queryClient.invalidateQueries({ queryKey: ["orders"] });
-    void queryClient.invalidateQueries({ queryKey: ["order"] });
-    void queryClient.invalidateQueries({ queryKey: ["fulfillments"] });
-    void queryClient.invalidateQueries({ queryKey: ["products"] });
-    void queryClient.invalidateQueries({ queryKey: ["product"] });
-    void queryClient.invalidateQueries({ queryKey: ["coupons"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.staffRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orderRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.fulfillmentsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.couponsRoot });
   };
 
   const issueCoupon = useMutation({
@@ -272,7 +273,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
       invalidate();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("订单状态已变化", "正在刷新订单。");
         void order.refetch();
         return;
@@ -297,13 +298,13 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
       invalidate();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 4003) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_ACCESS_DENIED) {
         toast.error("无法推进该订单", getErrorMessage(error));
         closeDialog();
         void fulfillments.refetch();
         return;
       }
-      if (error instanceof ApiError && (error.code === 5501 || error.code === 5502)) {
+      if (error instanceof ApiError && (error.code === ERROR_CODES.FULFILLMENT_STATE_INVALID || error.code === ERROR_CODES.FULFILLMENT_NODE_INVALID)) {
         toast.error("节点顺序或订单状态不允许", "正在刷新履约记录。");
         closeDialog();
         invalidate();
@@ -321,7 +322,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
       invalidate();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("当前状态无法取消", "正在刷新订单。");
         closeDialog();
         invalidate();
@@ -340,7 +341,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
       invalidate();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("当前状态无法快速退款", "订单已接单或状态已变化，正在刷新订单。");
         closeDialog();
         invalidate();
@@ -362,7 +363,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
       invalidate();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("当前状态无法处理售后", "正在刷新订单。");
         closeDialog();
         invalidate();
@@ -461,7 +462,7 @@ export function StaffOrderDetailPage({ admin = false }: StaffOrderDetailPageProp
 
   if (order.isError) {
     const error = order.error instanceof ApiError ? order.error : null;
-    if (error?.code === 4001) {
+    if (error?.code === ERROR_CODES.ORDER_NOT_FOUND) {
       return (
         <EmptyState
           icon={FileQuestion}

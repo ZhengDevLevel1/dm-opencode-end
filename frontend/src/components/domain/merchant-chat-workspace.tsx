@@ -772,7 +772,7 @@ export function MerchantChatWorkspace({ renderMessage }: MerchantChatWorkspacePr
         ),
       };
     });
-    void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminProductsRoot });
     if (activeId != null) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.merchantAiConversation(activeId),

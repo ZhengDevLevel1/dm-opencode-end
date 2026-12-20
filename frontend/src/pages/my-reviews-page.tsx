@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 import { resolveImageUrl } from "@/lib/image";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys } from "@/lib/query-keys";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { toast } from "@/stores/toast";
 import type { OrderItemVO, OrderVO, PageResult, ReviewVO } from "@/types/api";
 import { Rating, StarInput } from "@/components/domain/rating";
@@ -106,7 +107,7 @@ export function MyReviewsPage() {
       .markMyRepliesRead()
       .then(() => {
         queryClient.setQueryData(queryKeys.reviewsMyUnread, 0);
-        void queryClient.invalidateQueries({ queryKey: ["reviews", "my"] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.reviewsMyRoot });
       })
       .catch(() => undefined);
   }, [queryClient, tab, unreadReplyCount]);
@@ -213,34 +214,34 @@ export function MyReviewsPage() {
       setTarget(null);
       setContent("");
       setImages([]);
-      void queryClient.invalidateQueries({ queryKey: ["reviews"] });
-      void queryClient.invalidateQueries({ queryKey: ["orders"] });
-      void queryClient.invalidateQueries({ queryKey: ["order"] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
-      void queryClient.invalidateQueries({ queryKey: ["product"] });
-      void queryClient.invalidateQueries({ queryKey: ["staff"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reviewsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orderRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminRoot });
     },
     onError: (error) => {
       if (error instanceof ApiError) {
-        if (error.code === 6001) {
+        if (error.code === ERROR_CODES.REVIEW_DUPLICATE) {
           toast.info("这件花礼已评价过", "正在刷新待评价列表。");
           setTarget(null);
-          void queryClient.invalidateQueries({ queryKey: ["orders"] });
-          void queryClient.invalidateQueries({ queryKey: ["order"] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.orderRoot });
           return;
         }
-        if (error.code === 6002) {
+        if (error.code === ERROR_CODES.REVIEW_NOT_ALLOWED) {
           toast.error("当前订单状态不能评价", "只有已完成订单可以评价，正在刷新。");
           setTarget(null);
-          void queryClient.invalidateQueries({ queryKey: ["orders"] });
-          void queryClient.invalidateQueries({ queryKey: ["order"] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.orderRoot });
           return;
         }
-        if (error.code === 6003) {
+        if (error.code === ERROR_CODES.REVIEW_NOT_FOUND) {
           toast.error("评价目标不存在", "订单明细可能已变化，请刷新后重试。");
           setTarget(null);
-          void queryClient.invalidateQueries({ queryKey: ["orders"] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
           return;
         }
       }

@@ -1,9 +1,10 @@
 import { useIsFetching } from "@tanstack/react-query";
 import { ClipboardList, Loader2 } from "lucide-react";
 import { OrderFulfillmentPanel } from "@/components/domain/order-fulfillment-panel";
+import { queryKeys } from "@/lib/query-keys";
 
 export function StaffOrdersPage() {
-  const fetching = useIsFetching({ queryKey: ["staff", "orders"] });
+  const fetching = useIsFetching({ queryKey: queryKeys.staffOrdersRoot });
 
   return (
     <div className="space-y-4">

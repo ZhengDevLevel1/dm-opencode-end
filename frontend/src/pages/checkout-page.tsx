@@ -34,8 +34,9 @@ import {
 } from "@/lib/checkout-session";
 import { defaultDeliverySelection, deliveryWindowError, toDeliveryAt } from "@/lib/business-hours";
 import { distanceKm, isExpressDelivery, nearestStoreId } from "@/lib/geo";
-import { formatCurrency, formatMoney } from "@/lib/format";
+import { formatCurrency, formatDate, formatMoney } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { toast } from "@/stores/toast";
 import type { AddressVO, CartItemVO, CustomerCouponVO, OrderVO, PaymentVO } from "@/types/api";
 import { AddressDialog } from "@/components/domain/address-dialog";
@@ -408,12 +409,27 @@ export function CheckoutPage() {
       coupons.map((coupon) => {
         const eligible = couponEligibleCents(coupon, subtotalCents, productSubtotals);
         const threshold = Math.round(coupon.thresholdAmount * 100);
+        const rule =
+          threshold > 0
+            ? `满${formatCurrency(coupon.thresholdAmount)}减${formatCurrency(coupon.discountAmount)}`
+            : `无门槛减${formatCurrency(coupon.discountAmount)}`;
+        const scope =
+          coupon.scopeType === "PRODUCT"
+            ? `仅限：${coupon.productNames.join("、") || "指定商品"}`
+            : "全场通用";
+        const validity = coupon.validTo
+          ? `有效期至 ${formatDate(coupon.validTo)}`
+          : "长期有效";
+        const unavailable =
+          eligible < threshold
+            ? eligible <= 0 && coupon.scopeType === "PRODUCT"
+              ? "本单商品不适用"
+              : `还差${formatCurrency(Math.max(0, threshold - eligible) / 100)}可用`
+            : null;
         return {
           value: String(coupon.id),
-          label:
-            threshold > 0
-              ? `${coupon.name} · 满${formatCurrency(coupon.thresholdAmount)}减${formatCurrency(coupon.discountAmount)}`
-              : `${coupon.name} · 立减${formatCurrency(coupon.discountAmount)}`,
+          label: `${coupon.name} · ${rule}`,
+          description: [scope, validity, unavailable].filter(Boolean).join(" · "),
           disabled: eligible < threshold,
         };
       }),
@@ -449,13 +465,13 @@ export function CheckoutPage() {
   const invalidateAfterOrder = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
     void queryClient.invalidateQueries({ queryKey: queryKeys.myCoupons });
-    void queryClient.invalidateQueries({ queryKey: ["orders"] });
-    void queryClient.invalidateQueries({ queryKey: ["order"] });
-    void queryClient.invalidateQueries({ queryKey: ["products"] });
-    void queryClient.invalidateQueries({ queryKey: ["product"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orderRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.hotProducts });
-    void queryClient.invalidateQueries({ queryKey: ["staff"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.staffRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminRoot });
   };
 
   const handleCreateOrder = async () => {
@@ -534,20 +550,25 @@ export function CheckoutPage() {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 9001) {
-          toast.error("收货地址已失效", "请重新选择地址。");
+        if (error.code === ERROR_CODES.ADDRESS_NOT_FOUND) {
+          toast.error("收货地址已失效", "请重新选择地址");
           void queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
-        } else if (error.code === 9102 || error.code === 9103) {
+        } else if (error.code === ERROR_CODES.STORE_DISABLED || error.code === ERROR_CODES.STORE_UNAVAILABLE) {
           toast.error("暂无可用的配送门店", error.message);
           void queryClient.invalidateQueries({ queryKey: queryKeys.stores });
         } else if (buyNowMode) {
-          if (error.code === 2001 || error.code === 2002 || error.code === 2003 || error.code === 400) {
+          if (
+            error.code === ERROR_CODES.PRODUCT_NOT_FOUND
+            || error.code === ERROR_CODES.PRODUCT_OFF_SHELF
+            || error.code === ERROR_CODES.STOCK_INSUFFICIENT
+            || error.code === ERROR_CODES.BAD_REQUEST
+          ) {
             const title =
-              error.code === 2001
+              error.code === ERROR_CODES.PRODUCT_NOT_FOUND
                 ? "花礼不存在"
-                : error.code === 2002
+                : error.code === ERROR_CODES.PRODUCT_OFF_SHELF
                   ? "花礼已下架"
-                  : error.code === 2003
+                  : error.code === ERROR_CODES.STOCK_INSUFFICIENT
                     ? "库存不足"
                     : "下单信息已变化";
             toast.error(title, error.message);
@@ -555,17 +576,17 @@ export function CheckoutPage() {
           } else {
             toast.error("下单失败", error.message);
           }
-        } else if (error.code === 3002) {
-          toast.error("购物车为空", "请返回购物车重新选择花礼。");
+        } else if (error.code === ERROR_CODES.CART_EMPTY) {
+          toast.error("购物车为空", "请返回购物车重新选择花礼");
           navigate("/cart");
-        } else if (error.code === 2002) {
-          toast.error("花礼已下架", "请返回购物车调整后再下单。");
+        } else if (error.code === ERROR_CODES.PRODUCT_OFF_SHELF) {
+          toast.error("花礼已下架", "请返回购物车，调整后重新下单");
           navigate("/cart");
-        } else if (error.code === 2003) {
+        } else if (error.code === ERROR_CODES.STOCK_INSUFFICIENT) {
           toast.error("库存不足", error.message);
           navigate("/cart");
-        } else if (error.code === 3001) {
-          toast.error("购物车已变化", "正在刷新购物车，请重新确认。");
+        } else if (error.code === ERROR_CODES.CART_ITEM_NOT_FOUND) {
+          toast.error("购物车已变化", "已刷新购物车，请重新确认。");
           void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         } else {
           toast.error("下单失败", error.message);
@@ -591,11 +612,11 @@ export function CheckoutPage() {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 5003) {
-          toast.info("订单已支付", "无需重复支付，正在前往订单详情。");
+        if (error.code === ERROR_CODES.PAYMENT_DUPLICATE) {
+          toast.info("订单已支付", "请勿重复支付，正在前往订单详情。");
           setPaymentOpen(false);
           if (createdOrder) navigate(`/orders/${createdOrder.id}`, { replace: true });
-        } else if (error.code === 4002) {
+        } else if (error.code === ERROR_CODES.ORDER_STATE_INVALID) {
           toast.error("订单状态不允许支付", "正在刷新订单状态。");
           setPaymentOpen(false);
           if (createdOrder) navigate(`/orders/${createdOrder.id}`, { replace: true });
@@ -1054,6 +1075,7 @@ export function CheckoutPage() {
                   value={selectedCouponId}
                   onChange={setSelectedCouponId}
                   placeholder="不使用优惠券"
+                  panelMaxHeight={360}
                   disabled={Boolean(createdOrder)}
                 />
               )}
@@ -1063,7 +1085,7 @@ export function CheckoutPage() {
                     ? `仅限：${selectedCoupon.productNames.join("、") || "指定商品"}`
                     : "全场通用"}
                   {selectedCoupon.validTo
-                    ? ` · ${selectedCoupon.validTo.slice(0, 10)} 前有效`
+                    ? ` · ${formatDate(selectedCoupon.validTo)} 前有效`
                     : ""}
                 </p>
               ) : null}

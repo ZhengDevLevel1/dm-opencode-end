@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-要求 Node.js 20+（建议 20 或 22）与可用的后端服务。
+要求 Node.js 20+（建议 20 或 22）与可用的后端服务；前端单元测试使用 Node.js 原生 TypeScript 类型剥离和 `node:test`，需要 Node.js 22.18+ 或 24。
 
 ```bash
 npm install
@@ -17,6 +17,7 @@ npm run dev
 ```bash
 npm run typecheck   # TypeScript 严格检查
 npm run lint        # ESLint
+npm test            # Node 原生单元测试（无需额外依赖）
 npm run build       # tsc --noEmit + 生产构建
 npm run preview     # 预览 dist
 ```
@@ -30,7 +31,7 @@ npm run preview     # 预览 dist
 | `VITE_AMAP_KEY` | 空（需配置） | 高德 JS API Key（不是 Web 服务/REST Key），用于地址选点、配送地图和门店地图 |
 | `VITE_AMAP_SECURITY_CODE` | 空（需配置） | 与 JS API Key 配套的安全密钥；2021-12-02 后创建的 Key 必须配置，否则地图/逆地理编码失败 |
 
-图片上传走登录接口 `POST /api/files/images`（multipart，字段 `file` 与 `category`，分类 `avatar`/`product`/`background`，支持 JPG/PNG/WEBP/GIF，单张最大 5MB）。前端 `ImageUpload`/`MultiImageUpload` 负责上传、排序和失败占位；后端未启用 MinIO 时上传会报错，图片地址可直接保存到用户头像或商品字段。
+图片上传走登录接口 `POST /api/files/images`（multipart，字段 `file` 与 `category`，分类 `avatar`/`product`/`background`/`flower`/`review`/`service`，支持 JPG/PNG/WEBP/GIF，单张最大 5MB）。`product`、`flower` 仅 `ADMIN`/`STAFF` 可上传，其余分类登录用户可用；前端 `ImageUpload`/`MultiImageUpload` 负责上传、排序和失败占位；后端 MinIO 默认关闭，未启用时上传会报错，图片地址可直接保存到用户头像、商品字段或客服消息。
 
 ## 路由与权限
 
@@ -40,14 +41,14 @@ npm run preview     # 预览 dist
 | `/recommendations`、`/ai` | 智能推荐、AI 花艺师 | 公开 |
 | `/login`、`/register` | 登录 / 注册 | 公开 |
 | `/cart`、`/checkout`、`/orders`、`/orders/:id` | 购物车、结算、订单列表/详情 | 登录 |
-| `/messages`、`/favorites`、`/addresses`、`/coupons` | 消息、收藏、地址簿、领券中心 | 登录（`/coupons` 为 CUSTOMER/ADMIN） |
+| `/messages`、`/favorites`、`/addresses`、`/coupons` | 消息、收藏、地址簿、领券中心 | 登录 |
 | `/reviews`、`/profile`、`/settings` | 我的评价、个人中心、偏好设置 | 登录 |
 | `/staff/orders`、`/staff/orders/:id` | 履约工作台/订单详情 | 店员菜单 `staff.orders` |
 | `/staff/inventory` | 库存管理 | 店员菜单 `staff.inventory` |
 | `/staff/products`、`/staff/catalog`、`/staff/tags` | 商品、花材包装、标签维护 | 店员菜单 `staff.products`/`staff.catalog`/`staff.tags` |
 | `/staff/metrics`、`/staff/insights` | 指标配置、客户洞察 | 店员菜单 `staff.metrics`/`staff.insights` |
 | `/staff/store`、`/staff/ai` | 我的门店、履约 AI 助手 | 店员菜单 `staff.store`/`staff.ai` |
-| `/coupons`、`/staff/service`、`/staff/coupons` | 我的优惠券、客服接待、优惠券发放 | 登录可访问 `/coupons`；店员菜单 `staff.service`/`staff.coupons` |
+| `/coupons`、`/staff/service`、`/staff/coupons` | 我的优惠券、客服接待、优惠券发放 | 登录可访问（`/staff/coupons` 需店员菜单 `staff.coupons`） |
 | `/admin`、`/admin/orders`、`/admin/orders/:id` | 经营总览、订单总览/详情 | ADMIN |
 | `/admin/products`、`/admin/catalog`、`/admin/tags`、`/admin/metrics` | 商品、花材包装、标签、指标配置 | ADMIN |
 | `/admin/users`、`/admin/stores`、`/admin/coupons`、`/admin/announcement` | 用户、门店、优惠券、公告管理 | ADMIN |
@@ -78,7 +79,7 @@ src/
     domain/            # 商品、订单、评价、状态等业务组件
     ui/                # 无 Radix 的轻量基础组件
   hooks/               # 公共查询与登录跳转
-  lib/                 # API Client、服务、查询键、格式化、存储
+  lib/                 # API Client、服务、查询键、错误码、格式化、存储（含 node:test 单元测试）
   pages/
     admin/             # 管理员页面
     staff/             # 店员页面
@@ -91,7 +92,8 @@ src/
 ## 联调约定
 
 - 成功响应必须同时满足 HTTP 成功与 `code === 200`；分页参数满足 `page >= 1`、`size <= 100`。
-- 常见业务错误码：`1001` 用户名已存在、`1005` 原密码错误、`2002` 商品已下架、`2003` 库存不足、`3002` 购物车为空、`4002` 订单状态冲突、`6001` 已评价、`7001` 推荐权重无效。
+- 常见业务错误码统一从 `src/lib/error-codes.ts` 的 `ERROR_CODES` 读取，不要硬编码数字：`1001` 用户名已存在、`1005` 原密码错误、`2002` 商品已下架、`2003` 库存不足、`3002` 购物车为空、`4002` 订单状态冲突、`6001` 已评价、`7001` 推荐权重无效。
+- 服务端状态缓存键集中在 `src/lib/query-keys.ts`；缓存失效使用 `queryKeys` 根常量（如 `ordersRoot`、`productsRoot`、`adminRoot`）或 `queryInvalidation` 工具，不在页面中直接写内联键数组。
 - 顾客只能取消 `PENDING_PAYMENT` 订单；申请售后只能针对 `COMPLETED` 订单。
 - 店员可取消 `PENDING_PAYMENT` 与 `PAID` 订单；售后处理只针对 `AFTER_SALE` 订单。
 - 履约节点严格按 `ACCEPTED → PREPARING → DELIVERING → SIGNED` 推进。

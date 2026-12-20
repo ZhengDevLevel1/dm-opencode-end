@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,7 +27,11 @@ public class FileController {
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @OperationLogRecord(module = "文件", operation = "上传图片", saveParams = false)
     public ApiResponse<FileUploadVO> uploadImage(@RequestParam("file") MultipartFile file,
-                                                 @RequestParam(value = "category", defaultValue = "product") String category) {
-        return ApiResponse.ok(fileStorageService.uploadImage(file, category));
+                                                 @RequestParam(value = "category", defaultValue = "product") String category,
+                                                 Authentication authentication) {
+        boolean canManageCatalog = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
+                        || "ROLE_STAFF".equals(authority.getAuthority()));
+        return ApiResponse.ok(fileStorageService.uploadImage(file, category, canManageCatalog));
     }
 }

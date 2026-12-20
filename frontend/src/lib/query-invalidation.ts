@@ -3,15 +3,15 @@ import { queryKeys } from "./query-keys";
 
 export function invalidateCatalogQueries(queryClient: QueryClient, productId?: number) {
   const prefixes: ReadonlyArray<ReadonlyArray<string>> = [
-    ["products"],
+    queryKeys.productsRoot,
     queryKeys.hotProducts,
-    ["recommendations"],
-    ["staff", "products"],
-    ["staff", "inventory"],
-    ["admin", "products"],
-    ["admin", "overview"],
-    ["admin", "top-products"],
-    ["admin", "category-sales"],
+    queryKeys.recommendationsRoot,
+    queryKeys.staffProductsRoot,
+    queryKeys.staffInventoryRoot,
+    queryKeys.adminProductsRoot,
+    queryKeys.adminOverviewRoot,
+    queryKeys.adminTopProductsRoot,
+    queryKeys.adminCategorySalesRoot,
     queryKeys.flowerMaterials,
     queryKeys.wrapColors,
     queryKeys.adminFlowerMaterials,

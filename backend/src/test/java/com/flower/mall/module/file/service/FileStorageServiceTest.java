@@ -7,10 +7,41 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FileStorageServiceTest {
 
     private final FileStorageService service = new FileStorageService(new AppProperties());
+
+    @Test
+    void catalogCategoriesRequireCatalogManagementPermission() {
+        MockMultipartFile png = file("image.png", "image/png",
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
+
+        BusinessException productDenied = assertThrows(BusinessException.class,
+                () -> service.uploadImage(png, "product", false));
+        assertThat(productDenied.getCode()).isEqualTo(403);
+        BusinessException flowerDenied = assertThrows(BusinessException.class,
+                () -> service.uploadImage(png, "flower", false));
+        assertThat(flowerDenied.getCode()).isEqualTo(403);
+
+        BusinessException backgroundDisabled = assertThrows(BusinessException.class,
+                () -> service.uploadImage(png, "background", false));
+        assertThat(backgroundDisabled.getCode()).isEqualTo(8001);
+        BusinessException productAllowed = assertThrows(BusinessException.class,
+                () -> service.uploadImage(png, "product", true));
+        assertThat(productAllowed.getCode()).isEqualTo(8001);
+    }
+
+    @Test
+    void enabledMinioRequiresExplicitCredentials() {
+        AppProperties properties = new AppProperties();
+        properties.getMinio().setEnabled(true);
+
+        assertThatThrownBy(() -> new FileStorageService(properties))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("MINIO_ACCESS_KEY");
+    }
 
     @Test
     void acceptsMatchingImageSignatures() {

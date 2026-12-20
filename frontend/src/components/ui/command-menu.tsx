@@ -114,7 +114,7 @@ export function CommandMenu() {
   }, [trimmed]);
 
   const productQuery = useQuery({
-    queryKey: ["command", "products", debouncedTrimmed],
+    queryKey: queryKeys.commandProducts(debouncedTrimmed),
     queryFn: () => productService.list({ keyword: debouncedTrimmed, page: 1, size: 5 }),
     enabled: open && debouncedTrimmed.length > 0,
     staleTime: 30_000,

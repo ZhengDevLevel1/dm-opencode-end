@@ -26,6 +26,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
+import { queryKeys } from "@/lib/query-keys";
 import { roleLabelOf } from "@/lib/permissions";
 import { adminService } from "@/lib/services";
 import { toast } from "@/stores/toast";
@@ -121,7 +122,7 @@ export function AdminFeedbackPage() {
         feedback.status === "HANDLED" ? "已标记为已处理" : "已恢复为待处理",
         "反馈状态已同步更新。",
       );
-      void queryClient.invalidateQueries({ queryKey: ["admin", "feedback"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminFeedbackRoot });
     },
     onError: (error) => toast.error("状态更新失败", getErrorMessage(error)),
   });
@@ -131,7 +132,7 @@ export function AdminFeedbackPage() {
     onSuccess: () => {
       toast.success("反馈已删除");
       setDeleteTarget(null);
-      void queryClient.invalidateQueries({ queryKey: ["admin", "feedback"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminFeedbackRoot });
     },
     onError: (error) => toast.error("删除失败", getErrorMessage(error)),
   });

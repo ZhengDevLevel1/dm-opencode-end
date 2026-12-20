@@ -48,6 +48,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { roleLabelOf } from "@/lib/permissions";
 import { useAuthBackgroundQuery } from "@/hooks/queries";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { resolveImageUrl } from "@/lib/image";
 import {
   AUTH_AMBIENT_BACKGROUND,
@@ -734,11 +735,11 @@ function AccountSettings() {
         },
       });
     } catch (error) {
-      if (error instanceof ApiError && error.code === 1005) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.PASSWORD_INCORRECT) {
         setError("oldPassword", { type: "server", message: "原密码不正确" });
         return;
       }
-      if (error instanceof ApiError && error.code === 1006) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.EMAIL_CODE_INVALID) {
         setError("emailCode", { type: "server", message: "验证码错误或已过期，请重新获取" });
         return;
       }

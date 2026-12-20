@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Christmas wreath">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0fdf4"/>
+      <stop offset="1" stop-color="#dcfce7"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="400" r="300" fill="#fff" opacity=".55"/>
+  <circle cx="400" cy="400" r="185" fill="none" stroke="#166534" stroke-width="105"/>
+  <g fill="#15803d">
+    <circle cx="400" cy="176" r="62"/><circle cx="500" cy="200" r="60"/><circle cx="570" cy="280" r="60"/>
+    <circle cx="592" cy="385" r="62"/><circle cx="570" cy="490" r="60"/><circle cx="500" cy="572" r="61"/>
+    <circle cx="400" cy="602" r="62"/><circle cx="300" cy="575" r="60"/><circle cx="228" cy="495" r="60"/>
+    <circle cx="205" cy="390" r="62"/><circle cx="230" cy="285" r="60"/><circle cx="300" cy="205" r="61"/>
+  </g>
+  <g fill="#22c55e">
+    <circle cx="440" cy="168" r="34"/><circle cx="540" cy="230" r="32"/><circle cx="598" cy="330" r="34"/>
+    <circle cx="600" cy="440" r="32"/><circle cx="535" cy="545" r="34"/><circle cx="430" cy="606" r="32"/>
+    <circle cx="320" cy="600" r="34"/><circle cx="235" cy="530" r="32"/><circle cx="190" cy="430" r="34"/>
+    <circle cx="205" cy="320" r="32"/><circle cx="270" cy="220" r="34"/><circle cx="365" cy="170" r="32"/>
+  </g>
+  <g fill="#ef4444">
+    <circle cx="470" cy="240" r="20"/><circle cx="560" cy="360" r="19"/><circle cx="530" cy="500" r="20"/>
+    <circle cx="400" cy="570" r="19"/><circle cx="280" cy="500" r="20"/><circle cx="240" cy="350" r="19"/>
+    <circle cx="320" cy="230" r="18"/>
+  </g>
+  <g fill="none" stroke="#fde68a" stroke-width="6">
+    <circle cx="400" cy="400" r="130" stroke-dasharray="4 30" stroke-linecap="round" opacity=".8"/>
+  </g>
+  <g transform="translate(400 610)">
+    <path d="M0 0 C-55 -38 -95 -12 -65 24 C-35 58 0 22 0 0 C0 22 35 58 65 24 C95 -12 55 -38 0 0 Z" fill="#dc2626"/>
+    <circle r="16" fill="#b91c1c"/>
+    <path d="M0 18 L-28 72 M0 18 L28 72 M0 18 L0 84" stroke="#dc2626" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g fill="#fef3c7">
+    <circle cx="160" cy="150" r="7"/><circle cx="655" cy="180" r="6"/><circle cx="660" cy="610" r="7"/><circle cx="150" cy="620" r="6"/>
+  </g>
+</svg>

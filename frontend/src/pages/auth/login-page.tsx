@@ -8,6 +8,7 @@ import { AlertCircle, Check, CheckCircle2, LogIn, Mail } from "lucide-react";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { ApiError } from "@/lib/api-client";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { defaultLandingFor } from "@/lib/permissions";
 import { handleFormFieldNavigation } from "@/lib/form-navigation";
 import { getRememberedUsername, setRememberedUsername } from "@/lib/storage";
@@ -114,9 +115,9 @@ export function LoginPage() {
       finishLogin(result);
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 1003) {
+        if (error.code === ERROR_CODES.LOGIN_FAILED) {
           passwordForm.setError("password", { message: "用户名或密码错误" });
-        } else if (error.code === 1004) {
+        } else if (error.code === ERROR_CODES.USER_DISABLED) {
           setFormError("账号已被禁用，请联系管理员。");
         } else if (error.status === 401) {
           setFormError("用户名或密码错误，请重新输入。");
@@ -137,11 +138,11 @@ export function LoginPage() {
       finishLogin(result);
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 1006) {
+        if (error.code === ERROR_CODES.EMAIL_CODE_INVALID) {
           emailForm.setError("code", { message: "验证码错误或已过期，请重新获取" });
-        } else if (error.code === 1008) {
+        } else if (error.code === ERROR_CODES.EMAIL_NOT_REGISTERED) {
           emailForm.setError("email", { message: "该邮箱尚未注册，请先创建账号" });
-        } else if (error.code === 1004) {
+        } else if (error.code === ERROR_CODES.USER_DISABLED) {
           setFormError("账号已被禁用，请联系管理员。");
         } else {
           setFormError(error.message);

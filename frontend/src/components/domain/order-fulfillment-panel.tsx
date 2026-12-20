@@ -98,9 +98,9 @@ export function OrderFulfillmentPanel({
     mutationFn: (id: number) => staffService.accept(id),
     onSuccess: (_, id) => {
       toast.success("已接单", "订单已进入履约中，请继续备花。");
-      void queryClient.invalidateQueries({ queryKey: ["staff"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin"] });
-      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
       navigate(`${detailBasePath}/${id}`);
     },
     onError: (error) => toast.error("接单失败", getErrorMessage(error)),

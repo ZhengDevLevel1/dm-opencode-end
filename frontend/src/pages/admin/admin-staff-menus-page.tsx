@@ -519,7 +519,7 @@ export function AdminStaffMenusPage() {
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.staffMenus });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminStaffMenus });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "logs"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminLogsRoot });
     },
     onError: (error) => toast.error("保存菜单权限失败", getErrorMessage(error)),
   });

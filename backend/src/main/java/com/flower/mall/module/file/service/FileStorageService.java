@@ -30,6 +30,7 @@ public class FileStorageService {
     private static final long MAX_IMAGE_SIZE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_CATEGORIES = Set.of(
             "avatar", "product", "background", "review", "flower", "service");
+    private static final Set<String> CATALOG_MANAGEMENT_CATEGORIES = Set.of("product", "flower");
     private static final Map<String, String> CONTENT_TYPE_EXTENSIONS = Map.of(
             "image/jpeg", "jpg",
             "image/png", "png",
@@ -43,20 +44,29 @@ public class FileStorageService {
     public FileStorageService(AppProperties properties) {
         this.properties = properties;
         AppProperties.Minio minio = properties.getMinio();
-        this.minioClient = minio.isEnabled()
-                ? MinioClient.builder()
-                        .endpoint(minio.getEndpoint())
-                        .credentials(minio.getAccessKey(), minio.getSecretKey())
-                        .build()
-                : null;
+        if (minio.isEnabled()) {
+            if (!StringUtils.hasText(minio.getAccessKey()) || !StringUtils.hasText(minio.getSecretKey())) {
+                throw new IllegalStateException(
+                        "MinIO is enabled but MINIO_ACCESS_KEY / MINIO_SECRET_KEY are not configured");
+            }
+            this.minioClient = MinioClient.builder()
+                    .endpoint(minio.getEndpoint())
+                    .credentials(minio.getAccessKey(), minio.getSecretKey())
+                    .build();
+        } else {
+            this.minioClient = null;
+        }
     }
 
-    public FileUploadVO uploadImage(MultipartFile file, String category) {
+    public FileUploadVO uploadImage(MultipartFile file, String category, boolean canManageCatalog) {
+        String normalizedCategory = normalizeCategory(category);
+        if (CATALOG_MANAGEMENT_CATEGORIES.contains(normalizedCategory) && !canManageCatalog) {
+            throw BusinessException.of(ErrorCode.FORBIDDEN);
+        }
         AppProperties.Minio minio = properties.getMinio();
         if (!minio.isEnabled() || minioClient == null) {
             throw BusinessException.of(ErrorCode.FILE_UPLOAD_DISABLED);
         }
-        String normalizedCategory = normalizeCategory(category);
         String contentType = validateImage(file);
         ensureBucket(minio);
 

@@ -890,13 +890,13 @@ function ProductEditorDialog({
     },
     onSuccess: (saved) => {
       toast.success(product ? "商品已更新" : "商品已创建", saved.name);
-      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "product", saved.id] });
-      void queryClient.invalidateQueries({ queryKey: ["staff", "products"] });
-      void queryClient.invalidateQueries({ queryKey: ["staff", "product", saved.id] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
-      void queryClient.invalidateQueries({ queryKey: ["product", saved.id] });
-      void queryClient.invalidateQueries({ queryKey: ["staff", "inventory"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminProductsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminProduct(saved.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffProductsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffProduct(saved.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.product(saved.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.staffInventoryRoot });
       onOpenChange(false);
     },
     onError: (error) => toast.error(product ? "商品更新失败" : "商品创建失败", getErrorMessage(error)),

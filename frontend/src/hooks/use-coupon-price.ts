@@ -31,7 +31,8 @@ function fromCustomerCoupon(coupon: CustomerCouponVO): CouponChoiceBase {
 
 /**
  * 当前账号真实可用的优惠券池：顾客、店员与管理员取「已领取」+「可领取」。
- * 同一券模板只保留一张（优先已领取的券）。列表页应在页面级调用一次后复用。
+ * 按用户券 id 保留全部已领取券（同一模板可持有多张）；可领取券已由后端按模板去重。
+ * 列表页应在页面级调用一次后复用。
  */
 export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
   const role = useAuthStore((state) => state.user?.role);
@@ -52,10 +53,10 @@ export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
       ),
     ];
 
-    const seenCouponIds = new Set<number>();
+    const seenCouponChoiceIds = new Set<number>();
     return list.filter((coupon) => {
-      if (seenCouponIds.has(coupon.couponId)) return false;
-      seenCouponIds.add(coupon.couponId);
+      if (seenCouponChoiceIds.has(coupon.id)) return false;
+      seenCouponChoiceIds.add(coupon.id);
       return true;
     });
   }, [canUseCouponPool, claimableQuery.data, customerQuery.data, enabled]);

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { EmailCodeField } from "@/components/domain/email-code-field";
 import { authService } from "@/lib/services";
 import { ApiError } from "@/lib/api-client";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { handleFormFieldNavigation } from "@/lib/form-navigation";
 import { toast } from "@/stores/toast";
 
@@ -88,11 +89,11 @@ export function RegisterPage() {
       navigate("/login?registered=1", { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 1001) {
+        if (error.code === ERROR_CODES.USERNAME_EXISTS) {
           setError("username", { message: "用户名已存在，请换一个" });
-        } else if (error.code === 1009) {
+        } else if (error.code === ERROR_CODES.EMAIL_ALREADY_REGISTERED) {
           setError("email", { message: "该邮箱已被注册，请直接登录" });
-        } else if (error.code === 1006) {
+        } else if (error.code === ERROR_CODES.EMAIL_CODE_INVALID) {
           setError("emailCode", { message: "验证码错误或已过期，请重新获取" });
         } else {
           setFormError(error.message);

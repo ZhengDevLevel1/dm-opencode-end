@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Preserved rose in glass dome">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fdf2f8"/>
+      <stop offset="1" stop-color="#fce7f3"/>
+    </linearGradient>
+    <radialGradient id="dome" cx=".38" cy=".28" r=".75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".78"/>
+      <stop offset=".6" stop-color="#fbcfe8" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#f9a8d4" stop-opacity=".3"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="380" r="300" fill="#fff" opacity=".45"/>
+  <ellipse cx="400" cy="695" rx="240" ry="38" fill="#db2777" opacity=".12"/>
+  <path d="M255 615 C255 370 310 185 400 185 C490 185 545 370 545 615 Z" fill="url(#dome)" stroke="#f9a8d4" stroke-width="5"/>
+  <path d="M400 590 C398 510 400 440 400 380" fill="none" stroke="#4d7c62" stroke-width="9" stroke-linecap="round"/>
+  <path d="M400 520 Q335 485 310 425 Q375 445 400 495 Z" fill="#5f9a72"/>
+  <path d="M400 540 Q465 505 490 445 Q425 465 400 515 Z" fill="#4d8a68"/>
+  <g transform="translate(400 365)">
+    <circle cx="0" cy="-55" r="52" fill="#be185d"/>
+    <circle cx="55" cy="-18" r="51" fill="#db2777"/>
+    <circle cx="34" cy="45" r="50" fill="#be185d"/>
+    <circle cx="-34" cy="45" r="50" fill="#db2777"/>
+    <circle cx="-55" cy="-18" r="51" fill="#be185d"/>
+    <circle r="48" fill="#ec4899"/>
+    <circle r="32" fill="#f472b6"/>
+    <path d="M-24 -24 Q0 -44 24 -24 Q44 0 24 24 Q0 44 -24 24 Q-44 0 -24 -24" fill="none" stroke="#fbcfe8" stroke-width="5" opacity=".8"/>
+    <circle r="12" fill="#fce7f3"/>
+  </g>
+  <g fill="#fb7185" opacity=".8">
+    <circle cx="330" cy="280" r="7"/><circle cx="480" cy="310" r="8"/><circle cx="305" cy="360" r="6"/><circle cx="490" cy="385" r="7"/>
+  </g>
+  <path d="M300 230 C310 205 335 195 355 198" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".8"/>
+  <ellipse cx="400" cy="635" rx="155" ry="28" fill="#831843"/>
+  <path d="M235 615 Q400 665 565 615 L545 705 Q400 745 255 705 Z" fill="#9d174d" stroke="#831843" stroke-width="4"/>
+  <ellipse cx="400" cy="615" rx="165" ry="30" fill="#be185d"/>
+  <path d="M280 665 Q400 700 520 665" fill="none" stroke="#fbcfe8" stroke-width="6" opacity=".55"/>
+</svg>

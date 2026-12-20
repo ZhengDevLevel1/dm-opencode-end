@@ -75,8 +75,8 @@ export function AdminCatalogPage() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminWrapColors });
     void queryClient.invalidateQueries({ queryKey: queryKeys.flowerMaterials });
     void queryClient.invalidateQueries({ queryKey: queryKeys.wrapColors });
-    void queryClient.invalidateQueries({ queryKey: ["product"] });
-    void queryClient.invalidateQueries({ queryKey: ["products"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
   };
 
   const deleteFlowerMutation = useMutation({

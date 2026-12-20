@@ -16,6 +16,7 @@ import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-options";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { toast } from "@/stores/toast";
 import type { OrderStatus, OrderVO } from "@/types/api";
 import { useDict } from "@/hooks/queries";
@@ -126,17 +127,17 @@ export function OrdersPage() {
   };
 
   const invalidateOrder = (orderId: number) => {
-    void queryClient.invalidateQueries({ queryKey: ["orders"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.order(orderId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.payment(orderId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.fulfillments(orderId) });
-    void queryClient.invalidateQueries({ queryKey: ["coupons"] });
-    void queryClient.invalidateQueries({ queryKey: ["products"] });
-    void queryClient.invalidateQueries({ queryKey: ["product"] });
-    void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.couponsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.productRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.recommendationsRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.hotProducts });
-    void queryClient.invalidateQueries({ queryKey: ["staff"] });
-    void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.staffRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminRoot });
   };
 
   const cancelMutation = useMutation({
@@ -172,7 +173,7 @@ export function OrdersPage() {
       setReason("");
     },
     onError: (error, id) => {
-      if (error instanceof ApiError && error.code === 4002) {
+      if (error instanceof ApiError && error.code === ERROR_CODES.ORDER_STATE_INVALID) {
         toast.error("当前状态无法快速退款", "订单已接单或状态已变化，正在刷新订单。");
         setDialog(null);
         setReason("");
@@ -344,7 +345,7 @@ export function OrdersPage() {
               onAfterSale={() => openDialog("after-sale", order)}
               onConsult={() => setConsultOrder(order)}
               onExpired={() => {
-                void queryClient.invalidateQueries({ queryKey: ["orders"] });
+                void queryClient.invalidateQueries({ queryKey: queryKeys.ordersRoot });
                 void queryClient.invalidateQueries({ queryKey: queryKeys.order(order.id) });
               }}
             />

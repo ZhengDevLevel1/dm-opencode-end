@@ -90,12 +90,12 @@ public class AppProperties {
     public static class Minio {
         private boolean enabled = false;
         private String endpoint = "http://localhost:9000";
-        private String accessKey = "minioadmin";
-        private String secretKey = "minioadmin";
+        private String accessKey = "";
+        private String secretKey = "";
         private String bucket = "flower-shop";
         private String publicUrl = "";
         private boolean autoCreateBucket = true;
-        private boolean publicRead = true;
+        private boolean publicRead = false;
     }
 
     @Data

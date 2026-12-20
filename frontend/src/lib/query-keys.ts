@@ -1,6 +1,80 @@
 import { keepPreviousData } from "@tanstack/react-query";
 
+const ordersRoot = ["orders"] as const;
+const orderRoot = ["order"] as const;
+const productsRoot = ["products"] as const;
+const productRoot = ["product"] as const;
+const recommendationsRoot = ["recommendations"] as const;
+const couponsRoot = ["coupons"] as const;
+const reviewsRoot = ["reviews"] as const;
+const reviewsMyRoot = ["reviews", "my"] as const;
+const staffRoot = ["staff"] as const;
+const adminRoot = ["admin"] as const;
+const fulfillmentsRoot = ["fulfillments"] as const;
+const adminProductsRoot = ["admin", "products"] as const;
+const adminProductRoot = ["admin", "product"] as const;
+const adminUsersRoot = ["admin", "users"] as const;
+const adminReviewsRoot = ["admin", "reviews"] as const;
+const adminLogsRoot = ["admin", "logs"] as const;
+const adminFeedbackRoot = ["admin", "feedback"] as const;
+const adminAiRoot = ["admin", "ai"] as const;
+const adminAiKnowledgeRoot = ["admin", "ai", "knowledge"] as const;
+const adminAiPromptTagsRoot = ["admin", "ai", "prompt-tags"] as const;
+const adminRecommendationWeightsRoot = ["admin", "recommendation-weights"] as const;
+const adminRecommendationSceneWeightsRoot = ["admin", "recommendation-scene-weights"] as const;
+const adminRecommendationLogsRoot = ["admin", "recommendation-logs"] as const;
+const adminRecommendationEvaluationRoot = ["admin", "recommendation-evaluation"] as const;
+const adminRecommendationStatsRoot = ["admin", "recommendation-stats"] as const;
+const adminRecommendationAdviceHistoryRoot = ["admin", "recommendation-advice-history"] as const;
+const staffProductsRoot = ["staff", "products"] as const;
+const staffProductRoot = ["staff", "product"] as const;
+const staffInventoryRoot = ["staff", "inventory"] as const;
+const staffOrdersRoot = ["staff", "orders"] as const;
+const staffInsightsRoot = ["staff", "insights"] as const;
+const staffServiceRoot = ["staff", "service"] as const;
+const adminStatsRoot = ["admin", "stats"] as const;
+const adminOverviewRoot = ["admin", "overview"] as const;
+const adminTopProductsRoot = ["admin", "top-products"] as const;
+const adminCategorySalesRoot = ["admin", "category-sales"] as const;
+
 export const queryKeys = {
+  ordersRoot,
+  orderRoot,
+  productsRoot,
+  productRoot,
+  recommendationsRoot,
+  couponsRoot,
+  reviewsRoot,
+  reviewsMyRoot,
+  staffRoot,
+  adminRoot,
+  fulfillmentsRoot,
+  adminProductsRoot,
+  adminProductRoot,
+  adminUsersRoot,
+  adminReviewsRoot,
+  adminLogsRoot,
+  adminFeedbackRoot,
+  adminAiRoot,
+  adminAiKnowledgeRoot,
+  adminAiPromptTagsRoot,
+  adminRecommendationWeightsRoot,
+  adminRecommendationSceneWeightsRoot,
+  adminRecommendationLogsRoot,
+  adminRecommendationEvaluationRoot,
+  adminRecommendationStatsRoot,
+  adminRecommendationAdviceHistoryRoot,
+  staffProductsRoot,
+  staffProductRoot,
+  staffInventoryRoot,
+  staffOrdersRoot,
+  staffInsightsRoot,
+  staffServiceRoot,
+  adminStatsRoot,
+  adminOverviewRoot,
+  adminTopProductsRoot,
+  adminCategorySalesRoot,
+  commandProducts: (keyword: string) => ["command", "products", keyword] as const,
   dict: ["dict"] as const,
   me: ["auth", "me"] as const,
   mapPreference: (userId?: number) => ["auth", "preferences", "map", userId] as const,
