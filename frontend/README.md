@@ -47,7 +47,7 @@ npm run preview     # 预览 dist
 | `/staff/products`、`/staff/catalog`、`/staff/tags` | 商品、花材包装、标签维护 | 店员菜单 `staff.products`/`staff.catalog`/`staff.tags` |
 | `/staff/metrics`、`/staff/insights` | 指标配置、客户洞察 | 店员菜单 `staff.metrics`/`staff.insights` |
 | `/staff/store`、`/staff/ai` | 我的门店、履约 AI 助手 | 店员菜单 `staff.store`/`staff.ai` |
-| `/staff/service`、`/staff/coupons` | 客服接待、优惠券发放 | 店员菜单 `staff.service`/`staff.coupons` |
+| `/coupons`、`/staff/service`、`/staff/coupons` | 我的优惠券、客服接待、优惠券发放 | 登录可访问 `/coupons`；店员菜单 `staff.service`/`staff.coupons` |
 | `/admin`、`/admin/orders`、`/admin/orders/:id` | 经营总览、订单总览/详情 | ADMIN |
 | `/admin/products`、`/admin/catalog`、`/admin/tags`、`/admin/metrics` | 商品、花材包装、标签、指标配置 | ADMIN |
 | `/admin/users`、`/admin/stores`、`/admin/coupons`、`/admin/announcement` | 用户、门店、优惠券、公告管理 | ADMIN |
@@ -64,7 +64,7 @@ npm run preview     # 预览 dist
 
 - 认证：JWT 持久化、启动时 `/auth/me` 校验、401 统一清理、注册/登录邮箱验证码、密码与邮箱修改验证码、登录/注册键盘字段导航。
 - 商城：首页、商品筛选排序与默认推荐排序、商品详情与图片标签/养护指南、公开评价、收藏、个性化推荐、AI 花艺师（SSE、会话历史、快捷提问与追问建议）、公告栏、优惠券领取。
-- 交易：购物车勾选与数量修改、地址簿与高德选点、多门店最近门店/配送方式与预计时间、结算贺卡、订单创建、模拟支付与支付倒计时、订单列表与详情、取消、售后、评价（含图片拖动排序）。
+- 交易：购物车勾选与数量修改、地址簿与高德选点、多门店最近门店/配送方式与预计时间、结算贺卡、订单创建、模拟支付与支付倒计时、订单列表与详情、取消、未接单快速退款（自动退券）、售后、评价（含图片拖动排序）。
 - 履约与店员：履约工作台与按接单人锁定推进、快递单号、库存流水筛选与人工调整、商品/花材包装/标签维护、指标配置与分布、客户洞察、客服接待与图片消息、优惠券发放中心、履约 AI 助手、绑定门店与全部门店地图。
 - 管理：经营总览图表、本地可配置布局、只读门店大屏、商品 CRUD/上下架/多图管理、分类/场景/节日/花语标签及首页展示排序、用户与门店管理、优惠券模板/领取统计/发放、公告管理、评价审核与回复、用户反馈、推荐权重/评估/日志、商家 AI 助手（商品草稿确认/放弃、经营问答、权重建议与历史）、AI 运营看板（健康、指标、日志、知识库、快捷词）、店员菜单权限与角色模板、操作日志与 CSV 导出、数据保留与归档维护。
 - 体验：明暗模式与多套配色、强调色、圆角、密度、字号、系统字体预设、组件透明度、减少动效、高对比度、页面标签页、命令面板（Ctrl/Cmd+K）、可折叠/固定侧栏与顶栏布局、Toast、确认弹窗、加载骨架、空状态与错误重试；登录/注册页背景与界面元素由管理员配置。

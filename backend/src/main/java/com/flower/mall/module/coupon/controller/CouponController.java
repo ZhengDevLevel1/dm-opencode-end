@@ -29,40 +29,41 @@ public class CouponController {
     @Operation(summary = "我的可用优惠券")
     @GetMapping("/my")
     public ApiResponse<List<CustomerCouponVO>> my() {
-        requireCustomerOrAdmin();
+        requireCouponAccess();
         return ApiResponse.ok(couponService.listAvailableForUser(SecurityUtils.currentUserId()));
     }
 
     @Operation(summary = "我的全部优惠券")
     @GetMapping("/my/all")
     public ApiResponse<List<CustomerCouponVO>> myAll() {
-        requireCustomerOrAdmin();
+        requireCouponAccess();
         return ApiResponse.ok(couponService.listAllForUser(SecurityUtils.currentUserId()));
     }
 
     @Operation(summary = "待领取优惠券")
     @GetMapping("/claimable")
     public ApiResponse<List<CustomerCouponVO>> claimable() {
-        requireCustomerOrAdmin();
+        requireCouponAccess();
         return ApiResponse.ok(couponService.listClaimableForUser(SecurityUtils.currentUserId()));
     }
 
     @Operation(summary = "领取优惠券")
     @PostMapping("/{id}/claim")
     public ApiResponse<CustomerCouponVO> claim(@PathVariable Long id) {
-        requireCustomerOrAdmin();
+        requireCouponAccess();
         return ApiResponse.ok(couponService.claim(SecurityUtils.currentUserId(), id));
     }
 
     @Operation(summary = "一键领取全部优惠券")
     @PostMapping("/claim-all")
     public ApiResponse<List<CustomerCouponVO>> claimAll() {
-        requireCustomerOrAdmin();
+        requireCouponAccess();
         return ApiResponse.ok(couponService.claimAll(SecurityUtils.currentUserId()));
     }
 
-    private void requireCustomerOrAdmin() {
-        if (!SecurityUtils.hasRole(UserRole.CUSTOMER) && !SecurityUtils.hasRole(UserRole.ADMIN)) {
+    private void requireCouponAccess() {
+        if (!SecurityUtils.hasRole(UserRole.CUSTOMER) && !SecurityUtils.hasRole(UserRole.STAFF)
+                && !SecurityUtils.hasRole(UserRole.ADMIN)) {
             throw BusinessException.of(ErrorCode.FORBIDDEN);
         }
     }

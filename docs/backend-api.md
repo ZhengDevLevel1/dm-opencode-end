@@ -338,7 +338,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/favorites` | 登录 | `ApiResponse<ProductVO[]>` |
 | POST | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
 | DELETE | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
-| GET | `/api/coupons/my` | 消费者/管理员 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/coupons/my` | 消费者/店员/管理员 | `ApiResponse<CustomerCouponVO[]>` |
 | POST | `/api/customer-activity/heartbeat` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
 | POST | `/api/customer-activity/events` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
 | POST | `/api/customer-activity/end` | 消费者 | `ApiResponse<Void>` |
@@ -355,6 +355,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/orders` | 登录 | `ApiResponse<PageResult<OrderVO>>` |
 | GET | `/api/orders/{id}` | 登录 | `ApiResponse<OrderVO>` |
 | POST | `/api/orders/{id}/cancel` | 登录 | `ApiResponse<OrderVO>` |
+| POST | `/api/orders/{id}/quick-refund` | 登录 | `ApiResponse<OrderVO>` |
 | POST | `/api/orders/{id}/after-sale` | 登录 | `ApiResponse<OrderVO>` |
 | GET | `/api/orders/{id}/fulfillments` | 登录 | `ApiResponse<FulfillmentVO[]>` |
 | POST | `/api/payments/orders/{orderId}` | 登录 | `ApiResponse<PaymentVO>` |
@@ -1117,6 +1118,7 @@ export interface BusinessHourVO {
 | GET | `/api/orders` | 登录 | `page`、`size`、`status`、`keyword` | `ApiResponse<PageResult<OrderVO>>` |
 | GET | `/api/orders/{id}` | 登录 | 无 | `ApiResponse<OrderVO>` |
 | POST | `/api/orders/{id}/cancel` | 登录 | `CancelOrderRequest` 可选 | `ApiResponse<OrderVO>` |
+| POST | `/api/orders/{id}/quick-refund` | 登录 | `QuickRefundRequest` 可选 | `ApiResponse<OrderVO>` |
 | POST | `/api/orders/{id}/after-sale` | 登录 | `AfterSaleRequest` | `ApiResponse<OrderVO>` |
 | GET | `/api/orders/{id}/fulfillments` | 登录 | 无 | `ApiResponse<FulfillmentVO[]>` |
 
@@ -1126,7 +1128,8 @@ export interface BusinessHourVO {
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `cartItemIds` | number[] | 否 | 要结算的购物车记录 ID；不传或空数组表示结算整个购物车 |
+| `cartItemIds` | number[] | 否 | 要结算的购物车记录 ID；不传或空数组表示结算整个购物车；不能与 `buyNow` 同时传非空数组 |
+| `buyNow` | object | 否 | 立即购买单项 `BuyNowItemRequest`；传此字段时不读取、不修改也不清空购物车，购物车为空也可下单；与 `cartItemIds` 互斥（同时传非空 `cartItemIds` 返回 `400/400`） |
 | `addressId` | number | 否 | 地址簿 ID；提供时后端校验归属并覆盖收货快照字段 |
 | `storeId` | number | 否 | 发货店铺 ID；不传时使用 `sortOrder`、`id` 最前的启用店铺，但没有任何启用店铺时返回 `409/9103`；显式指定时店铺不存在/停用分别返回 `404/9101`、`409/9102` |
 | `receiverName` | string | 是 | 最长 50；兼容旧客户端，提供 `addressId` 时以地址簿为准 |
@@ -1137,11 +1140,26 @@ export interface BusinessHourVO {
 | `greetingCard` | string | 否 | 贺卡内容，最长 100 |
 | `deliveryAt` | datetime | 否 | 同城配送预约时间；快递订单忽略并清空 |
 
+`BuyNowItemRequest`（`CreateOrderRequest.buyNow`）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `productId` | number | 是 | 立即购买的商品 ID |
+| `quantity` | number | 是 | 购买数量，整数 1–99 |
+| `specId` | number | 否 | 所选商品规格 ID；省略或 `<=0` 表示不选规格；跨商品或已停用规格返回 `400/400` |
+| `wrapId` | number | 否 | 所选包装色系 ID；省略或 `<=0` 表示不选包装；已停用包装返回 `400/400` |
+
 `CancelOrderRequest`
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `reason` | string | 否 | 最长 200；不传时使用默认原因 |
+
+`QuickRefundRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `reason` | string | 否 | 最长 200；用户端快速退款可不传，传入时追加到 `afterSaleReason` |
 
 `AfterSaleRequest`
 
@@ -1165,17 +1183,37 @@ export interface BusinessHourVO {
 }
 ```
 
+立即购买（不经过购物车）：
+
+```json
+{
+  "buyNow": {
+    "productId": 1,
+    "quantity": 3,
+    "specId": 2,
+    "wrapId": 1
+  },
+  "addressId": 1,
+  "storeId": 1,
+  "userCouponId": 1,
+  "receiverName": "李同学",
+  "receiverPhone": "13800138000",
+  "receiverAddress": "上海市杨浦区示例路 1 号"
+}
+```
+
 说明：
 
-- 后端按购物车中当前商品价格重新计算金额，忽略客户端传入的金额。
+- 后端按当前商品/规格价格重新计算金额，忽略客户端传入的金额；立即购买模式下单价取所选 `specId` 的规格价，未选规格时取商品价，包装色系不参与计价，与普通加购一致。
 - 下单会原子扣减库存并写入库存变动记录，订单初始状态为 `PENDING_PAYMENT`。
-- 成功后返回订单快照，包含 `items`；成功后对应购物车记录被删除。
+- 成功后返回订单快照，包含 `items`；购物车结算模式下对应购物车记录被删除。`buyNow` 模式不新增、不清空也不修改任何购物车记录；与 `cartItemIds` 同时传非空数组返回 `400/400`。
 - 传 `addressId` 时，收货人、电话、地址和坐标来自地址簿快照，避免客户端伪造；地址不存在或不属于当前用户返回 `404/9001`。
 - 后端用店铺坐标与收货坐标计算直线距离：店铺和收货坐标都存在且距离超过店铺 `deliveryRadiusKm` 时，订单为 `EXPRESS`（快递配送），否则为 `DELIVERY`（同城配送）；坐标缺失时按 `DELIVERY` 处理。
 - 订单快照 `storeId/storeName/storeAddress/storeLongitude/storeLatitude`、`deliveryType`、`deliveryTypeLabel`、`deliveryDistanceKm`；`EXPRESS` 订单会清空 `deliveryAt`，不再校验同城配送时段。
 - 如果指定 `cartItemIds`，所有记录都必须属于当前用户，否则返回 `404/3001`。
-- 购物车为空返回 `400/3002`。
-- 商品下架、库存不足分别返回 `409/2002`、`409/2003`。
+- 购物车为空返回 `400/3002`（仅购物车结算模式；`buyNow` 模式不依赖购物车）。
+- 商品不存在、下架、库存不足分别返回 `404/2001`、`409/2002`、`409/2003`；`buyNow` 数量缺失/非 1–99 整数返回 `400/400`。
+- `buyNow` 与 `cartItemIds` 同时传非空数组返回 `400/400`；规格/包装色系缺失、停用或不属于该商品返回 `400/400`。
 
 ### 8.4 订单状态流转
 
@@ -1184,7 +1222,7 @@ PENDING_PAYMENT --支付成功--> PAID --店员接单--> FULFILLING
 FULFILLING --PREPARING--> FULFILLING --DELIVERING--> FULFILLING --SIGNED--> COMPLETED
 PENDING_PAYMENT --用户取消/店员取消--> CANCELLED
 PAID --店员取消--> CANCELLED（退款并回补库存、减少销量）
-PAID --店员快速退款（未接单）--> REFUNDED（退款、回补库存、减少销量并退回优惠券）
+PAID --用户/店员快速退款（未接单）--> REFUNDED（退款、回补库存、减少销量并退回优惠券）
 COMPLETED --用户申请售后--> AFTER_SALE
 AFTER_SALE --店员同意--> REFUNDED（退款并回补库存、减少销量）
 AFTER_SALE --店员拒绝--> COMPLETED
@@ -1196,6 +1234,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 用户取消仅允许 `PENDING_PAYMENT`，会回补库存并把待支付支付单标记为 `FAILED`。
 - 待支付订单的有效期由管理员在 `/admin/orders` 配置的支付限时决定（默认 30 分钟，范围 1–1440 分钟）；创建订单时写入 `paymentExpireAt`，已有订单保留原截止时间。超时会自动取消、回补库存并把待支付支付单标记为 `FAILED`。过期后发起支付或回调返回 `409/4005`。
 - 用户申请售后仅允许 `COMPLETED`，申请后订单变为 `AFTER_SALE`，此时尚未退款。
+- 用户快速退款 `POST /api/orders/{id}/quick-refund` 仅允许本人已支付且未接单（`PAID`）的订单，无需人工审核：订单与支付记录变为 `REFUNDED`，`afterSaleReason` 为 `快速退款`（传入原因追加 `：原因`），回补库存、减少销量并退回本单使用的优惠券。他人订单返回 `404/4001`；待支付、已接单、已退款等其他状态返回 `409/4002`。用户端「我的订单」列表与订单详情仅对 `PAID` 订单显示“快速退款”。
 - `GET /api/orders/{id}/fulfillments` 只允许订单所属用户访问；未接单时返回空数组。
 - 订单列表支持 `status` 精确筛选，使用枚举值。
 - 订单列表支持 `keyword` 模糊搜索订单号、收货人、收货电话或订单商品名称，搜索范围仅限当前用户自己的订单。
@@ -1244,11 +1283,11 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/coupons/my` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
-| GET | `/api/coupons/my/all` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>`（含待领取） |
-| GET | `/api/coupons/claimable` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
-| POST | `/api/coupons/{id}/claim` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO>` |
-| POST | `/api/coupons/claim-all` | 消费者/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/coupons/my` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/coupons/my/all` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>`（含待领取） |
+| GET | `/api/coupons/claimable` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| POST | `/api/coupons/{id}/claim` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO>` |
+| POST | `/api/coupons/claim-all` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
 
 说明：
 
@@ -1260,7 +1299,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - `CustomerCouponVO` 含 `totalQuantity`（发放总库存）与 `remainingQuantity`（剩余可领数量）；`my`/`my/all` 中已领取的发放券显示领取后的剩余库存。
 - `claimable` 对同一券模板只返回一张待领取券（优先最早到期/最早生成），同一券的多个发放批次不会在领取中心重复展示；当前展示的券领取、过期或批次失效后，其他批次才可能重新出现。
 - `claim-all` 返回本次领取成功的券列表；没有可领取券时返回空数组。
-- 这些接口允许 `CUSTOMER` 和 `ADMIN` 角色；店员调用返回 `403`。
+- 这些接口允许 `CUSTOMER`、`STAFF` 和 `ADMIN` 角色；三种角色的优惠券数据均按当前登录用户隔离。
 
 ## 9. 支付（模拟支付）
 
@@ -1649,10 +1688,10 @@ SSE 事件：
 - 店员取消仅支持 `PENDING_PAYMENT` 或 `PAID`：
   - 待支付：关闭待支付记录、回补库存；
   - 已支付：退款、回补库存、减少销量。
-- 快速退款仅支持 `PAID`（已支付且未接单）：
+- 快速退款（店员 `POST /api/staff/orders/{id}/quick-refund`、用户 `POST /api/orders/{id}/quick-refund`）仅支持 `PAID`（已支付且未接单）：
   - 订单变为 `REFUNDED`，`afterSaleReason` 记录为 `快速退款`，传入原因时追加 `：原因`；
   - 支付记录变为 `REFUNDED`，回补库存、减少销量，并退回该订单使用的优惠券（`user_coupon` 恢复为 `UNUSED` 且清空 `usedOrderId`）；
-  - 已接单（`FULFILLING`）及其他状态返回 `409/4002`；店员与管理员均受未接单条件限制。店员端详情页对待支付订单显示“取消订单”，对已支付未接单订单显示“快速退款”。
+  - 已接单（`FULFILLING`）及其他状态返回 `409/4002`；店员与管理员均受未接单条件限制，店员端还受绑定店铺隔离约束；用户端仅允许操作本人订单（他人订单返回 `404/4001`）。店员端详情页对待支付订单显示“取消订单”，对已支付未接单订单显示“快速退款”；用户端「我的订单」与订单详情仅对 `PAID` 订单显示“快速退款”，无需审核。
 - 售后处理仅支持 `AFTER_SALE`：
   - 同意：订单变为 `REFUNDED`，支付记录变为 `REFUNDED`，回补库存并减少销量；
   - 拒绝：订单回到 `COMPLETED`。
@@ -1749,7 +1788,8 @@ SSE 事件：
 - 发放中心的 `quantity` 和订单履约发券的 `quantity` 都不能超过 1 亿；超出返回 `400`。
 - 领取截止时间为发放时间 + `claimExpireMinutes`；超过库存的领取返回 `409/9413`。
 - 领取截止时间不能晚于券的实际有效期；固定时间券和节日券会按实际 `effectiveValidTo` 校验，超出返回 `400`。
-- `ALL` 覆盖当前全部已启用的消费者与管理员；`NEW` 在顾客注册成功后自动生成 1 张待领取券；`SPECIFIED` 只发给 `userIds`（消费者或管理员）。
+- `ALL` 覆盖当前全部已启用的消费者、店员与管理员；`NEW` 在顾客注册成功后自动生成 1 张待领取券；`SPECIFIED` 只发给 `userIds`（消费者、店员或管理员）。
+- `GET /api/staff/coupons/customers` 返回启用状态的消费者、店员和管理员，`UserVO` 含 `role` 与 `roleLabel`（`CUSTOMER`/消费者、`STAFF`/店员、`ADMIN`/运营管理员）；发放页按「用户」「店员」「管理员」显示分类标签。
 - `CouponDistributionVO` 返回券快照、领取窗口、总库存 `quantity`、覆盖人数 `recipientCount`、发放总量 `issuedCount`（等于批次 `quantity`）、已领 `claimedCount`、已用 `usedCount`；券面字段 `couponName/thresholdAmount/discountAmount/couponScopeType/validFrom/validTo` 取该发放记录最早一张 `user_coupon` 的发放时快照，没有用户券时回退当前模板，再回退发放标题/`ALL`/`null`，因此编辑券模板不会改变已发放记录的展示。
 - `specifiedUsers` 仅在 `audienceType=SPECIFIED` 时返回，元素为 `{id, username, nickname, phone}`，用于在发放记录中展示具体指定用户；`ALL`/`NEW` 返回空数组。
 - 删除发放记录只移除尚未领取的券；已领取的券不受影响，并保留历史来源快照。
@@ -2331,7 +2371,7 @@ PII 脱敏规则：
 | POST | `/api/admin/coupon-festivals` | 管理员 | 新建节日 |
 | PUT | `/api/admin/coupon-festivals/{id}` | 管理员 | 编辑节日 |
 | DELETE | `/api/admin/coupon-festivals/{id}` | 管理员 | 删除节日（被优惠券引用时返回 `400`） |
-| GET | `/api/coupons/my` | 消费者/管理员 | 我的可用券 |
+| GET | `/api/coupons/my` | 消费者/店员/管理员 | 我的可用券 |
 | GET | `/api/staff/coupons/options` | 店员 | 可发放的启用券 |
 | GET | `/api/staff/coupons/quantity-limit` | 店员 | 发放数量上限（发放中心与订单发券均为 1 亿） |
 | GET | `/api/staff/orders/{id}/coupons` | 店员 | 该订单已发放的券 |
@@ -2689,7 +2729,7 @@ PII 脱敏规则：
 2. `GET /api/cart` 查看购物车，检查 `available`。
 3. `PUT /api/cart/items/{id}` 修改数量，`DELETE` 删除。
 4. `GET /api/stores` 获取启用店铺；前端默认选默认地址并按直线距离自动选最近门店，切换地址时重新选最近门店；结算时传 `storeId` 与收货地址，由后端计算同城配送/快递。无启用门店时 `POST /api/orders` 返回 `409/9103`；显式 `storeId` 不存在返回 `404/9101`、已停用返回 `409/9102`。
-5. `POST /api/orders` 创建订单；不传 `cartItemIds` 表示全部结算。
+5. `POST /api/orders` 创建订单；不传 `cartItemIds` 表示全部结算；立即购买传 `buyNow` 单项，不读写购物车。
 6. `POST /api/payments/orders/{orderId}` 获取 `paymentNo`。
 7. `POST /api/payments/{paymentNo}/mock-callback` 模拟支付成功。
 8. 支付成功后刷新订单详情。
@@ -2702,6 +2742,7 @@ PII 脱敏规则：
 4. 订单 `COMPLETED` 后，用户 `POST /api/reviews` 提交评价。
 5. 订单 `COMPLETED` 后，用户可 `POST /api/orders/{id}/after-sale` 申请售后；此时订单变为 `AFTER_SALE`。
 6. 店员 `POST /api/staff/orders/{id}/after-sale` 处理售后。
+7. 已支付且店员尚未接单时，用户可在「我的订单」或订单详情调用 `POST /api/orders/{id}/quick-refund` 自助快速退款，无需人工审核，优惠券自动退回；接单后不可快速退款（`409/4002`）。
 
 ### 14.5 客服咨询
 
@@ -3069,8 +3110,16 @@ export interface AddressSaveRequest {
   isDefault?: boolean;
 }
 
+export interface BuyNowItemRequest {
+  productId: number;
+  quantity: number;
+  specId?: number;
+  wrapId?: number;
+}
+
 export interface CreateOrderRequest {
   cartItemIds?: number[];
+  buyNow?: BuyNowItemRequest;
   addressId?: number;
   storeId?: number;
   receiverName: string;

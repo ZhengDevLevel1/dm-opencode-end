@@ -15,6 +15,10 @@ export function isAuthenticated(user: UserVO | null): boolean {
   return Boolean(user);
 }
 
+export function canUseCoupons(role?: UserRole | null): boolean {
+  return role === "CUSTOMER" || role === "STAFF" || role === "ADMIN";
+}
+
 export function hasRole(user: UserVO | null, roles: UserRole[]): boolean {
   if (!user) return false;
   if (user.role === "ADMIN" && roles.includes("STAFF")) return true;

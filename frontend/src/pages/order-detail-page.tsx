@@ -12,6 +12,7 @@ import {
   Package,
   Phone,
   ReceiptText,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -45,7 +46,7 @@ import { Label } from "@/components/ui/label";
 
 const statusHint: Record<OrderVO["status"], string> = {
   PENDING_PAYMENT: "订单已创建，请完成支付后等待接单。",
-  PAID: "支付已完成，花艺师会尽快接单备花。",
+  PAID: "支付已完成，等待花艺师接单。未接单前可快速退款。",
   FULFILLING: "花礼正在准备或配送，可以在下方查看履约轨迹。",
   COMPLETED: "订单已签收完成。欢迎分享真实评价，或申请售后。",
   CANCELLED: "订单已取消，库存已自动回补。",
@@ -65,7 +66,9 @@ export function OrderDetailPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payLoading, setPayLoading] = useState(false);
-  const [actionDialog, setActionDialog] = useState<"cancel" | "after-sale" | null>(null);
+  const [actionDialog, setActionDialog] = useState<
+    "cancel" | "after-sale" | "quick-refund" | null
+  >(null);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
@@ -120,7 +123,11 @@ export function OrderDetailPage() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.order(orderId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.payment(orderId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.fulfillments(orderId) });
+    void queryClient.invalidateQueries({ queryKey: ["coupons"] });
     void queryClient.invalidateQueries({ queryKey: ["products"] });
+    void queryClient.invalidateQueries({ queryKey: ["product"] });
+    void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.hotProducts });
     void queryClient.invalidateQueries({ queryKey: ["staff"] });
     void queryClient.invalidateQueries({ queryKey: ["admin"] });
   }, [orderId, queryClient]);
@@ -182,6 +189,27 @@ export function OrderDetailPage() {
     onError: (error) => toast.error("取消订单失败", getErrorMessage(error)),
   });
 
+  const quickRefundMutation = useMutation({
+    mutationFn: () => orderService.quickRefund(orderId),
+    onSuccess: () => {
+      toast.success("已快速退款", "实付款将原路退回，本单使用的优惠券已自动退回。");
+      setActionDialog(null);
+      setReason("");
+      invalidateOrder();
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 4002) {
+        toast.error("当前状态无法快速退款", "订单已接单或状态已变化，正在刷新订单。");
+        setActionDialog(null);
+        setReason("");
+        invalidateOrder();
+        void order.refetch();
+        return;
+      }
+      toast.error("快速退款失败", getErrorMessage(error));
+    },
+  });
+
   const afterSaleMutation = useMutation({
     mutationFn: (saleReason: string) =>
       orderService.afterSale(orderId, { reason: saleReason }),
@@ -210,6 +238,8 @@ export function OrderDetailPage() {
     try {
       if (actionDialog === "cancel") {
         await cancelMutation.mutateAsync(reason.trim());
+      } else if (actionDialog === "quick-refund") {
+        await quickRefundMutation.mutateAsync();
       } else {
         await afterSaleMutation.mutateAsync(reason.trim());
       }
@@ -386,6 +416,12 @@ export function OrderDetailPage() {
                   取消订单
                 </Button>
               </>
+            ) : null}
+            {orderData.status === "PAID" ? (
+              <Button variant="outline" onClick={() => setActionDialog("quick-refund")}>
+                <RotateCcw className="h-4 w-4" />
+                快速退款
+              </Button>
             ) : null}
             {canAfterSale ? (
               <>
@@ -840,11 +876,19 @@ export function OrderDetailPage() {
         onOpenChange={(open) => {
           if (!open) closeActionDialog();
         }}
-        title={actionDialog === "cancel" ? "取消订单？" : "申请售后"}
+        title={
+          actionDialog === "cancel"
+            ? "取消订单？"
+            : actionDialog === "quick-refund"
+              ? "快速退款？"
+              : "申请售后"
+        }
         description={
           actionDialog === "cancel"
             ? "取消后库存会自动回补，操作不可撤销。仅待支付订单可取消。"
-            : "售后申请仅支持已完成的订单。请说明遇到的问题与期望处理方式。"
+            : actionDialog === "quick-refund"
+              ? "当前订单尚未接单，可立即退款，无需人工审核。实付款将原路退回，本单使用的优惠券会自动退回。"
+              : "售后申请仅支持已完成的订单。请说明遇到的问题与期望处理方式。"
         }
         size="sm"
         footer={
@@ -853,35 +897,46 @@ export function OrderDetailPage() {
               再想想
             </Button>
             <Button
-              variant={actionDialog === "cancel" ? "destructive" : "default"}
+              variant={actionDialog === "after-sale" ? "default" : "destructive"}
               onClick={submitAction}
               loading={submitting}
               disabled={actionDialog === "after-sale" && !reason.trim()}
             >
-              {actionDialog === "cancel" ? "确认取消" : "提交申请"}
+              {actionDialog === "cancel"
+                ? "确认取消"
+                : actionDialog === "quick-refund"
+                  ? "确认快速退款"
+                  : "提交申请"}
             </Button>
           </>
         }
       >
-        <div className="space-y-2">
-          <Label htmlFor="detail-reason">
-            {actionDialog === "cancel" ? "取消原因（选填）" : "售后原因 *"}
-          </Label>
-          <Textarea
-            id="detail-reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={255}
-            placeholder={
-              actionDialog === "cancel" ? "例如：临时改变计划" : "请说明具体问题与期望处理方式"
-            }
-            className="min-h-24"
-            data-autofocus
-          />
-          <p className="text-right text-[11px] text-muted-foreground tabular">
-            {reason.length}/255
-          </p>
-        </div>
+        {actionDialog === "quick-refund" ? (
+          <div className="space-y-1.5 rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+            <p>退款成功后订单将变为「已退款」，支付原路退回，库存与销量同步回补。</p>
+            <p>本单使用的优惠券会自动退回，可在有效期内继续使用。接单后不可快速退款。</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <Label htmlFor="detail-reason">
+              {actionDialog === "cancel" ? "取消原因（选填）" : "售后原因 *"}
+            </Label>
+            <Textarea
+              id="detail-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={255}
+              placeholder={
+                actionDialog === "cancel" ? "例如：临时改变计划" : "请说明具体问题与期望处理方式"
+              }
+              className="min-h-24"
+              data-autofocus
+            />
+            <p className="text-right text-[11px] text-muted-foreground tabular">
+              {reason.length}/255
+            </p>
+          </div>
+        )}
       </Dialog>
       <CustomerServiceChat
         open={consultOpen}

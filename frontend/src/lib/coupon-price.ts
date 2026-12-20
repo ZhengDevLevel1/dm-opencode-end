@@ -43,7 +43,7 @@ export function couponAppliesToProduct(
 
 /** 当前是否可直接使用（已领取、未过期）。可领取但未领取的券不算可用。 */
 export function isCouponUsable(coupon: CouponChoice, now = Date.now()) {
-  if (coupon.status !== "UNUSED" && coupon.status !== "ENABLED") return false;
+  if (coupon.status !== "UNUSED") return false;
   if (coupon.claimable) return false;
   if (!coupon.appliesToProduct) return false;
   if (coupon.validFrom && new Date(coupon.validFrom).getTime() > now) return false;

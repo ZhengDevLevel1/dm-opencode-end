@@ -9,6 +9,7 @@ import com.flower.mall.module.order.dto.AfterSaleRequest;
 import com.flower.mall.module.order.dto.CancelOrderRequest;
 import com.flower.mall.module.order.dto.CreateOrderRequest;
 import com.flower.mall.module.order.dto.OrderVO;
+import com.flower.mall.module.order.dto.QuickRefundRequest;
 import com.flower.mall.module.order.service.OrderExpiryService;
 import com.flower.mall.module.order.service.OrderService;
 import com.flower.mall.common.util.SecurityUtils;
@@ -68,6 +69,14 @@ public class OrderController {
     public ApiResponse<OrderVO> cancel(@PathVariable Long id,
                                        @RequestBody(required = false) CancelOrderRequest request) {
         return ApiResponse.ok(orderService.cancelByUser(id, request == null ? null : request.getReason()));
+    }
+
+    @Operation(summary = "快速退款（仅已支付且未接单）")
+    @PostMapping("/{id}/quick-refund")
+    @OperationLogRecord(module = "订单", operation = "快速退款")
+    public ApiResponse<OrderVO> quickRefund(@PathVariable Long id,
+                                            @Valid @RequestBody(required = false) QuickRefundRequest request) {
+        return ApiResponse.ok(orderService.quickRefundByUser(id, request == null ? null : request.getReason()));
     }
 
     @Operation(summary = "申请售后")

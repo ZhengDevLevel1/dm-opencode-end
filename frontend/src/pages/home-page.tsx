@@ -30,6 +30,7 @@ import { useLoginGuard } from "@/hooks/use-login-guard";
 import { getErrorMessage } from "@/lib/api-client";
 import { businessHourFor, timeToMinutes } from "@/lib/business-hours";
 import { cn } from "@/lib/cn";
+import { canUseCoupons } from "@/lib/permissions";
 import { OCCASION_TAG_OPTIONS } from "@/lib/product-tags";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/stores/toast";
@@ -67,10 +68,7 @@ export function HomePage() {
   const announcements = useAnnouncementsQuery();
   const businessHours = useBusinessHoursQuery();
   const claimableCoupons = useClaimableCouponsQuery();
-  const canClaimCoupons = useAuthStore((state) => {
-    const role = state.user?.role;
-    return role === "CUSTOMER" || role === "ADMIN";
-  });
+  const canClaimCoupons = useAuthStore((state) => canUseCoupons(state.user?.role));
   const myCoupons = useMyCouponsQuery(canClaimCoupons);
   const [favPendingId, setFavPendingId] = useState<number | null>(null);
   const [addingId, setAddingId] = useState<number | null>(null);

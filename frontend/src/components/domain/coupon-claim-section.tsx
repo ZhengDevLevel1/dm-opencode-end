@@ -18,6 +18,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { pad2 } from "@/lib/business-hours";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDateTime } from "@/lib/format";
+import { canUseCoupons } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-keys";
 import { couponService } from "@/lib/services";
 import { useAuthStore } from "@/stores/auth";
@@ -35,10 +36,7 @@ export function CouponClaimSection({
 }: CouponClaimSectionProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const canClaimCoupons = useAuthStore((state) => {
-    const role = state.user?.role;
-    return role === "CUSTOMER" || role === "ADMIN";
-  });
+  const canClaimCoupons = useAuthStore((state) => canUseCoupons(state.user?.role));
   const claimableQuery = useClaimableCouponsQuery();
   const myCouponsQuery = useMyCouponsAllQuery(canClaimCoupons);
   const [claimed, setClaimed] = useState<CustomerCouponVO[]>([]);

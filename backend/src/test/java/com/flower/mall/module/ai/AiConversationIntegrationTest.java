@@ -271,8 +271,10 @@ class AiConversationIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(10006));
 
-        String tampered = session.substring(0, session.length() - 1)
-                + (session.endsWith("A") ? "B" : "A");
+        int signatureStart = session.lastIndexOf('.') + 1;
+        String tampered = session.substring(0, signatureStart)
+                + (session.charAt(signatureStart) == 'A' ? "B" : "A")
+                + session.substring(signatureStart + 1);
         mockMvc.perform(get("/api/ai/conversations")
                         .header("X-Session-Id", tampered))
                 .andExpect(status().isUnauthorized())

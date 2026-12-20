@@ -150,7 +150,7 @@ export const navGroups: NavGroup[] = [
         to: "/coupons",
         icon: TicketPercent,
         badge: "coupons",
-        roles: ["CUSTOMER", "ADMIN"],
+        roles: ["CUSTOMER", "STAFF", "ADMIN"],
       },
       {
         label: "我的评价",

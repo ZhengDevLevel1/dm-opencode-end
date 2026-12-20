@@ -135,7 +135,7 @@ export function AppRoutes() {
           <Route
             path="coupons"
             element={
-              <RequireRole roles={["CUSTOMER", "ADMIN"]}>
+              <RequireRole roles={["CUSTOMER", "STAFF", "ADMIN"]}>
                 <CouponsPage />
               </RequireRole>
             }

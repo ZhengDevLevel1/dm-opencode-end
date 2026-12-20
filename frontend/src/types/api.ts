@@ -716,8 +716,16 @@ export interface OrderVO {
   items: OrderItemVO[];
 }
 
+export interface BuyNowItemRequest {
+  productId: number;
+  quantity: number;
+  specId?: number;
+  wrapId?: number;
+}
+
 export interface CreateOrderRequest {
   cartItemIds?: number[];
+  buyNow?: BuyNowItemRequest;
   addressId?: number;
   storeId?: number;
   userCouponId?: number;

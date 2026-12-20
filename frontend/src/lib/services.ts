@@ -282,6 +282,8 @@ export const orderService = {
   detail: (id: number) => api.get<OrderVO>(`/orders/${id}`),
   cancel: (id: number, body?: CancelOrderRequest) =>
     api.post<OrderVO>(`/orders/${id}/cancel`, body ?? {}),
+  quickRefund: (id: number, body?: QuickRefundRequest) =>
+    api.post<OrderVO>(`/orders/${id}/quick-refund`, body ?? {}),
   afterSale: (id: number, body: AfterSaleRequest) =>
     api.post<OrderVO>(`/orders/${id}/after-sale`, body),
   fulfillments: (id: number) => api.get<FulfillmentVO[]>(`/orders/${id}/fulfillments`),

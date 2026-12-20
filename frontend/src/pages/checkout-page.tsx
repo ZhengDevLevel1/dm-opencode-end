@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -21,8 +21,9 @@ import {
   useCartQuery,
   useMyCouponsQuery,
   useStoresQuery,
+  useWrapColorsQuery,
 } from "@/hooks/queries";
-import { orderService, paymentService } from "@/lib/services";
+import { orderService, paymentService, productService } from "@/lib/services";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import {
@@ -54,6 +55,18 @@ import { Badge } from "@/components/ui/badge";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Switch } from "@/components/ui/switch";
 
+function parsePositiveIntParam(value: string | null): number | null {
+  if (value == null || value === "") return null;
+  if (!/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parseBuyNowQuantity(value: string | null): number | null {
+  const parsed = parsePositiveIntParam(value);
+  return parsed != null && parsed <= 99 ? parsed : null;
+}
+
 function couponEligibleCents(
   coupon: CustomerCouponVO,
   subtotalCents: number,
@@ -70,7 +83,43 @@ export function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const cart = useCartQuery();
+  const buyNowMode = searchParams.get("buyNow") === "1";
+  const buyNowProductId = parsePositiveIntParam(searchParams.get("productId"));
+  const buyNowQuantity = parseBuyNowQuantity(searchParams.get("quantity"));
+  const rawBuyNowSpecId = searchParams.get("specId");
+  const rawBuyNowWrapId = searchParams.get("wrapId");
+  const buyNowSpecId = parsePositiveIntParam(rawBuyNowSpecId);
+  const buyNowWrapId = parsePositiveIntParam(rawBuyNowWrapId);
+  const buyNowParamsValid =
+    buyNowMode &&
+    buyNowProductId != null &&
+    buyNowQuantity != null &&
+    (rawBuyNowSpecId == null || rawBuyNowSpecId === "" || buyNowSpecId != null) &&
+    (rawBuyNowWrapId == null || rawBuyNowWrapId === "" || buyNowWrapId != null);
+  const backPath = buyNowMode
+    ? buyNowProductId != null
+      ? `/products/${buyNowProductId}`
+      : "/products"
+    : "/cart";
+  const backActionLabel = buyNowMode
+    ? buyNowProductId != null
+      ? "返回商品详情"
+      : "返回挑选花礼"
+    : "返回购物车";
+  const backBarLabel = buyNowMode
+    ? buyNowProductId != null
+      ? "返回商品详情修改"
+      : "返回挑选花礼"
+    : "返回购物车修改";
+  const cart = useCartQuery(!buyNowMode);
+  const buyNowProductQuery = useQuery({
+    queryKey: queryKeys.product(buyNowProductId ?? 0),
+    queryFn: () => productService.detail(buyNowProductId as number),
+    enabled: buyNowParamsValid,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+  const wrapsQuery = useWrapColorsQuery(buyNowParamsValid && buyNowWrapId != null);
   const addresses = useAddressesQuery();
   const hoursQuery = useBusinessHoursQuery();
   const storesQuery = useStoresQuery();
@@ -112,6 +161,7 @@ export function CheckoutPage() {
   }, [payment]);
 
   const initialItems = useMemo(() => {
+    if (buyNowMode) return [];
     const raw = searchParams.get("items");
     const available = (cart.data ?? []).filter((item) => item.available);
     if (!raw) return available;
@@ -120,11 +170,95 @@ export function CheckoutPage() {
       .map((value) => Number(value))
       .filter((value) => Number.isInteger(value) && value > 0);
     return available.filter((item) => ids.includes(item.id));
-  }, [cart.data, searchParams]);
+  }, [buyNowMode, cart.data, searchParams]);
 
   useEffect(() => {
+    if (buyNowMode) return;
     if (!snapshot && initialItems.length > 0) setSnapshot(initialItems);
-  }, [initialItems, snapshot]);
+  }, [buyNowMode, initialItems, snapshot]);
+
+  const buyNowProduct = buyNowProductQuery.data;
+  const buyNowSpec = useMemo(() => {
+    if (buyNowSpecId == null || !buyNowProduct) return null;
+    return (
+      (buyNowProduct.specs ?? []).find(
+        (spec) => spec.id === buyNowSpecId && spec.enabled,
+      ) ?? null
+    );
+  }, [buyNowProduct, buyNowSpecId]);
+  const buyNowWrap = useMemo(() => {
+    if (buyNowWrapId == null) return null;
+    return (wrapsQuery.data ?? []).find(
+      (wrap) => wrap.id === buyNowWrapId && wrap.enabled,
+    ) ?? null;
+  }, [buyNowWrapId, wrapsQuery.data]);
+  const buyNowLoading =
+    buyNowMode &&
+    buyNowParamsValid &&
+    (buyNowProductQuery.isLoading ||
+      (buyNowWrapId != null && wrapsQuery.isLoading));
+  const buyNowItem = useMemo<CartItemVO | null>(() => {
+    if (
+      !buyNowParamsValid ||
+      !buyNowProduct ||
+      buyNowQuantity == null ||
+      (buyNowProductId != null && buyNowProduct.id !== buyNowProductId) ||
+      (buyNowSpecId != null && !buyNowSpec) ||
+      (buyNowWrapId != null && !buyNowWrap)
+    ) {
+      return null;
+    }
+    const unitPrice = buyNowSpec ? buyNowSpec.effectivePrice : buyNowProduct.price;
+    return {
+      id: 0,
+      productId: buyNowProduct.id,
+      productName: buyNowProduct.name,
+      productImage: buyNowProduct.imageUrl,
+      specId: buyNowSpec?.id ?? 0,
+      specName: buyNowSpec?.name,
+      wrapId: buyNowWrap?.id ?? 0,
+      wrapName: buyNowWrap?.name,
+      price: unitPrice,
+      quantity: buyNowQuantity,
+      subtotal: Number((unitPrice * buyNowQuantity).toFixed(2)),
+      stock: buyNowProduct.stock,
+      status: buyNowProduct.status,
+      statusLabel: buyNowProduct.statusLabel,
+      available:
+        buyNowProduct.status === "ON_SALE" && buyNowProduct.stock >= buyNowQuantity,
+    };
+  }, [
+    buyNowParamsValid,
+    buyNowProduct,
+    buyNowProductId,
+    buyNowQuantity,
+    buyNowSpec,
+    buyNowSpecId,
+    buyNowWrap,
+    buyNowWrapId,
+  ]);
+  let buyNowInvalidReason: string | null = null;
+  if (buyNowMode) {
+    if (!buyNowParamsValid) {
+      buyNowInvalidReason = "立即购买信息不完整，请返回商品详情重新选择。";
+    } else if (buyNowProductQuery.isError) {
+      buyNowInvalidReason = getErrorMessage(buyNowProductQuery.error);
+    } else if (buyNowWrapId != null && wrapsQuery.isError) {
+      buyNowInvalidReason = getErrorMessage(wrapsQuery.error);
+    } else if (!buyNowLoading) {
+      if (!buyNowItem) {
+        if (buyNowSpecId != null && !buyNowSpec) {
+          buyNowInvalidReason = "所选规格已失效，请返回商品详情重新选择。";
+        } else if (buyNowWrapId != null && !buyNowWrap) {
+          buyNowInvalidReason = "所选包装色系已失效，请返回商品详情重新选择。";
+        } else {
+          buyNowInvalidReason = "所选花礼已下架或库存信息已变化，请返回商品详情重新选择。";
+        }
+      } else if (!buyNowItem.available) {
+        buyNowInvalidReason = "当前库存不足或商品已下架，请返回商品详情调整数量。";
+      }
+    }
+  }
 
   const addressList = useMemo(() => addresses.data ?? [], [addresses.data]);
   const filteredAddressList = useMemo(() => {
@@ -208,7 +342,10 @@ export function CheckoutPage() {
     writeCheckoutValue(CHECKOUT_SESSION_KEYS.addressId, selectedAddressId);
   }, [addresses.isLoading, selectedAddressId]);
 
-  const items = snapshot ?? initialItems;
+  const items = useMemo<CartItemVO[]>(
+    () => (buyNowMode ? (buyNowItem ? [buyNowItem] : []) : (snapshot ?? initialItems)),
+    [buyNowItem, buyNowMode, initialItems, snapshot],
+  );
   const selectedStore = stores.find((store) => store.id === storeId) ?? null;
   const deliveryDistance =
     selectedStore &&
@@ -327,7 +464,10 @@ export function CheckoutPage() {
       return;
     }
     if (items.length === 0) {
-      toast.error("没有可结算的花礼", "请回到购物车重新选择。");
+      toast.error(
+        "没有可结算的花礼",
+        buyNowMode ? "请返回商品详情重新选择。" : "请回到购物车重新选择。",
+      );
       return;
     }
     if (!selectedAddress) {
@@ -353,9 +493,20 @@ export function CheckoutPage() {
     setSubmitting(true);
     setPaymentError("");
     let order: OrderVO | null = null;
+    const buyNowPayload =
+      buyNowMode && items[0]
+        ? {
+            buyNow: {
+              productId: items[0].productId,
+              quantity: items[0].quantity,
+              ...(items[0].specId ? { specId: items[0].specId } : {}),
+              ...(items[0].wrapId ? { wrapId: items[0].wrapId } : {}),
+            },
+          }
+        : { cartItemIds: items.map((item) => item.id) };
     try {
       order = await orderService.create({
-        cartItemIds: items.map((item) => item.id),
+        ...buyNowPayload,
         addressId: selectedAddress.id,
         storeId: selectedStore.id,
         userCouponId: selectedCoupon?.id,
@@ -383,7 +534,28 @@ export function CheckoutPage() {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.code === 3002) {
+        if (error.code === 9001) {
+          toast.error("收货地址已失效", "请重新选择地址。");
+          void queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
+        } else if (error.code === 9102 || error.code === 9103) {
+          toast.error("暂无可用的配送门店", error.message);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.stores });
+        } else if (buyNowMode) {
+          if (error.code === 2001 || error.code === 2002 || error.code === 2003 || error.code === 400) {
+            const title =
+              error.code === 2001
+                ? "花礼不存在"
+                : error.code === 2002
+                  ? "花礼已下架"
+                  : error.code === 2003
+                    ? "库存不足"
+                    : "下单信息已变化";
+            toast.error(title, error.message);
+            navigate(backPath);
+          } else {
+            toast.error("下单失败", error.message);
+          }
+        } else if (error.code === 3002) {
           toast.error("购物车为空", "请返回购物车重新选择花礼。");
           navigate("/cart");
         } else if (error.code === 2002) {
@@ -395,12 +567,6 @@ export function CheckoutPage() {
         } else if (error.code === 3001) {
           toast.error("购物车已变化", "正在刷新购物车，请重新确认。");
           void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-        } else if (error.code === 9001) {
-          toast.error("收货地址已失效", "请重新选择地址。");
-          void queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
-        } else if (error.code === 9102 || error.code === 9103) {
-          toast.error("暂无可用的配送门店", error.message);
-          void queryClient.invalidateQueries({ queryKey: queryKeys.stores });
         } else {
           toast.error("下单失败", error.message);
         }
@@ -451,7 +617,7 @@ export function CheckoutPage() {
     }
   };
 
-  if (cart.isLoading) {
+  if (buyNowLoading || (!buyNowMode && cart.isLoading)) {
     return (
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
@@ -463,7 +629,22 @@ export function CheckoutPage() {
     );
   }
 
-  if (cart.isError) {
+  if (buyNowMode && buyNowInvalidReason) {
+    return (
+      <EmptyState
+        title={buyNowParamsValid ? "暂时无法立即购买" : "立即购买信息不完整"}
+        description={buyNowInvalidReason}
+        action={
+          <Button onClick={() => navigate(backPath)}>
+            <ArrowLeft className="h-4 w-4" />
+            {backActionLabel}
+          </Button>
+        }
+      />
+    );
+  }
+
+  if (!buyNowMode && cart.isError) {
     return (
       <ErrorState
         description={getErrorMessage(cart.error)}
@@ -476,11 +657,15 @@ export function CheckoutPage() {
     return (
       <EmptyState
         title="没有可结算的花礼"
-        description="所选花礼可能已下架或库存不足，请回到购物车重新选择。"
+        description={
+          buyNowMode
+            ? "所选花礼可能已下架或库存不足，请返回商品详情重新选择。"
+            : "所选花礼可能已下架或库存不足，请回到购物车重新选择。"
+        }
         action={
-          <Button onClick={() => navigate("/cart")}>
+          <Button onClick={() => navigate(backPath)}>
             <ArrowLeft className="h-4 w-4" />
-            返回购物车
+            {backActionLabel}
           </Button>
         }
       />
@@ -490,9 +675,9 @@ export function CheckoutPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={() => navigate("/cart")}>
+        <Button variant="ghost" size="sm" onClick={() => navigate(backPath)}>
           <ArrowLeft className="h-3.5 w-3.5" />
-          返回购物车修改
+          {backBarLabel}
         </Button>
         <Badge variant="secondary">
           <ShieldCheck className="h-3 w-3" />

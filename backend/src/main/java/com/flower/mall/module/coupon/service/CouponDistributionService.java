@@ -60,8 +60,8 @@ public class CouponDistributionService {
 
     private static final int DEFAULT_CLAIM_MINUTES = 60;
     private static final int MAX_CLAIM_MINUTES = 43200;
-    private static final List<String> RECIPIENT_ROLES =
-            List.of(UserRole.CUSTOMER.name(), UserRole.ADMIN.name());
+    private static final List<String> RECIPIENT_ROLES = List.of(
+            UserRole.CUSTOMER.name(), UserRole.STAFF.name(), UserRole.ADMIN.name());
 
     private final CouponDistributionMapper distributionMapper;
     private final CouponDistributionUserMapper distributionUserMapper;

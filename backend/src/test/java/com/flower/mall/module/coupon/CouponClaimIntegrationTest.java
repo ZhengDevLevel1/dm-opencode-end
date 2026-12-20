@@ -404,8 +404,62 @@ class CouponClaimIntegrationTest {
 
         mockMvc.perform(get("/api/coupons/claimable")
                         .header("Authorization", bearer(staffToken)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(403));
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void staffCanBeTargetedAndClaimCouponsAlongsideAdminAndCustomer() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String staffToken = login("staff", "staff123");
+        String customerToken = login("customer", "customer123");
+        long couponId = createCoupon(adminToken, "多角色定向测试券", 0, 5);
+
+        MvcResult customers = mockMvc.perform(get("/api/staff/coupons/customers")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode userList = read(customers).path("data");
+        assertThat(findByText(userList, "username", "staff").path("role").asText())
+                .isEqualTo("STAFF");
+        assertThat(findByText(userList, "username", "staff").path("roleLabel").asText())
+                .isEqualTo("店员");
+        assertThat(findByText(userList, "username", "admin").path("roleLabel").asText())
+                .isEqualTo("运营管理员");
+        assertThat(findByText(userList, "username", "customer").path("roleLabel").asText())
+                .isEqualTo("消费者");
+
+        MvcResult created = mockMvc.perform(post("/api/staff/coupon-distributions")
+                        .header("Authorization", bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"couponId":%d,"title":"多角色定向发放","audienceType":"SPECIFIED",
+                                 "claimExpireMinutes":60,"quantity":3,"userIds":[2,1,3]}
+                                """.formatted(couponId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.specifiedUsers.length()").value(3))
+                .andExpect(jsonPath("$.data.recipientCount").value(3))
+                .andExpect(jsonPath("$.data.issuedCount").value(3))
+                .andExpect(jsonPath("$.data.claimExpireMinutes").value(60))
+                .andReturn();
+        JsonNode specifiedUsers = read(created).path("data").path("specifiedUsers");
+        assertThat(findByText(specifiedUsers, "username", "staff").path("id").asLong())
+                .isEqualTo(2L);
+        assertThat(findByText(specifiedUsers, "username", "admin").path("id").asLong())
+                .isEqualTo(1L);
+        assertThat(findByText(specifiedUsers, "username", "customer").path("id").asLong())
+                .isEqualTo(3L);
+
+        for (String token : List.of(adminToken, staffToken, customerToken)) {
+            MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+                            .header("Authorization", bearer(token)))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            long userCouponId = findUserCouponId(read(claimable).path("data"), couponId);
+            mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+                            .header("Authorization", bearer(token)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("UNUSED"));
+        }
     }
 
     @Test
@@ -682,6 +736,15 @@ class CouponClaimIntegrationTest {
     private JsonNode findByLong(JsonNode data, String field, long value) {
         for (JsonNode node : data) {
             if (node.path(field).asLong() == value) {
+                return node;
+            }
+        }
+        throw new AssertionError("未找到记录: " + field + "=" + value);
+    }
+
+    private JsonNode findByText(JsonNode data, String field, String value) {
+        for (JsonNode node : data) {
+            if (value.equals(node.path(field).asText())) {
                 return node;
             }
         }

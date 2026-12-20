@@ -1,5 +1,6 @@
 package com.flower.mall.module.order.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -15,6 +16,9 @@ import java.util.List;
 public class CreateOrderRequest {
 
     private List<Long> cartItemIds;
+
+    @Valid
+    private BuyNowItemRequest buyNow;
 
     private Long addressId;
 

@@ -5,6 +5,7 @@ import {
   saveShowDeliveryRadius,
   saveSnapToLandmark,
 } from "@/lib/map-preferences";
+import { canUseCoupons } from "@/lib/permissions";
 import { queryKeys, queryPolicy } from "@/lib/query-keys";
 import {
   addressService,
@@ -154,10 +155,11 @@ export function useFlowerMaterialsQuery() {
   });
 }
 
-export function useWrapColorsQuery() {
+export function useWrapColorsQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.wrapColors,
     queryFn: catalogService.wrapColors,
+    enabled,
     staleTime: 5 * 60 * 1000,
   });
 }
@@ -258,26 +260,22 @@ export function useMyCouponsQuery(enabled = true) {
   });
 }
 
-function canClaimCoupons(role?: string | null) {
-  return role === "CUSTOMER" || role === "ADMIN";
-}
-
 export function useMyCouponsAllQuery(enabled = true) {
-  const canUseCoupons = useAuthStore((state) => canClaimCoupons(state.user?.role));
+  const canUseCouponPool = useAuthStore((state) => canUseCoupons(state.user?.role));
   return useQuery({
     queryKey: queryKeys.myCouponsAll,
     queryFn: couponService.myAll,
-    enabled: enabled && canUseCoupons,
+    enabled: enabled && canUseCouponPool,
     staleTime: 30 * 1000,
   });
 }
 
 export function useClaimableCouponsQuery(enabled = true) {
-  const canUseCoupons = useAuthStore((state) => canClaimCoupons(state.user?.role));
+  const canUseCouponPool = useAuthStore((state) => canUseCoupons(state.user?.role));
   return useQuery({
     queryKey: queryKeys.claimableCoupons,
     queryFn: couponService.claimable,
-    enabled: enabled && canUseCoupons,
+    enabled: enabled && canUseCouponPool,
     staleTime: 30 * 1000,
   });
 }

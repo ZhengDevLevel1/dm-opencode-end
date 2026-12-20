@@ -80,7 +80,6 @@ import {
 } from "@/lib/business-hours";
 import { toast } from "@/stores/toast";
 import { useAuthStore } from "@/stores/auth";
-import type { CartItemVO } from "@/types/api";
 import { ProductImage } from "@/components/domain/product-image";
 import { ZoomImage } from "@/components/domain/zoom-image";
 import { Rating } from "@/components/domain/rating";
@@ -622,22 +621,6 @@ export function ProductDetailPage() {
     onError: (error) => toast.error("加入购物车失败", getErrorMessage(error)),
   });
 
-  const buyNowMutation = useMutation({
-    mutationFn: () => cartService.add(buildCartPayload()),
-    onSuccess: (item) => {
-      queryClient.setQueryData<CartItemVO[]>(queryKeys.cart, (items) => {
-        if (!items) return [item];
-        if (!items.some((existing) => existing.id === item.id)) {
-          return [item, ...items];
-        }
-        return items.map((existing) => (existing.id === item.id ? item : existing));
-      });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-      navigate(`/checkout?items=${item.id}`);
-    },
-    onError: (error) => toast.error("无法立即购买", getErrorMessage(error)),
-  });
-
   const favoriteMutation = useMutation({
     mutationFn: (favorite: boolean) =>
       favorite ? favoriteService.add(id) : favoriteService.remove(id),
@@ -653,9 +636,16 @@ export function ProductDetailPage() {
     await addMutation.mutateAsync().catch(() => undefined);
   };
 
-  const handleBuyNow = async () => {
+  const handleBuyNow = () => {
     if (previewMode || !requireLogin() || !data) return;
-    await buyNowMutation.mutateAsync().catch(() => undefined);
+    const params = new URLSearchParams({
+      buyNow: "1",
+      productId: String(data.id),
+      quantity: String(quantity),
+    });
+    if (selectedSpec) params.set("specId", String(selectedSpec.id));
+    if (selectedWrap) params.set("wrapId", String(selectedWrap.id));
+    navigate(`/checkout?${params.toString()}`);
   };
 
   const handleFavorite = async () => {
@@ -1423,14 +1413,10 @@ export function ProductDetailPage() {
               </Button>
               <Button
                 className="product-action-button group h-14 rounded-xl px-4 font-display text-[14px] font-semibold tracking-[0.12em] shadow-sm hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0"
-                disabled={!canAdd || buyNowMutation.isPending}
+                disabled={!canAdd}
                 onClick={handleBuyNow}
               >
-                {buyNowMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Flower2 className="h-4 w-4 transition-transform duration-[420ms] ease-[cubic-bezier(0.33,1,0.68,1)] group-hover:rotate-12" />
-                )}
+                <Flower2 className="h-4 w-4 transition-transform duration-[420ms] ease-[cubic-bezier(0.33,1,0.68,1)] group-hover:rotate-12" />
                 立即购买
               </Button>
             </div>
@@ -2168,14 +2154,10 @@ export function ProductDetailPage() {
                 </Button>
                 <Button
                   className="h-11 shrink-0 rounded-full px-4 font-display tracking-[0.1em] sm:px-6"
-                  disabled={!canAdd || buyNowMutation.isPending}
+                  disabled={!canAdd}
                   onClick={handleBuyNow}
                 >
-                  {buyNowMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Flower2 className="h-4 w-4" />
-                  )}
+                  <Flower2 className="h-4 w-4" />
                   立即购买
                 </Button>
               </div>

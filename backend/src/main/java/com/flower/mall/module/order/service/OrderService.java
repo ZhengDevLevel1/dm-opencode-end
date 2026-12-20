@@ -27,6 +27,7 @@ import com.flower.mall.module.catalog.service.BusinessHourService;
 import com.flower.mall.module.coupon.service.CouponService;
 import com.flower.mall.module.inventory.service.InventoryService;
 import com.flower.mall.module.order.dto.AfterSaleHandleRequest;
+import com.flower.mall.module.order.dto.BuyNowItemRequest;
 import com.flower.mall.module.order.dto.CreateOrderRequest;
 import com.flower.mall.module.order.dto.OrderVO;
 import com.flower.mall.module.order.entity.Order;
@@ -99,15 +100,24 @@ public class OrderService {
     @Transactional
     public OrderVO create(CreateOrderRequest request) {
         Long userId = SecurityUtils.currentUserId();
-        List<CartItem> cartItems = cartService.selectOwnedItems(userId, request.getCartItemIds());
-        if (request.getCartItemIds() != null && !request.getCartItemIds().isEmpty()) {
-            long expected = request.getCartItemIds().stream().distinct().count();
-            if (cartItems.size() < expected) {
-                throw BusinessException.of(ErrorCode.CART_ITEM_NOT_FOUND, "部分购物车商品不存在或不属于当前用户");
-            }
+        boolean buyNow = request.getBuyNow() != null;
+        if (buyNow && request.getCartItemIds() != null && !request.getCartItemIds().isEmpty()) {
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "立即购买与购物车结算不能同时使用");
         }
-        if (cartItems.isEmpty()) {
-            throw BusinessException.of(ErrorCode.CART_EMPTY);
+        List<CartItem> cartItems;
+        if (buyNow) {
+            cartItems = List.of(toBuyNowCartItem(userId, request.getBuyNow()));
+        } else {
+            cartItems = cartService.selectOwnedItems(userId, request.getCartItemIds());
+            if (request.getCartItemIds() != null && !request.getCartItemIds().isEmpty()) {
+                long expected = request.getCartItemIds().stream().distinct().count();
+                if (cartItems.size() < expected) {
+                    throw BusinessException.of(ErrorCode.CART_ITEM_NOT_FOUND, "部分购物车商品不存在或不属于当前用户");
+                }
+            }
+            if (cartItems.isEmpty()) {
+                throw BusinessException.of(ErrorCode.CART_EMPTY);
+            }
         }
         List<Long> productIds = cartItems.stream().map(CartItem::getProductId).distinct().sorted().toList();
         Map<Long, Product> products = new LinkedHashMap<>();
@@ -250,7 +260,9 @@ public class OrderService {
                     order.getOrderNo(), "创建订单扣减库存");
             product.setStock(stockBefore - quantity);
         }
-        cartService.removeItems(sortedItems);
+        if (!buyNow) {
+            cartService.removeItems(sortedItems);
+        }
         evictProductCaches(sortedItems.stream().map(CartItem::getProductId).toList());
         userBehaviorService.evict(userId);
         Order saved = orderMapper.selectById(order.getId());
@@ -400,9 +412,20 @@ public class OrderService {
     }
 
     @Transactional
+    public OrderVO quickRefundByUser(Long orderId, String reason) {
+        Order order = getOwnedOrderForUpdate(orderId, SecurityUtils.currentUserId());
+        return performQuickRefund(order, reason);
+    }
+
+    @Transactional
     public OrderVO quickRefund(Long orderId, String reason) {
         Order order = getRequiredForUpdate(orderId);
         assertStaffStoreAccess(order);
+        return performQuickRefund(order, reason);
+    }
+
+    private OrderVO performQuickRefund(Order order, String reason) {
+        Long orderId = order.getId();
         if (!OrderStatus.PAID.name().equals(order.getStatus())) {
             throw BusinessException.of(ErrorCode.ORDER_STATE_INVALID, "仅已支付且未接单的订单可以快速退款");
         }
@@ -412,6 +435,7 @@ public class OrderService {
         }
         int updated = orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
                 .eq(Order::getId, orderId)
+                .eq(Order::getUserId, order.getUserId())
                 .eq(Order::getStatus, OrderStatus.PAID.name())
                 .set(Order::getStatus, OrderStatus.REFUNDED.name())
                 .set(Order::getAfterSaleReason, note)
@@ -702,6 +726,20 @@ public class OrderService {
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
+    private CartItem toBuyNowCartItem(Long userId, BuyNowItemRequest request) {
+        CartItem item = new CartItem();
+        item.setUserId(userId);
+        item.setProductId(request.getProductId());
+        item.setSpecId(normalizeOptionId(request.getSpecId()));
+        item.setWrapId(normalizeOptionId(request.getWrapId()));
+        item.setQuantity(request.getQuantity());
+        return item;
+    }
+
+    private Long normalizeOptionId(Long optionId) {
+        return optionId == null || optionId <= 0 ? 0L : optionId;
+    }
+
     private ProductSpec resolveSpec(CartItem cartItem, Map<Long, ProductSpec> specs, Product product) {
         if (cartItem.getSpecId() == null || cartItem.getSpecId() <= 0) {
             return null;
@@ -709,7 +747,7 @@ public class OrderService {
         ProductSpec spec = specs.get(cartItem.getSpecId());
         if (spec == null || spec.getEnabled() == null || spec.getEnabled() != 1
                 || !product.getId().equals(spec.getProductId())) {
-            throw BusinessException.of(ErrorCode.BAD_REQUEST, "购物车中的规格已失效，请重新选择");
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "所选规格已失效，请重新选择");
         }
         return spec;
     }
@@ -720,7 +758,7 @@ public class OrderService {
         }
         WrapColor wrap = wraps.get(cartItem.getWrapId());
         if (wrap == null || wrap.getEnabled() == null || wrap.getEnabled() != 1) {
-            throw BusinessException.of(ErrorCode.BAD_REQUEST, "购物车中的包装色系已失效，请重新选择");
+            throw BusinessException.of(ErrorCode.BAD_REQUEST, "所选包装色系已失效，请重新选择");
         }
         return wrap;
     }

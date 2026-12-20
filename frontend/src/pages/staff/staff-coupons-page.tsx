@@ -70,6 +70,27 @@ const audienceOptions = [
   { value: "SPECIFIED", label: "指定用户" },
 ];
 
+const roleBadgeMeta = {
+  STAFF: {
+    label: "店员",
+    className: "bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:text-sky-300",
+  },
+  ADMIN: {
+    label: "管理员",
+    className: "bg-violet-500/10 text-violet-700 ring-violet-500/20 dark:text-violet-300",
+  },
+  CUSTOMER: {
+    label: "用户",
+    className: "bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:text-emerald-300",
+  },
+} as const;
+
+const roleBadgeList = Object.values(roleBadgeMeta);
+
+function roleBadgeFor(role?: string) {
+  return roleBadgeMeta[role as keyof typeof roleBadgeMeta] ?? roleBadgeMeta.CUSTOMER;
+}
+
 const CUSTOM_CLAIM_VALUE = "custom";
 const MAX_CLAIM_MINUTES = 43_200;
 
@@ -147,9 +168,9 @@ const EMPTY_FORM: DistributionFormState = {
   couponId: "",
   title: "",
   audienceType: "ALL",
-  claimExpireMinutes: CUSTOM_CLAIM_VALUE,
-  customClaimDays: "1",
-  customClaimHours: "0",
+  claimExpireMinutes: "60",
+  customClaimDays: "0",
+  customClaimHours: "1",
   customClaimMinutes: "0",
   quantity: "1",
   remark: "",
@@ -1436,6 +1457,92 @@ export function StaffCouponsPage() {
                     : "所有用户共享该库存，每人限领 1 张，领完即止；上限为 1亿张。"}
                 </p>
               </div>
+              {form.audienceType === "SPECIFIED" ? (
+                <div className="space-y-3 rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.04] via-card to-card p-4 sm:col-span-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold">
+                      <UsersRound className="h-3.5 w-3.5 text-primary" />
+                      定向用户
+                    </span>
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                      已选 {form.userIds.length} 位
+                    </span>
+                    <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] text-muted-foreground">对象分类</span>
+                      {roleBadgeList.map((badge) => (
+                        <span
+                          key={badge.label}
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <ListSearch
+                      className="h-11 rounded-xl bg-card pl-8"
+                      value={customerKeyword}
+                      placeholder="搜索用户名、昵称、手机号或邮箱"
+                      onChange={setCustomerKeyword}
+                    />
+                  </div>
+                  <div className="max-h-48 overflow-y-auto rounded-xl border border-border/60 bg-card p-2">
+                    {customersQuery.isLoading ? (
+                      <div className="space-y-2 p-1">
+                        <Skeleton className="h-8 w-full" />
+                        <Skeleton className="h-8 w-full" />
+                      </div>
+                    ) : customersQuery.isError ? (
+                      <ErrorState
+                        compact
+                        title="用户加载失败"
+                        description={getErrorMessage(customersQuery.error)}
+                        onRetry={() => void customersQuery.refetch()}
+                      />
+                    ) : (customersQuery.data?.length ?? 0) === 0 ? (
+                      <p className="px-2 py-4 text-center text-[11px] text-muted-foreground">
+                        没有匹配的用户。
+                      </p>
+                    ) : (
+                      <div className="grid gap-1 sm:grid-cols-2">
+                        {customersQuery.data?.map((customer) => {
+                          const roleBadge = roleBadgeFor(customer.role);
+                          const selected = form.userIds.includes(customer.id);
+                          return (
+                            <label
+                              key={customer.id}
+                              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
+                                selected
+                                  ? "border-primary/30 bg-primary/[0.06]"
+                                  : "border-transparent hover:bg-muted/50"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                className="h-3.5 w-3.5 shrink-0 accent-primary"
+                                checked={selected}
+                                onChange={() => toggleCustomer(customer.id)}
+                              />
+                              <span className="min-w-0 flex-1 truncate">
+                                {customer.nickname || customer.username}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${roleBadge.className}`}
+                              >
+                                {roleBadge.label}
+                              </span>
+                              <span className="max-w-[84px] shrink-0 truncate text-[10px] text-muted-foreground">
+                                {customer.phone || customer.username}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : null}
               <div className="space-y-1.5 sm:col-span-2">
                 <Label className="text-xs font-medium text-muted-foreground">
                   领取截止
@@ -1557,67 +1664,6 @@ export function StaffCouponsPage() {
                 新注册用户注册成功后会自动获得 1 张待领取优惠券，需在领取截止时间内领取，库存领完即止。
               </span>
             </div>
-          ) : null}
-
-          {form.audienceType === "SPECIFIED" ? (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-primary" />
-                <h3 className="text-sm font-semibold">定向用户</h3>
-                <span className="ml-auto text-[11px] text-muted-foreground">
-                  已选 {form.userIds.length} 位
-                </span>
-              </div>
-              <div className="relative">
-                <ListSearch
-                  className="h-11 rounded-xl pl-8"
-                  value={customerKeyword}
-                  placeholder="搜索用户名、昵称、手机号或邮箱"
-                  onChange={setCustomerKeyword}
-                />
-              </div>
-              <div className="max-h-48 overflow-y-auto rounded-xl border border-border/60 p-2">
-                {customersQuery.isLoading ? (
-                  <div className="space-y-2 p-1">
-                    <Skeleton className="h-8 w-full" />
-                    <Skeleton className="h-8 w-full" />
-                  </div>
-                ) : customersQuery.isError ? (
-                  <ErrorState
-                    compact
-                    title="用户加载失败"
-                    description={getErrorMessage(customersQuery.error)}
-                    onRetry={() => void customersQuery.refetch()}
-                  />
-                ) : (customersQuery.data?.length ?? 0) === 0 ? (
-                  <p className="px-2 py-4 text-center text-[11px] text-muted-foreground">
-                    没有匹配的用户。
-                  </p>
-                ) : (
-                  <div className="grid gap-1 sm:grid-cols-2">
-                    {customersQuery.data?.map((customer) => (
-                      <label
-                        key={customer.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-muted/50"
-                      >
-                        <input
-                          type="checkbox"
-                          className="h-3.5 w-3.5 accent-primary"
-                          checked={form.userIds.includes(customer.id)}
-                          onChange={() => toggleCustomer(customer.id)}
-                        />
-                        <span className="min-w-0 truncate">
-                          {customer.nickname || customer.username}
-                        </span>
-                        <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
-                          {customer.phone || customer.username}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </section>
           ) : null}
 
           <section className="space-y-3">

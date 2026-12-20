@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useClaimableCouponsQuery, useMyCouponsQuery } from "@/hooks/queries";
 import {
   bestCouponPrice,
@@ -8,11 +7,9 @@ import {
   type CouponChoice,
   type ProductCouponPrice,
 } from "@/lib/coupon-price";
-import { queryKeys } from "@/lib/query-keys";
-import { useStaffMenuAccess } from "@/hooks/use-staff-menu";
-import { adminService, staffService } from "@/lib/services";
+import { canUseCoupons } from "@/lib/permissions";
 import { useAuthStore } from "@/stores/auth";
-import type { CouponVO, CustomerCouponVO, ProductVO } from "@/types/api";
+import type { CustomerCouponVO, ProductVO } from "@/types/api";
 
 type CouponChoiceBase = Omit<CouponChoice, "appliesToProduct">;
 
@@ -32,86 +29,28 @@ function fromCustomerCoupon(coupon: CustomerCouponVO): CouponChoiceBase {
   };
 }
 
-function fromCouponTemplate(coupon: CouponVO): CouponChoiceBase {
-  return {
-    id: coupon.id,
-    couponId: coupon.id,
-    name: coupon.name,
-    thresholdAmount: coupon.thresholdAmount,
-    discountAmount: coupon.discountAmount,
-    scopeType: coupon.scopeType,
-    productIds: coupon.productIds ?? [],
-    status: coupon.status,
-    claimable: false,
-    validFrom: coupon.validFrom,
-    validTo: coupon.validTo,
-  };
-}
-
-function isValidPreviewTemplate(coupon: CouponChoiceBase) {
-  return (
-    coupon.status === "ENABLED" &&
-    coupon.thresholdAmount > 0 &&
-    coupon.discountAmount > 0 &&
-    coupon.discountAmount < coupon.thresholdAmount
-  );
-}
-
 /**
- * 当前角色的优惠券池：顾客/管理员取「已领取」+「可领取」（管理员额外附带
- * 启用中的券模板做展示预览），店员取启用中的券模板做展示预览。
+ * 当前账号真实可用的优惠券池：顾客、店员与管理员取「已领取」+「可领取」。
  * 同一券模板只保留一张（优先已领取的券）。列表页应在页面级调用一次后复用。
  */
 export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
   const role = useAuthStore((state) => state.user?.role);
-  const isCustomer = role === "CUSTOMER";
-  const isAdmin = role === "ADMIN";
-  const isStaff = role === "STAFF";
-  const couponAccess = useStaffMenuAccess("staff.coupons", enabled && isStaff);
-  const canUseCustomerCoupons = isCustomer || isAdmin;
+  const canUseCouponPool = canUseCoupons(role);
 
-  const customerQuery = useMyCouponsQuery(Boolean(enabled && canUseCustomerCoupons));
+  const customerQuery = useMyCouponsQuery(Boolean(enabled && canUseCouponPool));
   const claimableQuery = useClaimableCouponsQuery(
-    Boolean(enabled && canUseCustomerCoupons),
+    Boolean(enabled && canUseCouponPool),
   );
-  const adminQuery = useQuery({
-    queryKey: queryKeys.adminCoupons,
-    queryFn: adminService.coupons,
-    enabled: Boolean(enabled && isAdmin),
-    staleTime: 30 * 1000,
-  });
-  const staffQuery = useQuery({
-    queryKey: queryKeys.staffCouponOptions,
-    queryFn: staffService.couponOptions,
-    enabled: Boolean(enabled && isStaff && couponAccess.enabled),
-    staleTime: 30 * 1000,
-  });
 
   return useMemo(() => {
-    if (!enabled || !role) return [];
+    if (!enabled || !canUseCouponPool) return [];
 
-    const list: CouponChoiceBase[] = [];
-    if (isStaff) {
-      list.push(
-        ...(staffQuery.data ?? []).map(fromCouponTemplate).filter(isValidPreviewTemplate),
-      );
-    } else {
-      list.push(...(customerQuery.data ?? []).map(fromCustomerCoupon));
-      list.push(
-        ...(claimableQuery.data ?? []).map((coupon) =>
-          fromCustomerCoupon({ ...coupon, claimable: true }),
-        ),
-      );
-      if (isAdmin) {
-        const ownedCouponIds = new Set(list.map((coupon) => coupon.couponId));
-        list.push(
-          ...(adminQuery.data ?? [])
-            .map(fromCouponTemplate)
-            .filter(isValidPreviewTemplate)
-            .filter((coupon) => !ownedCouponIds.has(coupon.couponId)),
-        );
-      }
-    }
+    const list: CouponChoiceBase[] = [
+      ...(customerQuery.data ?? []).map(fromCustomerCoupon),
+      ...(claimableQuery.data ?? []).map((coupon) =>
+        fromCustomerCoupon({ ...coupon, claimable: true }),
+      ),
+    ];
 
     const seenCouponIds = new Set<number>();
     return list.filter((coupon) => {
@@ -119,16 +58,7 @@ export function useCouponChoicePool(enabled = true): CouponChoiceBase[] {
       seenCouponIds.add(coupon.couponId);
       return true;
     });
-  }, [
-    adminQuery.data,
-    claimableQuery.data,
-    customerQuery.data,
-    enabled,
-    isAdmin,
-    isStaff,
-    role,
-    staffQuery.data,
-  ]);
+  }, [canUseCouponPool, claimableQuery.data, customerQuery.data, enabled]);
 }
 
 export function couponChoicesForProduct(

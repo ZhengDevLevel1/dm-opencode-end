@@ -230,6 +230,195 @@ class OrderPaymentFlowIntegrationTest {
     }
 
     @Test
+    void buyNowOrderUsesProductSelectionWithoutAddingOrConsumingCart() throws Exception {
+        String token = login("customer", "customer123");
+
+        MvcResult first = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1,"quantity":2,"specId":2,"wrapId":1},
+                                 "userCouponId":1,
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].productId").value(1))
+                .andExpect(jsonPath("$.data.items[0].quantity").value(2))
+                .andExpect(jsonPath("$.data.items[0].unitPrice").value(329.00))
+                .andExpect(jsonPath("$.data.items[0].subtotal").value(658.00))
+                .andExpect(jsonPath("$.data.items[0].specName").value("深爱款 · 19枝"))
+                .andExpect(jsonPath("$.data.items[0].wrapName").value("雾面米白"))
+                .andExpect(jsonPath("$.data.items[0].flowerSummary")
+                        .value("红玫瑰 ×19、尤加利 ×5、满天星 ×2"))
+                .andExpect(jsonPath("$.data.totalAmount").value(658.00))
+                .andExpect(jsonPath("$.data.discountAmount").value(20.00))
+                .andExpect(jsonPath("$.data.payAmount").value(638.00))
+                .andReturn();
+        long orderId = read(first).path("data").path("id").asLong();
+
+        assertThat(productMapper.selectById(1L).getStock()).isEqualTo(118);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM cart_item WHERE user_id = 3", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT used_order_id FROM user_coupon WHERE id = 1", Long.class)).isEqualTo(orderId);
+
+        long cartItemId = addToCart(token, 16L, 1);
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1,"quantity":3},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].productId").value(1))
+                .andExpect(jsonPath("$.data.items[0].quantity").value(3))
+                .andExpect(jsonPath("$.data.items[0].specId").value(0))
+                .andExpect(jsonPath("$.data.items[0].wrapId").value(0))
+                .andExpect(jsonPath("$.data.items[0].unitPrice").value(199.00))
+                .andExpect(jsonPath("$.data.items[0].subtotal").value(597.00))
+                .andExpect(jsonPath("$.data.totalAmount").value(597.00))
+                .andExpect(jsonPath("$.data.payAmount").value(597.00));
+
+        assertThat(productMapper.selectById(1L).getStock()).isEqualTo(115);
+        assertThat(productMapper.selectById(16L).getStock()).isEqualTo(6);
+        mockMvc.perform(get("/api/cart")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(cartItemId))
+                .andExpect(jsonPath("$.data[0].quantity").value(1));
+    }
+
+    @Test
+    void buyNowRejectsInvalidAndConflictingRequests() throws Exception {
+        String token = login("customer", "customer123");
+        long cartItemId = addToCart(token, 5L, 1);
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cartItemIds":[%d],"buyNow":{"productId":1,"quantity":1},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """.formatted(cartItemId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"quantity":1},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1,"quantity":0},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1,"quantity":100},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1,"quantity":1,"specId":4},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":1,"quantity":1,"wrapId":999999},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":999999,"quantity":1},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(2001));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":15,"quantity":1},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(2002));
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"buyNow":{"productId":16,"quantity":7},
+                                 "receiverName":"测试收花人","receiverPhone":"13900000003",
+                                 "receiverAddress":"上海市测试路1号"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(2003));
+
+        assertThat(productMapper.selectById(16L).getStock()).isEqualTo(6);
+        mockMvc.perform(get("/api/cart")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(cartItemId));
+    }
+
+    @Test
     void paymentIsIdempotentAndFulfillmentAndReviewFlowIsGuarded() throws Exception {
         String customerToken = login("customer", "customer123");
         String staffToken = login("staff", "staff123");
@@ -459,6 +648,75 @@ class OrderPaymentFlowIntegrationTest {
 
         mockMvc.perform(post("/api/staff/orders/" + acceptedOrderId + "/quick-refund")
                         .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4002));
+        assertThat(orderMapper.selectById(acceptedOrderId).getStatus()).isEqualTo("FULFILLING");
+        assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore - 1);
+        assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBefore + 1);
+    }
+
+    @Test
+    void customerQuickRefundReleasesCouponAndIsBlockedAfterAcceptance() throws Exception {
+        String customerToken = login("customer", "customer123");
+        String aliceToken = login("alice", "alice123");
+        String staffToken = login("staff", "staff123");
+        int stockBefore = productMapper.selectById(5L).getStock();
+        int salesBefore = productMapper.selectById(5L).getSalesCount();
+
+        long pendingOrderId = createOrder(customerToken, addToCart(customerToken, 5L, 1));
+        mockMvc.perform(post("/api/orders/" + pendingOrderId + "/quick-refund")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4002));
+        mockMvc.perform(post("/api/orders/" + pendingOrderId + "/cancel")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk());
+
+        long orderId = createOrder(customerToken, addToCart(customerToken, 5L, 1), 1L);
+        payOrder(customerToken, orderId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("USED");
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/quick-refund")
+                        .header("Authorization", bearer(aliceToken)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(4001));
+        assertThat(orderMapper.selectById(orderId).getStatus()).isEqualTo("PAID");
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/quick-refund")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.data.afterSaleReason").value("快速退款"));
+
+        assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore);
+        assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBefore);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("UNUSED");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT used_order_id FROM user_coupon WHERE id = 1", Long.class)).isNull();
+        mockMvc.perform(get("/api/payments/orders/" + orderId)
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"));
+        mockMvc.perform(get("/api/orders/" + orderId)
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.data.afterSaleReason").value("快速退款"));
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/quick-refund")
+                        .header("Authorization", bearer(customerToken)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4002));
+
+        long acceptedOrderId = createOrder(customerToken, addToCart(customerToken, 5L, 1));
+        payOrder(customerToken, acceptedOrderId);
+        mockMvc.perform(post("/api/staff/orders/" + acceptedOrderId + "/accept")
+                        .header("Authorization", bearer(staffToken)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/orders/" + acceptedOrderId + "/quick-refund")
+                        .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
         assertThat(orderMapper.selectById(acceptedOrderId).getStatus()).isEqualTo("FULFILLING");
