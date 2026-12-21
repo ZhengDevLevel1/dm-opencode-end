@@ -349,7 +349,9 @@ export function HomePage() {
                     src={heroRec.imageUrl}
                     alt={heroRec.name}
                     seed={heroRec.name}
-                    className="h-[20rem] w-full sm:h-[24rem] lg:h-[28rem]"
+                    fit="contain"
+                    className="h-[20rem] w-full bg-gradient-to-br from-flower-rose/10 via-card to-flower-lilac/15 sm:h-[24rem] lg:h-[28rem]"
+                    imageClassName="p-2 sm:p-3"
                     overlay={
                       <>
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
@@ -458,13 +460,15 @@ export function HomePage() {
 
               <Link
                 to={heroRec ? `/products/${heroRec.productId}` : "/products"}
-                className="relative flex-1 overflow-hidden rounded-3xl border border-border/60 shadow-[var(--shadow-card)]"
+                className="relative h-56 shrink-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-flower-rose/10 via-card to-flower-lilac/15 shadow-[var(--shadow-card)] lg:h-60"
               >
                 <ProductImage
                   src={heroRec?.imageUrl}
                   alt={heroRec?.name ?? "门店当日鲜花"}
                   seed={heroRec?.name ?? "今日鲜花"}
-                  className="h-full min-h-44 w-full"
+                  fit="contain"
+                  className="h-full w-full"
+                  imageClassName="p-2"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                 <div className="absolute bottom-0 left-0 p-4 text-white">

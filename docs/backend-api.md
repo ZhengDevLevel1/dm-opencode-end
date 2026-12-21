@@ -938,7 +938,8 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 - `category` 取值：`activity`（活动）、`new`（上新）、`delivery`（配送）、`store`（门店）、`holiday`（节日）。
 - `pinned=true` 的公告展示为首页顶部置顶横幅；`hot=true` 用于列表 HOT 标记。
 - `publishedAt` 为空时新建取当前时间、更新保留原发布时间。
-- 公开列表只返回 `enabled=true` 的公告，按 `pinned`、`publishedAt` 倒序排列；调用浏览量接口时公告不存在或已停用返回 `404`。
+- 公开列表只返回 `enabled=true` 的公告，按 `pinned`、`publishedAt` 倒序排列，最多返回 7 条；调用浏览量接口时公告不存在或已停用返回 `404`。
+- 展示中的公告最多 7 条：新建启用公告或将已停用公告改为启用时，若已有 7 条展示公告返回 `409/9801`；已展示公告仍可正常编辑，停用一条后可再启用其他公告。
 - 首页公告栏在公开列表为空时整块隐藏；访客打开详情时浏览量 `+1`。
 
 ## 5. 商品浏览与字典

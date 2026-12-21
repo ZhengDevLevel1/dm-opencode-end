@@ -29,6 +29,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import {
   ANNOUNCEMENT_CATEGORY_META,
   ANNOUNCEMENT_CATEGORY_OPTIONS,
+  MAX_ACTIVE_ANNOUNCEMENTS,
 } from "@/lib/announcements";
 import { cn } from "@/lib/cn";
 import { formatDateTime, toIsoDateTime } from "@/lib/format";
@@ -182,7 +183,10 @@ export function AdminAnnouncementPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm());
+    setForm({
+      ...emptyForm(),
+      enabled: enabledCount < MAX_ACTIVE_ANNOUNCEMENTS,
+    });
     setFormError("");
     setDialogOpen(true);
   };
@@ -207,6 +211,16 @@ export function AdminAnnouncementPage() {
       setFormError("请选择公告分类");
       return;
     }
+    if (
+      form.enabled &&
+      !editing?.enabled &&
+      enabledCount >= MAX_ACTIVE_ANNOUNCEMENTS
+    ) {
+      setFormError(
+        `最多只能展示 ${MAX_ACTIVE_ANNOUNCEMENTS} 条公告，请先停用其他公告`,
+      );
+      return;
+    }
     setFormError("");
     saveMutation.mutate({
       title: form.title.trim(),
@@ -222,6 +236,8 @@ export function AdminAnnouncementPage() {
 
   const notices = announcementsQuery.data ?? [];
   const enabledCount = notices.filter((notice) => notice.enabled).length;
+  const enableLimitReached = enabledCount >= MAX_ACTIVE_ANNOUNCEMENTS;
+  const enableLimited = enableLimitReached && !editing?.enabled;
   const pinnedCount = notices.filter((notice) => notice.pinned).length;
   const searchText = keyword.trim().toLowerCase();
   const filteredNotices = notices.filter((notice) => {
@@ -282,7 +298,8 @@ export function AdminAnnouncementPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">公告栏管理</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            管理首页「门店公告栏」的多条动态：置顶活动、分类公告、浏览量、热门与展示状态。
+            管理首页「门店公告栏」的多条动态（最多展示 {MAX_ACTIVE_ANNOUNCEMENTS}{" "}
+            条）：置顶活动、分类公告、浏览量、热门与展示状态。
           </p>
         </div>
         <Button onClick={openCreate}>
@@ -294,7 +311,11 @@ export function AdminAnnouncementPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           { label: "公告总数", value: notices.length, icon: BellRing },
-          { label: "展示中", value: enabledCount, icon: Eye },
+          {
+            label: "展示中",
+            value: `${enabledCount}/${MAX_ACTIVE_ANNOUNCEMENTS}`,
+            icon: Eye,
+          },
           { label: "置顶公告", value: pinnedCount, icon: Pin },
         ].map((item) => (
           <div key={item.label} className="ui-card flex items-center gap-3 p-4">
@@ -630,13 +651,24 @@ export function AdminAnnouncementPage() {
             />
             <ToggleRow
               label="展示"
-              description="关闭后首页隐藏"
+              description={
+                enableLimited && !form.enabled
+                  ? `最多展示 ${MAX_ACTIVE_ANNOUNCEMENTS} 条，已满`
+                  : "关闭后首页隐藏"
+              }
               checked={form.enabled}
               onChange={(value) =>
                 setForm((current) => ({ ...current, enabled: value }))
               }
+              disabled={enableLimited && !form.enabled}
             />
           </div>
+
+          {enableLimited && !form.enabled ? (
+            <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              展示公告已达 {MAX_ACTIVE_ANNOUNCEMENTS} 条上限，请先停用其他公告。
+            </p>
+          ) : null}
 
           {formError ? (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">

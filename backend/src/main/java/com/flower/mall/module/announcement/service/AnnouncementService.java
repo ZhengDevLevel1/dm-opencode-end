@@ -20,6 +20,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AnnouncementService {
 
+    private static final int MAX_ACTIVE_ANNOUNCEMENTS = 7;
+
     private final AnnouncementMapper announcementMapper;
 
     public List<AnnouncementVO> listActive() {
@@ -27,7 +29,8 @@ public class AnnouncementService {
                         .eq(Announcement::getEnabled, true)
                         .orderByDesc(Announcement::getViewCount)
                         .orderByDesc(Announcement::getPublishedAt)
-                        .orderByDesc(Announcement::getId))
+                        .orderByDesc(Announcement::getId)
+                        .last("LIMIT " + MAX_ACTIVE_ANNOUNCEMENTS))
                 .stream()
                 .map(AnnouncementVO::from)
                 .toList();
@@ -61,6 +64,9 @@ public class AnnouncementService {
     public AnnouncementVO create(AnnouncementRequest request) {
         Announcement announcement = new Announcement();
         apply(announcement, request);
+        if (Boolean.TRUE.equals(announcement.getEnabled())) {
+            ensureActiveCapacity(null);
+        }
         announcement.setViewCount(0);
         announcement.setUpdatedBy(SecurityUtils.currentUserId());
         announcementMapper.insert(announcement);
@@ -70,7 +76,11 @@ public class AnnouncementService {
     @Transactional
     public AnnouncementVO update(Long id, AnnouncementRequest request) {
         Announcement announcement = getRequired(id);
+        boolean wasEnabled = Boolean.TRUE.equals(announcement.getEnabled());
         apply(announcement, request);
+        if (!wasEnabled && Boolean.TRUE.equals(announcement.getEnabled())) {
+            ensureActiveCapacity(id);
+        }
         announcement.setUpdatedBy(SecurityUtils.currentUserId());
         announcement.setUpdatedAt(null);
         announcementMapper.updateById(announcement);
@@ -89,6 +99,15 @@ public class AnnouncementService {
             throw BusinessException.of(ErrorCode.NOT_FOUND, "公告不存在");
         }
         return announcement;
+    }
+
+    private void ensureActiveCapacity(Long excludeId) {
+        Long activeCount = announcementMapper.selectCount(Wrappers.<Announcement>lambdaQuery()
+                .eq(Announcement::getEnabled, true)
+                .ne(excludeId != null, Announcement::getId, excludeId));
+        if (activeCount != null && activeCount >= MAX_ACTIVE_ANNOUNCEMENTS) {
+            throw BusinessException.of(ErrorCode.ANNOUNCEMENT_LIMIT_EXCEEDED);
+        }
     }
 
     private void apply(Announcement announcement, AnnouncementRequest request) {

@@ -111,7 +111,9 @@ public enum ErrorCode {
     RETENTION_SCHEDULE_INVALID(9708, 400, "自动清理周期表达式不合法"),
     RETENTION_DAYS_INVALID(9709, 400, "保留天数需在 1 到 3650 天之间"),
     FEEDBACK_NOT_FOUND(9710, 404, "反馈记录不存在"),
-    FEEDBACK_STATUS_INVALID(9711, 400, "反馈状态不合法");
+    FEEDBACK_STATUS_INVALID(9711, 400, "反馈状态不合法"),
+
+    ANNOUNCEMENT_LIMIT_EXCEEDED(9801, 409, "最多只能展示 7 条公告，请先停用其他公告");
 
     private final int code;
     private final int status;

@@ -1,5 +1,7 @@
 import type { AnnouncementCategory } from "@/types/api";
 
+export const MAX_ACTIVE_ANNOUNCEMENTS = 7;
+
 export const ANNOUNCEMENT_CATEGORY_META: Record<
   AnnouncementCategory,
   { label: string; soft: string }
