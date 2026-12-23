@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,6 +42,11 @@ import { toast } from "@/stores/toast";
 import { AnnouncementBoard } from "@/components/domain/announcement-board";
 import { CouponClaimSection } from "@/components/domain/coupon-claim-section";
 import { FlowerClock } from "@/components/domain/flower-clock";
+import {
+  BotanicalSprig,
+  GrassMeadow,
+  HeroFrameDecor,
+} from "@/components/domain/hero-frame-decor";
 import { ProductCard } from "@/components/domain/product-card";
 import { RecommendationCard } from "@/components/domain/recommendation-card";
 import { SectionHeading } from "@/components/domain/section-heading";
@@ -77,6 +82,10 @@ export function HomePage() {
   const myCoupons = useMyCouponsQuery(canClaimCoupons);
   const [favPendingId, setFavPendingId] = useState<number | null>(null);
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [heroImageRatio, setHeroImageRatio] = useState<number | null>(null);
+  const heroRatioStyle = {
+    "--hero-ratio": heroImageRatio ? String(heroImageRatio) : "4 / 5",
+  } as CSSProperties;
 
   const hot = useQuery({
     queryKey: queryKeys.hotProducts,
@@ -340,35 +349,53 @@ export function HomePage() {
           </div>
 
           <div className="relative">
-            <div className="relative overflow-hidden rounded-[2rem] border border-border/60 shadow-[var(--shadow-card)]">
-              {recommendations.isLoading ? (
-                <Skeleton className="h-[20rem] w-full sm:h-[24rem] lg:h-[28rem]" />
-              ) : heroRec ? (
-                <Link to={`/products/${heroRec.productId}`} className="group block">
-                  <ProductImage
-                    src={heroRec.imageUrl}
-                    alt={heroRec.name}
-                    seed={heroRec.name}
-                    fit="contain"
-                    className="h-[20rem] w-full bg-gradient-to-br from-flower-rose/10 via-card to-flower-lilac/15 sm:h-[24rem] lg:h-[28rem]"
-                    imageClassName="p-2 sm:p-3"
-                    overlay={
-                      <>
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-                        <div className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-card/85 px-3 py-1.5 text-[11px] font-semibold text-success shadow-sm backdrop-blur">
-                          <Leaf className="h-3.5 w-3.5" />
-                          今日到货 · {heroRec.name}
-                        </div>
-                      </>
-                    }
-                  />
-                </Link>
-              ) : (
-                <div className="image-fallback flex h-[20rem] flex-col items-center justify-center gap-2 p-4 text-center sm:h-[24rem] lg:h-[28rem]">
-                  <Flower2 className="h-9 w-9 text-foreground/25" />
-                  <p className="text-xs text-muted-foreground">当季花礼正在准备中</p>
-                </div>
-              )}
+            <div className="relative h-[20rem] w-full overflow-hidden rounded-[2rem] border border-primary/15 bg-gradient-to-br from-flower-rose/25 via-card to-primary/20 p-[7px] shadow-[var(--shadow-card)] sm:h-[24rem] lg:h-[28rem]">
+              <div className="@container relative h-full w-full overflow-hidden rounded-[1.65rem] border border-card/80 bg-card/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(99,41,63,0.08)]">
+                <HeroFrameDecor />
+                {recommendations.isLoading ? (
+                  <div className="relative z-10 flex h-full w-full items-center pl-4 sm:pl-7 lg:pl-9">
+                    <Skeleton className="aspect-[4/5] h-[calc(100%-2.5rem)] max-w-full rounded-[1.25rem] sm:h-[calc(100%-3rem)]" />
+                  </div>
+                ) : heroRec ? (
+                  <div className="relative z-10 flex h-full w-full items-center">
+                    <Link
+                      to={`/products/${heroRec.productId}`}
+                      className="group flex h-full shrink-0 items-center py-5 pr-3 pl-4 sm:py-6 sm:pr-4 sm:pl-7 lg:pr-3 lg:pl-9"
+                    >
+                      <div
+                        className="relative aspect-[var(--hero-ratio)] h-full max-h-full max-w-full overflow-hidden rounded-[1.35rem] border-[5px] border-white/90 shadow-[0_24px_46px_-22px_rgba(99,41,63,0.55)] ring-1 ring-primary/10"
+                        style={heroRatioStyle}
+                      >
+                        <ProductImage
+                          src={heroRec.imageUrl}
+                          alt={heroRec.name}
+                          seed={heroRec.name}
+                          fit="contain"
+                          className="h-full w-full"
+                          imageClassName="duration-[600ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.02]"
+                          onImageLoad={(width, height) => {
+                            if (width > 0 && height > 0) setHeroImageRatio(width / height);
+                          }}
+                          overlay={
+                            <>
+                              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                              <div className="absolute bottom-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-card/85 px-3 py-1.5 text-[11px] font-semibold text-success shadow-sm backdrop-blur">
+                                <Leaf className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">今日到货 · {heroRec.name}</span>
+                              </div>
+                            </>
+                          }
+                        />
+                      </div>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="image-fallback relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
+                    <Flower2 className="h-9 w-9 text-foreground/25" />
+                    <p className="text-xs text-muted-foreground">当季花礼正在准备中</p>
+                  </div>
+                )}
+              </div>
             </div>
 
             {!isLoggedIn || canClaimCoupons ? (
@@ -460,24 +487,55 @@ export function HomePage() {
 
               <Link
                 to={heroRec ? `/products/${heroRec.productId}` : "/products"}
-                className="relative h-56 shrink-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-flower-rose/10 via-card to-flower-lilac/15 shadow-[var(--shadow-card)] lg:h-60"
+                className="group relative block h-[22rem] w-full shrink-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-flower-rose/10 via-card to-flower-lilac/15 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-300 hover:border-primary/30 hover:shadow-lg xl:h-[24rem]"
               >
-                <ProductImage
-                  src={heroRec?.imageUrl}
-                  alt={heroRec?.name ?? "门店当日鲜花"}
-                  seed={heroRec?.name ?? "今日鲜花"}
-                  fit="contain"
-                  className="h-full w-full"
-                  imageClassName="p-2"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                <div className="absolute bottom-0 left-0 p-4 text-white">
-                  <p className="text-[10px] tracking-[0.3em] text-white/70 uppercase">
-                    Today&apos;s fresh
-                  </p>
-                  <p className="font-display text-lg font-semibold">
-                    今日现扎 · {heroRec?.name ?? "当季花材"}
-                  </p>
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 right-0 z-0 w-[42%] overflow-hidden"
+                >
+                  <div className="absolute top-1/2 -right-12 h-48 w-48 -translate-y-1/2 rounded-full bg-flower-rose/20 blur-2xl" />
+                  <div className="absolute top-1/2 right-1 h-32 w-32 -translate-y-1/2 rounded-full border border-dashed border-primary/20 sm:right-4 sm:h-36 sm:w-36" />
+                  <div className="absolute right-0 bottom-0 h-[46px] w-[118px] opacity-80">
+                    <GrassMeadow />
+                  </div>
+                  <div
+                    className="hero-botanical-sway absolute right-1 bottom-1 aspect-[150/280] w-[86px] sm:w-[96px] xl:w-[108px]"
+                    style={{ animationDelay: "-1.4s", animationDuration: "8s" }}
+                  >
+                    <BotanicalSprig mirrored className="h-full w-full" />
+                  </div>
+                  <Sparkles
+                    className="motion-icon-float absolute top-7 right-7 h-4 w-4 text-flower-amber/70"
+                    strokeWidth={1.6}
+                  />
+                  <span className="absolute top-16 right-12 h-1.5 w-1.5 rounded-full bg-flower-rose/40" />
+                </div>
+
+                <div className="relative z-10 h-full w-[64%]">
+                  <ProductImage
+                    src={heroRec?.imageUrl}
+                    alt={heroRec?.name ?? "门店当日鲜花"}
+                    seed={heroRec?.name ?? "今日鲜花"}
+                    fit="cover"
+                    className="h-full w-full"
+                    imageClassName="object-left duration-[600ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.02]"
+                    onImageLoad={(width, height) => {
+                      if (width > 0 && height > 0) setHeroImageRatio(width / height);
+                    }}
+                    overlay={
+                      <>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                        <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                          <p className="text-[10px] tracking-[0.3em] text-white/70 uppercase">
+                            Today&apos;s fresh
+                          </p>
+                          <p className="truncate font-display text-lg font-semibold">
+                            今日现扎 · {heroRec?.name ?? "当季花材"}
+                          </p>
+                        </div>
+                      </>
+                    }
+                  />
                 </div>
               </Link>
             </aside>

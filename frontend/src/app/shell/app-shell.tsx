@@ -35,7 +35,6 @@ export function AppShell() {
   const setTopbarVisible = useUiStore((state) => state.setTopbarVisible);
   const hideBackToTop = useUiStore((state) => state.hideBackToTop);
   const hideMascot = useUiStore((state) => state.hideMascot);
-  const mascotCollapsed = useUiStore((state) => state.mascotCollapsed);
   const background = useThemeStore((state) => state.background);
   const reduceMotionSetting = useThemeStore((state) => state.reduceMotion);
   const systemReducedMotion = useReducedMotion();
@@ -43,7 +42,6 @@ export function AppShell() {
   const isChatPage = location.pathname === "/ai" || location.pathname === "/ai/";
   const mascotClearanceClass = getBottomClearanceClass({
     mascotVisible: !hideMascot,
-    mascotCollapsed,
     backToTopVisible: !hideBackToTop,
   });
 

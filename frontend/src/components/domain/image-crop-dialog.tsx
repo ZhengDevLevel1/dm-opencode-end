@@ -25,6 +25,23 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function rationalAspect(value: number): { width: number; height: number } {
+  let bestWidth = 1;
+  let bestHeight = 1;
+  let bestError = Number.POSITIVE_INFINITY;
+  for (let height = 1; height <= 32; height += 1) {
+    const width = Math.max(1, Math.round(value * height));
+    const error = Math.abs(value - width / height);
+    if (error < bestError - 1e-9) {
+      bestError = error;
+      bestWidth = width;
+      bestHeight = height;
+    }
+    if (error < 1e-6) break;
+  }
+  return { width: bestWidth, height: bestHeight };
+}
+
 export function ImageCropDialog({
   open,
   imageUrl,
@@ -42,6 +59,7 @@ export function ImageCropDialog({
   const imageRef = useRef<HTMLImageElement>(null);
   const panRef = useRef({ x: 0, y: 0 });
   const zoomRef = useRef(MIN_ZOOM);
+  const processingRef = useRef(false);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -52,9 +70,12 @@ export function ImageCropDialog({
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [imageReady, setImageReady] = useState(false);
+  const [processing, setProcessing] = useState(false);
 
   // 每次打开新图片时重置缩放与位置
   useEffect(() => {
+    processingRef.current = false;
+    setProcessing(false);
     if (!open) return;
     zoomRef.current = MIN_ZOOM;
     setZoom(MIN_ZOOM);
@@ -146,30 +167,44 @@ export function ImageCropDialog({
     applyTransform();
   };
 
+  const skipCrop = () => {
+    if (processingRef.current) return;
+    processingRef.current = true;
+    setProcessing(true);
+    onUseOriginal();
+  };
+
   const confirmCrop = () => {
+    if (processingRef.current) return;
     const win = windowRef.current;
     const image = imageRef.current;
     if (!win || !image || !image.naturalWidth || !image.naturalHeight) return;
     const cw = win.clientWidth;
     const ch = win.clientHeight;
+    if (!cw || !ch) return;
     const scale = coverScale() * zoomRef.current;
     const dw = image.naturalWidth * scale;
     const dh = image.naturalHeight * scale;
     const tx = clamp((cw - dw) / 2 + panRef.current.x, cw - dw, 0);
     const ty = clamp((ch - dh) / 2 + panRef.current.y, ch - dh, 0);
-    const srcW = cw / scale;
-    const srcH = ch / scale;
-    const srcX = clamp(-tx / scale, 0, image.naturalWidth - srcW);
-    const srcY = clamp(-ty / scale, 0, image.naturalHeight - srcH);
+    const srcW = Math.min(image.naturalWidth, cw / scale);
+    const srcH = Math.min(image.naturalHeight, ch / scale);
+    const srcX = clamp(-tx / scale, 0, Math.max(0, image.naturalWidth - srcW));
+    const srcY = clamp(-ty / scale, 0, Math.max(0, image.naturalHeight - srcH));
 
+    const ratio = rationalAspect(aspect);
     const outScale = Math.min(1, MAX_OUTPUT_EDGE / Math.max(srcW, srcH));
-    const outW = Math.max(1, Math.round(srcW * outScale));
-    const outH = Math.max(1, Math.round(srcH * outScale));
+    const targetHeight = srcH * outScale;
+    const heightUnits = Math.max(1, Math.floor(targetHeight / ratio.height));
+    const outH = Math.max(1, heightUnits * ratio.height);
+    const outW = Math.max(1, (outH / ratio.height) * ratio.width);
     const canvas = document.createElement("canvas");
     canvas.width = outW;
     canvas.height = outH;
     const context = canvas.getContext("2d");
     if (!context) return;
+    processingRef.current = true;
+    setProcessing(true);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(image, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
@@ -188,7 +223,11 @@ export function ImageCropDialog({
     const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
     canvas.toBlob(
       (blob) => {
-        if (!blob) return;
+        if (!blob) {
+          processingRef.current = false;
+          setProcessing(false);
+          return;
+        }
         const baseName = fileName.replace(/\.[^.]+$/, "") || "image";
         onConfirm(new File([blob], `${baseName}-cropped.${extension}`, { type: mime }));
       },
@@ -208,7 +247,13 @@ export function ImageCropDialog({
       size="lg"
       footer={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={onUseOriginal}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={skipCrop}
+            disabled={processing}
+          >
             <SkipForward className="h-3.5 w-3.5" />
             跳过裁剪，使用原图
           </Button>
@@ -216,7 +261,8 @@ export function ImageCropDialog({
             type="button"
             size="sm"
             onClick={confirmCrop}
-            disabled={!imageReady || viewport.width === 0}
+            disabled={!imageReady || viewport.width === 0 || processing}
+            loading={processing}
           >
             <Check className="h-3.5 w-3.5" />
             完成裁剪

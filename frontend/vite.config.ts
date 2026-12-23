@@ -16,6 +16,7 @@ const vendorChunks: Array<[string, RegExp]> = [
     "vendor-motion",
     /[\\/]node_modules[\\/](?:framer-motion|motion-dom|motion-utils|tslib)[\\/]/,
   ],
+  ["vendor-three", /[\\/]node_modules[\\/]three[\\/]/],
 ];
 
 export default defineConfig({

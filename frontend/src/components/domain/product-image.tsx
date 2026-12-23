@@ -12,6 +12,7 @@ interface ProductImageProps {
   iconClassName?: string;
   fit?: "cover" | "contain";
   overlay?: ReactNode;
+  onImageLoad?: (naturalWidth: number, naturalHeight: number) => void;
 }
 
 export function ProductImage({
@@ -23,6 +24,7 @@ export function ProductImage({
   iconClassName,
   fit = "cover",
   overlay,
+  onImageLoad,
 }: ProductImageProps) {
   const resolved = resolveImageUrl(src);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -38,16 +40,19 @@ export function ProductImage({
           alt={alt}
           loading="lazy"
           decoding="async"
-          onLoad={() => {
+          onLoad={(event) => {
             if (resolved) setLoadedSrc(resolved);
+            onImageLoad?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
           }}
           onError={() => {
             setBrokenSrc(resolved);
             setLoadedSrc(null);
           }}
           className={cn(
-            "h-full w-full transition-[opacity,transform,scale] duration-500 ease-[var(--ease-out-soft)]",
-            fit === "contain" ? "object-contain" : "object-cover",
+            "transition-[opacity,transform,scale] duration-500 ease-[var(--ease-out-soft)]",
+            fit === "contain"
+              ? "h-full w-full object-contain"
+              : "absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] max-w-none object-cover",
             loaded ? "scale-100 opacity-100" : "scale-[1.02] opacity-0",
             imageClassName,
           )}

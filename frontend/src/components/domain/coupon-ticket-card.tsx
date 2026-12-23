@@ -118,19 +118,21 @@ export function CouponTicketCard({
         style={
           {
             "--motion-lift-hover-shadow":
-              "0 24px 36px -29px rgba(112, 45, 70, 0.55)",
+              "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)",
           } as CSSProperties
         }
         className={cn(
-          "motion-lift relative flex min-h-[196px] cursor-pointer rounded-[18px] border bg-card shadow-[0_24px_36px_-29px_rgba(112,45,70,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          highlighted ? "border-[#e7bccb]" : "border-[#efd9df]",
-          muted && "opacity-80",
+          "motion-lift relative cursor-pointer rounded-[18px] shadow-[0_24px_36px_-29px_rgba(112,45,70,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           className,
         )}
       >
-      <span className="absolute top-1/2 -left-[9px] z-10 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-background" />
-      <span className="absolute top-1/2 -right-[9px] z-10 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-background" />
-
+      <div
+        className={cn(
+          "coupon-ticket relative flex h-full min-h-[196px] overflow-hidden rounded-[18px] border bg-card",
+          highlighted ? "border-[#e7bccb]" : "border-[#efd9df]",
+          muted && "opacity-80",
+        )}
+      >
       <div
         className={cn(
           "relative flex w-[38%] min-w-[126px] shrink-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-l-[18px] px-3 py-6 text-center",
@@ -175,7 +177,7 @@ export function CouponTicketCard({
         </span>
       </div>
 
-      <span className="my-4 shrink-0 border-l border-dashed border-[#e8ccd4]" />
+      <span className="coupon-perforation my-4 shrink-0" aria-hidden />
 
       <div className="flex min-w-0 flex-1 flex-col p-4 pl-5">
         <div className={cn("flex flex-wrap items-center gap-2", stamp && "pr-20")}>
@@ -255,6 +257,7 @@ export function CouponTicketCard({
           <ActionIcon className="h-4 w-4" />
           {action.label}
         </Button>
+      </div>
       </div>
       </article>
       <CouponDetailDialog

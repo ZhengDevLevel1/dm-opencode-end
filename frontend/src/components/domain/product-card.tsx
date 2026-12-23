@@ -70,7 +70,7 @@ function ProductCardView({
             src={product.imageUrl}
             alt={product.name}
             seed={product.name}
-            fit="contain"
+            fit="cover"
             className="aspect-[4/5] w-full rounded-t-[var(--radius)] bg-muted/20"
             imageClassName="duration-[600ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.02]"
             overlay={

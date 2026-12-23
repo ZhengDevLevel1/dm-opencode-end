@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CouponTicketCard } from "@/components/domain/coupon-ticket-card";
 import { useClaimableCouponsQuery, useMyCouponsAllQuery } from "@/hooks/queries";
+import { useHorizontalWheelScroll } from "@/hooks/use-horizontal-wheel-scroll";
 import { useNow } from "@/hooks/use-now";
 import { getErrorMessage } from "@/lib/api-client";
 import { pad2 } from "@/lib/business-hours";
@@ -42,6 +43,7 @@ export function CouponClaimSection({
   const myCouponsQuery = useMyCouponsAllQuery(canClaimCoupons);
   const [claimed, setClaimed] = useState<CustomerCouponVO[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const now = useNow(60_000).getTime();
 
   const invalidate = () => {
@@ -177,6 +179,11 @@ export function CouponClaimSection({
     return () => window.clearTimeout(timer);
   }, [deadline, queryClient]);
 
+  useHorizontalWheelScroll(
+    scrollRef,
+    canClaimCoupons && displayItems.length > 0,
+  );
+
   if (!canClaimCoupons) {
     return null;
   }
@@ -249,7 +256,10 @@ export function CouponClaimSection({
           description="商家发放的券会在这里展示；已经领取的券可前往「我的优惠券」查看。"
         />
       ) : (
-        <div className="mt-5 -mx-4 overflow-x-auto px-4 pt-2 pb-[36px] md:-mx-6 md:px-6">
+        <div
+          ref={scrollRef}
+          className="mt-5 -mx-4 overflow-x-auto px-4 pt-2 pb-[36px] md:-mx-6 md:px-6"
+        >
           <div
             className={cn(
               "stagger-list grid grid-flow-col gap-4 auto-cols-[100%] md:auto-cols-[calc((100%_-_1rem)/2)] xl:auto-cols-[calc((100%_-_2rem)/3)]",

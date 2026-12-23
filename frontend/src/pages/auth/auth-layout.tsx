@@ -58,14 +58,12 @@ export function AuthLayout({
   const reduced = Boolean(systemReducedMotion || reduceMotionSetting);
   const setTheme = useThemeStore((state) => state.set);
   const authMascotModel = useUiStore((state) => state.authMascotModel);
-  const authMascotCollapsed = useUiStore((state) => state.authMascotCollapsed);
   const { data: authBackground } = useAuthBackgroundQuery();
   const authFontSize = authBackground?.fontSize ?? DEFAULT_FONT_SIZE;
   const authMascotVisible = authBackground?.showMascot ?? true;
   const authBackToTopVisible = authBackground?.showBackToTop ?? true;
   const bottomClearanceClass = getBottomClearanceClass({
     mascotVisible: authMascotVisible,
-    mascotCollapsed: authMascotCollapsed,
     backToTopVisible: authBackToTopVisible,
   });
   const [failedUrl, setFailedUrl] = useState<string | null>(null);

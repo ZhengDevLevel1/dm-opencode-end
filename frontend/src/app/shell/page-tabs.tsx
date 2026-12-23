@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { defaultLandingFor } from "@/lib/permissions";
+import { useHorizontalWheelScroll } from "@/hooks/use-horizontal-wheel-scroll";
 import { useStaffMenuVisibility } from "@/hooks/use-staff-menu";
 import { useAuthStore } from "@/stores/auth";
 import { usePageTabsStore, type PageTab } from "@/stores/page-tabs";
@@ -316,6 +317,8 @@ export function PageTabs() {
       observer.disconnect();
     };
   }, [visibleTabs.length]);
+
+  useHorizontalWheelScroll(stripRef, Boolean(user) && visibleTabs.length > 0);
 
   useEffect(() => {
     if (!menu) return;
