@@ -42,11 +42,7 @@ import { toast } from "@/stores/toast";
 import { AnnouncementBoard } from "@/components/domain/announcement-board";
 import { CouponClaimSection } from "@/components/domain/coupon-claim-section";
 import { FlowerClock } from "@/components/domain/flower-clock";
-import {
-  BotanicalSprig,
-  GrassMeadow,
-  HeroFrameDecor,
-} from "@/components/domain/hero-frame-decor";
+import { HeroFrameDecor } from "@/components/domain/hero-frame-decor";
 import { ProductCard } from "@/components/domain/product-card";
 import { RecommendationCard } from "@/components/domain/recommendation-card";
 import { SectionHeading } from "@/components/domain/section-heading";
@@ -494,16 +490,6 @@ export function HomePage() {
                   className="pointer-events-none absolute inset-y-0 right-0 z-0 w-[42%] overflow-hidden"
                 >
                   <div className="absolute top-1/2 -right-12 h-48 w-48 -translate-y-1/2 rounded-full bg-flower-rose/20 blur-2xl" />
-                  <div className="absolute top-1/2 right-1 h-32 w-32 -translate-y-1/2 rounded-full border border-dashed border-primary/20 sm:right-4 sm:h-36 sm:w-36" />
-                  <div className="absolute right-0 bottom-0 h-[46px] w-[118px] opacity-80">
-                    <GrassMeadow />
-                  </div>
-                  <div
-                    className="hero-botanical-sway absolute right-1 bottom-1 aspect-[150/280] w-[86px] sm:w-[96px] xl:w-[108px]"
-                    style={{ animationDelay: "-1.4s", animationDuration: "8s" }}
-                  >
-                    <BotanicalSprig mirrored className="h-full w-full" />
-                  </div>
                   <Sparkles
                     className="motion-icon-float absolute top-7 right-7 h-4 w-4 text-flower-amber/70"
                     strokeWidth={1.6}

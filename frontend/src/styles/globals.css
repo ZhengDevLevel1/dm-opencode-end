@@ -1784,51 +1784,6 @@ html.reduce-motion .petal-sway {
   }
 }
 
-/* ---------- 首页主视觉画框植物 ---------- */
-
-.hero-botanical-sway {
-  transform-origin: 50% 100%;
-  animation: hero-botanical-sway 7.6s var(--ease-in-out-soft) infinite alternate;
-  will-change: transform;
-}
-
-.hero-grass-sway {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: hero-grass-sway 5s var(--ease-in-out-soft) infinite alternate;
-  will-change: transform;
-}
-
-@keyframes hero-botanical-sway {
-  from {
-    transform: rotate(-1.15deg);
-  }
-  to {
-    transform: rotate(1.15deg);
-  }
-}
-
-@keyframes hero-grass-sway {
-  from {
-    transform: rotate(-4.5deg);
-  }
-  to {
-    transform: rotate(4.5deg);
-  }
-}
-
-html.reduce-motion .hero-botanical-sway,
-html.reduce-motion .hero-grass-sway {
-  animation: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-botanical-sway,
-  .hero-grass-sway {
-    animation: none !important;
-  }
-}
-
 /* ---------- AI 挑花顾问：花茎生长加载动画 ---------- */
 
 @keyframes stem-grow {
