@@ -49,6 +49,10 @@ export default defineConfig({
           origin: "http://localhost:5173",
         },
       },
+      "/flower-shop": {
+        target: "http://localhost:9000",
+        changeOrigin: true,
+      },
     },
   },
 });

@@ -8,6 +8,17 @@ EXTERNAL_CONTAINERS=(minio wechat-rpa-redis flower-qdrant flower-nacos)
 NACOS_STATIC_IP="${NACOS_STATIC_IP:-172.19.0.100}"
 NACOS_URL="http://127.0.0.1:8848/nacos"
 AI_SERVICE_NAME="flower-ai-service"
+BUILD_IMAGES=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --build) BUILD_IMAGES=1 ;;
+    *)
+      echo "未知参数: $arg（可用参数: --build）" >&2
+      exit 2
+      ;;
+  esac
+done
 
 echo "==> 检查 Docker 服务..."
 docker_ready=0
@@ -130,7 +141,12 @@ fi
 echo "  minio: ready"
 
 echo "==> 启动项目容器..."
-docker compose up -d --wait --wait-timeout 240
+if [ "$BUILD_IMAGES" -eq 1 ]; then
+  echo "  重新构建项目镜像..."
+  docker compose up -d --build --wait --wait-timeout 300
+else
+  docker compose up -d --wait --wait-timeout 240
+fi
 
 wait_ai_registered() {
   local first_timeout="${1:-10}" retry_timeout="${2:-30}" waited attempt limit

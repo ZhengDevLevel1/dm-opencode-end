@@ -2,10 +2,11 @@ const IMAGE_BASE = (import.meta.env.VITE_IMAGE_BASE_URL || "").replace(/\/+$/, "
 
 export function resolveImageUrl(imageUrl?: string | null): string | null {
   if (!imageUrl) return null;
-  if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+  if (/^(https?:)?\/\//i.test(imageUrl)) return imageUrl;
   if (imageUrl.startsWith("data:")) return imageUrl;
-  if (IMAGE_BASE) return `${IMAGE_BASE}${imageUrl.startsWith("/") ? "" : "/"}${imageUrl}`;
-  return null;
+  const path = imageUrl.startsWith("/") ? imageUrl : `/${imageUrl}`;
+  if (IMAGE_BASE) return `${IMAGE_BASE}${path}`;
+  return path;
 }
 
 export function gradientFor(seed: string): string {
