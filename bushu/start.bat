@@ -6,6 +6,7 @@ set "OPEN_BROWSER=1"
 set "WITH_NGROK=0"
 set "STOP_FLAG=%TEMP%\flower_shop_stop.flag"
 set "NGROK_PID_FILE=%TEMP%\flower_shop_ngrok.pid"
+set "WSL_KEEPALIVE_PID_FILE=%TEMP%\flower_shop_wsl_keepalive.pid"
 set "EXIT_CODE=0"
 set "LOCK_ACTIVE=0"
 
@@ -33,15 +34,25 @@ if "%LOCK_ACTIVE%"=="1" goto :duplicate_running
 
 if exist "%STOP_FLAG%" del /q "%STOP_FLAG%" >nul 2>&1
 
-wsl.exe -d Ubuntu -- bash /mnt/d/wenjian/biyesheji/dm-opencode-end/bushu/start.sh
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $pidFile=Join-Path $env:TEMP 'flower_shop_wsl_keepalive.pid'; $marker='sleep 3153600000'; $existing=$false; if (Test-Path -LiteralPath $pidFile) { $n=(Get-Content -LiteralPath $pidFile -TotalCount 1); if ($n -match '^\d+$') { $ci=Get-CimInstance Win32_Process -Filter ('ProcessId=' + [int]$n); if ($ci -and $ci.Name -eq 'wsl.exe' -and $ci.CommandLine -like ('*' + $marker + '*')) { $existing=$true } } }; if (-not $existing) { Remove-Item -LiteralPath $pidFile -Force; $p=Start-Process -FilePath 'wsl.exe' -ArgumentList '-d','Ubuntu','--','sleep','3153600000' -NoNewWindow -PassThru; if (-not $p) { exit 1 }; Start-Sleep -Milliseconds 300; if ($p.HasExited) { exit 1 }; Set-Content -LiteralPath $pidFile -Value $p.Id -Encoding Ascii; if (-not (Test-Path -LiteralPath $pidFile)) { exit 1 } }; exit 0"
 if errorlevel 1 (
   echo.
-  echo [ERROR] Start failed. See messages above.
-  echo Run stop.bat to close this window, or close the window manually.
+  echo [ERROR] Failed to keep the WSL session alive. See messages above.
   set "EXIT_CODE=1"
   goto :wait_stop
 )
 
+wsl.exe -d Ubuntu -- bash /mnt/d/wenjian/biyesheji/dm-opencode-end/bushu/start.sh
+if not errorlevel 1 goto :start_ok
+
+echo.
+echo [ERROR] Start failed. See messages above.
+echo Run stop.bat to close this window, or close the window manually.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $pidFile=Join-Path $env:TEMP 'flower_shop_wsl_keepalive.pid'; $marker='sleep 3153600000'; if (Test-Path -LiteralPath $pidFile) { $n=(Get-Content -LiteralPath $pidFile -TotalCount 1); if ($n -match '^\d+$') { $ci=Get-CimInstance Win32_Process -Filter ('ProcessId=' + [int]$n); if ($ci -and $ci.Name -eq 'wsl.exe' -and $ci.CommandLine -like ('*' + $marker + '*')) { & taskkill.exe /PID ([int]$n) /T /F | Out-Null } }; Remove-Item -LiteralPath $pidFile -Force }"
+set "EXIT_CODE=1"
+goto :wait_stop
+
+:start_ok
 echo.
 if "%WITH_NGROK%"=="1" goto :launch_ngrok
 
