@@ -52,7 +52,7 @@ if "%BUILD_BACKEND%"=="0" goto :after_backend
 echo.
 echo [2] Building backend...
 pushd "%ROOT%\backend"
-call mvn -B -ntp -DskipTests package
+call mvn -B -ntp clean package -DskipTests
 if errorlevel 1 goto :fail
 popd
 echo     Copying backend jar...
@@ -64,7 +64,7 @@ if "%BUILD_AI%"=="0" goto :after_ai
 echo.
 echo [3] Building ai-service...
 pushd "%ROOT%\ai-service"
-call mvn -B -ntp -DskipTests package
+call mvn -B -ntp clean package -DskipTests
 if errorlevel 1 goto :fail
 popd
 echo     Copying ai-service jar...
