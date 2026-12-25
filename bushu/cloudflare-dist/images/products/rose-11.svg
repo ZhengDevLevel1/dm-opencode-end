@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Eleven red roses bouquet">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1f2"/>
+      <stop offset="1" stop-color="#ffe4e6"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="360" r="260" fill="#fff" opacity=".5"/>
+  <g stroke="#4d7c62" stroke-width="7" fill="none" stroke-linecap="round">
+    <path d="M400 590 C350 455 300 310 245 205"/>
+    <path d="M400 590 C370 425 345 280 330 160"/>
+    <path d="M400 590 C395 410 395 270 400 145"/>
+    <path d="M400 590 C420 420 450 275 470 160"/>
+    <path d="M400 590 C455 455 505 315 555 205"/>
+    <path d="M400 590 C325 490 245 400 180 355"/>
+    <path d="M400 590 C480 490 560 400 625 355"/>
+  </g>
+  <g fill="#4d8a68">
+    <ellipse cx="310" cy="420" rx="22" ry="68" transform="rotate(-32 310 420)"/>
+    <ellipse cx="490" cy="420" rx="22" ry="68" transform="rotate(32 490 420)"/>
+    <ellipse cx="400" cy="420" rx="22" ry="72"/>
+    <ellipse cx="235" cy="470" rx="18" ry="58" transform="rotate(-50 235 470)"/>
+    <ellipse cx="565" cy="470" rx="18" ry="58" transform="rotate(50 565 470)"/>
+  </g>
+  <g>
+    <g transform="translate(245 205)"><circle r="55" fill="#be123c"/><circle cx="30" cy="-28" r="33" fill="#e11d48"/><circle cx="-30" cy="-30" r="32" fill="#e11d48"/><circle cx="24" cy="38" r="32" fill="#e11d48"/><circle cx="-26" cy="36" r="31" fill="#e11d48"/><circle r="27" fill="#9f1239"/><circle r="12" fill="#fb7185"/></g>
+    <g transform="translate(330 160)"><circle r="55" fill="#e11d48"/><circle cx="30" cy="-28" r="33" fill="#be123c"/><circle cx="-30" cy="-30" r="32" fill="#be123c"/><circle cx="24" cy="38" r="32" fill="#be123c"/><circle cx="-26" cy="36" r="31" fill="#be123c"/><circle r="26" fill="#9f1239"/><circle r="12" fill="#fb7185"/></g>
+    <g transform="translate(400 145)"><circle r="56" fill="#be123c"/><circle cx="30" cy="-28" r="34" fill="#e11d48"/><circle cx="-30" cy="-30" r="33" fill="#e11d48"/><circle cx="24" cy="38" r="33" fill="#e11d48"/><circle cx="-26" cy="36" r="32" fill="#e11d48"/><circle r="27" fill="#9f1239"/><circle r="12" fill="#fb7185"/></g>
+    <g transform="translate(470 160)"><circle r="55" fill="#e11d48"/><circle cx="30" cy="-28" r="33" fill="#be123c"/><circle cx="-30" cy="-30" r="32" fill="#be123c"/><circle cx="24" cy="38" r="32" fill="#be123c"/><circle cx="-26" cy="36" r="31" fill="#be123c"/><circle r="26" fill="#9f1239"/><circle r="12" fill="#fb7185"/></g>
+    <g transform="translate(555 205)"><circle r="54" fill="#be123c"/><circle cx="30" cy="-28" r="32" fill="#e11d48"/><circle cx="-30" cy="-30" r="31" fill="#e11d48"/><circle cx="24" cy="38" r="31" fill="#e11d48"/><circle cx="-26" cy="36" r="30" fill="#e11d48"/><circle r="26" fill="#9f1239"/><circle r="11" fill="#fb7185"/></g>
+    <g transform="translate(180 355)"><circle r="46" fill="#e11d48"/><circle cx="25" cy="-24" r="27" fill="#be123c"/><circle cx="-25" cy="-25" r="26" fill="#be123c"/><circle cx="20" cy="31" r="27" fill="#be123c"/><circle cx="-22" cy="30" r="26" fill="#be123c"/><circle r="21" fill="#9f1239"/><circle r="9" fill="#fb7185"/></g>
+    <g transform="translate(625 355)"><circle r="46" fill="#be123c"/><circle cx="25" cy="-24" r="27" fill="#e11d48"/><circle cx="-25" cy="-25" r="26" fill="#e11d48"/><circle cx="20" cy="31" r="27" fill="#e11d48"/><circle cx="-22" cy="30" r="26" fill="#e11d48"/><circle r="21" fill="#9f1239"/><circle r="9" fill="#fb7185"/></g>
+    <g transform="translate(330 270)"><circle r="48" fill="#e11d48"/><circle cx="26" cy="-25" r="29" fill="#be123c"/><circle cx="-26" cy="-26" r="28" fill="#be123c"/><circle cx="21" cy="33" r="28" fill="#be123c"/><circle cx="-23" cy="31" r="27" fill="#be123c"/><circle r="22" fill="#9f1239"/><circle r="10" fill="#fb7185"/></g>
+    <g transform="translate(470 270)"><circle r="48" fill="#be123c"/><circle cx="26" cy="-25" r="29" fill="#e11d48"/><circle cx="-26" cy="-26" r="28" fill="#e11d48"/><circle cx="21" cy="33" r="28" fill="#e11d48"/><circle cx="-23" cy="31" r="27" fill="#e11d48"/><circle r="22" fill="#9f1239"/><circle r="10" fill="#fb7185"/></g>
+  </g>
+  <path d="M260 540 L540 540 L470 735 L330 735 Z" fill="#fff1f2" stroke="#fecdd3" stroke-width="4"/>
+  <path d="M290 605 Q400 650 510 605" fill="none" stroke="#e11d48" stroke-width="16" opacity=".75"/>
+  <path d="M320 605 Q305 640 310 690" fill="none" stroke="#e11d48" stroke-width="16" stroke-linecap="round"/>
+  <path d="M400 560 C370 520 330 525 345 560 C360 590 395 575 400 565 C405 575 440 590 455 560 C470 525 430 520 400 560 Z" fill="#fb7185" opacity=".85"/>
+</svg>

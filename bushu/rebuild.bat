@@ -46,6 +46,9 @@ popd
 echo     Syncing frontend dist...
 robocopy "%ROOT%\frontend\dist" "%BUSHU%frontend\dist" /MIR /NFL /NDL /NJH /NJS /NC /NS /NP >nul
 if errorlevel 8 goto :fail
+echo     Syncing Cloudflare dist...
+python "%BUSHU%sync-cloudflare-dist.py" "%ROOT%"
+if errorlevel 1 goto :fail
 :after_frontend
 
 if "%BUILD_BACKEND%"=="0" goto :after_backend

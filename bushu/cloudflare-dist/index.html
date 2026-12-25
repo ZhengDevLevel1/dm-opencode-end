@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7fafc" />
+    <title>花屿 Bloom Isle · 花店管理系统</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("flower.theme");
+          var t = raw ? JSON.parse(raw) : {};
+          var state = t && t.state ? t.state : t;
+          var mode = state.mode || "system";
+          var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var root = document.documentElement;
+          root.classList.toggle("dark", dark);
+          root.style.colorScheme = dark ? "dark" : "light";
+          root.dataset.palette = state.palette || "default";
+          root.dataset.accent = state.accent || "sky";
+          var fontMap = { sans: "default", round: "rounded", hand: "kai", decol: "serif", pixel: "default" };
+          var font = fontMap[state.fontFamily] || state.fontFamily || "default";
+          if (["default", "serif", "rounded", "kai"].indexOf(font) === -1) {
+            font = "default";
+          }
+          root.dataset.font = font;
+          root.dataset.radius = state.radius || "default";
+          root.dataset.density = state.density || "comfortable";
+          root.dataset.sidebar = state.sidebarStyle || "follow";
+          root.style.setProperty("--ui-scale", String(state.scale || 1));
+          root.style.setProperty("--font-scale", String((state.fontSize || 14) / 14));
+          root.style.setProperty("--ui-surface-opacity", String(state.componentOpacity == null ? 1 : state.componentOpacity));
+          root.style.setProperty("--app-bg-opacity", String(state.backgroundOpacity == null ? 0.82 : state.backgroundOpacity));
+          root.style.setProperty("--app-bg-blur", (state.backgroundBlur == null ? 0 : state.backgroundBlur) + "px");
+          if (state.reduceMotion) root.classList.add("reduce-motion");
+          if (state.highContrast) root.classList.add("high-contrast");
+          if (state.background && state.background !== "none") {
+            root.dataset.background = state.background;
+          }
+        } catch (e) {
+          /* ignore */
+        }
+      })();
+    </script>
+        <script>
+      (function () {
+        var started = false;
+        var timer = setTimeout(start, 5000);
+        function start() {
+          if (started) return;
+          started = true;
+          clearTimeout(timer);
+          var s = document.createElement("script");
+          s.type = "module";
+          s.crossOrigin = "anonymous";
+          s.src = "/assets/index-CbV8NjmN.js";
+          document.head.appendChild(s);
+        }
+        if (!("serviceWorker" in navigator)) {
+          start();
+          return;
+        }
+        navigator.serviceWorker
+          .register("/sw.js")
+          .then(function () {
+            return navigator.serviceWorker.ready;
+          })
+          .then(function () {
+            if (navigator.serviceWorker.controller) {
+              start();
+              return;
+            }
+            navigator.serviceWorker.addEventListener("controllerchange", start, { once: true });
+          })
+          .catch(start);
+      })();
+    </script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-react-CF5g5k2p.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-data-DMA3HMnG.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-motion-CmfPICa9.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-BlQMWpzK.css">
+  </head>
+  <body>
+    <div id="root"></div>
+
+  </body>
+</html>

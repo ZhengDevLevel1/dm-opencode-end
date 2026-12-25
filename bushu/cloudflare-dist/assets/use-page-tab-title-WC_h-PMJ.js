@@ -1,0 +1,1 @@
+import{u as r,r as t}from"./vendor-react-CF5g5k2p.js";import{bE as n}from"./index-CbV8NjmN.js";function c(s){const{pathname:e}=r(),o=n(a=>a.setTabTitle);t.useEffect(()=>{const a=s==null?void 0:s.trim();a&&o(e,a)},[e,o,s])}export{c as u};

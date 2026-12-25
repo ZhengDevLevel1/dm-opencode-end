@@ -1,0 +1,28 @@
+# SPA fallback for Cloudflare Workers Static Assets (used when uploading cloudflare-dist without wrangler config).
+# Rewrites app routes to "/" with status 200 so refresh/deep links serve index.html while keeping the URL.
+# Do not rewrite static asset paths (/assets, /images, /fonts, /models, /live2d, /auth-backgrounds, /sw.js);
+# Workers applies _redirects before static asset matching, so a blanket /* rule would break assets.
+/login / 200
+/register / 200
+/products / 200
+/products/* / 200
+/recommendations / 200
+/ai / 200
+/cart / 200
+/checkout / 200
+/orders / 200
+/orders/* / 200
+/messages / 200
+/addresses / 200
+/coupons / 200
+/reviews / 200
+/favorites / 200
+/profile / 200
+/settings / 200
+/forbidden / 200
+/board / 200
+/board/* / 200
+/staff / 200
+/staff/* / 200
+/admin / 200
+/admin/* / 200

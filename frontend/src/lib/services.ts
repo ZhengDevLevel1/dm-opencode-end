@@ -174,7 +174,7 @@ export const authService = {
   sendEmailCode: (body: EmailCodeRequest) =>
     api.post<void>("/auth/email-code", body, { skipAuthRedirect: true }),
   register: (body: RegisterRequest) =>
-    api.post<UserVO>("/auth/register", body, { skipAuthRedirect: true }),
+    api.post<LoginResponse>("/auth/register", body, { skipAuthRedirect: true }),
   logout: () => api.post<void>("/auth/logout", undefined, { skipAuthRedirect: true }),
   me: () => api.get<UserVO>("/auth/me", { skipAuthRedirect: true }),
   updateProfile: (body: UpdateProfileRequest) => api.put<UserVO>("/auth/me", body),

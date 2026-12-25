@@ -308,7 +308,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 | 方法 | 路径 | 权限 | 响应 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | 公开 | `ApiResponse<UserVO>` |
+| POST | `/api/auth/register` | 公开 | `ApiResponse<LoginResponse>` |
 | POST | `/api/auth/email-code` | 公开 | `ApiResponse<Void>` |
 | POST | `/api/auth/login` | 公开 | `ApiResponse<LoginResponse>` |
 | POST | `/api/auth/login/email` | 公开 | `ApiResponse<LoginResponse>` |
@@ -524,7 +524,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | 公开 | 注册消费者账号（需邮箱验证码） |
+| POST | `/api/auth/register` | 公开 | 注册消费者账号（需邮箱验证码），成功即返回 JWT 自动登录 |
 | POST | `/api/auth/email-code` | 公开 | 发送邮箱验证码（登录/注册/修改密码/更换邮箱） |
 | POST | `/api/auth/login` | 公开 | 使用用户名密码登录并获取 JWT |
 | POST | `/api/auth/login/email` | 公开 | 使用邮箱验证码登录并获取 JWT |
@@ -2725,7 +2725,7 @@ PII 脱敏规则：
 
 ### 14.2 登录与个人中心
 
-1. 注册：先 `POST /api/auth/email-code`（`scene=REGISTER`）获取邮箱验证码，再 `POST /api/auth/register` 提交 `email` 与 `emailCode`。
+1. 注册：先 `POST /api/auth/email-code`（`scene=REGISTER`）获取邮箱验证码，再 `POST /api/auth/register` 提交 `email` 与 `emailCode`；注册成功响应同 `LoginResponse`，保存 `data.token` 即完成自动登录。
 2. 登录：`POST /api/auth/login`，保存 `data.token`；也可以先发送 `scene=LOGIN` 验证码，再调用 `POST /api/auth/login/email` 使用邮箱验证码登录。
 3. 后续请求加 `Authorization: Bearer <token>`。
 4. 进入个人中心前可调用 `GET /api/auth/me` 获取最新用户信息。
@@ -3831,7 +3831,7 @@ export interface ServiceContextRequest {
 - 推荐接口允许匿名访问；需要个性化时必须携带有效 JWT。
 - 商品标签在 `ProductVO`/`ProductSaveRequest` 中是逗号分隔字符串；在 `RecommendationItemVO` 中是数组，二者不要混用。
 - 公开商品接口只返回在售商品；管理端商品接口才可看到下架商品。
-- `POST /api/auth/register` 不返回 token，不等于完成登录。
+- `POST /api/auth/register` 成功即返回 token 并完成自动登录（响应结构同 `LoginResponse`）。
 - 订单支付成功后才会增加销量；取消/退款会回补库存并减少销量。
 - 只允许已完成订单评价和申请售后。
 - 售后申请后是 `AFTER_SALE`，只有店员同意后才变为 `REFUNDED`。

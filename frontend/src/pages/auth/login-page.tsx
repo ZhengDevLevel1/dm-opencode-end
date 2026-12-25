@@ -97,12 +97,20 @@ export function LoginPage() {
 
   const finishLogin = (result: Awaited<ReturnType<typeof login>>) => {
     manualLoginRef.current = true;
-    toast.success("欢迎回来", `${result.user.nickname || result.user.username}，花礼正在等你。`);
+    const notifyWelcome = () =>
+      toast.success(
+        "欢迎回来",
+        `${result.user.nickname || result.user.username}，花礼正在等你。`,
+      );
     const destination = safeRedirect(searchParams.get("redirect"), result.user.role);
     const started = bloom.play({
       run: () => navigate(destination, { replace: true }),
+      onComplete: notifyWelcome,
     });
-    if (!started) navigate(destination, { replace: true });
+    if (!started) {
+      navigate(destination, { replace: true });
+      notifyWelcome();
+    }
   };
 
   const onPasswordSubmit = async (values: PasswordValues) => {
@@ -156,15 +164,6 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="欢迎回来"
-      description="登录后继续挑选花礼、查看订单与履约进度。"
-      footer={
-        <>
-          还没有账号？
-          <Link to="/register" className="ml-1 font-medium text-primary hover:underline">
-            注册用户账号
-          </Link>
-        </>
-      }
     >
       {banner ? (
         <div className="mb-4 flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-xs text-success">
@@ -300,8 +299,11 @@ export function LoginPage() {
                 <LogIn className="h-4 w-4" />
                 登录
               </Button>
-              <p className="text-center text-[11px] text-muted-foreground">
-                演示账号：customer / customer123 · staff / staff123 · admin / admin123
+              <p className="text-center text-xs text-muted-foreground">
+                还没有账号？
+                <Link to="/register" className="ml-1 font-medium text-primary hover:underline">
+                  注册用户账号
+                </Link>
               </p>
             </form>
           ) : (

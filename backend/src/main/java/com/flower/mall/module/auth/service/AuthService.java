@@ -49,7 +49,7 @@ public class AuthService {
     private final ThemePreferenceService themePreferenceService;
 
     @Transactional
-    public UserVO register(RegisterRequest request) {
+    public LoginResponse register(RegisterRequest request) {
         Long count = userMapper.selectCount(Wrappers.<User>lambdaQuery()
                 .eq(User::getUsername, request.getUsername()));
         if (count > 0) {
@@ -81,7 +81,7 @@ public class AuthService {
         }
         themePreferenceService.createDefaultForUser(user.getId());
         couponDistributionService.issueNewUserCoupons(user.getId());
-        return UserVO.from(userMapper.selectById(user.getId()));
+        return issueToken(userMapper.selectById(user.getId()));
     }
 
     /**

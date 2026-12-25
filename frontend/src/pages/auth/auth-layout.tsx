@@ -48,7 +48,7 @@ export function AuthLayout({
   footer,
 }: {
   title: string;
-  description: string;
+  description?: string;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -159,55 +159,47 @@ export function AuthLayout({
         </motion.div>
 
         <motion.div
-          className="relative z-[1] max-w-md"
+          className="relative z-[1] max-w-lg"
           variants={GROUP}
           initial={reduced ? false : "hidden"}
           animate="show"
         >
-          <motion.p
-            variants={REVEAL}
-            className="text-[10px] font-medium tracking-[0.22em] text-primary uppercase"
-          >
-            安静的花艺工作室
-          </motion.p>
-          <h1 className="mt-4 font-display text-[2rem] leading-[1.28] font-semibold tracking-tight xl:text-[2.5rem]">
-            <span className="block overflow-hidden pb-0.5">
-              <motion.span
-                className="block"
-                initial={reduced ? false : { y: "112%" }}
-                animate={{ y: 0 }}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { delay: 0.38, duration: 0.95, ease: EASE_OUT_SOFT }
-                }
-              >
-                把当季的花，
-              </motion.span>
-            </span>
-            <span className="block overflow-hidden pb-1">
-              <motion.span
-                className="block"
-                initial={reduced ? false : { y: "112%" }}
-                animate={{ y: 0 }}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { delay: 0.52, duration: 0.95, ease: EASE_OUT_SOFT }
-                }
-              >
-                交到在乎的人手里。
-              </motion.span>
-            </span>
-          </h1>
-          <motion.p
-            variants={REVEAL}
-            className="mt-5 text-sm leading-relaxed text-muted-foreground"
-          >
-            从挑选、下单到花艺师接单、备花与配送，每一步都清晰可见。
-            这里没有夸张的营销，只有真实的花礼与顺手的经营工具。
-          </motion.p>
-          <div className="mt-9 grid grid-cols-3 gap-3">
+          <motion.div variants={REVEAL} className="ui-card p-6">
+            <p className="text-[10px] font-medium tracking-[0.22em] text-primary uppercase">
+              安静的花艺工作室
+            </p>
+            <h1 className="mt-4 font-display text-[2rem] leading-[1.28] font-semibold tracking-tight xl:text-[2.5rem]">
+              <span className="block overflow-hidden pb-0.5">
+                <motion.span
+                  className="block"
+                  initial={reduced ? false : { y: "112%" }}
+                  animate={{ y: 0 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : { delay: 0.38, duration: 0.95, ease: EASE_OUT_SOFT }
+                  }
+                >
+                  把当季的花，
+                </motion.span>
+              </span>
+              <span className="block overflow-hidden pb-1">
+                <motion.span
+                  className="block"
+                  initial={reduced ? false : { y: "112%" }}
+                  animate={{ y: 0 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : { delay: 0.52, duration: 0.95, ease: EASE_OUT_SOFT }
+                  }
+                >
+                  交到在乎的人手里。
+                </motion.span>
+              </span>
+            </h1>
+          </motion.div>
+          <div className="mt-4 grid grid-cols-3 gap-3">
             {STATS.map((item) => (
               <motion.div
                 key={item.label}
@@ -277,11 +269,13 @@ export function AuthLayout({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: EASE_OUT_SOFT, delay: 0.12 }}
           >
-            <div className="mb-6">
+            <div className="ui-card mb-4 px-5 py-4 sm:px-6">
               <h2 className="font-display text-[1.75rem] font-semibold tracking-tight">
                 {title}
               </h2>
-              <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
+              {description ? (
+                <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
+              ) : null}
             </div>
             <div
               className="glass-panel rounded-2xl p-6 sm:p-7"
@@ -291,10 +285,12 @@ export function AuthLayout({
               }}
             >
               {children}
+              {footer ? (
+                <div className="mt-5 pt-4 text-center text-xs text-muted-foreground">
+                  {footer}
+                </div>
+              ) : null}
             </div>
-            {footer ? (
-              <div className="mt-5 text-center text-xs text-muted-foreground">{footer}</div>
-            ) : null}
           </motion.div>
         </div>
       </main>

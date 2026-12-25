@@ -17,7 +17,7 @@ import { clearUserBrowserState } from "@/lib/user-browser-state";
 import { clearWorkbenchRoutes } from "@/lib/workbench-memory";
 import { clearChatRuntimesForUser } from "@/stores/chat-runtime";
 import { usePageTabsStore } from "@/stores/page-tabs";
-import type { LoginResponse, UserVO } from "@/types/api";
+import type { LoginResponse, RegisterRequest, UserVO } from "@/types/api";
 
 type AuthStatus = "idle" | "loading" | "authenticated" | "anonymous";
 
@@ -27,6 +27,7 @@ interface AuthState {
   status: AuthStatus;
   login: (username: string, password: string) => Promise<LoginResponse>;
   loginByEmail: (email: string, code: string) => Promise<LoginResponse>;
+  register: (body: RegisterRequest) => Promise<LoginResponse>;
   logout: () => Promise<void>;
   hydrate: () => Promise<void>;
   setUser: (user: UserVO) => void;
@@ -72,6 +73,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     loginByEmail: async (email, code) =>
       applyLogin(await authService.loginByEmail({ email, code })),
+
+    register: async (body) =>
+      applyLogin(await authService.register(body)),
 
     logout: async () => {
       stopCustomerActivityTracking();

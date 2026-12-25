@@ -104,9 +104,10 @@ class AuthEmailCodeIntegrationTest {
                                  "email":"newbie@flower.test","emailCode":"246810"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.username").value("newbie"))
-                .andExpect(jsonPath("$.data.email").value("newbie@flower.test"))
-                .andExpect(jsonPath("$.data.role").value("CUSTOMER"));
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.user.username").value("newbie"))
+                .andExpect(jsonPath("$.data.user.email").value("newbie@flower.test"))
+                .andExpect(jsonPath("$.data.user.role").value("CUSTOMER"));
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -167,7 +168,7 @@ class AuthEmailCodeIntegrationTest {
                                  "email":"newcoupon@flower.test","emailCode":"246810"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.username").value("newcoupon"));
+                .andExpect(jsonPath("$.data.user.username").value("newcoupon"));
 
         User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
                 .eq(User::getUsername, "newcoupon"));
