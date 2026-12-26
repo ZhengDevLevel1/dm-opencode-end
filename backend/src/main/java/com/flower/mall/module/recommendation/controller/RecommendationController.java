@@ -12,15 +12,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "智能推荐（核心）")
+@Tag(name = "公开-智能推荐")
 @RestController
-@RequestMapping("/api/recommendations")
+@RequestMapping("/api/public/recommendations")
 @RequiredArgsConstructor
 public class RecommendationController {
 
     private final RecommendationService recommendationService;
 
-    @Operation(summary = "多因素加权个性化推荐",
+    @Operation(summary = "查询个性化推荐",
             description = "结合商品内容特征、用户行为特征与节日季节上下文，返回带推荐理由和分数明细的排序结果")
     @GetMapping
     public ApiResponse<RecommendationResponse> recommend(@Valid RecommendationQuery query) {

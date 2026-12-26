@@ -122,7 +122,7 @@ class CustomerInsightsIntegrationTest {
         String customerToken = login("customer", "customer123");
         String staffToken = login("staff", "staff123");
 
-        MvcResult heartbeat = mockMvc.perform(post("/api/customer-activity/heartbeat")
+        MvcResult heartbeat = mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -132,7 +132,7 @@ class CustomerInsightsIntegrationTest {
                 .andReturn();
         String sessionKey = read(heartbeat).path("data").path("sessionKey").asText();
 
-        mockMvc.perform(post("/api/customer-activity/heartbeat")
+        mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -141,7 +141,7 @@ class CustomerInsightsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessionKey").value(sessionKey));
 
-        mockMvc.perform(post("/api/customer-activity/events")
+        mockMvc.perform(post("/api/customer/activity/events")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -150,7 +150,7 @@ class CustomerInsightsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessionKey").value(sessionKey));
 
-        mockMvc.perform(post("/api/customer-activity/events")
+        mockMvc.perform(post("/api/customer/activity/events")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -158,7 +158,7 @@ class CustomerInsightsIntegrationTest {
                                 """.formatted(sessionKey)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/customer-activity/events")
+        mockMvc.perform(post("/api/customer/activity/events")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -167,7 +167,7 @@ class CustomerInsightsIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(9501));
 
-        mockMvc.perform(post("/api/customer-activity/events")
+        mockMvc.perform(post("/api/customer/activity/events")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -176,7 +176,7 @@ class CustomerInsightsIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(2001));
 
-        mockMvc.perform(post("/api/customer-activity/heartbeat")
+        mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -225,7 +225,7 @@ class CustomerInsightsIntegrationTest {
     @Test
     void staleSessionIsClosedAndNewSessionStarts() throws Exception {
         String token = login("customer", "customer123");
-        MvcResult first = mockMvc.perform(post("/api/customer-activity/heartbeat")
+        MvcResult first = mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -240,7 +240,7 @@ class CustomerInsightsIntegrationTest {
         session.setLastHeartbeatAt(LocalDateTime.now().minusMinutes(5));
         sessionMapper.updateById(session);
 
-        MvcResult second = mockMvc.perform(post("/api/customer-activity/heartbeat")
+        MvcResult second = mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -261,7 +261,7 @@ class CustomerInsightsIntegrationTest {
         String customerToken = login("customer", "customer123");
         String staffToken = login("staff", "staff123");
 
-        MvcResult heartbeat = mockMvc.perform(post("/api/customer-activity/heartbeat")
+        MvcResult heartbeat = mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -276,7 +276,7 @@ class CustomerInsightsIntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.records[0].username").value("customer"));
 
-        mockMvc.perform(post("/api/customer-activity/end")
+        mockMvc.perform(post("/api/customer/activity/end")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -310,7 +310,7 @@ class CustomerInsightsIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(1002));
 
-        mockMvc.perform(post("/api/customer-activity/events")
+        mockMvc.perform(post("/api/customer/activity/events")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -318,14 +318,14 @@ class CustomerInsightsIntegrationTest {
                                 """))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/api/customer-activity/heartbeat")
+        mockMvc.perform(post("/api/customer/activity/heartbeat")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

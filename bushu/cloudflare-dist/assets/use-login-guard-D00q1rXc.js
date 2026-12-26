@@ -1,1 +1,0 @@
-import{a as n,u as s,r as u}from"./vendor-react-CF5g5k2p.js";import{u as i,t as c}from"./index-CbV8NjmN.js";function p(){const e=i(r=>r.user),t=n(),o=s(),a=u.useCallback(()=>e?!0:(c.info("请先登录","登录后即可继续挑选与收藏花礼。"),t(`/login?redirect=${encodeURIComponent(`${o.pathname}${o.search}`)}`),!1),[e,t,o.pathname,o.search]);return{user:e,isLoggedIn:!!e,requireLogin:a}}export{p as u};

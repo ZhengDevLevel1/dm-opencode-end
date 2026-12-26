@@ -106,7 +106,7 @@ class AnnouncementIntegrationTest {
     void publicListReturnsAtMostSevenActiveAnnouncements() throws Exception {
         seedActive(8);
 
-        mockMvc.perform(get("/api/announcements"))
+        mockMvc.perform(get("/api/public/announcements"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(7));
     }
@@ -137,7 +137,7 @@ class AnnouncementIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

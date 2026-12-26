@@ -39,13 +39,13 @@ class FeedbackIntegrationTest {
         String customerToken = login("customer", "customer123");
         String staffToken = login("staff", "staff123");
 
-        mockMvc.perform(post("/api/feedback")
+        mockMvc.perform(post("/api/customer/feedback")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"   \"}"))
                 .andExpect(status().isBadRequest());
 
-        MvcResult created = mockMvc.perform(post("/api/feedback")
+        MvcResult created = mockMvc.perform(post("/api/customer/feedback")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -120,7 +120,7 @@ class FeedbackIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

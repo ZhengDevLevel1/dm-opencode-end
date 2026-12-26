@@ -19,21 +19,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "地址簿")
+@Tag(name = "顾客-地址簿")
 @RestController
-@RequestMapping("/api/addresses")
+@RequestMapping("/api/customer/addresses")
 @RequiredArgsConstructor
 public class AddressController {
 
     private final AddressService addressService;
 
-    @Operation(summary = "地址簿列表")
+    @Operation(summary = "查询地址列表")
     @GetMapping
     public ApiResponse<List<AddressVO>> list() {
         return ApiResponse.ok(addressService.list());
     }
 
-    @Operation(summary = "地址簿详情")
+    @Operation(summary = "查询地址详情")
     @GetMapping("/{id}")
     public ApiResponse<AddressVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(addressService.detail(id));

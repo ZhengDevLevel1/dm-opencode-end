@@ -119,16 +119,22 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | 标记 | 含义 |
 | --- | --- |
 | 公开 | 不需要令牌 |
-|      |            |
-|      |            |
-|      |            |
-|      |            |
+| 通用 | 需要登录，所有角色可用 |
+| 顾客 | 顾客端接口，数据按当前登录用户隔离 |
+| 店员 | 店员与管理员接口，并受店员菜单权限与操作范围控制 |
+| 管理员 | 仅管理员可访问 |
 
 说明：
 
 - `ADMIN` 可以访问所有 `/api/staff/**` 接口。
-- `/api/orders/**`、`/api/cart/**`、`/api/favorites/**`、`/api/payments/**`、`/api/service/**`、`/api/reviews/my`、`POST /api/reviews` 只要求登录，业务上主要供消费者使用；数据按当前登录用户隔离。
+- `/api/customer/orders/**`、`/api/customer/cart/**`、`/api/customer/favorites/**`、`/api/customer/payments/**`、`/api/customer/service/**`、`/api/customer/reviews/my`、`POST /api/customer/reviews` 只要求登录，业务上主要供消费者使用；数据按当前登录用户隔离。
 - 商品浏览、商品评价列表、推荐、字典、登录、注册是公开接口。
+
+### 1.6.1 路径与分组约定
+
+- 所有接口路径形如 `/api/{audience}/{resource}`，`audience` 按调用场景与权限固定为 `public`（公开）、`common`（通用已登录）、`customer`（顾客）、`staff`（店员，管理员可访问）、`admin`（管理员）。
+- Knife4j/OpenAPI 的接口分组（Tag）统一以 `公开-`、`通用-`、`顾客-`、`店员-`、`管理员-` 开头，文档中按上述顺序排列，例如 `公开-商品浏览`、`顾客-我的订单`、`店员-订单履约`、`管理员-AI 运营`。
+- 同一资源只保留唯一路径，不提供旧的无角色前缀别名。历史操作日志中的 `request_uri` 可能仍为旧路径，属于审计快照，不做回填。
 
 ### 1.7 错误码
 
@@ -267,7 +273,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 ### 2.2 字典接口
 
-`GET /api/dict/options` · 公开 · `ApiResponse<DictOptions>`
+`GET /api/public/dict/options` · 公开 · `ApiResponse<DictOptions>`
 
 返回前端筛选、表单和状态展示所需的基础选项：
 
@@ -308,74 +314,74 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 | 方法 | 路径 | 权限 | 响应 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | 公开 | `ApiResponse<LoginResponse>` |
-| POST | `/api/auth/email-code` | 公开 | `ApiResponse<Void>` |
-| POST | `/api/auth/login` | 公开 | `ApiResponse<LoginResponse>` |
-| POST | `/api/auth/login/email` | 公开 | `ApiResponse<LoginResponse>` |
-| POST | `/api/auth/logout` | 登录 | `ApiResponse<Void>` |
-| GET | `/api/auth/me` | 登录 | `ApiResponse<UserVO>` |
-| PUT | `/api/auth/me` | 登录 | `ApiResponse<UserVO>` |
-| PUT | `/api/auth/password` | 登录 | `ApiResponse<Void>` |
-| GET | `/api/auth/preferences` | 登录 | `ApiResponse<ThemePreferenceVO>` |
-| PUT | `/api/auth/preferences` | 登录 | `ApiResponse<ThemePreferenceVO>` |
-| GET | `/api/auth/preferences/map` | 登录 | `ApiResponse<MapPreferenceVO>` |
-| PUT | `/api/auth/preferences/map` | 登录 | `ApiResponse<MapPreferenceVO>` |
-| POST | `/api/files/images` | 登录 | `ApiResponse<FileUploadVO>` |
-| GET | `/api/dict/options` | 公开 | `ApiResponse<DictOptions>` |
-| GET | `/api/appearance/auth-background` | 公开 | `ApiResponse<AuthBackgroundVO>` |
-| GET | `/api/products` | 公开 | `ApiResponse<PageResult<ProductVO>>` |
-| GET | `/api/products/hot` | 公开 | `ApiResponse<ProductVO[]>` |
-| GET | `/api/products/{id}` | 公开 | `ApiResponse<ProductVO>` |
-| GET | `/api/catalog/flower-materials` | 公开 | `ApiResponse<FlowerMaterialVO[]>` |
-| GET | `/api/catalog/wrap-colors` | 公开 | `ApiResponse<WrapColorVO[]>` |
-| GET | `/api/catalog/business-hours` | 公开 | `ApiResponse<BusinessHourVO[]>` |
-| GET | `/api/stores` | 公开 | `ApiResponse<StoreVO[]>` |
-| GET | `/api/cart` | 登录 | `ApiResponse<CartItemVO[]>` |
-| POST | `/api/cart/items` | 登录 | `ApiResponse<CartItemVO>` |
-| PUT | `/api/cart/items/{id}` | 登录 | `ApiResponse<CartItemVO>` |
-| DELETE | `/api/cart/items/{id}` | 登录 | `ApiResponse<Void>` |
-| DELETE | `/api/cart` | 登录 | `ApiResponse<Void>` |
-| GET | `/api/favorites` | 登录 | `ApiResponse<ProductVO[]>` |
-| POST | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
-| DELETE | `/api/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
-| GET | `/api/coupons/my` | 消费者/店员/管理员 | `ApiResponse<CustomerCouponVO[]>` |
-| POST | `/api/customer-activity/heartbeat` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
-| POST | `/api/customer-activity/events` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
-| POST | `/api/customer-activity/end` | 消费者 | `ApiResponse<Void>` |
-| GET | `/api/addresses` | 登录 | `ApiResponse<AddressVO[]>` |
-| POST | `/api/addresses` | 登录 | `ApiResponse<AddressVO>` |
-| GET | `/api/addresses/{id}` | 登录 | `ApiResponse<AddressVO>` |
-| PUT | `/api/addresses/{id}` | 登录 | `ApiResponse<AddressVO>` |
-| DELETE | `/api/addresses/{id}` | 登录 | `ApiResponse<Void>` |
-| PUT | `/api/addresses/{id}/default` | 登录 | `ApiResponse<AddressVO>` |
-| GET | `/api/map-annotations` | 登录 | `ApiResponse<MapAnnotationVO[]>` |
-| POST | `/api/map-annotations` | 登录 | `ApiResponse<MapAnnotationVO>` |
-| DELETE | `/api/map-annotations/{id}` | 登录 | `ApiResponse<Void>` |
-| POST | `/api/orders` | 登录 | `ApiResponse<OrderVO>` |
-| GET | `/api/orders` | 登录 | `ApiResponse<PageResult<OrderVO>>` |
-| GET | `/api/orders/{id}` | 登录 | `ApiResponse<OrderVO>` |
-| POST | `/api/orders/{id}/cancel` | 登录 | `ApiResponse<OrderVO>` |
-| POST | `/api/orders/{id}/quick-refund` | 登录 | `ApiResponse<OrderVO>` |
-| POST | `/api/orders/{id}/after-sale` | 登录 | `ApiResponse<OrderVO>` |
-| GET | `/api/orders/{id}/fulfillments` | 登录 | `ApiResponse<FulfillmentVO[]>` |
-| POST | `/api/payments/orders/{orderId}` | 登录 | `ApiResponse<PaymentVO>` |
-| POST | `/api/payments/{paymentNo}/mock-callback` | 登录 | `ApiResponse<PaymentVO>` |
-| GET | `/api/payments/orders/{orderId}` | 登录 | `ApiResponse<PaymentVO>` |
-| POST | `/api/reviews` | 登录 | `ApiResponse<ReviewVO>` |
-| GET | `/api/reviews/products/{productId}` | 公开 | `ApiResponse<PageResult<ReviewVO>>` |
-| GET | `/api/reviews/my` | 登录 | `ApiResponse<PageResult<ReviewVO>>` |
-| GET | `/api/recommendations` | 公开（可选登录） | `ApiResponse<RecommendationResponse>` |
-| POST | `/api/ai/session` | 公开 | `ApiResponse<AiSessionVO>` |
-| POST | `/api/ai/chat` | 公开（匿名需匿名会话） | `text/event-stream` |
-| GET | `/api/ai/conversations` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO[]>` |
-| POST | `/api/ai/conversations` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO>` |
-| GET | `/api/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationDetailVO>` |
-| PUT | `/api/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO>` |
-| DELETE | `/api/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<Void>` |
-| POST | `/api/ai/conversations/batch-delete` | 公开（匿名需匿名会话） | `ApiResponse<{ count }>` |
-| POST | `/api/ai/conversations/batch-pin` | 公开（匿名需匿名会话） | `ApiResponse<{ count }>` |
-| GET | `/api/ai/status` | 公开 | `ApiResponse<AiStatusVO>` |
-| GET | `/api/ai/prompt-tags` | 公开 | `ApiResponse<AiPromptTagBundleVO>` |
+| POST | `/api/common/auth/register` | 公开 | `ApiResponse<LoginResponse>` |
+| POST | `/api/common/auth/email-code` | 公开 | `ApiResponse<Void>` |
+| POST | `/api/common/auth/login` | 公开 | `ApiResponse<LoginResponse>` |
+| POST | `/api/common/auth/login/email` | 公开 | `ApiResponse<LoginResponse>` |
+| POST | `/api/common/auth/logout` | 登录 | `ApiResponse<Void>` |
+| GET | `/api/common/auth/me` | 登录 | `ApiResponse<UserVO>` |
+| PUT | `/api/common/auth/me` | 登录 | `ApiResponse<UserVO>` |
+| PUT | `/api/common/auth/password` | 登录 | `ApiResponse<Void>` |
+| GET | `/api/common/preferences` | 登录 | `ApiResponse<ThemePreferenceVO>` |
+| PUT | `/api/common/preferences` | 登录 | `ApiResponse<ThemePreferenceVO>` |
+| GET | `/api/common/preferences/map` | 登录 | `ApiResponse<MapPreferenceVO>` |
+| PUT | `/api/common/preferences/map` | 登录 | `ApiResponse<MapPreferenceVO>` |
+| POST | `/api/common/files/images` | 登录 | `ApiResponse<FileUploadVO>` |
+| GET | `/api/public/dict/options` | 公开 | `ApiResponse<DictOptions>` |
+| GET | `/api/public/appearance/auth-background` | 公开 | `ApiResponse<AuthBackgroundVO>` |
+| GET | `/api/public/products` | 公开 | `ApiResponse<PageResult<ProductVO>>` |
+| GET | `/api/public/products/hot` | 公开 | `ApiResponse<ProductVO[]>` |
+| GET | `/api/public/products/{id}` | 公开 | `ApiResponse<ProductVO>` |
+| GET | `/api/public/catalog/flower-materials` | 公开 | `ApiResponse<FlowerMaterialVO[]>` |
+| GET | `/api/public/catalog/wrap-colors` | 公开 | `ApiResponse<WrapColorVO[]>` |
+| GET | `/api/public/catalog/business-hours` | 公开 | `ApiResponse<BusinessHourVO[]>` |
+| GET | `/api/public/stores` | 公开 | `ApiResponse<StoreVO[]>` |
+| GET | `/api/customer/cart` | 登录 | `ApiResponse<CartItemVO[]>` |
+| POST | `/api/customer/cart/items` | 登录 | `ApiResponse<CartItemVO>` |
+| PUT | `/api/customer/cart/items/{id}` | 登录 | `ApiResponse<CartItemVO>` |
+| DELETE | `/api/customer/cart/items/{id}` | 登录 | `ApiResponse<Void>` |
+| DELETE | `/api/customer/cart` | 登录 | `ApiResponse<Void>` |
+| GET | `/api/customer/favorites` | 登录 | `ApiResponse<ProductVO[]>` |
+| POST | `/api/customer/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
+| DELETE | `/api/customer/favorites/{productId}` | 登录 | `ApiResponse<Void>` |
+| GET | `/api/customer/coupons/my` | 消费者/店员/管理员 | `ApiResponse<CustomerCouponVO[]>` |
+| POST | `/api/customer/activity/heartbeat` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
+| POST | `/api/customer/activity/events` | 消费者 | `ApiResponse<ActivityHeartbeatVO>` |
+| POST | `/api/customer/activity/end` | 消费者 | `ApiResponse<Void>` |
+| GET | `/api/customer/addresses` | 登录 | `ApiResponse<AddressVO[]>` |
+| POST | `/api/customer/addresses` | 登录 | `ApiResponse<AddressVO>` |
+| GET | `/api/customer/addresses/{id}` | 登录 | `ApiResponse<AddressVO>` |
+| PUT | `/api/customer/addresses/{id}` | 登录 | `ApiResponse<AddressVO>` |
+| DELETE | `/api/customer/addresses/{id}` | 登录 | `ApiResponse<Void>` |
+| PUT | `/api/customer/addresses/{id}/default` | 登录 | `ApiResponse<AddressVO>` |
+| GET | `/api/common/map-annotations` | 登录 | `ApiResponse<MapAnnotationVO[]>` |
+| POST | `/api/common/map-annotations` | 登录 | `ApiResponse<MapAnnotationVO>` |
+| DELETE | `/api/common/map-annotations/{id}` | 登录 | `ApiResponse<Void>` |
+| POST | `/api/customer/orders` | 登录 | `ApiResponse<OrderVO>` |
+| GET | `/api/customer/orders` | 登录 | `ApiResponse<PageResult<OrderVO>>` |
+| GET | `/api/customer/orders/{id}` | 登录 | `ApiResponse<OrderVO>` |
+| POST | `/api/customer/orders/{id}/cancel` | 登录 | `ApiResponse<OrderVO>` |
+| POST | `/api/customer/orders/{id}/quick-refund` | 登录 | `ApiResponse<OrderVO>` |
+| POST | `/api/customer/orders/{id}/after-sale` | 登录 | `ApiResponse<OrderVO>` |
+| GET | `/api/customer/orders/{id}/fulfillments` | 登录 | `ApiResponse<FulfillmentVO[]>` |
+| POST | `/api/customer/payments/orders/{orderId}` | 登录 | `ApiResponse<PaymentVO>` |
+| POST | `/api/customer/payments/{paymentNo}/mock-callback` | 登录 | `ApiResponse<PaymentVO>` |
+| GET | `/api/customer/payments/orders/{orderId}` | 登录 | `ApiResponse<PaymentVO>` |
+| POST | `/api/customer/reviews` | 登录 | `ApiResponse<ReviewVO>` |
+| GET | `/api/public/reviews/products/{productId}` | 公开 | `ApiResponse<PageResult<ReviewVO>>` |
+| GET | `/api/customer/reviews/my` | 登录 | `ApiResponse<PageResult<ReviewVO>>` |
+| GET | `/api/public/recommendations` | 公开（可选登录） | `ApiResponse<RecommendationResponse>` |
+| POST | `/api/public/ai/session` | 公开 | `ApiResponse<AiSessionVO>` |
+| POST | `/api/public/ai/chat` | 公开（匿名需匿名会话） | `text/event-stream` |
+| GET | `/api/public/ai/conversations` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO[]>` |
+| POST | `/api/public/ai/conversations` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO>` |
+| GET | `/api/public/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationDetailVO>` |
+| PUT | `/api/public/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<AiConversationVO>` |
+| DELETE | `/api/public/ai/conversations/{id}` | 公开（匿名需匿名会话） | `ApiResponse<Void>` |
+| POST | `/api/public/ai/conversations/batch-delete` | 公开（匿名需匿名会话） | `ApiResponse<{ count }>` |
+| POST | `/api/public/ai/conversations/batch-pin` | 公开（匿名需匿名会话） | `ApiResponse<{ count }>` |
+| GET | `/api/public/ai/status` | 公开 | `ApiResponse<AiStatusVO>` |
+| GET | `/api/public/ai/prompt-tags` | 公开 | `ApiResponse<AiPromptTagBundleVO>` |
 | GET | `/api/staff/orders` | 店员 | `ApiResponse<PageResult<OrderVO>>` |
 | GET | `/api/staff/orders/export` | 店员/管理员 | `text/csv` 文件流 |
 | GET | `/api/staff/orders/{id}` | 店员 | `ApiResponse<OrderVO>` |
@@ -393,6 +399,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | GET | `/api/staff/insights/customers/{userId}` | 店员 | `ApiResponse<CustomerInsightDetailVO>` |
 | GET | `/api/staff/products` | 店员 | `ApiResponse<PageResult<ProductVO>>` |
 | GET | `/api/staff/products/{id}` | 店员 | `ApiResponse<ProductVO>` |
+| PUT | `/api/staff/products/{id}/status` | 店员 | `ApiResponse<ProductVO>` |
 | POST | `/api/staff/products/{id}/stock` | 店员 | `ApiResponse<InventoryRecord>` |
 | GET | `/api/staff/inventory` | 店员 | `ApiResponse<PageResult<InventoryRecord>>` |
 | GET | `/api/staff/catalog/flower-materials` | 店员 | `ApiResponse<FlowerMaterialVO[]>` |
@@ -454,7 +461,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | PUT | `/api/admin/reviews/{id}/status` | 管理员 | `ApiResponse<ReviewVO>` |
 | PUT | `/api/admin/reviews/{id}/reply` | 管理员 | `ApiResponse<ReviewVO>` |
 | GET | `/api/admin/reviews/export` | 管理员 | `text/csv` 文件流 |
-| POST | `/api/feedback` | 登录 | `ApiResponse<FeedbackVO>` |
+| POST | `/api/customer/feedback` | 登录 | `ApiResponse<FeedbackVO>` |
 | GET | `/api/admin/operation-logs` | 管理员 | `ApiResponse<PageResult<OperationLog>>` |
 | GET | `/api/admin/operation-logs/export` | 管理员 | `text/csv` 文件流 |
 | GET | `/api/admin/feedback` | 管理员 | `ApiResponse<PageResult<FeedbackVO>>` |
@@ -524,18 +531,18 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | 公开 | 注册消费者账号（需邮箱验证码），成功即返回 JWT 自动登录 |
-| POST | `/api/auth/email-code` | 公开 | 发送邮箱验证码（登录/注册/修改密码/更换邮箱） |
-| POST | `/api/auth/login` | 公开 | 使用用户名密码登录并获取 JWT |
-| POST | `/api/auth/login/email` | 公开 | 使用邮箱验证码登录并获取 JWT |
-| POST | `/api/auth/logout` | 登录 | 吊销当前 JWT 会话 |
-| GET | `/api/auth/me` | 登录 | 获取当前用户资料 |
-| PUT | `/api/auth/me` | 登录 | 修改当前用户资料 |
-| PUT | `/api/auth/password` | 登录 | 修改当前用户密码 |
-| GET | `/api/auth/preferences` | 登录 | 获取当前账号的外观偏好 |
-| PUT | `/api/auth/preferences` | 登录 | 保存当前账号的外观偏好 |
-| GET | `/api/auth/preferences/map` | 登录 | 获取当前账号的地图选点偏好 |
-| PUT | `/api/auth/preferences/map` | 登录 | 保存当前账号的地图选点偏好 |
+| POST | `/api/common/auth/register` | 公开 | 注册消费者账号（需邮箱验证码），成功即返回 JWT 自动登录 |
+| POST | `/api/common/auth/email-code` | 公开 | 发送邮箱验证码（登录/注册/修改密码/更换邮箱） |
+| POST | `/api/common/auth/login` | 公开 | 使用用户名密码登录并获取 JWT |
+| POST | `/api/common/auth/login/email` | 公开 | 使用邮箱验证码登录并获取 JWT |
+| POST | `/api/common/auth/logout` | 登录 | 吊销当前 JWT 会话 |
+| GET | `/api/common/auth/me` | 登录 | 获取当前用户资料 |
+| PUT | `/api/common/auth/me` | 登录 | 修改当前用户资料 |
+| PUT | `/api/common/auth/password` | 登录 | 修改当前用户密码 |
+| GET | `/api/common/preferences` | 登录 | 获取当前账号的外观偏好 |
+| PUT | `/api/common/preferences` | 登录 | 保存当前账号的外观偏好 |
+| GET | `/api/common/preferences/map` | 登录 | 获取当前账号的地图选点偏好 |
+| PUT | `/api/common/preferences/map` | 登录 | 保存当前账号的地图选点偏好 |
 
 ### 4.2 请求体
 
@@ -548,7 +555,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `nickname` | string | 否 | 最长 30；为空时默认使用用户名 |
 | `phone` | string | 否 | 空字符串或中国大陆手机号 `1[3-9]xxxxxxxxx` |
 | `email` | string | 是 | 邮箱格式；注册后可作为邮箱验证码登录账号，不可与其他账号重复 |
-| `emailCode` | string | 是 | 6 位数字；需先调用 `POST /api/auth/email-code` 且 `scene=REGISTER` |
+| `emailCode` | string | 是 | 6 位数字；需先调用 `POST /api/common/auth/email-code` 且 `scene=REGISTER` |
 
 `LoginRequest`
 
@@ -589,7 +596,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 | `nickname` | string | 否 | 最长 30；不传则不变 |
 | `phone` | string | 否 | 传空字符串 `""` 可清空 |
 | `email` | string | 否 | 传空字符串 `""` 可清空；改为新邮箱时必须同时提交 `emailCode` |
-| `emailCode` | string | 否 | 6 位数字；修改为新邮箱时必填，需先调用 `POST /api/auth/email-code` 且 `scene=CHANGE_EMAIL`，验证码发送到新邮箱 |
+| `emailCode` | string | 否 | 6 位数字；修改为新邮箱时必填，需先调用 `POST /api/common/auth/email-code` 且 `scene=CHANGE_EMAIL`，验证码发送到新邮箱 |
 | `avatarUrl` | string | 否 | 最长 500；传空字符串 `""` 可清空，恢复默认首字母头像 |
 
 `ChangePasswordRequest`
@@ -602,7 +609,7 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 ### 4.3 登录响应示例
 
-`POST /api/auth/login`
+`POST /api/common/auth/login`
 
 ```json
 {
@@ -640,15 +647,15 @@ start=2026-10-01T00:00:00&end=2026-10-31T23:59:59
 
 - 注册固定创建 `CUSTOMER` 角色，状态为 `ENABLED`。
 - 登录失败返回 `401/1003`；账号被禁用返回 `403/1004`。
-- `POST /api/auth/logout` 需要有效 JWT；控制器允许缺省 `Authorization` 头仅用于容错，实际没有有效令牌会在安全过滤器返回 `401`。令牌已失效时应直接清理本地状态。
-- `PUT /api/auth/me` 只更新传入的非 `null` 字段；手机号、邮箱、头像地址传空字符串会清空。
+- `POST /api/common/auth/logout` 需要有效 JWT；控制器允许缺省 `Authorization` 头仅用于容错，实际没有有效令牌会在安全过滤器返回 `401`。令牌已失效时应直接清理本地状态。
+- `PUT /api/common/auth/me` 只更新传入的非 `null` 字段；手机号、邮箱、头像地址传空字符串会清空。
 - 邮箱改为新地址时必须提供发送到新邮箱的 `CHANGE_EMAIL` 验证码，否则返回 `400`；验证码错误或过期返回 `400/1006`，新邮箱被占用返回 `409/1009`。清空邮箱不需要验证码。
 - 修改密码支持原密码或邮箱验证码两种方式：两者都未提供返回 `400`；原密码错误返回 `400/1005`；验证码错误或过期返回 `400/1006`；未绑定邮箱时无法使用验证码方式。
 - 修改密码不会自动使当前 JWT 失效，前端可在成功后要求重新登录。
 
 ### 4.5 图片上传
 
-`POST /api/files/images`
+`POST /api/common/files/images`
 
 - 权限：需要登录。`avatar`、`background`、`review`、`service` 分类任意已登录用户可上传；`product`、`flower` 属于目录管理素材，仅 `ADMIN` 或 `STAFF` 可上传，其他角色返回 `403`。
 - 请求：`multipart/form-data`
@@ -678,7 +685,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 登录页与注册页共用一张全局背景图，由管理员统一配置，所有访客读取。
 
-`GET /api/appearance/auth-background`（公开）
+`GET /api/public/appearance/auth-background`（公开）
 
 ```json
 {
@@ -705,7 +712,7 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 - `backgroundType`：`NONE`（无背景）、`GRADIENT`（渐变光晕，与页面背景渐变一致）、`IMAGE`（自定义图片），默认 `NONE`；早期没有该字段的数据按是否有 `imageUrl` 推断为 `IMAGE`/`NONE`。
 - `imageUrl` 为空或不存在时，前端使用默认主题背景。
-- 图片地址由 `POST /api/files/images`（`category=background`）上传获得。
+- 图片地址由 `POST /api/common/files/images`（`category=background`）上传获得。
 - `backgroundOpacity`：遮罩不透明度，取值 `0.4–0.98`，默认 `0.78`，仅对 `IMAGE` 生效。
 - `backgroundBlur`：背景模糊像素，取值 `0–20`，默认 `0`（清晰），仅对 `IMAGE` 生效。
 - `componentOpacity`：登录卡片与左侧介绍栏的不透明度，取值 `0.4–1`，默认 `1`。
@@ -747,12 +754,12 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 外观偏好按账号保存，登录后读取、修改后自动同步；导航布局、侧栏固定状态和顶部栏开关也随账号保存。登录页背景与配色（`palette` / `accent` / `customAccent`）仍是 4.6 的全局配置。
 
-`GET /api/auth/preferences`（登录）
+`GET /api/common/preferences`（登录）
 
 - 已保存：返回 `ApiResponse<ThemePreferenceVO>`；
 - 未保存：`data` 为空（响应中省略），前端可用当前本地主题初始化并调用 `PUT`。
 
-`PUT /api/auth/preferences`（登录）
+`PUT /api/common/preferences`（登录）
 
 ```json
 {
@@ -815,12 +822,12 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 | `couponStaffOverview` | boolean，优惠券发放页是否展开数据概览；缺省 `false`，按账号保存 |
 | `couponStaffCardChart` | boolean，优惠券发放页卡片是否使用图表模式；缺省 `false`，按账号保存 |
 
-`GET /api/auth/preferences/map`（登录）
+`GET /api/common/preferences/map`（登录）
 
 - 返回 `ApiResponse<MapPreferenceVO>`；未保存时 `snapToLandmark` 为 `false`。
 - 地图选点偏好按账号保存，跨浏览器/设备登录同一账号时同步。
 
-`PUT /api/auth/preferences/map`（登录）
+`PUT /api/common/preferences/map`（登录）
 
 ```json
 {
@@ -865,12 +872,12 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/addresses` | 登录 | 无 | `ApiResponse<AddressVO[]>` |
-| POST | `/api/addresses` | 登录 | `AddressSaveRequest` | `ApiResponse<AddressVO>` |
-| GET | `/api/addresses/{id}` | 登录 | 无 | `ApiResponse<AddressVO>` |
-| PUT | `/api/addresses/{id}` | 登录 | `AddressSaveRequest` | `ApiResponse<AddressVO>` |
-| DELETE | `/api/addresses/{id}` | 登录 | 无 | `ApiResponse<Void>` |
-| PUT | `/api/addresses/{id}/default` | 登录 | 无 | `ApiResponse<AddressVO>` |
+| GET | `/api/customer/addresses` | 登录 | 无 | `ApiResponse<AddressVO[]>` |
+| POST | `/api/customer/addresses` | 登录 | `AddressSaveRequest` | `ApiResponse<AddressVO>` |
+| GET | `/api/customer/addresses/{id}` | 登录 | 无 | `ApiResponse<AddressVO>` |
+| PUT | `/api/customer/addresses/{id}` | 登录 | `AddressSaveRequest` | `ApiResponse<AddressVO>` |
+| DELETE | `/api/customer/addresses/{id}` | 登录 | 无 | `ApiResponse<Void>` |
+| PUT | `/api/customer/addresses/{id}/default` | 登录 | 无 | `ApiResponse<AddressVO>` |
 
 `AddressSaveRequest`
 
@@ -899,9 +906,9 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/map-annotations` | 登录 | 无 | `ApiResponse<MapAnnotationVO[]>` |
-| POST | `/api/map-annotations` | 登录 | `MapAnnotationSaveRequest` | `ApiResponse<MapAnnotationVO>` |
-| DELETE | `/api/map-annotations/{id}` | 登录 | 无 | `ApiResponse<Void>` |
+| GET | `/api/common/map-annotations` | 登录 | 无 | `ApiResponse<MapAnnotationVO[]>` |
+| POST | `/api/common/map-annotations` | 登录 | `MapAnnotationSaveRequest` | `ApiResponse<MapAnnotationVO>` |
+| DELETE | `/api/common/map-annotations/{id}` | 登录 | 无 | `ApiResponse<Void>` |
 
 `MapAnnotationSaveRequest`
 
@@ -923,8 +930,8 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/announcements` | 公开 | 无 | `ApiResponse<AnnouncementVO[]>` |
-| POST | `/api/announcements/{id}/view` | 公开 | 无 | `ApiResponse<number>`（自增后的浏览量） |
+| GET | `/api/public/announcements` | 公开 | 无 | `ApiResponse<AnnouncementVO[]>` |
+| POST | `/api/public/announcements/{id}/view` | 公开 | 无 | `ApiResponse<number>`（自增后的浏览量） |
 | GET | `/api/admin/announcements` | 管理员 | 无 | `ApiResponse<AnnouncementVO[]>` |
 | POST | `/api/admin/announcements` | 管理员 | `AnnouncementRequest` | `ApiResponse<AnnouncementVO>` |
 | PUT | `/api/admin/announcements/{id}` | 管理员 | `AnnouncementRequest` | `ApiResponse<AnnouncementVO>` |
@@ -948,11 +955,11 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/products` | 公开 | 组合条件分页检索，仅返回已上架商品 |
-| GET | `/api/products/hot` | 公开 | 热销商品，按销量降序，最多 8 条 |
-| GET | `/api/products/{id}` | 公开 | 商品详情，仅已上架商品可访问 |
+| GET | `/api/public/products` | 公开 | 组合条件分页检索，仅返回已上架商品 |
+| GET | `/api/public/products/hot` | 公开 | 热销商品，按销量降序，最多 8 条 |
+| GET | `/api/public/products/{id}` | 公开 | 商品详情，仅已上架商品可访问 |
 
-`GET /api/products` 查询参数：
+`GET /api/public/products` 查询参数：
 
 | 参数 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -1012,9 +1019,9 @@ MinIO 配置位于 `application.yml` 的 `app.minio`，默认关闭（`enabled=f
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/catalog/flower-materials` | 公开 | 启用的花材列表，按 `sortOrder` 升序 |
-| GET | `/api/catalog/wrap-colors` | 公开 | 启用的包装色系列表，按 `sortOrder` 升序 |
-| GET | `/api/catalog/business-hours` | 公开 | 周一至周日营业时间 |
+| GET | `/api/public/catalog/flower-materials` | 公开 | 启用的花材列表，按 `sortOrder` 升序 |
+| GET | `/api/public/catalog/wrap-colors` | 公开 | 启用的包装色系列表，按 `sortOrder` 升序 |
+| GET | `/api/public/catalog/business-hours` | 公开 | 周一至周日营业时间 |
 
 公开接口只返回 `enabled=true` 的花材/色系；管理端 `/api/admin/catalog/*` 返回全部记录并支持删除、营业时间维护。店员端 `/api/staff/catalog/*` 受 `staff.catalog` 菜单控制：`GET` 需要 `VIEW`，新增需要 `CREATE`，编辑需要 `UPDATE`，删除需要 `DELETE`（`READ_ONLY`/`MAINTAIN` 无删除权限，返回 `403/9602`）；店员可读取全部记录并新增/编辑/删除花材与包装色系，但不维护营业时间。花材和包装色系保存后立即生效，商品详情与结算页会重新读取。
 
@@ -1064,11 +1071,11 @@ export interface BusinessHourVO {
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/cart` | 登录 | 无 | `ApiResponse<CartItemVO[]>` |
-| POST | `/api/cart/items` | 登录 | `CartAddRequest` | `ApiResponse<CartItemVO>` |
-| PUT | `/api/cart/items/{id}` | 登录 | `CartUpdateRequest` | `ApiResponse<CartItemVO>` |
-| DELETE | `/api/cart/items/{id}` | 登录 | 无 | `ApiResponse<Void>` |
-| DELETE | `/api/cart` | 登录 | 无 | `ApiResponse<Void>` |
+| GET | `/api/customer/cart` | 登录 | 无 | `ApiResponse<CartItemVO[]>` |
+| POST | `/api/customer/cart/items` | 登录 | `CartAddRequest` | `ApiResponse<CartItemVO>` |
+| PUT | `/api/customer/cart/items/{id}` | 登录 | `CartUpdateRequest` | `ApiResponse<CartItemVO>` |
+| DELETE | `/api/customer/cart/items/{id}` | 登录 | 无 | `ApiResponse<Void>` |
+| DELETE | `/api/customer/cart` | 登录 | 无 | `ApiResponse<Void>` |
 
 ### 6.2 请求体
 
@@ -1091,7 +1098,7 @@ export interface BusinessHourVO {
 - 加入已存在商品时会累加数量，合并后总数量必须在 1-99 且不能超过库存。
 - `available=false` 表示商品已下架或库存小于购买数量，前端应提示用户调整或移除。
 - 商品已被彻底删除时，该购物车记录不会出现在列表中。
-- `DELETE /api/cart/items/{id}` 只能删除当前用户自己的记录，否则返回 `404/3001`。
+- `DELETE /api/customer/cart/items/{id}` 只能删除当前用户自己的记录，否则返回 `404/3001`。
 - 清空购物车不会影响订单和收藏。
 - 创建订单成功后，被选中的购物车记录会被自动删除。
 
@@ -1099,9 +1106,9 @@ export interface BusinessHourVO {
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/favorites` | 登录 | 无 | `ApiResponse<ProductVO[]>` |
-| POST | `/api/favorites/{productId}` | 登录 | 无 | `ApiResponse<Void>` |
-| DELETE | `/api/favorites/{productId}` | 登录 | 无 | `ApiResponse<Void>` |
+| GET | `/api/customer/favorites` | 登录 | 无 | `ApiResponse<ProductVO[]>` |
+| POST | `/api/customer/favorites/{productId}` | 登录 | 无 | `ApiResponse<Void>` |
+| DELETE | `/api/customer/favorites/{productId}` | 登录 | 无 | `ApiResponse<Void>` |
 
 说明：
 
@@ -1117,13 +1124,13 @@ export interface BusinessHourVO {
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/orders` | 登录 | `CreateOrderRequest` | `ApiResponse<OrderVO>` |
-| GET | `/api/orders` | 登录 | `page`、`size`、`status`、`keyword` | `ApiResponse<PageResult<OrderVO>>` |
-| GET | `/api/orders/{id}` | 登录 | 无 | `ApiResponse<OrderVO>` |
-| POST | `/api/orders/{id}/cancel` | 登录 | `CancelOrderRequest` 可选 | `ApiResponse<OrderVO>` |
-| POST | `/api/orders/{id}/quick-refund` | 登录 | `QuickRefundRequest` 可选 | `ApiResponse<OrderVO>` |
-| POST | `/api/orders/{id}/after-sale` | 登录 | `AfterSaleRequest` | `ApiResponse<OrderVO>` |
-| GET | `/api/orders/{id}/fulfillments` | 登录 | 无 | `ApiResponse<FulfillmentVO[]>` |
+| POST | `/api/customer/orders` | 登录 | `CreateOrderRequest` | `ApiResponse<OrderVO>` |
+| GET | `/api/customer/orders` | 登录 | `page`、`size`、`status`、`keyword` | `ApiResponse<PageResult<OrderVO>>` |
+| GET | `/api/customer/orders/{id}` | 登录 | 无 | `ApiResponse<OrderVO>` |
+| POST | `/api/customer/orders/{id}/cancel` | 登录 | `CancelOrderRequest` 可选 | `ApiResponse<OrderVO>` |
+| POST | `/api/customer/orders/{id}/quick-refund` | 登录 | `QuickRefundRequest` 可选 | `ApiResponse<OrderVO>` |
+| POST | `/api/customer/orders/{id}/after-sale` | 登录 | `AfterSaleRequest` | `ApiResponse<OrderVO>` |
+| GET | `/api/customer/orders/{id}/fulfillments` | 登录 | 无 | `ApiResponse<FulfillmentVO[]>` |
 
 ### 8.2 请求体
 
@@ -1237,8 +1244,8 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 用户取消仅允许 `PENDING_PAYMENT`，会回补库存并把待支付支付单标记为 `FAILED`。
 - 待支付订单的有效期由管理员在 `/admin/orders` 配置的支付限时决定（默认 30 分钟，范围 1–1440 分钟）；创建订单时写入 `paymentExpireAt`，已有订单保留原截止时间。超时会自动取消、回补库存并把待支付支付单标记为 `FAILED`。过期后发起支付或回调返回 `409/4005`。
 - 用户申请售后仅允许 `COMPLETED`，申请后订单变为 `AFTER_SALE`，此时尚未退款。
-- 用户快速退款 `POST /api/orders/{id}/quick-refund` 仅允许本人已支付且未接单（`PAID`）的订单，无需人工审核：订单与支付记录变为 `REFUNDED`，`afterSaleReason` 为 `快速退款`（传入原因追加 `：原因`），回补库存、减少销量并退回本单使用的优惠券。他人订单返回 `404/4001`；待支付、已接单、已退款等其他状态返回 `409/4002`。用户端「我的订单」列表与订单详情仅对 `PAID` 订单显示“快速退款”。
-- `GET /api/orders/{id}/fulfillments` 只允许订单所属用户访问；未接单时返回空数组。
+- 用户快速退款 `POST /api/customer/orders/{id}/quick-refund` 仅允许本人已支付且未接单（`PAID`）的订单，无需人工审核：订单与支付记录变为 `REFUNDED`，`afterSaleReason` 为 `快速退款`（传入原因追加 `：原因`），回补库存、减少销量并退回本单使用的优惠券。他人订单返回 `404/4001`；待支付、已接单、已退款等其他状态返回 `409/4002`。用户端「我的订单」列表与订单详情仅对 `PAID` 订单显示“快速退款”。
+- `GET /api/customer/orders/{id}/fulfillments` 只允许订单所属用户访问；未接单时返回空数组。
 - 订单列表支持 `status` 精确筛选，使用枚举值。
 - 订单列表支持 `keyword` 模糊搜索订单号、收货人、收货电话或订单商品名称，搜索范围仅限当前用户自己的订单。
 - `OrderVO.buyerUsername`、`buyerNickname`、`buyerPhone` 主要出现在店员端和创建订单响应中，普通用户列表/详情中通常省略。
@@ -1249,11 +1256,11 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（同时清零客户未读） |
-| GET | `/api/service/unread` | 登录 | 无 | `ApiResponse<Integer>`（仅读取未读数，不清零） |
-| DELETE | `/api/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（删除全部消息并释放客服锁） |
-| POST | `/api/service/context` | 登录 | `ServiceContextRequest` | `ApiResponse<ServiceConversationDetailVO>` |
-| POST | `/api/service/messages` | 登录 | `ServiceMessageRequest` | `ApiResponse<ServiceConversationDetailVO>` |
+| GET | `/api/customer/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（同时清零客户未读） |
+| GET | `/api/customer/service/unread` | 登录 | 无 | `ApiResponse<Integer>`（仅读取未读数，不清零） |
+| DELETE | `/api/customer/service/conversation` | 登录 | 无 | `ApiResponse<ServiceConversationDetailVO>`（删除全部消息并释放客服锁） |
+| POST | `/api/customer/service/context` | 登录 | `ServiceContextRequest` | `ApiResponse<ServiceConversationDetailVO>` |
+| POST | `/api/customer/service/messages` | 登录 | `ServiceMessageRequest` | `ApiResponse<ServiceConversationDetailVO>` |
 
 `ServiceContextRequest`
 
@@ -1286,11 +1293,11 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/coupons/my` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
-| GET | `/api/coupons/my/all` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>`（含待领取） |
-| GET | `/api/coupons/claimable` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
-| POST | `/api/coupons/{id}/claim` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO>` |
-| POST | `/api/coupons/claim-all` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/customer/coupons/my` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| GET | `/api/customer/coupons/my/all` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>`（含待领取） |
+| GET | `/api/customer/coupons/claimable` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
+| POST | `/api/customer/coupons/{id}/claim` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO>` |
+| POST | `/api/customer/coupons/claim-all` | 消费者/店员/管理员 | 无 | `ApiResponse<CustomerCouponVO[]>` |
 
 说明：
 
@@ -1311,15 +1318,15 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/payments/orders/{orderId}` | 登录 | 无 | `ApiResponse<PaymentVO>` |
-| POST | `/api/payments/{paymentNo}/mock-callback` | 登录 | 无 | `ApiResponse<PaymentVO>` |
-| GET | `/api/payments/orders/{orderId}` | 登录 | 无 | `ApiResponse<PaymentVO>` |
+| POST | `/api/customer/payments/orders/{orderId}` | 登录 | 无 | `ApiResponse<PaymentVO>` |
+| POST | `/api/customer/payments/{paymentNo}/mock-callback` | 登录 | 无 | `ApiResponse<PaymentVO>` |
+| GET | `/api/customer/payments/orders/{orderId}` | 登录 | 无 | `ApiResponse<PaymentVO>` |
 
 ### 9.2 支付流程
 
 1. 订单状态必须为 `PENDING_PAYMENT`。
-2. 调用 `POST /api/payments/orders/{orderId}` 创建或复用待支付记录，得到 `paymentNo`。
-3. 调用 `POST /api/payments/{paymentNo}/mock-callback` 模拟支付成功。
+2. 调用 `POST /api/customer/payments/orders/{orderId}` 创建或复用待支付记录，得到 `paymentNo`。
+3. 调用 `POST /api/customer/payments/{paymentNo}/mock-callback` 模拟支付成功。
 4. 回调成功后订单变为 `PAID`，支付记录变为 `SUCCESS`，商品销量增加。
 
 说明：
@@ -1330,7 +1337,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - 超过 `OrderVO.paymentExpireAt` 后发起支付或回调返回 `409/4005`，订单自动取消。
 - 回调是幂等的：支付记录已经是 `SUCCESS` 时直接返回该记录。
 - 支付记录必须属于当前用户，否则返回 `404/5001`。
-- `GET /api/payments/orders/{orderId}` 返回最近一条支付记录；如果从未发起支付，接口返回 200 且不返回 `data`。
+- `GET /api/customer/payments/orders/{orderId}` 返回最近一条支付记录；如果从未发起支付，接口返回 200 且不返回 `data`。
 - `channel` 当前固定为 `MOCK`，没有真实支付渠道。
 
 支付记录示例：
@@ -1355,11 +1362,11 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/reviews` | 登录 | `ReviewCreateRequest` | `ApiResponse<ReviewVO>` |
-| GET | `/api/reviews/products/{productId}` | 公开 | `page`、`size` | `ApiResponse<PageResult<ReviewVO>>` |
-| GET | `/api/reviews/my` | 登录 | `page`、`size`、`keyword` | `ApiResponse<PageResult<ReviewVO>>` |
-| GET | `/api/reviews/my/unread` | 登录 | 无 | `ApiResponse<Long>`（未读商家回复数） |
-| PUT | `/api/reviews/my/read` | 登录 | 无 | `ApiResponse<Void>`（将当前用户的商家回复全部标记为已读） |
+| POST | `/api/customer/reviews` | 登录 | `ReviewCreateRequest` | `ApiResponse<ReviewVO>` |
+| GET | `/api/public/reviews/products/{productId}` | 公开 | `page`、`size` | `ApiResponse<PageResult<ReviewVO>>` |
+| GET | `/api/customer/reviews/my` | 登录 | `page`、`size`、`keyword` | `ApiResponse<PageResult<ReviewVO>>` |
+| GET | `/api/customer/reviews/my/unread` | 登录 | 无 | `ApiResponse<Long>`（未读商家回复数） |
+| PUT | `/api/customer/reviews/my/read` | 登录 | 无 | `ApiResponse<Void>`（将当前用户的商家回复全部标记为已读） |
 
 ### 10.2 请求体
 
@@ -1381,7 +1388,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - “我的评价”支持 `keyword` 模糊搜索商品名称/花语、评价内容或门店回复，范围仅限当前用户自己的评价。
 - 隐藏评价不会出现在商品评价列表，也不会进入商品评分统计。
 - `ReviewVO` 中 `content`、`reply`、`productName` 可能因为空值被省略。
-- 管理员回复或修改回复会重置该评价的 `reply_read_at`，使商家回复重新计入当前用户的未读数；用户进入“我的评价”时调用 `PUT /api/reviews/my/read` 清零。
+- 管理员回复或修改回复会重置该评价的 `reply_read_at`，使商家回复重新计入当前用户的未读数；用户进入“我的评价”时调用 `PUT /api/customer/reviews/my/read` 清零。
 
 评价提交示例：
 
@@ -1397,9 +1404,9 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 ### 11.1 接口
 
-`GET /api/recommendations` · 公开（可选登录） · `ApiResponse<RecommendationResponse>`
+`GET /api/public/recommendations` · 公开（可选登录） · `ApiResponse<RecommendationResponse>`
 
-示例请求：`GET /api/recommendations?season=AUTUMN&festival=教师节&scene=home&limit=10`
+示例请求：`GET /api/public/recommendations?season=AUTUMN&festival=教师节&scene=home&limit=10`
 
 查询参数：
 
@@ -1417,7 +1424,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 - `scene=product` 且未传 `productId` 返回 `400/7003`；种子商品不存在或已下架分别返回 `404/2001`、`409/2003`，推荐结果不会包含种子商品本身。
 - `weights` 返回当前场景实际生效的四维权重。场景权重由管理员在 `/api/admin/recommendations/scene-weights` 配置；场景行缺失或停用时回退到全局权重 `/api/admin/recommendations/weights`。
 - `mode` 可能为 `PERSONALIZED`、`CONTEXT_COLD_START`、`SEED_SIMILAR`、`CATALOG_POPULAR`；商品详情场景命中种子相似时优先返回 `SEED_SIMILAR`。
-- `GET /api/products?sort=recommend` 复用 `catalog` 场景的权重与上下文排序，并按当前页把实际展示的商品写入 `catalog` 推荐日志；匿名请求的 `userId` 为空。带 `keyword` 或显式排序时不会写日志。
+- `GET /api/public/products?sort=recommend` 复用 `catalog` 场景的权重与上下文排序，并按当前页把实际展示的商品写入 `catalog` 推荐日志；匿名请求的 `userId` 为空。带 `keyword` 或显式排序时不会写日志。
 - 未登录或无历史行为时 `coldStart=true`，按当前节日/季节和热度降级推荐。
 - 已登录时使用近 30 天已支付/履约中/已完成/售后中订单，以及当前用户的全部收藏和可见评价生成个性化画像。
 - 只推荐 `ON_SALE` 商品。
@@ -1485,7 +1492,7 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 #### 获取匿名 AI 会话
 
-`POST /api/ai/session` · 公开 · `ApiResponse<AiSessionVO>`
+`POST /api/public/ai/session` · 公开 · `ApiResponse<AiSessionVO>`
 
 请求体为空，成功响应示例：
 
@@ -1503,11 +1510,11 @@ AFTER_SALE --店员拒绝--> COMPLETED
 
 - `AiSessionVO` 为 `{ sessionId, expiresAt }`。`sessionId` 是服务端签发的匿名会话令牌，`ai_chat_conversation.session_key` 保存该值；`expiresAt` 为服务端本地时间。
 - 会话有效期由 `app.ai.anonymous-session-ttl-seconds`（环境变量 `APP_AI_ANONYMOUS_SESSION_TTL_SECONDS`）控制，默认 `604800` 秒（7 天），低于 60 秒时按 60 秒签发。
-- 该接口不需要登录。访客在调用 `POST /api/ai/chat` 或 `/api/ai/conversations/**` 前应先获取会话并缓存 `sessionId`，在后续请求中通过 `X-Session-Id` 请求头携带；令牌过期或无效时重新调用本接口获取新会话。
+- 该接口不需要登录。访客在调用 `POST /api/public/ai/chat` 或 `/api/public/ai/conversations/**` 前应先获取会话并缓存 `sessionId`，在后续请求中通过 `X-Session-Id` 请求头携带；令牌过期或无效时重新调用本接口获取新会话。
 
 #### 流式问答
 
-`POST /api/ai/chat` · 公开（匿名需匿名会话） · `text/event-stream`
+`POST /api/public/ai/chat` · 公开（匿名需匿名会话） · `text/event-stream`
 
 请求头（匿名用户必填）：
 
@@ -1555,11 +1562,11 @@ SSE 事件：
 - `meta`、`products`、`delta`、`suggestions`、`done` 对所有用户返回；非管理员的 `meta` 会移除 `model`。`citations` 对管理员和店员返回，`usage` 仅管理员返回；普通用户两者都不接收。店员履约助手使用独立接口，见「12.3 AI 履约助手接口」。
 - 追问在主回答结束后生成，最多等待 4 秒；超时、AI 不可用或问题被判定为无关时使用本地兜底或直接省略。追问 token 会计入同一条 `usage`。
 - 匿名访问必须先取得有效匿名会话，并按已签发会话与 IP 限流，同时受每日次数和全局预算限制；超限返回 `429` 或 `10002`/`10003`。
-- `GET /api/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, message }`：`enabled` 为后端 AI 总开关；`available` 表示 AI 服务健康；`chatEnabled` 为 `enabled && app.ai.chat-enabled`；`merchantEnabled` 为 `enabled && app.ai.merchant-enabled`；`anonymousAllowed` 仅反映 `app.ai.chat-allow-anonymous` 配置。`anonymousAllowed=true` 时匿名请求仍必须携带有效匿名会话。
+- `GET /api/public/ai/status` 返回 `{ enabled, available, chatEnabled, merchantEnabled, anonymousAllowed, message }`：`enabled` 为后端 AI 总开关；`available` 表示 AI 服务健康；`chatEnabled` 为 `enabled && app.ai.chat-enabled`；`merchantEnabled` 为 `enabled && app.ai.merchant-enabled`；`anonymousAllowed` 仅反映 `app.ai.chat-allow-anonymous` 配置。`anonymousAllowed=true` 时匿名请求仍必须携带有效匿名会话。
 
 ### 11.3 AI 快捷提问标签
 
-`GET /api/ai/prompt-tags` · 公开 · `ApiResponse<AiPromptTagBundleVO>`
+`GET /api/public/ai/prompt-tags` · 公开 · `ApiResponse<AiPromptTagBundleVO>`
 
 返回 `{ scenes, audiences, needs, prompts }` 四个字符串数组，按 `sortOrder` 升序。商城花艺师使用 `scenes`/`audiences`/`needs` 随机组合快捷提问，履约与商家助手使用 `prompts`；公开接口只返回 `MALL` 范围，`prompts` 为空数组。
 
@@ -1570,17 +1577,17 @@ SSE 事件：
 
 ### 11.4 AI 对话会话
 
-所有会话接口均为公开（可选登录；匿名必须携带由 `POST /api/ai/session` 签发的有效 `X-Session-Id`），归属校验与聊天一致：登录用户按 JWT 用户 ID，匿名用户按已验证的 `X-Session-Id`（即 `session_key`）。匿名请求缺少或携带无效/过期的 `X-Session-Id` 返回 `401/10006`。
+所有会话接口均为公开（可选登录；匿名必须携带由 `POST /api/public/ai/session` 签发的有效 `X-Session-Id`），归属校验与聊天一致：登录用户按 JWT 用户 ID，匿名用户按已验证的 `X-Session-Id`（即 `session_key`）。匿名请求缺少或携带无效/过期的 `X-Session-Id` 返回 `401/10006`。
 
 | 方法 | 路径 | 请求 | 响应 |
 | --- | --- | --- | --- |
-| GET | `/api/ai/conversations` | 无 | `ApiResponse<AiConversationVO[]>` |
-| POST | `/api/ai/conversations` | 无 | `ApiResponse<AiConversationVO>` |
-| GET | `/api/ai/conversations/{id}` | 无 | `ApiResponse<AiConversationDetailVO>` |
-| PUT | `/api/ai/conversations/{id}` | `{ "title": "..." }` | `ApiResponse<AiConversationVO>` |
-| DELETE | `/api/ai/conversations/{id}` | 无 | `ApiResponse<Void>` |
-| POST | `/api/ai/conversations/batch-delete` | `{ "ids": [1, 2] }` | `ApiResponse<{ "count": 2 }>` |
-| POST | `/api/ai/conversations/batch-pin` | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
+| GET | `/api/public/ai/conversations` | 无 | `ApiResponse<AiConversationVO[]>` |
+| POST | `/api/public/ai/conversations` | 无 | `ApiResponse<AiConversationVO>` |
+| GET | `/api/public/ai/conversations/{id}` | 无 | `ApiResponse<AiConversationDetailVO>` |
+| PUT | `/api/public/ai/conversations/{id}` | `{ "title": "..." }` | `ApiResponse<AiConversationVO>` |
+| DELETE | `/api/public/ai/conversations/{id}` | 无 | `ApiResponse<Void>` |
+| POST | `/api/public/ai/conversations/batch-delete` | `{ "ids": [1, 2] }` | `ApiResponse<{ "count": 2 }>` |
+| POST | `/api/public/ai/conversations/batch-pin` | `{ "ids": [1, 2], "pinned": true }` | `ApiResponse<{ "count": 2 }>` |
 
 `AiConversationVO`：`{ id, title, pinned, createdAt, updatedAt, lastMessageAt }`。
 
@@ -1591,7 +1598,7 @@ SSE 事件：
 - 列表仅返回 `ACTIVE` 会话，按置顶优先、最近更新倒序排列；删除为软删除（`DELETED`），不再出现在列表。
 - 标题最长 120 字；`batch-pin` 的 `ids` 不能为空，`pinned` 省略时按 `true` 处理。
 - 会话不存在返回 `404`，访问他人或其他匿名会话的对话返回 `403`。
-- `POST /api/ai/conversations` 等请求也需遵守匿名会话规则：先获取匿名会话并在请求头携带 `X-Session-Id`。
+- `POST /api/public/ai/conversations` 等请求也需遵守匿名会话规则：先获取匿名会话并在请求头携带 `X-Session-Id`。
 
 ## 12. 店员端
 
@@ -1601,10 +1608,11 @@ SSE 事件：
 | --- | --- | --- | --- | --- |
 | GET | `/api/staff/products` | 店员 | `ProductQuery` | `ApiResponse<PageResult<ProductVO>>` |
 | GET | `/api/staff/products/{id}` | 店员 | 无 | `ApiResponse<ProductVO>` |
+| PUT | `/api/staff/products/{id}/status` | 店员 | `status` 查询参数：`ON_SALE`/`OFF_SHELF` | `ApiResponse<ProductVO>` |
 | POST | `/api/staff/products/{id}/stock` | 店员 | `StockAdjustRequest` | `ApiResponse<InventoryRecord>` |
 | GET | `/api/staff/inventory` | 店员 | 分页/筛选参数 | `ApiResponse<PageResult<InventoryRecord>>` |
 
-店员商品查询复用 `ProductQuery`，与公开商品列表参数一致，但会同时返回已上架和下架商品；`status` 可用于精确筛选商品状态，`stockLevel` 可按过量/充足/低库存筛选，`sort=stock_asc/stock_desc` 可按库存升序或降序排列。商品详情同样不受上下架状态限制。
+店员商品查询复用 `ProductQuery`，与公开商品列表参数一致，但会同时返回已上架和下架商品；`status` 可用于精确筛选商品状态，`stockLevel` 可按过量/充足/低库存筛选，`sort=stock_asc/stock_desc` 可按库存升序或降序排列。商品详情同样不受上下架状态限制。商品上下架使用 `PUT /api/staff/products/{id}/status?status=ON_SALE|OFF_SHELF`，库存为 0 时不能上架；商品维护操作受 `staff.products` 菜单动作范围限制。
 
 `StockAdjustRequest`
 
@@ -1692,7 +1700,7 @@ SSE 事件：
 - 店员取消仅支持 `PENDING_PAYMENT` 或 `PAID`：
   - 待支付：关闭待支付记录、回补库存；
   - 已支付：退款、回补库存、减少销量。
-- 快速退款（店员 `POST /api/staff/orders/{id}/quick-refund`、用户 `POST /api/orders/{id}/quick-refund`）仅支持 `PAID`（已支付且未接单）：
+- 快速退款（店员 `POST /api/staff/orders/{id}/quick-refund`、用户 `POST /api/customer/orders/{id}/quick-refund`）仅支持 `PAID`（已支付且未接单）：
   - 订单变为 `REFUNDED`，`afterSaleReason` 记录为 `快速退款`，传入原因时追加 `：原因`；
   - 支付记录变为 `REFUNDED`，回补库存、减少销量，并退回该订单使用的优惠券（`user_coupon` 恢复为 `UNUSED` 且清空 `usedOrderId`）；
   - 已接单（`FULFILLING`）及其他状态返回 `409/4002`；店员与管理员均受未接单条件限制，店员端还受绑定店铺隔离约束；用户端仅允许操作本人订单（他人订单返回 `404/4001`）。店员端详情页对待支付订单显示“取消订单”，对已支付未接单订单显示“快速退款”；用户端「我的订单」与订单详情仅对 `PAID` 订单显示“快速退款”，无需审核。
@@ -1733,7 +1741,7 @@ SSE 事件：
 - 权限：全部接口受 `staff.ai` 菜单保护，该菜单为必选、始终启用且固定为 `FULL` 范围；`ADMIN` 不受菜单限制。动作映射为：`POST .../chat` 需要 `EXECUTE`；`GET .../prompt-tags`、`GET .../conversations`、`GET .../conversations/{id}` 需要 `VIEW`；`POST .../conversations` 需要 `CREATE`；`PUT .../conversations/{id}`、`POST .../conversations/batch-pin` 需要 `UPDATE`；`DELETE .../conversations/{id}`、`POST .../conversations/batch-delete` 需要 `DELETE`。菜单关闭返回 `403/9601`，动作范围不足返回 `403/9602`。
 - `POST /api/staff/ai/chat` 还要求 `app.ai.enabled=true` 且 `app.ai.chat-enabled=true`，否则返回 `503/10005`。
 - `GET /api/staff/ai/prompt-tags` 返回 `FULFILLMENT` 范围的快捷提问词，`prompts` 即店员工作台展示的可配置问句；`scenes`/`audiences`/`needs` 为空数组。
-- 聊天请求体与 `POST /api/ai/chat` 相同，但服务端强制 `scene=fulfillment`，会话按 `FULFILLMENT` 场景隔离；商城会话、商家会话和履约会话互不可见，跨场景读取返回 `404`。该接口面向已登录店员，不需要 `X-Session-Id`。
+- 聊天请求体与 `POST /api/public/ai/chat` 相同，但服务端强制 `scene=fulfillment`，会话按 `FULFILLMENT` 场景隔离；商城会话、商家会话和履约会话互不可见，跨场景读取返回 `404`。该接口面向已登录店员，不需要 `X-Session-Id`。
 - 履约助手只检索 `assistant_scopes` 包含 `FULFILLMENT` 的知识库文档，不检索或返回商品卡片；SSE 事件为 `meta`、`citations`、`delta`、`suggestions`、`usage`、`done`、`error`。
 - 店员可看到知识库引用 `citations`；`usage` 和 `model` 仅管理员可见，管理员读取自己的履约会话时正常返回。对话按登录用户 ID 隔离，访问他人会话返回 `403`。
 - 会话列表、重命名、删除、批量置顶语义与「11.4 AI 对话会话」一致。
@@ -1768,10 +1776,10 @@ SSE 事件：
 | GET | `/api/staff/coupons/options` | 店员/管理员 | 无 | `ApiResponse<CouponVO[]>` |
 | GET | `/api/staff/coupons/quantity-limit` | 店员/管理员 | 无 | `ApiResponse<CouponQuantityLimitVO>` |
 | GET | `/api/staff/coupons/customers` | 店员/管理员 | `keyword` 可选 | `ApiResponse<UserVO[]>` |
-| GET | `/api/staff/coupon-distributions` | 店员/管理员 | 无 | `ApiResponse<CouponDistributionVO[]>` |
-| GET | `/api/staff/coupon-distributions/export` | 店员/管理员 | 无 | `text/csv` 文件流 |
-| POST | `/api/staff/coupon-distributions` | 店员/管理员 | `CouponDistributionSaveRequest` | `ApiResponse<CouponDistributionVO>` |
-| DELETE | `/api/staff/coupon-distributions/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
+| GET | `/api/staff/coupons/distributions` | 店员/管理员 | 无 | `ApiResponse<CouponDistributionVO[]>` |
+| GET | `/api/staff/coupons/distributions/export` | 店员/管理员 | 无 | `text/csv` 文件流 |
+| POST | `/api/staff/coupons/distributions` | 店员/管理员 | `CouponDistributionSaveRequest` | `ApiResponse<CouponDistributionVO>` |
+| DELETE | `/api/staff/coupons/distributions/{id}` | 店员/管理员 | 无 | `ApiResponse<Void>` |
 
 `CouponDistributionSaveRequest`
 
@@ -1798,7 +1806,7 @@ SSE 事件：
 - `specifiedUsers` 仅在 `audienceType=SPECIFIED` 时返回，元素为 `{id, username, nickname, phone}`，用于在发放记录中展示具体指定用户；`ALL`/`NEW` 返回空数组。
 - 删除发放记录只移除尚未领取的券；已领取的券不受影响，并保留历史来源快照。
 - 发放与删除都会写入操作日志。
-- `GET /api/staff/coupon-distributions/export` 导出全部发放记录（不跟随页面关键字筛选），列为发放 ID、券 ID、券名称、券类型、门槛金额、优惠金额、有效期开始/结束、发放标题、发放对象、领取期限、发放数量、覆盖人数、已领取、已使用、备注、创建人、创建时间；超过 50000 行返回 `400/9701`。
+- `GET /api/staff/coupons/distributions/export` 导出全部发放记录（不跟随页面关键字筛选），列为发放 ID、券 ID、券名称、券类型、门槛金额、优惠金额、有效期开始/结束、发放标题、发放对象、领取期限、发放数量、覆盖人数、已领取、已使用、备注、创建人、创建时间；超过 50000 行返回 `400/9701`。
 
 ### 12.6 指标配置与分布
 
@@ -2233,7 +2241,7 @@ PII 脱敏规则：
 
 `AiPromptTagRequest`：`{ assistantScope?, category, word }`；`assistantScope` 默认 `MALL`，可选 `MALL`/`FULFILLMENT`/`MERCHANT`。`MALL` 支持 `SCENE`/`AUDIENCE`/`NEED`，`FULFILLMENT`/`MERCHANT` 仅支持 `PROMPT`；`word` 最长 40 字符，同一范围同一分类下重复返回 `409`。`AiPromptTagBulkRequest` 额外包含 `assistantScope`，`AiPromptTagVO` 返回 `assistantScope`。
 
-`AiPromptTagBundleVO`：`{ scenes, audiences, needs, prompts }`。`GET /api/ai/prompt-tags` 返回 `MALL` 范围，其中 `prompts` 为空；`GET /api/staff/ai/prompt-tags` 返回 `FULFILLMENT` 范围的 `prompts`；商家助手通过 `GET /api/admin/ai/prompt-tags?assistantScope=MERCHANT` 读取并使用 `PROMPT` 词库。
+`AiPromptTagBundleVO`：`{ scenes, audiences, needs, prompts }`。`GET /api/public/ai/prompt-tags` 返回 `MALL` 范围，其中 `prompts` 为空；`GET /api/staff/ai/prompt-tags` 返回 `FULFILLMENT` 范围的 `prompts`；商家助手通过 `GET /api/admin/ai/prompt-tags?assistantScope=MERCHANT` 读取并使用 `PROMPT` 词库。
 
 `AiCareGuideRequest`：`{ productId?, name?, category?, description?, flowerMeaning?, currentCareGuide? }`；`productId` 与 `name` 至少提供一个。`AiCareGuideVO` 返回 `{ careGuide, degraded, fallbackReason }`，只生成草稿，不会自动保存到商品；AI 不可用时返回模板指南并标记 `degraded=true`。
 
@@ -2325,13 +2333,13 @@ PII 脱敏规则：
 - 花材/包装色系的名称在全局唯一，重复返回 `409`。
 - 删除已被商品、规格、购物车或订单引用的花材/色系会返回 `400`，应改为停用。
 - 保存花材或色系会清理商品详情缓存；营业时间保存后由前端重新请求公开接口生效。所有写操作都会记录操作日志。
-- 管理员列表包含停用项；公开 `/api/catalog/*` 只返回启用项。
+- 管理员列表包含停用项；公开 `/api/public/catalog/*` 只返回启用项。
 
 ### 13.11 店铺管理
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/stores` | 公开 | 无 | `ApiResponse<StoreVO[]>` |
+| GET | `/api/public/stores` | 公开 | 无 | `ApiResponse<StoreVO[]>` |
 | GET | `/api/admin/stores` | 管理员 | 无 | `ApiResponse<StoreVO[]>` |
 | GET | `/api/admin/stores/{id}` | 管理员 | 无 | `ApiResponse<StoreVO>` |
 | POST | `/api/admin/stores` | 管理员 | `StoreSaveRequest` | `ApiResponse<StoreVO>` |
@@ -2371,11 +2379,11 @@ PII 脱敏规则：
 | PUT | `/api/admin/coupons/{id}` | 管理员 | 编辑模板 |
 | PUT | `/api/admin/coupons/{id}/status?status=ENABLED\|DISABLED` | 管理员 | 启用/停用 |
 | GET | `/api/admin/coupons/stats` | 管理员 | 发放/领取/使用/过期数量与领取率/使用率 |
-| GET | `/api/admin/coupon-festivals` | 管理员 | 年度节日列表 |
-| POST | `/api/admin/coupon-festivals` | 管理员 | 新建节日 |
-| PUT | `/api/admin/coupon-festivals/{id}` | 管理员 | 编辑节日 |
-| DELETE | `/api/admin/coupon-festivals/{id}` | 管理员 | 删除节日（被优惠券引用时返回 `400`） |
-| GET | `/api/coupons/my` | 消费者/店员/管理员 | 我的可用券 |
+| GET | `/api/admin/coupons/festivals` | 管理员 | 年度节日列表 |
+| POST | `/api/admin/coupons/festivals` | 管理员 | 新建节日 |
+| PUT | `/api/admin/coupons/festivals/{id}` | 管理员 | 编辑节日 |
+| DELETE | `/api/admin/coupons/festivals/{id}` | 管理员 | 删除节日（被优惠券引用时返回 `400`） |
+| GET | `/api/customer/coupons/my` | 消费者/店员/管理员 | 我的可用券 |
 | GET | `/api/staff/coupons/options` | 店员 | 可发放的启用券 |
 | GET | `/api/staff/coupons/quantity-limit` | 店员 | 发放数量上限（发放中心与订单发券均为 1 亿） |
 | GET | `/api/staff/orders/{id}/coupons` | 店员 | 该订单已发放的券 |
@@ -2446,9 +2454,9 @@ PII 脱敏规则：
 
 | 方法 | 路径 | 请求 | 说明 |
 | --- | --- | --- | --- |
-| POST | `/api/customer-activity/heartbeat` | `{ sessionKey? }` | 创建/续期在线会话，返回新 `sessionKey` |
-| POST | `/api/customer-activity/events` | `{ sessionKey?, eventType, productId }` | `VIEW_PRODUCT` / `CLICK_PRODUCT` |
-| POST | `/api/customer-activity/end` | `{ sessionKey? }` | 主动结束会话 |
+| POST | `/api/customer/activity/heartbeat` | `{ sessionKey? }` | 创建/续期在线会话，返回新 `sessionKey` |
+| POST | `/api/customer/activity/events` | `{ sessionKey?, eventType, productId }` | `VIEW_PRODUCT` / `CLICK_PRODUCT` |
+| POST | `/api/customer/activity/end` | `{ sessionKey? }` | 主动结束会话 |
 
 - 心跳过期后旧会话会被关闭，再以新 UUID 会话继续；
 - 事件去重由前端 1.5 秒内相同 `eventType + productId` 控制；
@@ -2470,7 +2478,7 @@ PII 脱敏规则：
 | GET | `/api/admin/products/export` | 管理员 | `ProductQuery` 的筛选字段 | 商品列表 |
 | GET | `/api/admin/reviews/export` | 管理员 | `productId`、`status`、`keyword` | 评价列表 |
 | GET | `/api/staff/orders/export` | 店员/管理员 | `status`、`keyword`、`start`、`end` | 订单列表（店员仅本店） |
-| GET | `/api/staff/coupon-distributions/export` | 店员/管理员（`staff.coupons`） | 无 | 全部优惠券发放记录 |
+| GET | `/api/staff/coupons/distributions/export` | 店员/管理员（`staff.coupons`） | 无 | 全部优惠券发放记录 |
 
 说明：
 
@@ -2659,7 +2667,7 @@ PII 脱敏规则：
 
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/feedback` | 登录 | `FeedbackCreateRequest` | `ApiResponse<FeedbackVO>` |
+| POST | `/api/customer/feedback` | 登录 | `FeedbackCreateRequest` | `ApiResponse<FeedbackVO>` |
 | GET | `/api/admin/feedback` | 管理员 | `page`、`size`、`keyword`、`status` | `ApiResponse<PageResult<FeedbackVO>>` |
 | PUT | `/api/admin/feedback/{id}/status` | 管理员 | `FeedbackStatusRequest` | `ApiResponse<FeedbackVO>` |
 | DELETE | `/api/admin/feedback/{id}` | 管理员 | 无 | `ApiResponse<Void>` |
@@ -2671,7 +2679,7 @@ PII 脱敏规则：
 | `content` | string | 是 | 1–1000 字符，保存时去除首尾空白 |
 | `contact` | string | 否 | ≤100 字符，空白时保存为 `null` |
 
-`FeedbackStatusRequest`：`{ "status": "PENDING" }` 或 `{ "status": "HANDLED" }`。标记为 `HANDLED` 时记录操作管理员和 `handledAt`；恢复为 `PENDING` 时清空处理人/处理时间。`POST /api/feedback` 会快照当前用户的 `userId`、`username`、`nickname`、`role`。
+`FeedbackStatusRequest`：`{ "status": "PENDING" }` 或 `{ "status": "HANDLED" }`。标记为 `HANDLED` 时记录操作管理员和 `handledAt`；恢复为 `PENDING` 时清空处理人/处理时间。`POST /api/customer/feedback` 会快照当前用户的 `userId`、`username`、`nickname`、`role`。
 
 `FeedbackVO` 返回 `id/userId/username/nickname/role/content/contact/status/handledBy/handledByName/handledAt/createdAt/updatedAt`。`keyword` 模糊匹配用户名、昵称、反馈内容和联系方式；`status` 省略或为空时返回全部状态。列表按 `createdAt`、`id` 倒序，`size` 最大 100，默认每页 10 条。
 
@@ -2716,51 +2724,51 @@ PII 脱敏规则：
 
 ### 14.1 访客浏览
 
-1. `GET /api/dict/options` 获取筛选/表单字典。
-2. `GET /api/products` 查询商品，或 `GET /api/products/hot` 获取热销。
-3. `GET /api/products/{id}` 查看详情。
-4. `GET /api/recommendations?scene=home` 获取首页推荐，商品详情用 `scene=product&productId={id}` 获取相似商品；不登录时 `coldStart=true`。
-5. 使用 AI 挑花顾问时，访客先调用 `POST /api/ai/session` 获取 `sessionId`，再调用 `POST /api/ai/chat`，并在请求头携带 `X-Session-Id: <sessionId>`（登录用户可直接用 JWT，不携带该头）；前端按 SSE 事件增量渲染 `delta`，花店相关回答展示 `products`，管理员/店员额外按权限处理 `citations`/`usage`，非花店回答不展示商品/引用/追问卡片。
-6. `GET /api/reviews/products/{productId}` 查看公开评价。
+1. `GET /api/public/dict/options` 获取筛选/表单字典。
+2. `GET /api/public/products` 查询商品，或 `GET /api/public/products/hot` 获取热销。
+3. `GET /api/public/products/{id}` 查看详情。
+4. `GET /api/public/recommendations?scene=home` 获取首页推荐，商品详情用 `scene=product&productId={id}` 获取相似商品；不登录时 `coldStart=true`。
+5. 使用 AI 挑花顾问时，访客先调用 `POST /api/public/ai/session` 获取 `sessionId`，再调用 `POST /api/public/ai/chat`，并在请求头携带 `X-Session-Id: <sessionId>`（登录用户可直接用 JWT，不携带该头）；前端按 SSE 事件增量渲染 `delta`，花店相关回答展示 `products`，管理员/店员额外按权限处理 `citations`/`usage`，非花店回答不展示商品/引用/追问卡片。
+6. `GET /api/public/reviews/products/{productId}` 查看公开评价。
 
 ### 14.2 登录与个人中心
 
-1. 注册：先 `POST /api/auth/email-code`（`scene=REGISTER`）获取邮箱验证码，再 `POST /api/auth/register` 提交 `email` 与 `emailCode`；注册成功响应同 `LoginResponse`，保存 `data.token` 即完成自动登录。
-2. 登录：`POST /api/auth/login`，保存 `data.token`；也可以先发送 `scene=LOGIN` 验证码，再调用 `POST /api/auth/login/email` 使用邮箱验证码登录。
+1. 注册：先 `POST /api/common/auth/email-code`（`scene=REGISTER`）获取邮箱验证码，再 `POST /api/common/auth/register` 提交 `email` 与 `emailCode`；注册成功响应同 `LoginResponse`，保存 `data.token` 即完成自动登录。
+2. 登录：`POST /api/common/auth/login`，保存 `data.token`；也可以先发送 `scene=LOGIN` 验证码，再调用 `POST /api/common/auth/login/email` 使用邮箱验证码登录。
 3. 后续请求加 `Authorization: Bearer <token>`。
-4. 进入个人中心前可调用 `GET /api/auth/me` 获取最新用户信息。
-5. 退出时调用 `POST /api/auth/logout`，然后清理本地 token。
+4. 进入个人中心前可调用 `GET /api/common/auth/me` 获取最新用户信息。
+5. 退出时调用 `POST /api/common/auth/logout`，然后清理本地 token。
 
 ### 14.3 购物车到支付
 
-1. `POST /api/cart/items` 加购。
-2. `GET /api/cart` 查看购物车，检查 `available`。
-3. `PUT /api/cart/items/{id}` 修改数量，`DELETE` 删除。
-4. `GET /api/stores` 获取启用店铺；前端默认选默认地址并按直线距离自动选最近门店，切换地址时重新选最近门店；结算时传 `storeId` 与收货地址，由后端计算同城配送/快递。无启用门店时 `POST /api/orders` 返回 `409/9103`；显式 `storeId` 不存在返回 `404/9101`、已停用返回 `409/9102`。
-5. `POST /api/orders` 创建订单；不传 `cartItemIds` 表示全部结算；立即购买传 `buyNow` 单项，不读写购物车。
-6. `POST /api/payments/orders/{orderId}` 获取 `paymentNo`。
-7. `POST /api/payments/{paymentNo}/mock-callback` 模拟支付成功。
+1. `POST /api/customer/cart/items` 加购。
+2. `GET /api/customer/cart` 查看购物车，检查 `available`。
+3. `PUT /api/customer/cart/items/{id}` 修改数量，`DELETE` 删除。
+4. `GET /api/public/stores` 获取启用店铺；前端默认选默认地址并按直线距离自动选最近门店，切换地址时重新选最近门店；结算时传 `storeId` 与收货地址，由后端计算同城配送/快递。无启用门店时 `POST /api/customer/orders` 返回 `409/9103`；显式 `storeId` 不存在返回 `404/9101`、已停用返回 `409/9102`。
+5. `POST /api/customer/orders` 创建订单；不传 `cartItemIds` 表示全部结算；立即购买传 `buyNow` 单项，不读写购物车。
+6. `POST /api/customer/payments/orders/{orderId}` 获取 `paymentNo`。
+7. `POST /api/customer/payments/{paymentNo}/mock-callback` 模拟支付成功。
 8. 支付成功后刷新订单详情。
 
 ### 14.4 收货、评价与售后
 
 1. 店员 `POST /api/staff/orders/{id}/accept` 接单。
 2. 接单店员依次推送 `PREPARING`、`DELIVERING`、`SIGNED`；`SIGNED` 后订单完成，管理员可代其他店员推进。快递订单推进到 `DELIVERING` 时需同时提交 `trackingNo`。
-3. 用户 `GET /api/orders/{id}/fulfillments` 查看履约轨迹。
-4. 订单 `COMPLETED` 后，用户 `POST /api/reviews` 提交评价。
-5. 订单 `COMPLETED` 后，用户可 `POST /api/orders/{id}/after-sale` 申请售后；此时订单变为 `AFTER_SALE`。
+3. 用户 `GET /api/customer/orders/{id}/fulfillments` 查看履约轨迹。
+4. 订单 `COMPLETED` 后，用户 `POST /api/customer/reviews` 提交评价。
+5. 订单 `COMPLETED` 后，用户可 `POST /api/customer/orders/{id}/after-sale` 申请售后；此时订单变为 `AFTER_SALE`。
 6. 店员 `POST /api/staff/orders/{id}/after-sale` 处理售后。
-7. 已支付且店员尚未接单时，用户可在「我的订单」或订单详情调用 `POST /api/orders/{id}/quick-refund` 自助快速退款，无需人工审核，优惠券自动退回；接单后不可快速退款（`409/4002`）。
+7. 已支付且店员尚未接单时，用户可在「我的订单」或订单详情调用 `POST /api/customer/orders/{id}/quick-refund` 自助快速退款，无需人工审核，优惠券自动退回；接单后不可快速退款（`409/4002`）。
 
 ### 14.5 客服咨询
 
-1. 商品详情或订单页打开客服弹窗时，先调用 `POST /api/service/context` 发送 `PRODUCT`/`ORDER` 上下文。
-2. 随后轮询 `GET /api/service/conversation` 获取会话和消息。
-3. 用户输入调用 `POST /api/service/messages`，发送成功后用响应刷新本地消息。
+1. 商品详情或订单页打开客服弹窗时，先调用 `POST /api/customer/service/context` 发送 `PRODUCT`/`ORDER` 上下文。
+2. 随后轮询 `GET /api/customer/service/conversation` 获取会话和消息。
+3. 用户输入调用 `POST /api/customer/service/messages`，发送成功后用响应刷新本地消息。
 4. 店员在 `/staff/service` 轮询 `GET /api/staff/service/conversations`，点击会话先 `POST .../lock`，打开期间每 60 秒 `POST .../heartbeat`，离开时 `DELETE .../lock`。
 5. `lock` 返回 `409/9202` 时，前端改用 `GET .../view` 只读查看；管理员可调用 `POST .../takeover` 强制接管。
 6. 店员回复调用 `POST /api/staff/service/conversations/{id}/messages`；收到 `409/9202` 表示其他店员正在接待，收到 `409/9203` 表示锁已失效，应结束当前会话。
-7. 用户在 `/messages` 清除记录时调用 `DELETE /api/service/conversation`；接口删除该会话全部消息、清零未读并释放客服锁，会话行保留供后续复用。
+7. 用户在 `/messages` 清除记录时调用 `DELETE /api/customer/service/conversation`；接口删除该会话全部消息、清零未读并释放客服锁，会话行保留供后续复用。
 
 ### 14.6 建议的角色菜单
 
@@ -3727,7 +3735,7 @@ export interface AiPromptTagGenerateVO {
 }
 ```
 
-`AiChatRequest.sessionId` 已废弃且被服务端忽略，仅为兼容旧客户端保留；匿名调用请使用 `POST /api/ai/session` 获取 `AiSessionVO.sessionId`，并通过 `X-Session-Id` 请求头传递。`AiCallLogVO.fallbackReason` 与 `AiCallLogVO.sessionId` 返回的是已脱敏值；会话消息状态使用 `AiMessageStatus`，商家会话连接中断时可能为 `ABORTED` 且不生成标题。
+`AiChatRequest.sessionId` 已废弃且被服务端忽略，仅为兼容旧客户端保留；匿名调用请使用 `POST /api/public/ai/session` 获取 `AiSessionVO.sessionId`，并通过 `X-Session-Id` 请求头传递。`AiCallLogVO.fallbackReason` 与 `AiCallLogVO.sessionId` 返回的是已脱敏值；会话消息状态使用 `AiMessageStatus`，商家会话连接中断时可能为 `ABORTED` 且不生成标题。
 
 ### 15.9 客服
 
@@ -3831,10 +3839,10 @@ export interface ServiceContextRequest {
 - 推荐接口允许匿名访问；需要个性化时必须携带有效 JWT。
 - 商品标签在 `ProductVO`/`ProductSaveRequest` 中是逗号分隔字符串；在 `RecommendationItemVO` 中是数组，二者不要混用。
 - 公开商品接口只返回在售商品；管理端商品接口才可看到下架商品。
-- `POST /api/auth/register` 成功即返回 token 并完成自动登录（响应结构同 `LoginResponse`）。
+- `POST /api/common/auth/register` 成功即返回 token 并完成自动登录（响应结构同 `LoginResponse`）。
 - 订单支付成功后才会增加销量；取消/退款会回补库存并减少销量。
 - 只允许已完成订单评价和申请售后。
 - 售后申请后是 `AFTER_SALE`，只有店员同意后才变为 `REFUNDED`。
-- `GET /api/payments/orders/{orderId}` 在没有支付记录时返回 200 且无 `data`，前端应处理空结果。
+- `GET /api/customer/payments/orders/{orderId}` 在没有支付记录时返回 200 且无 `data`，前端应处理空结果。
 - 订单列表、详情、支付、售后等接口均按当前登录用户隔离，不能用其他用户 ID 直接访问。
 - 本文档未列出 Springdoc 自动文档中的全部实现细节；调试时也可访问 `/doc.html`、`/swagger-ui.html` 或 `/v3/api-docs`。

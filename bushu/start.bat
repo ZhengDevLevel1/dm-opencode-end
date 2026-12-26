@@ -4,6 +4,7 @@ cd /d "%~dp0"
 
 set "OPEN_BROWSER=1"
 set "WITH_NGROK=0"
+set "OPEN_URL="
 set "STOP_FLAG=%TEMP%\flower_shop_stop.flag"
 set "NGROK_PID_FILE=%TEMP%\flower_shop_ngrok.pid"
 set "WSL_KEEPALIVE_PID_FILE=%TEMP%\flower_shop_wsl_keepalive.pid"
@@ -14,6 +15,10 @@ set "LOCK_ACTIVE=0"
 if "%~1"=="" goto :args_done
 if /I "%~1"=="--no-browser" set "OPEN_BROWSER=0"
 if /I "%~1"=="--with-ngrok" set "WITH_NGROK=1"
+if /I "%~1"=="--cloudflare" (
+  set "WITH_NGROK=1"
+  set "OPEN_URL=https://huadianglxt.yangdev.qzz.io/"
+)
 shift
 goto :parse_args
 :args_done
@@ -63,9 +68,11 @@ goto :wait_stop
 :launch_ngrok
 echo ngrok URL: https://antidote-tingling-coherent.ngrok-free.dev
 echo Starting ngrok: ngrok http 80 --url https://antidote-tingling-coherent.ngrok-free.dev
+if defined OPEN_URL echo Open URL: %OPEN_URL%
 echo Window will stay open. Run stop.bat to stop services, stop ngrok and close this window.
 set "FLOWER_SHOP_OPEN_BROWSER=%OPEN_BROWSER%"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $flag=Join-Path $env:TEMP 'flower_shop_stop.flag'; $pidFile=Join-Path $env:TEMP 'flower_shop_ngrok.pid'; $target='https://antidote-tingling-coherent.ngrok-free.dev'; $existing=$false; if (Test-Path -LiteralPath $pidFile) { $old=(Get-Content -LiteralPath $pidFile -TotalCount 1); if ($old -match '^\d+$') { $gp=Get-Process -Id ([int]$old); if ($gp -and $gp.ProcessName -eq 'ngrok') { $existing=$true } } }; if (-not $existing) { try { $t=Invoke-RestMethod -Uri 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 1; if (@($t.tunnels | Where-Object { $_.public_url -eq $target }).Count -gt 0) { $existing=$true } } catch {} }; if ($existing) { Write-Host '[INFO] ngrok endpoint is already online.'; if ($env:FLOWER_SHOP_OPEN_BROWSER -eq '1') { Start-Process ($target + '/') }; exit 2 }; Remove-Item -LiteralPath $pidFile -Force; $p=Start-Process -FilePath 'ngrok' -ArgumentList 'http','80','--url',$target,'--log','stdout' -NoNewWindow -PassThru; if (-not $p) { Write-Host '[ERROR] Failed to start ngrok.'; exit 1 }; Set-Content -LiteralPath $pidFile -Value $p.Id -Encoding Ascii; if ($env:FLOWER_LOCK_FILE) { Set-Content -LiteralPath $env:FLOWER_LOCK_FILE -Value $PID -Encoding Ascii }; if ($env:FLOWER_SHOP_OPEN_BROWSER -eq '1') { $deadline=(Get-Date).AddSeconds(30); while ((-not (Test-Path -LiteralPath $flag)) -and (-not $p.HasExited) -and ((Get-Date) -lt $deadline)) { $ready=$false; try { $t=Invoke-RestMethod -Uri 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 1; $ready=(@($t.tunnels | Where-Object { $_.public_url -eq $target }).Count -gt 0) } catch {}; if ($ready) { Start-Process ($target + '/'); break }; Start-Sleep -Milliseconds 500 } }; while (-not (Test-Path -LiteralPath $flag) -and -not $p.HasExited) { Start-Sleep -Milliseconds 500 }; if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Null }; $failed=((-not (Test-Path -LiteralPath $flag)) -and $p.HasExited -and ($p.ExitCode -ne 0)); Remove-Item -LiteralPath $pidFile -Force; if ($env:FLOWER_LOCK_FILE) { Remove-Item -LiteralPath $env:FLOWER_LOCK_FILE -Force }; if ($failed) { exit 1 }; exit 0"
+set "FLOWER_SHOP_OPEN_URL=%OPEN_URL%"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $flag=Join-Path $env:TEMP 'flower_shop_stop.flag'; $pidFile=Join-Path $env:TEMP 'flower_shop_ngrok.pid'; $target='https://antidote-tingling-coherent.ngrok-free.dev'; $existing=$false; if (Test-Path -LiteralPath $pidFile) { $old=(Get-Content -LiteralPath $pidFile -TotalCount 1); if ($old -match '^\d+$') { $gp=Get-Process -Id ([int]$old); if ($gp -and $gp.ProcessName -eq 'ngrok') { $existing=$true } } }; if (-not $existing) { try { $t=Invoke-RestMethod -Uri 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 1; if (@($t.tunnels | Where-Object { $_.public_url -eq $target }).Count -gt 0) { $existing=$true } } catch {} }; if ($existing) { Write-Host '[INFO] ngrok endpoint is already online.'; if ($env:FLOWER_SHOP_OPEN_BROWSER -eq '1') { $open=if ($env:FLOWER_SHOP_OPEN_URL) { $env:FLOWER_SHOP_OPEN_URL } else { $target + '/' }; Start-Process $open }; exit 2 }; Remove-Item -LiteralPath $pidFile -Force; $p=Start-Process -FilePath 'ngrok' -ArgumentList 'http','80','--url',$target,'--log','stdout' -NoNewWindow -PassThru; if (-not $p) { Write-Host '[ERROR] Failed to start ngrok.'; exit 1 }; Set-Content -LiteralPath $pidFile -Value $p.Id -Encoding Ascii; if ($env:FLOWER_LOCK_FILE) { Set-Content -LiteralPath $env:FLOWER_LOCK_FILE -Value $PID -Encoding Ascii }; if ($env:FLOWER_SHOP_OPEN_BROWSER -eq '1') { $deadline=(Get-Date).AddSeconds(30); while ((-not (Test-Path -LiteralPath $flag)) -and (-not $p.HasExited) -and ((Get-Date) -lt $deadline)) { $ready=$false; try { $t=Invoke-RestMethod -Uri 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 1; $ready=(@($t.tunnels | Where-Object { $_.public_url -eq $target }).Count -gt 0) } catch {}; if ($ready) { $open=if ($env:FLOWER_SHOP_OPEN_URL) { $env:FLOWER_SHOP_OPEN_URL } else { $target + '/' }; Start-Process $open; break }; Start-Sleep -Milliseconds 500 } }; while (-not (Test-Path -LiteralPath $flag) -and -not $p.HasExited) { Start-Sleep -Milliseconds 500 }; if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Null }; $failed=((-not (Test-Path -LiteralPath $flag)) -and $p.HasExited -and ($p.ExitCode -ne 0)); Remove-Item -LiteralPath $pidFile -Force; if ($env:FLOWER_LOCK_FILE) { Remove-Item -LiteralPath $env:FLOWER_LOCK_FILE -Force }; if ($failed) { exit 1 }; exit 0"
 set "PS_RC=%ERRORLEVEL%"
 if exist "%STOP_FLAG%" goto :stopped
 if "%PS_RC%"=="2" (
@@ -91,7 +98,13 @@ goto :stopped
 echo.
 if "%WITH_NGROK%"=="1" (
   echo [INFO] FlowerShop start + ngrok is already running.
-  if "%OPEN_BROWSER%"=="1" start "" "https://antidote-tingling-coherent.ngrok-free.dev/"
+  if "%OPEN_BROWSER%"=="1" (
+    if defined OPEN_URL (
+      start "" "%OPEN_URL%"
+    ) else (
+      start "" "https://antidote-tingling-coherent.ngrok-free.dev/"
+    )
+  )
 ) else (
   echo [INFO] FlowerShop is already running.
   if "%OPEN_BROWSER%"=="1" start "" "http://localhost"

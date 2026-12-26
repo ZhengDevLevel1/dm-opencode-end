@@ -15,15 +15,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "客户在线行为")
+@Tag(name = "顾客-在线行为")
 @RestController
-@RequestMapping("/api/customer-activity")
+@RequestMapping("/api/customer/activity")
 @RequiredArgsConstructor
 public class CustomerActivityController {
 
     private final CustomerActivityService customerActivityService;
 
-    @Operation(summary = "在线心跳")
+    @Operation(summary = "上报在线心跳")
     @PostMapping("/heartbeat")
     public ApiResponse<ActivityHeartbeatVO> heartbeat(
             @RequestBody(required = false) ActivityHeartbeatRequest request) {
@@ -31,7 +31,7 @@ public class CustomerActivityController {
                 request == null ? null : request.getSessionKey()));
     }
 
-    @Operation(summary = "上报商品浏览或点击")
+    @Operation(summary = "上报商品行为")
     @PostMapping("/events")
     public ApiResponse<ActivityHeartbeatVO> event(@Valid @RequestBody ActivityEventRequest request) {
         return ApiResponse.ok(customerActivityService.recordEvent(request));

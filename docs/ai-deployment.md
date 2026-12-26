@@ -92,7 +92,7 @@ AI 服务默认只绑定 `127.0.0.1:8081`，注册到 Nacos 的服务名为 `flo
 ## 5. 验证
 
 ```powershell
-curl http://localhost:8080/api/ai/status
+curl http://localhost:8080/api/public/ai/status
 curl -H "X-AI-Internal-Token: $env:AI_INTERNAL_TOKEN" http://localhost:8081/internal/ai/health
 ```
 

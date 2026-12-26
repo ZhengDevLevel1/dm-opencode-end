@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "管理端外观设置")
+@Tag(name = "管理员-外观设置")
 @RestController
 @RequestMapping("/api/admin/appearance")
 @RequiredArgsConstructor
@@ -22,7 +22,7 @@ public class AppearanceAdminController {
 
     private final AppearanceService appearanceService;
 
-    @Operation(summary = "更新登录页背景")
+    @Operation(summary = "更新登录页外观")
     @PutMapping("/auth-background")
     @OperationLogRecord(module = "外观管理", operation = "更新登录页背景", saveParams = false)
     public ApiResponse<AuthBackgroundVO> updateAuthBackground(

@@ -48,7 +48,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Tag(name = "管理端 AI 运营")
+@Tag(name = "管理员-AI 运营")
 @RestController
 @RequestMapping("/api/admin/ai")
 @RequiredArgsConstructor
@@ -61,19 +61,19 @@ public class AdminAiController {
     private final AiPromptTagService promptTagService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "AI 生成商品养护指南（仅草稿）")
+    @Operation(summary = "生成商品养护指南")
     @PostMapping("/care-guide")
     public ApiResponse<AiCareGuideVO> careGuide(@Valid @RequestBody AiCareGuideRequest request) {
         return ApiResponse.ok(merchantService.careGuide(request));
     }
 
-    @Operation(summary = "AI 推荐权重调参建议（仅草稿）")
+    @Operation(summary = "生成推荐调参建议")
     @PostMapping("/recommendation-advice")
     public ApiResponse<AiWeightAdviceVO> recommendationAdvice(@Valid @RequestBody AiWeightAdviceRequest request) {
         return ApiResponse.ok(merchantService.recommendationAdvice(request));
     }
 
-    @Operation(summary = "应用 AI 推荐权重建议")
+    @Operation(summary = "应用推荐权重建议")
     @OperationLogRecord(module = "AI 运营", operation = "应用推荐权重建议")
     @PostMapping("/recommendation-advice/apply")
     public ApiResponse<List<RecommendationSceneWeightVO>> applyRecommendationAdvice(
@@ -81,7 +81,7 @@ public class AdminAiController {
         return ApiResponse.ok(merchantService.applyRecommendationAdvice(request));
     }
 
-    @Operation(summary = "AI 推荐权重调参历史")
+    @Operation(summary = "查询推荐调参历史")
     @GetMapping("/recommendation-advice/history")
     public ApiResponse<PageResult<RecommendationAdviceHistoryVO>> recommendationAdviceHistory(
             @RequestParam(defaultValue = "1") long page,
@@ -94,7 +94,7 @@ public class AdminAiController {
         return ApiResponse.ok(merchantService.adviceHistory(page, size, scene, start, end));
     }
 
-    @Operation(summary = "清空 AI 推荐权重调参历史")
+    @Operation(summary = "清空推荐调参历史")
     @OperationLogRecord(module = "AI 运营", operation = "清空推荐调参历史")
     @DeleteMapping("/recommendation-advice/history")
     public ApiResponse<Integer> clearRecommendationAdviceHistory(
@@ -106,13 +106,13 @@ public class AdminAiController {
         return ApiResponse.ok(merchantService.clearAdviceHistory(scene, start, end));
     }
 
-    @Operation(summary = "AI 调用指标")
+    @Operation(summary = "查询 AI 调用指标")
     @GetMapping("/metrics")
     public ApiResponse<AiMetricsVO> metrics(@RequestParam(defaultValue = "30") int days) {
         return ApiResponse.ok(callLogService.metrics(days));
     }
 
-    @Operation(summary = "导出 AI 调用日志 CSV")
+    @Operation(summary = "导出 AI 调用日志")
     @GetMapping("/calls/export")
     public void exportCalls(
             @RequestParam(required = false) String scene,
@@ -123,7 +123,7 @@ public class AdminAiController {
         dataExportService.exportAiCalls(response, scene, status, start, end);
     }
 
-    @Operation(summary = "AI 调用日志")
+    @Operation(summary = "查询 AI 调用日志")
     @GetMapping("/calls")
     public ApiResponse<PageResult<AiCallLogVO>> calls(
             @RequestParam(defaultValue = "1") long page,
@@ -135,7 +135,7 @@ public class AdminAiController {
         return ApiResponse.ok(callLogService.page(page, size, scene, status, start, end));
     }
 
-    @Operation(summary = "AI 服务健康检查")
+    @Operation(summary = "查询 AI 服务健康状态")
     @GetMapping("/health")
     public ApiResponse<AiHealthVO> health() {
         return ApiResponse.ok(healthService.health());
@@ -147,7 +147,7 @@ public class AdminAiController {
         return ApiResponse.ok(healthService.reindex());
     }
 
-    @Operation(summary = "知识库文档列表")
+    @Operation(summary = "查询知识库文档列表")
     @GetMapping("/knowledge")
     public ApiResponse<List<AiKnowledgeDocumentVO>> knowledge(
             @RequestParam(required = false) String keyword,
@@ -178,7 +178,7 @@ public class AdminAiController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "快捷提问标签列表")
+    @Operation(summary = "查询快捷提问标签列表")
     @GetMapping("/prompt-tags")
     public ApiResponse<List<AiPromptTagVO>> promptTags(
             @RequestParam(value = "assistantScope", defaultValue = "MALL") String assistantScope) {
@@ -218,7 +218,7 @@ public class AdminAiController {
         return ApiResponse.ok(promptTagService.bulk(request));
     }
 
-    @Operation(summary = "AI 生成快捷提问标签")
+    @Operation(summary = "生成快捷提问标签")
     @PostMapping("/prompt-tags/generate")
     public ApiResponse<AiPromptTagGenerateVO> generatePromptTags(
             @Valid @RequestBody AiPromptTagGenerateRequest request) {

@@ -28,7 +28,7 @@ public class StatsController {
 
     private final StatsService statsService;
 
-    @Operation(summary = "经营总览")
+    @Operation(summary = "查询经营总览")
     @GetMapping("/overview")
     public ApiResponse<OverviewStatsVO> overview(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -36,7 +36,7 @@ public class StatsController {
         return ApiResponse.ok(statsService.overview(start, end));
     }
 
-    @Operation(summary = "销售趋势")
+    @Operation(summary = "查询销售趋势")
     @GetMapping("/sales-trend")
     public ApiResponse<List<SalesTrendVO>> salesTrend(
             @RequestParam(defaultValue = "30") int days,
@@ -45,7 +45,7 @@ public class StatsController {
         return ApiResponse.ok(statsService.salesTrend(days, start, end));
     }
 
-    @Operation(summary = "品类销售分布")
+    @Operation(summary = "查询品类销售分布")
     @GetMapping("/category-sales")
     public ApiResponse<List<CategorySalesVO>> categorySales(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -53,7 +53,7 @@ public class StatsController {
         return ApiResponse.ok(statsService.categorySales(start, end));
     }
 
-    @Operation(summary = "订单状态分布")
+    @Operation(summary = "查询订单状态分布")
     @GetMapping("/order-status")
     public ApiResponse<List<OrderStatusVO>> orderStatus(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -61,7 +61,7 @@ public class StatsController {
         return ApiResponse.ok(statsService.orderStatusDistribution(start, end));
     }
 
-    @Operation(summary = "热销商品排行")
+    @Operation(summary = "查询热销商品排行")
     @GetMapping("/top-products")
     public ApiResponse<List<TopProductVO>> topProducts(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -69,7 +69,7 @@ public class StatsController {
         return ApiResponse.ok(statsService.topProducts(start, end));
     }
 
-    @Operation(summary = "员工完成订单统计")
+    @Operation(summary = "查询员工完成订单统计")
     @GetMapping("/staff-completions")
     public ApiResponse<List<StaffCompletionVO>> staffCompletions(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,

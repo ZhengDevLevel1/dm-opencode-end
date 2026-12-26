@@ -33,7 +33,7 @@ public class UserController {
     private final UserService userService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "导出用户 CSV")
+    @Operation(summary = "导出用户")
     @GetMapping("/export")
     public void export(
             @RequestParam(required = false) String keyword,
@@ -43,7 +43,7 @@ public class UserController {
         dataExportService.exportUsers(response, keyword, role, status);
     }
 
-    @Operation(summary = "分页查询用户")
+    @Operation(summary = "查询用户列表")
     @GetMapping
     public ApiResponse<PageResult<UserVO>> page(
             @RequestParam(defaultValue = "1") long page,
@@ -60,14 +60,14 @@ public class UserController {
         return ApiResponse.ok(UserVO.from(userService.getRequired(id)));
     }
 
-    @Operation(summary = "创建店员或管理员账号")
+    @Operation(summary = "新增用户")
     @PostMapping
     @OperationLogRecord(module = "用户管理", operation = "创建用户", saveParams = false)
     public ApiResponse<UserVO> create(@Valid @RequestBody AdminUserCreateRequest request) {
         return ApiResponse.ok(userService.create(request));
     }
 
-    @Operation(summary = "更新用户信息与角色")
+    @Operation(summary = "更新用户")
     @PutMapping("/{id}")
     @OperationLogRecord(module = "用户管理", operation = "更新用户")
     public ApiResponse<UserVO> update(@PathVariable Long id,

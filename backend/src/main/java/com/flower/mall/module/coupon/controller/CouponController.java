@@ -18,29 +18,29 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "优惠券")
+@Tag(name = "顾客-优惠券")
 @RestController
-@RequestMapping("/api/coupons")
+@RequestMapping("/api/customer/coupons")
 @RequiredArgsConstructor
 public class CouponController {
 
     private final CouponService couponService;
 
-    @Operation(summary = "我的可用优惠券")
+    @Operation(summary = "查询可用优惠券")
     @GetMapping("/my")
     public ApiResponse<List<CustomerCouponVO>> my() {
         requireCouponAccess();
         return ApiResponse.ok(couponService.listAvailableForUser(SecurityUtils.currentUserId()));
     }
 
-    @Operation(summary = "我的全部优惠券")
+    @Operation(summary = "查询全部优惠券")
     @GetMapping("/my/all")
     public ApiResponse<List<CustomerCouponVO>> myAll() {
         requireCouponAccess();
         return ApiResponse.ok(couponService.listAllForUser(SecurityUtils.currentUserId()));
     }
 
-    @Operation(summary = "待领取优惠券")
+    @Operation(summary = "查询待领取优惠券")
     @GetMapping("/claimable")
     public ApiResponse<List<CustomerCouponVO>> claimable() {
         requireCouponAccess();
@@ -54,7 +54,7 @@ public class CouponController {
         return ApiResponse.ok(couponService.claim(SecurityUtils.currentUserId(), id));
     }
 
-    @Operation(summary = "一键领取全部优惠券")
+    @Operation(summary = "一键领取优惠券")
     @PostMapping("/claim-all")
     public ApiResponse<List<CustomerCouponVO>> claimAll() {
         requireCouponAccess();

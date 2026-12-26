@@ -15,15 +15,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "商品收藏")
+@Tag(name = "顾客-商品收藏")
 @RestController
-@RequestMapping("/api/favorites")
+@RequestMapping("/api/customer/favorites")
 @RequiredArgsConstructor
 public class FavoriteController {
 
     private final FavoriteService favoriteService;
 
-    @Operation(summary = "我的收藏列表")
+    @Operation(summary = "查询收藏列表")
     @GetMapping
     public ApiResponse<List<ProductVO>> list() {
         return ApiResponse.ok(favoriteService.list());

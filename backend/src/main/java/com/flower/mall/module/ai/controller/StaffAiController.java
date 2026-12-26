@@ -38,7 +38,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 
-@Tag(name = "店员 AI 履约助手")
+@Tag(name = "店员-AI 履约助手")
 @RestController
 @RequestMapping("/api/staff/ai")
 @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
@@ -50,7 +50,7 @@ public class StaffAiController {
     private final AiPromptTagService promptTagService;
     private final AppProperties properties;
 
-    @Operation(summary = "店员 AI 履约助手流式问答")
+    @Operation(summary = "AI 履约助手流式问答")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.EXECUTE)
     public SseEmitter chat(@Valid @RequestBody AiChatRequest request, HttpServletRequest httpRequest) {
@@ -63,14 +63,14 @@ public class StaffAiController {
         return emitter;
     }
 
-    @Operation(summary = "履约 AI 快捷提问")
+    @Operation(summary = "查询快捷提问标签")
     @GetMapping("/prompt-tags")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
     public ApiResponse<AiPromptTagBundleVO> promptTags() {
         return ApiResponse.ok(promptTagService.bundle(AiPromptTagScope.FULFILLMENT));
     }
 
-    @Operation(summary = "店员 AI 对话列表")
+    @Operation(summary = "查询 AI 对话列表")
     @GetMapping("/conversations")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
     public ApiResponse<List<AiConversationVO>> conversations() {
@@ -79,7 +79,7 @@ public class StaffAiController {
                 AiConversationService.SCENE_FULFILLMENT));
     }
 
-    @Operation(summary = "新建店员 AI 对话")
+    @Operation(summary = "新增 AI 对话")
     @PostMapping("/conversations")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.CREATE)
     public ApiResponse<AiConversationVO> createConversation() {
@@ -88,7 +88,7 @@ public class StaffAiController {
                 AiConversationService.SCENE_FULFILLMENT));
     }
 
-    @Operation(summary = "店员 AI 对话详情")
+    @Operation(summary = "查询 AI 对话详情")
     @GetMapping("/conversations/{id}")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.VIEW)
     public ApiResponse<AiConversationDetailVO> conversation(@PathVariable Long id) {
@@ -98,7 +98,7 @@ public class StaffAiController {
                 AiConversationService.SCENE_FULFILLMENT));
     }
 
-    @Operation(summary = "重命名店员 AI 对话")
+    @Operation(summary = "重命名 AI 对话")
     @PutMapping("/conversations/{id}")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.UPDATE)
     public ApiResponse<AiConversationVO> renameConversation(
@@ -109,7 +109,7 @@ public class StaffAiController {
                 AiConversationService.SCENE_FULFILLMENT));
     }
 
-    @Operation(summary = "删除店员 AI 对话")
+    @Operation(summary = "删除 AI 对话")
     @DeleteMapping("/conversations/{id}")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.DELETE)
     public ApiResponse<Void> deleteConversation(@PathVariable Long id) {
@@ -118,7 +118,7 @@ public class StaffAiController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "批量删除店员 AI 对话")
+    @Operation(summary = "批量删除 AI 对话")
     @PostMapping("/conversations/batch-delete")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.DELETE)
     public ApiResponse<Map<String, Integer>> batchDeleteConversations(
@@ -129,7 +129,7 @@ public class StaffAiController {
         return ApiResponse.ok(Map.of("count", count));
     }
 
-    @Operation(summary = "批量置顶店员 AI 对话")
+    @Operation(summary = "批量置顶 AI 对话")
     @PostMapping("/conversations/batch-pin")
     @RequireStaffMenu(value = StaffMenuKey.AI, action = StaffMenuAction.UPDATE)
     public ApiResponse<Map<String, Integer>> batchPinConversations(

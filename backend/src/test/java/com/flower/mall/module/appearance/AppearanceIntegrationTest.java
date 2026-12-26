@@ -34,7 +34,7 @@ class AppearanceIntegrationTest {
 
     @Test
     void publicEndpointReturnsEmptyBackgroundByDefault() throws Exception {
-        mockMvc.perform(get("/api/appearance/auth-background"))
+        mockMvc.perform(get("/api/public/appearance/auth-background"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.backgroundType").value("NONE"))
                 .andExpect(jsonPath("$.data.imageUrl").doesNotExist())
@@ -76,7 +76,7 @@ class AppearanceIntegrationTest {
                 .andExpect(jsonPath("$.data.showMascot").value(false))
                 .andExpect(jsonPath("$.data.showBackToTop").value(false));
 
-        mockMvc.perform(get("/api/appearance/auth-background"))
+        mockMvc.perform(get("/api/public/appearance/auth-background"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.imageUrl")
                         .value("https://example.com/login-background.jpg"))
@@ -154,7 +154,7 @@ class AppearanceIntegrationTest {
                 .andExpect(jsonPath("$.data.backgroundType").value("ANIMATED"))
                 .andExpect(jsonPath("$.data.imageUrl").doesNotExist());
 
-        mockMvc.perform(get("/api/appearance/auth-background"))
+        mockMvc.perform(get("/api/public/appearance/auth-background"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.backgroundType").value("ANIMATED"));
     }
@@ -172,7 +172,7 @@ class AppearanceIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

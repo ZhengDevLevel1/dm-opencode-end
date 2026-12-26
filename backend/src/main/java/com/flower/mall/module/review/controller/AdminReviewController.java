@@ -29,7 +29,7 @@ public class AdminReviewController {
     private final ReviewService reviewService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "导出评价 CSV")
+    @Operation(summary = "导出评价")
     @GetMapping("/export")
     public void export(
             @RequestParam(required = false) Long productId,
@@ -39,7 +39,7 @@ public class AdminReviewController {
         dataExportService.exportReviews(response, productId, status, keyword);
     }
 
-    @Operation(summary = "分页查询评价")
+    @Operation(summary = "查询评价列表")
     @GetMapping
     public ApiResponse<PageResult<ReviewVO>> page(
             @RequestParam(defaultValue = "1") long page,
@@ -50,7 +50,7 @@ public class AdminReviewController {
         return ApiResponse.ok(reviewService.pageAdmin(page, size, productId, status, keyword));
     }
 
-    @Operation(summary = "显示或隐藏评价")
+    @Operation(summary = "更新评价状态")
     @PutMapping("/{id}/status")
     @OperationLogRecord(module = "评价管理", operation = "评价显示状态")
     public ApiResponse<ReviewVO> updateStatus(@PathVariable Long id, @RequestParam String status) {

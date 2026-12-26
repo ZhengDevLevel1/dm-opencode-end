@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "店员菜单")
+@Tag(name = "店员-我的菜单")
 @RestController
 @RequestMapping("/api/staff/menus")
 @RequiredArgsConstructor
@@ -22,7 +22,7 @@ public class StaffMenuController {
     private final StaffMenuService staffMenuService;
 
     @StaffMenuPublic
-    @Operation(summary = "获取当前店员可见菜单与操作范围")
+    @Operation(summary = "查询我的菜单")
     @GetMapping
     public ApiResponse<List<StaffMenuVO>> menus() {
         return ApiResponse.ok(staffMenuService.currentMenus());

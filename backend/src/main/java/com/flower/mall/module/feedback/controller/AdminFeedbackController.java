@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "管理端用户反馈")
+@Tag(name = "管理员-反馈处理")
 @RestController
 @RequestMapping("/api/admin/feedback")
 @RequiredArgsConstructor
@@ -27,7 +27,7 @@ public class AdminFeedbackController {
 
     private final FeedbackService feedbackService;
 
-    @Operation(summary = "反馈列表")
+    @Operation(summary = "查询反馈列表")
     @GetMapping
     public ApiResponse<PageResult<FeedbackVO>> page(
             @RequestParam(defaultValue = "1") long page,
@@ -37,7 +37,7 @@ public class AdminFeedbackController {
         return ApiResponse.ok(feedbackService.page(page, size, keyword, status));
     }
 
-    @Operation(summary = "更新反馈处理状态")
+    @Operation(summary = "更新反馈状态")
     @PutMapping("/{id}/status")
     @OperationLogRecord(module = "用户反馈", operation = "更新反馈状态")
     public ApiResponse<FeedbackVO> updateStatus(

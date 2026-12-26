@@ -51,7 +51,7 @@ class AiPromptTagIntegrationTest {
                 created.getResponse().getContentAsString(StandardCharsets.UTF_8));
         long id = createdBody.path("data").path("id").asLong();
 
-        mockMvc.perform(get("/api/ai/prompt-tags"))
+        mockMvc.perform(get("/api/public/ai/prompt-tags"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.scenes[0]").value("纪念日惊喜"));
 
@@ -86,7 +86,7 @@ class AiPromptTagIntegrationTest {
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].word").value("夏日花礼"));
 
-        mockMvc.perform(get("/api/ai/prompt-tags"))
+        mockMvc.perform(get("/api/public/ai/prompt-tags"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.scenes.length()").value(2))
                 .andExpect(jsonPath("$.data.scenes[1]").value("毕业旅行"));
@@ -107,7 +107,7 @@ class AiPromptTagIntegrationTest {
                 .andExpect(jsonPath("$.data.assistantScope").value("FULFILLMENT"))
                 .andExpect(jsonPath("$.data.category").value("PROMPT"));
 
-        mockMvc.perform(get("/api/ai/prompt-tags"))
+        mockMvc.perform(get("/api/public/ai/prompt-tags"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.prompts.length()").value(0));
 
@@ -204,7 +204,7 @@ class AiPromptTagIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

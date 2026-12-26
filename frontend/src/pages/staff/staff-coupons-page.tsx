@@ -1155,7 +1155,7 @@ export function StaffCouponsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <CsvExportButton
-            path="/staff/coupon-distributions/export"
+            path="/staff/coupons/distributions/export"
             disabled={distributions.length === 0}
             className="h-10 rounded-2xl px-4"
           />

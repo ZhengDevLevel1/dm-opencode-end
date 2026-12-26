@@ -29,7 +29,7 @@ public class CustomerInsightsController {
 
     private final CustomerInsightsService customerInsightsService;
 
-    @Operation(summary = "客户洞察概览")
+    @Operation(summary = "查询客户洞察概览")
     @GetMapping
     public ApiResponse<InsightsOverviewVO> overview(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -37,7 +37,7 @@ public class CustomerInsightsController {
         return ApiResponse.ok(customerInsightsService.overview(start, end));
     }
 
-    @Operation(summary = "客户活跃列表")
+    @Operation(summary = "查询客户活跃列表")
     @GetMapping("/customers")
     public ApiResponse<PageResult<CustomerInsightVO>> customers(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -50,7 +50,7 @@ public class CustomerInsightsController {
                 start, end, keyword, onlineOnly, page, size));
     }
 
-    @Operation(summary = "客户洞察详情")
+    @Operation(summary = "查询客户洞察详情")
     @GetMapping("/customers/{userId}")
     public ApiResponse<CustomerInsightDetailVO> customer(
             @PathVariable Long userId,

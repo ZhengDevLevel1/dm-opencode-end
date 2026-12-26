@@ -17,27 +17,27 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "客服咨询")
+@Tag(name = "顾客-客服咨询")
 @RestController
-@RequestMapping("/api/service")
+@RequestMapping("/api/customer/service")
 @RequiredArgsConstructor
 public class CustomerServiceController {
 
     private final CustomerServiceService customerServiceService;
 
-    @Operation(summary = "获取我的客服会话")
+    @Operation(summary = "查询客服会话")
     @GetMapping("/conversation")
     public ApiResponse<ServiceConversationDetailVO> conversation() {
         return ApiResponse.ok(customerServiceService.customerDetail(SecurityUtils.currentUserId()));
     }
 
-    @Operation(summary = "我的客服未读消息数")
+    @Operation(summary = "查询客服未读消息数")
     @GetMapping("/unread")
     public ApiResponse<Integer> unread() {
         return ApiResponse.ok(customerServiceService.customerUnread(SecurityUtils.currentUserId()));
     }
 
-    @Operation(summary = "清除我的客服会话记录")
+    @Operation(summary = "清除客服会话记录")
     @DeleteMapping("/conversation")
     public ApiResponse<ServiceConversationDetailVO> clearConversation() {
         return ApiResponse.ok(customerServiceService.clearCustomerHistory(SecurityUtils.currentUserId()));

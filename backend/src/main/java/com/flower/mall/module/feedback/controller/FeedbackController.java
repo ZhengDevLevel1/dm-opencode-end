@@ -13,15 +13,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "用户反馈")
+@Tag(name = "顾客-意见反馈")
 @RestController
-@RequestMapping("/api/feedback")
+@RequestMapping("/api/customer/feedback")
 @RequiredArgsConstructor
 public class FeedbackController {
 
     private final FeedbackService feedbackService;
 
-    @Operation(summary = "提交用户反馈")
+    @Operation(summary = "提交反馈")
     @PostMapping
     public ApiResponse<FeedbackVO> submit(@Valid @RequestBody FeedbackCreateRequest request) {
         return ApiResponse.ok(feedbackService.submit(request));

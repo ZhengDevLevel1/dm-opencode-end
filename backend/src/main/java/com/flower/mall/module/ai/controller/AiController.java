@@ -38,9 +38,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 
-@Tag(name = "AI 智能问答")
+@Tag(name = "公开-AI 花艺师")
 @RestController
-@RequestMapping("/api/ai")
+@RequestMapping("/api/public/ai")
 @RequiredArgsConstructor
 public class AiController {
 
@@ -51,13 +51,13 @@ public class AiController {
     private final AiAnonymousSessionService anonymousSessionService;
     private final AppProperties properties;
 
-    @Operation(summary = "获取匿名 AI 会话")
+    @Operation(summary = "创建匿名会话")
     @PostMapping("/session")
     public ApiResponse<AiSessionVO> session() {
         return ApiResponse.ok(anonymousSessionService.issue());
     }
 
-    @Operation(summary = "AI 挑花顾问流式问答")
+    @Operation(summary = "AI 花艺师流式问答")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter chat(@Valid @RequestBody AiChatRequest request,
                            @RequestHeader(value = "X-Session-Id", required = false) String sessionHeader,
@@ -75,7 +75,7 @@ public class AiController {
         return emitter;
     }
 
-    @Operation(summary = "AI 对话列表")
+    @Operation(summary = "查询 AI 对话列表")
     @GetMapping("/conversations")
     public ApiResponse<List<AiConversationVO>> conversations(
             @RequestHeader(value = "X-Session-Id", required = false) String sessionHeader) {
@@ -85,7 +85,7 @@ public class AiController {
                 anonymousSessionKey(user, sessionHeader)));
     }
 
-    @Operation(summary = "新建 AI 对话")
+    @Operation(summary = "新增 AI 对话")
     @PostMapping("/conversations")
     public ApiResponse<AiConversationVO> createConversation(
             @RequestHeader(value = "X-Session-Id", required = false) String sessionHeader) {
@@ -95,7 +95,7 @@ public class AiController {
                 anonymousSessionKey(user, sessionHeader)));
     }
 
-    @Operation(summary = "AI 对话详情")
+    @Operation(summary = "查询 AI 对话详情")
     @GetMapping("/conversations/{id}")
     public ApiResponse<AiConversationDetailVO> conversation(
             @PathVariable Long id,
@@ -160,13 +160,13 @@ public class AiController {
         return ApiResponse.ok(Map.of("count", count));
     }
 
-    @Operation(summary = "AI 服务状态")
+    @Operation(summary = "查询 AI 服务状态")
     @GetMapping("/status")
     public ApiResponse<AiStatusVO> status() {
         return ApiResponse.ok(healthService.status());
     }
 
-    @Operation(summary = "快捷提问标签")
+    @Operation(summary = "查询快捷提问标签")
     @GetMapping("/prompt-tags")
     public ApiResponse<AiPromptTagBundleVO> promptTags() {
         return ApiResponse.ok(promptTagService.bundle());

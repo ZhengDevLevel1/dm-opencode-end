@@ -29,7 +29,7 @@ public class AdminCouponController {
 
     private final CouponService couponService;
 
-    @Operation(summary = "优惠券列表")
+    @Operation(summary = "查询优惠券列表")
     @GetMapping
     public ApiResponse<List<CouponVO>> list() {
         return ApiResponse.ok(couponService.listAll());
@@ -42,7 +42,7 @@ public class AdminCouponController {
         return ApiResponse.ok(couponService.create(request));
     }
 
-    @Operation(summary = "编辑优惠券")
+    @Operation(summary = "更新优惠券")
     @PutMapping("/{id}")
     @OperationLogRecord(module = "优惠券管理", operation = "编辑优惠券")
     public ApiResponse<CouponVO> update(@PathVariable Long id,
@@ -50,7 +50,7 @@ public class AdminCouponController {
         return ApiResponse.ok(couponService.update(id, request));
     }
 
-    @Operation(summary = "启用或停用优惠券")
+    @Operation(summary = "更新优惠券状态")
     @PutMapping("/{id}/status")
     @OperationLogRecord(module = "优惠券管理", operation = "调整优惠券状态")
     public ApiResponse<CouponVO> updateStatus(@PathVariable Long id,
@@ -58,7 +58,7 @@ public class AdminCouponController {
         return ApiResponse.ok(couponService.updateStatus(id, status));
     }
 
-    @Operation(summary = "优惠券领取与使用统计")
+    @Operation(summary = "查询优惠券统计")
     @GetMapping("/stats")
     public ApiResponse<CouponStatsVO> stats() {
         return ApiResponse.ok(couponService.stats());

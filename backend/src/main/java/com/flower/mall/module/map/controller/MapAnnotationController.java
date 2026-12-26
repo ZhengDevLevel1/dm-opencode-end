@@ -18,15 +18,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "地图标注")
+@Tag(name = "通用-地图标注")
 @RestController
-@RequestMapping("/api/map-annotations")
+@RequestMapping("/api/common/map-annotations")
 @RequiredArgsConstructor
 public class MapAnnotationController {
 
     private final MapAnnotationService annotationService;
 
-    @Operation(summary = "当前用户的地图标注")
+    @Operation(summary = "查询地图标注列表")
     @GetMapping
     public ApiResponse<List<MapAnnotationVO>> list() {
         return ApiResponse.ok(annotationService.list());

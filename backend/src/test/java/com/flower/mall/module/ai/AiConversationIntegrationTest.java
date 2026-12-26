@@ -49,14 +49,14 @@ class AiConversationIntegrationTest {
         String token = login("customer", "customer123");
         long id = createConversation(token);
 
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(id))
                 .andExpect(jsonPath("$.data[0].title").value("新的对话"))
                 .andExpect(jsonPath("$.data[0].pinned").value(false));
 
-        mockMvc.perform(put("/api/ai/conversations/" + id)
+        mockMvc.perform(put("/api/public/ai/conversations/" + id)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -82,7 +82,7 @@ class AiConversationIntegrationTest {
                         """,
                 "deepseek-chat", false, "COMPLETE");
 
-        mockMvc.perform(get("/api/ai/conversations/" + id)
+        mockMvc.perform(get("/api/public/ai/conversations/" + id)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.title").value("母亲生日花束"))
@@ -94,7 +94,7 @@ class AiConversationIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[1].usage").doesNotExist())
                 .andExpect(jsonPath("$.data.messages[1].model").doesNotExist());
 
-        mockMvc.perform(post("/api/ai/conversations/batch-pin")
+        mockMvc.perform(post("/api/public/ai/conversations/batch-pin")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -103,16 +103,16 @@ class AiConversationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.count").value(1));
 
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].pinned").value(true));
 
-        mockMvc.perform(delete("/api/ai/conversations/" + id)
+        mockMvc.perform(delete("/api/public/ai/conversations/" + id)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/ai/conversations/" + id)
+        mockMvc.perform(get("/api/public/ai/conversations/" + id)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
     }
@@ -123,7 +123,7 @@ class AiConversationIntegrationTest {
         long floristId = createConversation(token);
         long merchantId = createMerchantConversation(token);
 
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(floristId))
@@ -135,7 +135,7 @@ class AiConversationIntegrationTest {
                 .andExpect(jsonPath("$.data[0].id").value(merchantId))
                 .andExpect(jsonPath("$.data.length()").value(1));
 
-        mockMvc.perform(get("/api/ai/conversations/" + merchantId)
+        mockMvc.perform(get("/api/public/ai/conversations/" + merchantId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
 
@@ -241,17 +241,17 @@ class AiConversationIntegrationTest {
         String sessionB = issueAnonymousSession();
         long id = createAnonymousConversation(sessionA);
 
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("X-Session-Id", sessionA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(id));
 
-        mockMvc.perform(get("/api/ai/conversations/" + id)
+        mockMvc.perform(get("/api/public/ai/conversations/" + id)
                         .header("X-Session-Id", sessionA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.id").value(id));
 
-        mockMvc.perform(get("/api/ai/conversations/" + id)
+        mockMvc.perform(get("/api/public/ai/conversations/" + id)
                         .header("X-Session-Id", sessionB))
                 .andExpect(status().isForbidden());
     }
@@ -262,11 +262,11 @@ class AiConversationIntegrationTest {
         assertThat(session).hasSizeLessThanOrEqualTo(64);
         assertThat(session).startsWith("as1.");
 
-        mockMvc.perform(get("/api/ai/conversations"))
+        mockMvc.perform(get("/api/public/ai/conversations"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(10006));
 
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("X-Session-Id", "client-chosen-session"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(10006));
@@ -275,12 +275,12 @@ class AiConversationIntegrationTest {
         String tampered = session.substring(0, signatureStart)
                 + (session.charAt(signatureStart) == 'A' ? "B" : "A")
                 + session.substring(signatureStart + 1);
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("X-Session-Id", tampered))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(10006));
 
-        mockMvc.perform(post("/api/ai/chat")
+        mockMvc.perform(post("/api/public/ai/chat")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"推荐一束生日花","sessionId":"client-chosen-session"}
@@ -288,7 +288,7 @@ class AiConversationIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(10006));
 
-        mockMvc.perform(post("/api/ai/chat")
+        mockMvc.perform(post("/api/public/ai/chat")
                         .header("X-Session-Id", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -317,7 +317,7 @@ class AiConversationIntegrationTest {
                         """,
                 "deepseek-chat", true, "COMPLETE");
 
-        mockMvc.perform(get("/api/ai/conversations/" + id)
+        mockMvc.perform(get("/api/public/ai/conversations/" + id)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.messages[1].citations[0].title").value("玫瑰养护"))
@@ -328,7 +328,7 @@ class AiConversationIntegrationTest {
     }
 
     private long createConversation(String token) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/ai/conversations")
+        MvcResult result = mockMvc.perform(post("/api/public/ai/conversations")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value("新的对话"))
@@ -346,7 +346,7 @@ class AiConversationIntegrationTest {
     }
 
     private long createAnonymousConversation(String sessionKey) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/ai/conversations")
+        MvcResult result = mockMvc.perform(post("/api/public/ai/conversations")
                         .header("X-Session-Id", sessionKey))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -354,7 +354,7 @@ class AiConversationIntegrationTest {
     }
 
     private String issueAnonymousSession() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/ai/session"))
+        MvcResult result = mockMvc.perform(post("/api/public/ai/session"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessionId").isString())
                 .andExpect(jsonPath("$.data.expiresAt").exists())
@@ -372,7 +372,7 @@ class AiConversationIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

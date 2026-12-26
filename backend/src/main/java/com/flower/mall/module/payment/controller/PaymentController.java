@@ -13,29 +13,29 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "模拟支付")
+@Tag(name = "顾客-订单支付")
 @RestController
-@RequestMapping("/api/payments")
+@RequestMapping("/api/customer/payments")
 @RequiredArgsConstructor
 public class PaymentController {
 
     private final PaymentService paymentService;
 
-    @Operation(summary = "发起支付（获取或创建支付单）")
+    @Operation(summary = "发起支付")
     @PostMapping("/orders/{orderId}")
     @OperationLogRecord(module = "支付", operation = "发起模拟支付")
     public ApiResponse<PaymentVO> create(@PathVariable Long orderId) {
         return ApiResponse.ok(paymentService.createOrGet(orderId));
     }
 
-    @Operation(summary = "模拟支付回调成功")
+    @Operation(summary = "模拟支付回调")
     @PostMapping("/{paymentNo}/mock-callback")
     @OperationLogRecord(module = "支付", operation = "模拟支付回调")
     public ApiResponse<PaymentVO> mockCallback(@PathVariable String paymentNo) {
         return ApiResponse.ok(paymentService.mockCallback(paymentNo));
     }
 
-    @Operation(summary = "查询订单最新支付记录")
+    @Operation(summary = "查询订单支付记录")
     @GetMapping("/orders/{orderId}")
     public ApiResponse<PaymentVO> latest(@PathVariable Long orderId) {
         return ApiResponse.ok(paymentService.latestByOrder(orderId));

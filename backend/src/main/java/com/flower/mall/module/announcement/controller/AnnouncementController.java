@@ -14,21 +14,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "首页公告")
+@Tag(name = "公开-首页公告")
 @RestController
-@RequestMapping("/api/announcements")
+@RequestMapping("/api/public/announcements")
 @RequiredArgsConstructor
 public class AnnouncementController {
 
     private final AnnouncementService announcementService;
 
-    @Operation(summary = "获取首页公告列表")
+    @Operation(summary = "查询首页公告列表")
     @GetMapping
     public ApiResponse<List<AnnouncementVO>> list() {
         return ApiResponse.ok(announcementService.listActive());
     }
 
-    @Operation(summary = "公告浏览量 +1")
+    @Operation(summary = "记录公告浏览")
     @PostMapping("/{id}/view")
     public ApiResponse<Integer> view(@PathVariable Long id) {
         return ApiResponse.ok(announcementService.incrementView(id));

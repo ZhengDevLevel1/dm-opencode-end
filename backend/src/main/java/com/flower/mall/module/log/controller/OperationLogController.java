@@ -26,7 +26,7 @@ public class OperationLogController {
     private final OperationLogService operationLogService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "导出操作日志 CSV")
+    @Operation(summary = "导出操作日志")
     @GetMapping("/export")
     public void export(
             @RequestParam(required = false) String module,
@@ -37,7 +37,7 @@ public class OperationLogController {
         dataExportService.exportOperationLogs(response, module, username, start, end);
     }
 
-    @Operation(summary = "分页查询操作日志")
+    @Operation(summary = "查询操作日志列表")
     @GetMapping
     public ApiResponse<PageResult<OperationLog>> page(
             @RequestParam(defaultValue = "1") long page,

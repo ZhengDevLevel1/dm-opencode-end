@@ -41,13 +41,13 @@ class FavoriteIntegrationTest {
 
     @Test
     void favoritesRequireAuthentication() throws Exception {
-        mockMvc.perform(get("/api/favorites"))
+        mockMvc.perform(get("/api/customer/favorites"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
-        mockMvc.perform(post("/api/favorites/1"))
+        mockMvc.perform(post("/api/customer/favorites/1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
-        mockMvc.perform(delete("/api/favorites/1"))
+        mockMvc.perform(delete("/api/customer/favorites/1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
     }
@@ -60,36 +60,36 @@ class FavoriteIntegrationTest {
         assertThat(favoriteIds(customerToken)).containsExactly(8L, 6L, 1L);
         assertThat(favoriteIds(aliceToken)).containsExactly(8L, 11L, 3L);
 
-        MvcResult added = mockMvc.perform(post("/api/favorites/2")
+        MvcResult added = mockMvc.perform(post("/api/customer/favorites/2")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andReturn();
         assertThat(read(added).has("data")).isFalse();
 
-        mockMvc.perform(post("/api/favorites/2")
+        mockMvc.perform(post("/api/customer/favorites/2")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
         assertThat(favoriteCount(3L, 2L)).isEqualTo(1);
         assertThat(favoriteIds(customerToken)).containsExactly(2L, 8L, 6L, 1L);
 
-        mockMvc.perform(post("/api/favorites/2")
+        mockMvc.perform(post("/api/customer/favorites/2")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isOk());
         assertThat(favoriteIds(aliceToken)).containsExactly(2L, 8L, 11L, 3L);
         assertThat(favoriteCount(4L, 2L)).isEqualTo(1);
 
-        mockMvc.perform(delete("/api/favorites/2")
+        mockMvc.perform(delete("/api/customer/favorites/2")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(delete("/api/favorites/2")
+        mockMvc.perform(delete("/api/customer/favorites/2")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
         assertThat(favoriteIds(customerToken)).containsExactly(8L, 6L, 1L);
         assertThat(favoriteIds(aliceToken)).containsExactly(2L, 8L, 11L, 3L);
 
-        mockMvc.perform(delete("/api/favorites/6")
+        mockMvc.perform(delete("/api/customer/favorites/6")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
         assertThat(favoriteIds(customerToken)).containsExactly(8L, 1L);
@@ -102,11 +102,11 @@ class FavoriteIntegrationTest {
     void favoritesRejectOffShelfAndMissingProducts() throws Exception {
         String customerToken = login("customer", "customer123");
 
-        mockMvc.perform(post("/api/favorites/15")
+        mockMvc.perform(post("/api/customer/favorites/15")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(2002));
-        mockMvc.perform(post("/api/favorites/999999")
+        mockMvc.perform(post("/api/customer/favorites/999999")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(2001));
@@ -124,7 +124,7 @@ class FavoriteIntegrationTest {
     }
 
     private List<Long> favoriteIds(String token) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/favorites")
+        MvcResult result = mockMvc.perform(get("/api/customer/favorites")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
@@ -143,7 +143,7 @@ class FavoriteIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

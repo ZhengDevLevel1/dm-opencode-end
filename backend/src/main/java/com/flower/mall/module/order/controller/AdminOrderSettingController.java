@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "订单设置")
+@Tag(name = "管理员-订单设置")
 @RestController
 @RequestMapping("/api/admin/order-settings")
 @RequiredArgsConstructor
@@ -23,13 +23,13 @@ public class AdminOrderSettingController {
 
     private final OrderSettingService orderSettingService;
 
-    @Operation(summary = "获取订单支付限时")
+    @Operation(summary = "查询订单设置")
     @GetMapping
     public ApiResponse<OrderSettingVO> get() {
         return ApiResponse.ok(orderSettingService.get());
     }
 
-    @Operation(summary = "保存订单支付限时")
+    @Operation(summary = "更新订单设置")
     @PutMapping
     @OperationLogRecord(module = "订单管理", operation = "编辑支付限时")
     public ApiResponse<OrderSettingVO> update(@Valid @RequestBody OrderSettingRequest request) {

@@ -15,28 +15,28 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "商品配置-公开数据")
+@Tag(name = "公开-商品配置")
 @RestController
-@RequestMapping("/api/catalog")
+@RequestMapping("/api/public/catalog")
 @RequiredArgsConstructor
 public class CatalogController {
 
     private final CatalogService catalogService;
     private final BusinessHourService businessHourService;
 
-    @Operation(summary = "启用的花材列表")
+    @Operation(summary = "查询花材列表")
     @GetMapping("/flower-materials")
     public ApiResponse<List<FlowerMaterialVO>> flowerMaterials() {
         return ApiResponse.ok(catalogService.flowerMaterials(false));
     }
 
-    @Operation(summary = "启用的包装色系列表")
+    @Operation(summary = "查询包装色系列表")
     @GetMapping("/wrap-colors")
     public ApiResponse<List<WrapColorVO>> wrapColors() {
         return ApiResponse.ok(catalogService.wrapColors(false));
     }
 
-    @Operation(summary = "门店营业时间")
+    @Operation(summary = "查询营业时间")
     @GetMapping("/business-hours")
     public ApiResponse<List<BusinessHourVO>> businessHours() {
         return ApiResponse.ok(businessHourService.list());

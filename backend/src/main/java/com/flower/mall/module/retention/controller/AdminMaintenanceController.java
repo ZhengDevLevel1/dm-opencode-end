@@ -54,13 +54,13 @@ public class AdminMaintenanceController {
     private final RetentionScheduler retentionScheduler;
     private final RetentionArchiveService archiveService;
 
-    @Operation(summary = "数据保留策略概览")
+    @Operation(summary = "查询数据保留策略")
     @GetMapping("/retention")
     public ApiResponse<RetentionOverviewVO> overview() {
         return ApiResponse.ok(retentionService.overview());
     }
 
-    @Operation(summary = "调整自动清理周期")
+    @Operation(summary = "更新自动清理周期")
     @OperationLogRecord(module = "数据维护", operation = "调整自动清理周期")
     @PutMapping("/retention/schedule")
     public ApiResponse<RetentionOverviewVO> updateSchedule(
@@ -70,7 +70,7 @@ public class AdminMaintenanceController {
         return ApiResponse.ok(retentionService.overview());
     }
 
-    @Operation(summary = "调整自动清理数据表")
+    @Operation(summary = "更新自动清理数据表")
     @OperationLogRecord(module = "数据维护", operation = "调整自动清理数据表")
     @PutMapping("/retention/auto-tables")
     public ApiResponse<RetentionOverviewVO> updateAutoTables(
@@ -80,7 +80,7 @@ public class AdminMaintenanceController {
         return ApiResponse.ok(retentionService.overview());
     }
 
-    @Operation(summary = "调整自动清理保留天数")
+    @Operation(summary = "更新自动清理保留天数")
     @OperationLogRecord(module = "数据维护", operation = "调整自动清理保留天数")
     @PutMapping("/retention/days")
     public ApiResponse<RetentionOverviewVO> updateDays(
@@ -89,7 +89,7 @@ public class AdminMaintenanceController {
         return ApiResponse.ok(retentionService.overview());
     }
 
-    @Operation(summary = "开关自动清理")
+    @Operation(summary = "更新自动清理开关")
     @OperationLogRecord(module = "数据维护", operation = "切换自动清理开关")
     @PutMapping("/retention/enabled")
     public ApiResponse<RetentionOverviewVO> updateEnabled(
@@ -114,13 +114,13 @@ public class AdminMaintenanceController {
         return ApiResponse.ok(retentionService.runManual(request));
     }
 
-    @Operation(summary = "归档文件列表")
+    @Operation(summary = "查询归档文件列表")
     @GetMapping("/archives")
     public ApiResponse<List<RetentionArchiveVO>> archives() {
         return ApiResponse.ok(archiveService.listArchives());
     }
 
-    @Operation(summary = "下载归档 CSV")
+    @Operation(summary = "下载归档文件")
     @GetMapping("/archives/{table}/{fileName:.+}")
     public ResponseEntity<Resource> download(@PathVariable String table,
                                              @PathVariable String fileName) {

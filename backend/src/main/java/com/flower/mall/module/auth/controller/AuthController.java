@@ -24,9 +24,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "认证与个人中心")
+@Tag(name = "通用-认证与账号")
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/common/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -41,7 +41,7 @@ public class AuthController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "消费者注册")
+    @Operation(summary = "注册账号")
     @PostMapping("/register")
     public ApiResponse<LoginResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ApiResponse.ok(authService.register(request));
@@ -69,13 +69,13 @@ public class AuthController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "获取当前用户信息")
+    @Operation(summary = "查询当前用户信息")
     @GetMapping("/me")
     public ApiResponse<UserVO> me() {
         return ApiResponse.ok(userService.currentProfile());
     }
 
-    @Operation(summary = "修改个人资料")
+    @Operation(summary = "更新个人资料")
     @PutMapping("/me")
     @OperationLogRecord(module = "用户", operation = "修改个人资料", saveParams = false)
     public ApiResponse<UserVO> updateProfile(@Valid @RequestBody UpdateProfileRequest request) {

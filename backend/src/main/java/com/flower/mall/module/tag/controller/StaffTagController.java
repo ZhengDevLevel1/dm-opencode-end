@@ -34,7 +34,7 @@ public class StaffTagController {
 
     private final TagService tagService;
 
-    @Operation(summary = "获取标签总览与最大可选数量")
+    @Operation(summary = "查询标签总览")
     @GetMapping
     public ApiResponse<TagOverviewVO> overview() {
         return ApiResponse.ok(tagService.overview());
@@ -60,14 +60,14 @@ public class StaffTagController {
         return ApiResponse.ok(null);
     }
 
-    @Operation(summary = "设置某类标签的最大可选数量")
+    @Operation(summary = "更新标签最大数量")
     @PutMapping("/max-count")
     public ApiResponse<Map<String, Integer>> updateMaxCount(
             @Valid @RequestBody TagMaxCountRequest request) {
         return ApiResponse.ok(Map.of("maxCount", tagService.updateMaxCount(request)));
     }
 
-    @Operation(summary = "保存首页品类或场景展示配置")
+    @Operation(summary = "更新首页展示配置")
     @PutMapping("/home-display")
     public ApiResponse<Void> updateHomeDisplay(@Valid @RequestBody TagHomeDisplayRequest request) {
         tagService.updateHomeDisplay(request);

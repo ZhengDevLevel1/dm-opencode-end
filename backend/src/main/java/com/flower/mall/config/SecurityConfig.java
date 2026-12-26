@@ -5,7 +5,6 @@ import com.flower.mall.security.RestSecurityHandlers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -54,15 +53,11 @@ public class SecurityConfig {
                         .authenticationEntryPoint(restSecurityHandlers)
                         .accessDeniedHandler(restSecurityHandlers))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/auth/login", "/api/auth/login/email",
-                                "/api/auth/register", "/api/auth/email-code").permitAll()
                         .requestMatchers("/doc.html", "/webjars/**", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/favicon.ico", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/recommendations/**",
-                                "/api/reviews/products/**", "/api/dict/**", "/api/appearance/**",
-                                "/api/announcements/**", "/api/catalog/**", "/api/stores/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/announcements/*/view").permitAll()
-                        .requestMatchers("/api/ai/**").permitAll()
+                        .requestMatchers("/api/public/**").permitAll()
+                        .requestMatchers("/api/common/auth/login", "/api/common/auth/login/email",
+                                "/api/common/auth/register", "/api/common/auth/email-code").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
                         .anyRequest().authenticated())

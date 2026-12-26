@@ -31,7 +31,7 @@ npm run preview     # 预览 dist
 | `VITE_AMAP_KEY` | 空（需配置） | 高德 JS API Key（不是 Web 服务/REST Key），用于地址选点、配送地图和门店地图 |
 | `VITE_AMAP_SECURITY_CODE` | 空（需配置） | 与 JS API Key 配套的安全密钥；2021-12-02 后创建的 Key 必须配置，否则地图/逆地理编码失败 |
 
-图片上传走登录接口 `POST /api/files/images`（multipart，字段 `file` 与 `category`，分类 `avatar`/`product`/`background`/`flower`/`review`/`service`，支持 JPG/PNG/WEBP/GIF，单张最大 5MB）。`product`、`flower` 仅 `ADMIN`/`STAFF` 可上传，其余分类登录用户可用；前端 `ImageUpload`/`MultiImageUpload` 负责上传、排序和失败占位；后端 MinIO 默认关闭，未启用时上传会报错，图片地址可直接保存到用户头像、商品字段或客服消息。
+图片上传走登录接口 `POST /api/common/files/images`（multipart，字段 `file` 与 `category`，分类 `avatar`/`product`/`background`/`flower`/`review`/`service`，支持 JPG/PNG/WEBP/GIF，单张最大 5MB）。`product`、`flower` 仅 `ADMIN`/`STAFF` 可上传，其余分类登录用户可用；前端 `ImageUpload`/`MultiImageUpload` 负责上传、排序和失败占位；后端 MinIO 默认关闭，未启用时上传会报错，图片地址可直接保存到用户头像、商品字段或客服消息。
 
 ## 路由与权限
 

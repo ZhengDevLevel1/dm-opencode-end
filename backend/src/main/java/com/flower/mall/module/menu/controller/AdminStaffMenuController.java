@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "店员菜单管理")
+@Tag(name = "管理员-店员菜单")
 @RestController
 @RequestMapping("/api/admin/staff-menus")
 @RequiredArgsConstructor
@@ -32,13 +32,13 @@ public class AdminStaffMenuController {
     private final StaffMenuService staffMenuService;
     private final StaffMenuActivityService staffMenuActivityService;
 
-    @Operation(summary = "店员列表与菜单配置")
+    @Operation(summary = "查询店员菜单列表")
     @GetMapping
     public ApiResponse<List<StaffMenuUserVO>> list() {
         return ApiResponse.ok(staffMenuService.listStaff());
     }
 
-    @Operation(summary = "分页查询店员菜单权限活动日志")
+    @Operation(summary = "查询店员菜单活动日志")
     @GetMapping("/activity")
     public ApiResponse<PageResult<OperationLog>> activity(
             @RequestParam(defaultValue = "1") long page,
@@ -47,7 +47,7 @@ public class AdminStaffMenuController {
         return ApiResponse.ok(staffMenuActivityService.page(page, size, targetUserId));
     }
 
-    @Operation(summary = "导出店员菜单权限活动日志 CSV")
+    @Operation(summary = "导出店员菜单活动日志")
     @GetMapping("/activity/export")
     public void exportActivity(
             @RequestParam(required = false) Long targetUserId,
@@ -55,13 +55,13 @@ public class AdminStaffMenuController {
         staffMenuActivityService.export(response, targetUserId);
     }
 
-    @Operation(summary = "查询指定店员的菜单配置")
+    @Operation(summary = "查询店员菜单详情")
     @GetMapping("/{userId}")
     public ApiResponse<StaffMenuUserVO> detail(@PathVariable Long userId) {
         return ApiResponse.ok(staffMenuService.getStaff(userId));
     }
 
-    @Operation(summary = "保存指定店员的菜单配置")
+    @Operation(summary = "更新店员菜单")
     @OperationLogRecord(module = StaffMenuActivityService.MODULE, operation = "保存菜单权限", saveParams = true)
     @PutMapping("/{userId}")
     public ApiResponse<StaffMenuUserVO> save(@PathVariable Long userId,

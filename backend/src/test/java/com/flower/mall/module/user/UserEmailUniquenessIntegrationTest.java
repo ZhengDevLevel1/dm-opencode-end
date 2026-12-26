@@ -77,7 +77,7 @@ class UserEmailUniquenessIntegrationTest {
     void profileEmailChangeRejectsExistingEmailRegardlessOfCase() throws Exception {
         String token = login("customer", "customer123");
 
-        mockMvc.perform(put("/api/auth/me")
+        mockMvc.perform(put("/api/common/auth/me")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -88,7 +88,7 @@ class UserEmailUniquenessIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("username", username, "password", password))))

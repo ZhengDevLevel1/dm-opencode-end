@@ -582,7 +582,7 @@ class AdminMaintenanceIntegrationTest {
                 Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
 
         String staffToken = login("staff", "staff123");
-        MvcResult result = mockMvc.perform(get("/api/staff/coupon-distributions/export")
+        MvcResult result = mockMvc.perform(get("/api/staff/coupons/distributions/export")
                         .header("Authorization", "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(result1 -> assertThat(result1.getResponse().getContentType())
@@ -596,7 +596,7 @@ class AdminMaintenanceIntegrationTest {
         assertThat(csv).contains("优惠券名称", "retention-coupon-export", "export remark");
 
         String customerToken = login("customer", "customer123");
-        mockMvc.perform(get("/api/staff/coupon-distributions/export")
+        mockMvc.perform(get("/api/staff/coupons/distributions/export")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isForbidden());
     }
@@ -781,7 +781,7 @@ class AdminMaintenanceIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

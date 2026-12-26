@@ -43,7 +43,7 @@ public class StaffOrderController {
     private final FulfillmentService fulfillmentService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "导出订单 CSV")
+    @Operation(summary = "导出订单")
     @GetMapping("/export")
     public void export(
             @RequestParam(required = false) String status,
@@ -54,7 +54,7 @@ public class StaffOrderController {
         dataExportService.exportOrders(response, status, keyword, start, end);
     }
 
-    @Operation(summary = "店员订单分页查询")
+    @Operation(summary = "查询订单列表")
     @GetMapping
     public ApiResponse<PageResult<OrderVO>> page(
             @RequestParam(defaultValue = "1") long page,
@@ -66,7 +66,7 @@ public class StaffOrderController {
         return ApiResponse.ok(orderService.pageForStaff(page, size, status, keyword, start, end));
     }
 
-    @Operation(summary = "店员查看订单详情")
+    @Operation(summary = "查询订单详情")
     @GetMapping("/{id}")
     public ApiResponse<OrderVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(orderService.detailForStaff(id));
@@ -89,7 +89,7 @@ public class StaffOrderController {
                 request.getTrackingNo()));
     }
 
-    @Operation(summary = "店员取消订单")
+    @Operation(summary = "取消订单")
     @PostMapping("/{id}/cancel")
     @OperationLogRecord(module = "履约", operation = "店员取消订单")
     public ApiResponse<OrderVO> cancel(@PathVariable Long id,
@@ -97,7 +97,7 @@ public class StaffOrderController {
         return ApiResponse.ok(orderService.cancelByStaff(id, request == null ? null : request.getReason()));
     }
 
-    @Operation(summary = "快速退款（仅已支付且未接单）")
+    @Operation(summary = "快速退款")
     @PostMapping("/{id}/quick-refund")
     @OperationLogRecord(module = "履约", operation = "快速退款")
     public ApiResponse<OrderVO> quickRefund(@PathVariable Long id,
@@ -105,7 +105,7 @@ public class StaffOrderController {
         return ApiResponse.ok(orderService.quickRefund(id, request == null ? null : request.getReason()));
     }
 
-    @Operation(summary = "处理售后申请")
+    @Operation(summary = "处理售后")
     @PostMapping("/{id}/after-sale")
     @OperationLogRecord(module = "履约", operation = "处理售后")
     public ApiResponse<OrderVO> handleAfterSale(@PathVariable Long id,
@@ -113,7 +113,7 @@ public class StaffOrderController {
         return ApiResponse.ok(orderService.handleAfterSale(id, request));
     }
 
-    @Operation(summary = "履约记录查询")
+    @Operation(summary = "查询履约记录")
     @GetMapping("/{id}/fulfillments")
     public ApiResponse<List<FulfillmentVO>> fulfillments(@PathVariable Long id) {
         return ApiResponse.ok(fulfillmentService.listForStaff(id));

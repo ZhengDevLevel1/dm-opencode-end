@@ -16,33 +16,33 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "用户偏好")
+@Tag(name = "通用-主题偏好")
 @RestController
-@RequestMapping("/api/auth/preferences")
+@RequestMapping("/api/common/preferences")
 @RequiredArgsConstructor
 public class ThemePreferenceController {
 
     private final ThemePreferenceService themePreferenceService;
 
-    @Operation(summary = "获取当前用户的外观偏好")
+    @Operation(summary = "查询外观偏好")
     @GetMapping
     public ApiResponse<ThemePreferenceVO> get() {
         return ApiResponse.ok(themePreferenceService.get());
     }
 
-    @Operation(summary = "保存当前用户的外观偏好")
+    @Operation(summary = "更新外观偏好")
     @PutMapping
     public ApiResponse<ThemePreferenceVO> update(@Valid @RequestBody ThemePreferenceRequest request) {
         return ApiResponse.ok(themePreferenceService.update(request));
     }
 
-    @Operation(summary = "获取当前用户的地图选点偏好")
+    @Operation(summary = "查询地图选点偏好")
     @GetMapping("/map")
     public ApiResponse<MapPreferenceVO> getMap() {
         return ApiResponse.ok(themePreferenceService.getMap());
     }
 
-    @Operation(summary = "保存当前用户的地图选点偏好")
+    @Operation(summary = "更新地图选点偏好")
     @PutMapping("/map")
     public ApiResponse<MapPreferenceVO> updateMap(@Valid @RequestBody MapPreferenceRequest request) {
         return ApiResponse.ok(themePreferenceService.updateMap(request));

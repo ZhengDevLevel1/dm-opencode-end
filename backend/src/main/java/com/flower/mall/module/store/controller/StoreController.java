@@ -12,15 +12,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "店铺-公开数据")
+@Tag(name = "公开-门店信息")
 @RestController
-@RequestMapping("/api/stores")
+@RequestMapping("/api/public/stores")
 @RequiredArgsConstructor
 public class StoreController {
 
     private final StoreService storeService;
 
-    @Operation(summary = "启用的店铺列表")
+    @Operation(summary = "查询门店列表")
     @GetMapping
     public ApiResponse<List<StoreVO>> list() {
         return ApiResponse.ok(storeService.listEnabled());

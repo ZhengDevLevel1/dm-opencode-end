@@ -4,6 +4,8 @@ import com.flower.mall.common.api.ApiResponse;
 import com.flower.mall.module.coupon.dto.CouponFestivalSaveRequest;
 import com.flower.mall.module.coupon.dto.CouponFestivalVO;
 import com.flower.mall.module.coupon.service.CouponFestivalService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,25 +20,29 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "管理员-节日配置")
 @RestController
-@RequestMapping("/api/admin/coupon-festivals")
+@RequestMapping("/api/admin/coupons/festivals")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminCouponFestivalController {
 
     private final CouponFestivalService couponFestivalService;
 
+    @Operation(summary = "查询节日列表")
     @GetMapping
     public ApiResponse<List<CouponFestivalVO>> list() {
         return ApiResponse.ok(couponFestivalService.list());
     }
 
+    @Operation(summary = "新增节日")
     @PostMapping
     public ApiResponse<CouponFestivalVO> create(
             @Valid @RequestBody CouponFestivalSaveRequest request) {
         return ApiResponse.ok(couponFestivalService.create(request));
     }
 
+    @Operation(summary = "更新节日")
     @PutMapping("/{id}")
     public ApiResponse<CouponFestivalVO> update(
             @PathVariable Long id,
@@ -44,6 +50,7 @@ public class AdminCouponFestivalController {
         return ApiResponse.ok(couponFestivalService.update(id, request));
     }
 
+    @Operation(summary = "删除节日")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         couponFestivalService.delete(id);

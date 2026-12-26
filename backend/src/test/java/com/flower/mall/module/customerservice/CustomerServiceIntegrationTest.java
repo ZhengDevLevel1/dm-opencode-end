@@ -37,7 +37,7 @@ class CustomerServiceIntegrationTest {
     void customerCanSendProductAndOrderContext() throws Exception {
         String token = login("customer", "customer123");
 
-        MvcResult initial = mockMvc.perform(get("/api/service/conversation")
+        MvcResult initial = mockMvc.perform(get("/api/customer/service/conversation")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.messages.length()").value(0))
@@ -45,7 +45,7 @@ class CustomerServiceIntegrationTest {
                 .andReturn();
         long conversationId = dataId(initial, "conversation");
 
-        mockMvc.perform(post("/api/service/context")
+        mockMvc.perform(post("/api/customer/service/context")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -63,7 +63,7 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[0].context.wrapName").value("雾面米白"))
                 .andExpect(jsonPath("$.data.messages[0].context.quantity").value(2));
 
-        mockMvc.perform(post("/api/service/context")
+        mockMvc.perform(post("/api/customer/service/context")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -76,7 +76,7 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[1].context.statusLabel").value("已完成"))
                 .andExpect(jsonPath("$.data.messages[1].context.items.length()").value(2));
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -88,7 +88,7 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[2].content").value("这款花可以明天上午送达吗？"));
 
         String aliceToken = login("alice", "alice123");
-        mockMvc.perform(post("/api/service/context")
+        mockMvc.perform(post("/api/customer/service/context")
                         .header("Authorization", "Bearer " + aliceToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -103,7 +103,7 @@ class CustomerServiceIntegrationTest {
         String staffToken = login("staff", "staff123");
         String adminToken = login("admin", "admin123");
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -163,19 +163,19 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[1].senderRole").value("STAFF"))
                 .andExpect(jsonPath("$.data.messages[1].senderName").value("花艺店员"));
 
-        mockMvc.perform(get("/api/service/unread")
+        mockMvc.perform(get("/api/customer/service/unread")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(1));
 
-        mockMvc.perform(get("/api/service/conversation")
+        mockMvc.perform(get("/api/customer/service/conversation")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.customerUnread").value(0))
                 .andExpect(jsonPath("$.data.messages[1].content")
                         .value("今天下午会安排配送，请留意电话。"));
 
-        mockMvc.perform(get("/api/service/unread")
+        mockMvc.perform(get("/api/customer/service/unread")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(0));
@@ -201,7 +201,7 @@ class CustomerServiceIntegrationTest {
         String staffToken = login("staff", "staff123");
         String adminToken = login("admin", "admin123");
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -257,7 +257,7 @@ class CustomerServiceIntegrationTest {
         String customerToken = login("customer", "customer123");
         String staffToken = login("staff", "staff123");
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -272,7 +272,7 @@ class CustomerServiceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.lockedByMe").value(true));
 
-        mockMvc.perform(delete("/api/service/conversation")
+        mockMvc.perform(delete("/api/customer/service/conversation")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversation.id").value(conversationId))
@@ -291,7 +291,7 @@ class CustomerServiceIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9203));
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -309,14 +309,14 @@ class CustomerServiceIntegrationTest {
         String aliceToken = login("alice", "alice123");
         String staffToken = login("staff", "staff123");
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"content":"我想咨询玫瑰的养护。"}
                                 """))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", "Bearer " + aliceToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -339,7 +339,7 @@ class CustomerServiceIntegrationTest {
     }
 
     private long customerConversationId(String token) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/service/conversation")
+        MvcResult result = mockMvc.perform(get("/api/customer/service/conversation")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -354,7 +354,7 @@ class CustomerServiceIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

@@ -35,13 +35,13 @@ class ThemePreferenceIntegrationTest {
         String customer = login("customer", "customer123");
         String alice = login("alice", "alice123");
 
-        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         String body = themePreferenceBody();
 
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -63,7 +63,7 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.couponStaffOverview").value(true))
                 .andExpect(jsonPath("$.data.couponStaffCardChart").value(true));
 
-        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mode").value("dark"))
                 .andExpect(jsonPath("$.data.radius").value("round"))
@@ -80,7 +80,7 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.couponStaffOverview").value(true))
                 .andExpect(jsonPath("$.data.couponStaffCardChart").value(true));
 
-        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(alice)))
+        mockMvc.perform(get("/api/common/preferences").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
@@ -91,14 +91,14 @@ class ThemePreferenceIntegrationTest {
         String body = themePreferenceBody()
                 .replace("\"background\": \"gradient\"", "\"background\": \"animated\"");
 
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.background").value("animated"));
 
-        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.background").value("animated"));
     }
@@ -109,7 +109,7 @@ class ThemePreferenceIntegrationTest {
         String body = themePreferenceBody()
                 .replace("\"background\": \"gradient\"", "\"background\": \"video\"");
 
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -122,7 +122,7 @@ class ThemePreferenceIntegrationTest {
         String customer = login("customer", "customer123");
         String alice = login("alice", "alice123");
 
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(themePreferenceBody("true", "true")))
@@ -130,12 +130,12 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.sidebarPinned").value(false))
                 .andExpect(jsonPath("$.data.sidebarLocked").value(true));
 
-        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sidebarPinned").value(false))
                 .andExpect(jsonPath("$.data.sidebarLocked").value(true));
 
-        mockMvc.perform(get("/api/auth/preferences").header("Authorization", bearer(alice)))
+        mockMvc.perform(get("/api/common/preferences").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
@@ -145,12 +145,12 @@ class ThemePreferenceIntegrationTest {
         String customer = login("customer", "customer123");
         String alice = login("alice", "alice123");
 
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(false))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(true));
 
-        mockMvc.perform(put("/api/auth/preferences/map")
+        mockMvc.perform(put("/api/common/preferences/map")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"snapToLandmark\":true,\"showDeliveryRadius\":false}"))
@@ -158,17 +158,17 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.snapToLandmark").value(true))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
 
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(true))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
 
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(alice)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(false))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(true));
 
-        mockMvc.perform(put("/api/auth/preferences/map")
+        mockMvc.perform(put("/api/common/preferences/map")
                         .header("Authorization", bearer(alice))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"showDeliveryRadius\":false}"))
@@ -176,11 +176,11 @@ class ThemePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.data.snapToLandmark").value(false))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
 
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(true))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(alice)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(alice)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(false))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
@@ -189,12 +189,12 @@ class ThemePreferenceIntegrationTest {
     @Test
     void defaultThemePreferenceKeepsMapSnapDisabled() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(themePreferenceBody()))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(false))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(true));
@@ -203,7 +203,7 @@ class ThemePreferenceIntegrationTest {
     @Test
     void mapPreferenceRequiresValue() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences/map")
+        mockMvc.perform(put("/api/common/preferences/map")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -214,19 +214,19 @@ class ThemePreferenceIntegrationTest {
     @Test
     void themeUpdatePreservesMapPreference() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences/map")
+        mockMvc.perform(put("/api/common/preferences/map")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"snapToLandmark\":true,\"showDeliveryRadius\":false}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(themePreferenceBody()))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/auth/preferences/map").header("Authorization", bearer(customer)))
+        mockMvc.perform(get("/api/common/preferences/map").header("Authorization", bearer(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapToLandmark").value(true))
                 .andExpect(jsonPath("$.data.showDeliveryRadius").value(false));
@@ -235,7 +235,7 @@ class ThemePreferenceIntegrationTest {
     @Test
     void invalidPreferenceIsRejected() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -256,7 +256,7 @@ class ThemePreferenceIntegrationTest {
         String customer = login("customer", "customer123");
         String body = themePreferenceBody()
                 .replace("\"navLayout\": \"top\"", "\"navLayout\": \"bottom\"");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -269,7 +269,7 @@ class ThemePreferenceIntegrationTest {
         String customer = login("customer", "customer123");
         String body = themePreferenceBody()
                 .replace("\"mascotModel\": \"Ava\"", "\"mascotModel\": \"Miku\"");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -280,7 +280,7 @@ class ThemePreferenceIntegrationTest {
     @Test
     void invalidFontFamilyIsRejected() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -299,7 +299,7 @@ class ThemePreferenceIntegrationTest {
     @Test
     void invalidFontSizeIsRejected() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -318,7 +318,7 @@ class ThemePreferenceIntegrationTest {
     @Test
     void missingSidebarLockedIsRejected() throws Exception {
         String customer = login("customer", "customer123");
-        mockMvc.perform(put("/api/auth/preferences")
+        mockMvc.perform(put("/api/common/preferences")
                         .header("Authorization", bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -373,7 +373,7 @@ class ThemePreferenceIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("username", username, "password", password))))

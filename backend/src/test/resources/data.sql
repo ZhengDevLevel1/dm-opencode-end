@@ -194,7 +194,7 @@ INSERT INTO recommendation_log (id, user_id, scene, festival, season, cold_start
 (2, 5, '日常', '无', 'SPRING', 1, '{"content":0.4,"popularity":0.2,"festival":0.25,"rating":0.15}', '7,9,10,3', '[{"productId":7,"score":0.81},{"productId":9,"score":0.78}]', DATEADD('DAY', -1, CURRENT_TIMESTAMP));
 
 INSERT INTO operation_log (id, user_id, username, module, operation, method, request_uri, request_method, request_params, success, error_message, ip, duration_ms, created_at) VALUES
-(1, 1, 'admin', '认证', '用户登录', 'AuthController.login', '/api/auth/login', 'POST', '{"username":"admin"}', 1, NULL, '127.0.0.1', 42, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
+(1, 1, 'admin', '认证', '用户登录', 'AuthController.login', '/api/common/auth/login', 'POST', '{"username":"admin"}', 1, NULL, '127.0.0.1', 42, DATEADD('DAY', -1, CURRENT_TIMESTAMP)),
 (2, 2, 'staff', '履约管理', '订单接单', 'StaffOrderController.accept', '/api/staff/orders/1/accept', 'POST', NULL, 1, NULL, '127.0.0.1', 31, DATEADD('DAY', -5, CURRENT_TIMESTAMP));
 
 INSERT INTO ai_knowledge_document (id, title, category, assistant_scopes, content, source, enabled) VALUES

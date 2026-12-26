@@ -35,12 +35,12 @@ class AddressBookIntegrationTest {
 
     @Test
     void addressBookRequiresLoginAndOnlyExposesOwnAddresses() throws Exception {
-        mockMvc.perform(get("/api/addresses"))
+        mockMvc.perform(get("/api/customer/addresses"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
 
         String token = login("customer", "customer123");
-        mockMvc.perform(get("/api/addresses")
+        mockMvc.perform(get("/api/customer/addresses")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
@@ -48,7 +48,7 @@ class AddressBookIntegrationTest {
                 .andExpect(jsonPath("$.data[0].isDefault").value(true))
                 .andExpect(jsonPath("$.data[0].fullAddress").value("上海市徐汇区衡山路88号1号楼502"));
 
-        mockMvc.perform(get("/api/addresses/3")
+        mockMvc.perform(get("/api/customer/addresses/3")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(9001));
@@ -60,7 +60,7 @@ class AddressBookIntegrationTest {
         long firstId = createAddress(token, "鲍勃", "13900000005", "家", "上海市测试路1号", false);
         long secondId = createAddress(token, "鲍勃", "13900000005", "公司", "上海市测试路2号", false);
 
-        mockMvc.perform(get("/api/addresses")
+        mockMvc.perform(get("/api/customer/addresses")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(firstId))
@@ -68,16 +68,16 @@ class AddressBookIntegrationTest {
                 .andExpect(jsonPath("$.data[1].id").value(secondId))
                 .andExpect(jsonPath("$.data[1].isDefault").value(false));
 
-        mockMvc.perform(put("/api/addresses/" + secondId + "/default")
+        mockMvc.perform(put("/api/customer/addresses/" + secondId + "/default")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.isDefault").value(true));
 
-        mockMvc.perform(delete("/api/addresses/" + secondId)
+        mockMvc.perform(delete("/api/customer/addresses/" + secondId)
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/addresses")
+        mockMvc.perform(get("/api/customer/addresses")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -91,7 +91,7 @@ class AddressBookIntegrationTest {
         for (int i = 1; i <= 10; i++) {
             createAddress(token, "鲍勃", "13900000005", "地址" + i, "上海市测试路" + i + "号", false);
         }
-        mockMvc.perform(post("/api/addresses")
+        mockMvc.perform(post("/api/customer/addresses")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(addressJson("鲍勃", "13900000005", "额外地址", "上海市测试路11号", false)))
@@ -104,7 +104,7 @@ class AddressBookIntegrationTest {
         String customerToken = login("customer", "customer123");
         long cartItemId = addToCart(customerToken, 16L, 1);
 
-        MvcResult result = mockMvc.perform(post("/api/orders")
+        MvcResult result = mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -135,7 +135,7 @@ class AddressBookIntegrationTest {
     void otherUsersAddressCannotBeUsedForOrder() throws Exception {
         String customerToken = login("customer", "customer123");
         long cartItemId = addToCart(customerToken, 16L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -149,7 +149,7 @@ class AddressBookIntegrationTest {
 
     private long createAddress(String token, String receiverName, String phone,
                                String label, String detail, boolean makeDefault) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/addresses")
+        MvcResult result = mockMvc.perform(post("/api/customer/addresses")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(addressJson(receiverName, phone, label, detail, makeDefault)))
@@ -169,7 +169,7 @@ class AddressBookIntegrationTest {
     }
 
     private long addToCart(String token, long productId, int quantity) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/cart/items")
+        MvcResult result = mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -181,7 +181,7 @@ class AddressBookIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

@@ -23,9 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-@Tag(name = "数据字典")
+@Tag(name = "公开-数据字典")
 @RestController
-@RequestMapping("/api/dict")
+@RequestMapping("/api/public/dict")
 @RequiredArgsConstructor
 public class DictController {
 
@@ -34,7 +34,7 @@ public class DictController {
     private final TagService tagService;
     private final MetricConfigService metricConfigService;
 
-    @Operation(summary = "获取全部枚举字典")
+    @Operation(summary = "查询数据字典")
     @GetMapping("/options")
     public ApiResponse<Map<String, Object>> options() {
         Map<String, Object> options = new LinkedHashMap<>();

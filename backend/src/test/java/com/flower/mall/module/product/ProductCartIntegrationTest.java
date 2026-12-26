@@ -33,14 +33,14 @@ class ProductCartIntegrationTest {
 
     @Test
     void seasonFilterIncludesAllSeasonProductsAndRejectsInvalidValue() throws Exception {
-        mockMvc.perform(get("/api/products")
+        mockMvc.perform(get("/api/public/products")
                         .param("season", "SUMMER")
                         .param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(10))
                 .andExpect(jsonPath("$.data.records[0].id").isNumber());
 
-        mockMvc.perform(get("/api/products")
+        mockMvc.perform(get("/api/public/products")
                         .param("season", "RAINY"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
@@ -50,7 +50,7 @@ class ProductCartIntegrationTest {
     void mergedCartQuantityCannotExceedPerProductLimit() throws Exception {
         String token = login("customer", "customer123");
 
-        mockMvc.perform(post("/api/cart/items")
+        mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -59,7 +59,7 @@ class ProductCartIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.quantity").value(99));
 
-        mockMvc.perform(post("/api/cart/items")
+        mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -68,7 +68,7 @@ class ProductCartIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(3003));
 
-        mockMvc.perform(get("/api/cart")
+        mockMvc.perform(get("/api/customer/cart")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -106,7 +106,7 @@ class ProductCartIntegrationTest {
 
         String customerToken = login("customer", "customer123");
         long cartItemId = addToCart(customerToken, productId, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -144,7 +144,7 @@ class ProductCartIntegrationTest {
     }
 
     private long addToCart(String token, long productId, int quantity) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/cart/items")
+        MvcResult result = mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -157,7 +157,7 @@ class ProductCartIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

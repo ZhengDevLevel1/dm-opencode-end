@@ -106,7 +106,7 @@ class RecommendationAdviceIntegrationTest {
     void catalogMetricsUseProductListLogs() throws Exception {
         jdbcTemplate.update("DELETE FROM recommendation_log");
 
-        mockMvc.perform(get("/api/products")
+        mockMvc.perform(get("/api/public/products")
                         .param("page", "1")
                         .param("size", "5"))
                 .andExpect(status().isOk());
@@ -413,7 +413,7 @@ class RecommendationAdviceIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

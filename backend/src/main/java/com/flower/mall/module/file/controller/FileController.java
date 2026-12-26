@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-@Tag(name = "文件上传")
+@Tag(name = "通用-文件上传")
 @RestController
-@RequestMapping("/api/files")
+@RequestMapping("/api/common/files")
 @RequiredArgsConstructor
 public class FileController {
 

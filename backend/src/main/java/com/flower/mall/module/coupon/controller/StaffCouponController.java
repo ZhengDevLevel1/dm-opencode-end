@@ -41,13 +41,13 @@ public class StaffCouponController {
     private final CouponDistributionService couponDistributionService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "可发放优惠券")
+    @Operation(summary = "查询可发放优惠券")
     @GetMapping("/coupons/options")
     public ApiResponse<List<CouponVO>> options() {
         return ApiResponse.ok(staffCouponService.options());
     }
 
-    @Operation(summary = "优惠券发放数量上限（1亿）")
+    @Operation(summary = "查询优惠券发放数量上限")
     @GetMapping("/coupons/quantity-limit")
     public ApiResponse<CouponQuantityLimitVO> quantityLimit() {
         CouponQuantityLimitVO limit = new CouponQuantityLimitVO();
@@ -62,7 +62,7 @@ public class StaffCouponController {
         return ApiResponse.ok(staffCouponService.issuedForOrder(id));
     }
 
-    @Operation(summary = "向订单客户发放优惠券")
+    @Operation(summary = "发放订单优惠券")
     @PostMapping("/orders/{id}/coupons")
     @OperationLogRecord(module = "履约", operation = "发放优惠券")
     public ApiResponse<List<CustomerCouponVO>> issue(
@@ -71,20 +71,20 @@ public class StaffCouponController {
         return ApiResponse.ok(staffCouponService.issue(id, request));
     }
 
-    @Operation(summary = "优惠券发放记录")
-    @GetMapping("/coupon-distributions")
+    @Operation(summary = "查询优惠券发放记录")
+    @GetMapping("/coupons/distributions")
     public ApiResponse<List<CouponDistributionVO>> distributions() {
         return ApiResponse.ok(couponDistributionService.list());
     }
 
-    @Operation(summary = "导出优惠券发放记录 CSV")
-    @GetMapping("/coupon-distributions/export")
+    @Operation(summary = "导出优惠券发放记录")
+    @GetMapping("/coupons/distributions/export")
     public void exportDistributions(HttpServletResponse response) {
         dataExportService.exportCouponDistributions(response);
     }
 
-    @Operation(summary = "创建优惠券发放")
-    @PostMapping("/coupon-distributions")
+    @Operation(summary = "新增优惠券发放")
+    @PostMapping("/coupons/distributions")
     @OperationLogRecord(module = "优惠券发放", operation = "创建优惠券发放")
     public ApiResponse<CouponDistributionVO> createDistribution(
             @Valid @RequestBody CouponDistributionSaveRequest request) {
@@ -92,14 +92,14 @@ public class StaffCouponController {
     }
 
     @Operation(summary = "删除优惠券发放")
-    @DeleteMapping("/coupon-distributions/{id}")
+    @DeleteMapping("/coupons/distributions/{id}")
     @OperationLogRecord(module = "优惠券发放", operation = "删除优惠券发放")
     public ApiResponse<Void> deleteDistribution(@PathVariable Long id) {
         couponDistributionService.delete(id);
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "搜索可发放优惠券的顾客")
+    @Operation(summary = "搜索可发放优惠券的用户")
     @GetMapping("/coupons/customers")
     public ApiResponse<List<UserVO>> customers(@RequestParam(required = false) String keyword) {
         return ApiResponse.ok(couponDistributionService.searchCustomers(keyword));

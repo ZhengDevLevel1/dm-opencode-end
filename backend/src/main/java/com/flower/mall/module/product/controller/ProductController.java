@@ -15,27 +15,27 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "商品浏览与检索")
+@Tag(name = "公开-商品浏览")
 @RestController
-@RequestMapping("/api/products")
+@RequestMapping("/api/public/products")
 @RequiredArgsConstructor
 public class ProductController {
 
     private final ProductService productService;
 
-    @Operation(summary = "组合条件分页检索商品")
+    @Operation(summary = "查询商品列表")
     @GetMapping
     public ApiResponse<PageResult<ProductVO>> page(ProductQuery query) {
         return ApiResponse.ok(productService.pageVO(query, false));
     }
 
-    @Operation(summary = "热销商品（Redis 缓存）")
+    @Operation(summary = "查询热销商品")
     @GetMapping("/hot")
     public ApiResponse<List<ProductVO>> hot() {
         return ApiResponse.ok(productService.hotProducts());
     }
 
-    @Operation(summary = "商品详情")
+    @Operation(summary = "查询商品详情")
     @GetMapping("/{id}")
     public ApiResponse<ProductVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(productService.detail(id, false));

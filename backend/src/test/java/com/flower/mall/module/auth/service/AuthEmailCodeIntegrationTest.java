@@ -71,7 +71,7 @@ class AuthEmailCodeIntegrationTest {
 
     @Test
     void registerWithEmailCode() throws Exception {
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"newbie@flower.test","scene":"REGISTER"}
@@ -80,7 +80,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(jsonPath("$.code").value(200));
 
         // 60 秒内重复发送会被频控拦截
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"newbie@flower.test","scene":"REGISTER"}
@@ -88,7 +88,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value(1007));
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/common/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"newbie","password":"newbie123",
@@ -97,7 +97,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1006));
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/common/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"newbie","password":"newbie123",
@@ -109,7 +109,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(jsonPath("$.data.user.email").value("newbie@flower.test"))
                 .andExpect(jsonPath("$.data.user.role").value("CUSTOMER"));
 
-        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+        MvcResult loginResult = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"newbie","password":"newbie123"}
@@ -118,7 +118,7 @@ class AuthEmailCodeIntegrationTest {
                 .andReturn();
         String token = objectMapper.readTree(loginResult.getResponse().getContentAsString())
                 .path("data").path("token").asText();
-        mockMvc.perform(get("/api/auth/preferences")
+        mockMvc.perform(get("/api/common/preferences")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mode").value("light"))
@@ -138,7 +138,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(jsonPath("$.data.componentOpacity").value(0.999));
 
         // 邮箱已完成注册后不能再发送注册验证码
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"newbie@flower.test","scene":"REGISTER"}
@@ -154,14 +154,14 @@ class AuthEmailCodeIntegrationTest {
         long couponId = createCoupon(adminToken, "注册新客券");
         long distributionId = createNewUserDistribution(staffToken, couponId);
 
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"newcoupon@flower.test","scene":"REGISTER"}
                                 """))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/common/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"newcoupon","password":"newcoupon123",
@@ -183,14 +183,14 @@ class AuthEmailCodeIntegrationTest {
 
     @Test
     void loginWithEmailCode() throws Exception {
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"customer@flower.local","scene":"LOGIN"}
                                 """))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/auth/login/email")
+        mockMvc.perform(post("/api/common/auth/login/email")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"customer@flower.local","code":"111111"}
@@ -198,7 +198,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1006));
 
-        mockMvc.perform(post("/api/auth/login/email")
+        mockMvc.perform(post("/api/common/auth/login/email")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"customer@flower.local","code":"246810"}
@@ -214,7 +214,7 @@ class AuthEmailCodeIntegrationTest {
         String token = login("customer", "customer123");
 
         // 既没有原密码也没有验证码时拒绝
-        mockMvc.perform(put("/api/auth/password")
+        mockMvc.perform(put("/api/common/auth/password")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -222,14 +222,14 @@ class AuthEmailCodeIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"customer@flower.local","scene":"CHANGE_PASSWORD"}
                                 """))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(put("/api/auth/password")
+        mockMvc.perform(put("/api/common/auth/password")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -238,7 +238,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1006));
 
-        mockMvc.perform(put("/api/auth/password")
+        mockMvc.perform(put("/api/common/auth/password")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -255,7 +255,7 @@ class AuthEmailCodeIntegrationTest {
         String token = login("customer", "customer123");
 
         // 目标邮箱已被其他账号占用时不能发送验证码
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"alice@flower.local","scene":"CHANGE_EMAIL"}
@@ -263,7 +263,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(1009));
 
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"customer-new@flower.test","scene":"CHANGE_EMAIL"}
@@ -271,7 +271,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isOk());
 
         // 缺少验证码时拒绝修改
-        mockMvc.perform(put("/api/auth/me")
+        mockMvc.perform(put("/api/common/auth/me")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -279,7 +279,7 @@ class AuthEmailCodeIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(put("/api/auth/me")
+        mockMvc.perform(put("/api/common/auth/me")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -288,7 +288,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1006));
 
-        mockMvc.perform(put("/api/auth/me")
+        mockMvc.perform(put("/api/common/auth/me")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -300,7 +300,7 @@ class AuthEmailCodeIntegrationTest {
 
     @Test
     void emailSceneChecks() throws Exception {
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"nobody@flower.test","scene":"LOGIN"}
@@ -308,7 +308,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(1008));
 
-        mockMvc.perform(post("/api/auth/email-code")
+        mockMvc.perform(post("/api/common/auth/email-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"disabled@flower.local","scene":"LOGIN"}
@@ -316,7 +316,7 @@ class AuthEmailCodeIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(1004));
 
-        mockMvc.perform(post("/api/auth/login/email")
+        mockMvc.perform(post("/api/common/auth/login/email")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"nobody@flower.test","code":"246810"}
@@ -341,7 +341,7 @@ class AuthEmailCodeIntegrationTest {
     }
 
     private long createNewUserDistribution(String staffToken, long couponId) throws Exception {
-        String body = mockMvc.perform(post("/api/staff/coupon-distributions")
+        String body = mockMvc.perform(post("/api/staff/coupons/distributions")
                         .header("Authorization", "Bearer " + staffToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -357,7 +357,7 @@ class AuthEmailCodeIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        String body = mockMvc.perform(post("/api/auth/login")
+        String body = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 Map.of("username", username, "password", password))))

@@ -32,7 +32,7 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
 
-    @Operation(summary = "人工调整商品库存")
+    @Operation(summary = "调整商品库存")
     @PostMapping("/products/{id}/stock")
     @OperationLogRecord(module = "库存管理", operation = "人工调整库存")
     public ApiResponse<InventoryRecord> adjustStock(@PathVariable Long id,
@@ -40,7 +40,7 @@ public class InventoryController {
         return ApiResponse.ok(inventoryService.adjustStock(id, request.getDelta(), request.getRemark()));
     }
 
-    @Operation(summary = "分页查询库存变动记录")
+    @Operation(summary = "查询库存变动记录")
     @GetMapping("/inventory")
     public ApiResponse<PageResult<InventoryRecord>> page(
             @RequestParam(defaultValue = "1") long page,

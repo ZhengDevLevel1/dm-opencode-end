@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "管理端首页公告")
+@Tag(name = "管理员-公告管理")
 @RestController
 @RequestMapping("/api/admin/announcements")
 @RequiredArgsConstructor
@@ -28,13 +28,13 @@ public class AnnouncementAdminController {
 
     private final AnnouncementService announcementService;
 
-    @Operation(summary = "获取全部公告")
+    @Operation(summary = "查询公告列表")
     @GetMapping
     public ApiResponse<List<AnnouncementVO>> list() {
         return ApiResponse.ok(announcementService.listAll());
     }
 
-    @Operation(summary = "新建公告")
+    @Operation(summary = "新增公告")
     @PostMapping
     @OperationLogRecord(module = "首页公告", operation = "新建公告")
     public ApiResponse<AnnouncementVO> create(@Valid @RequestBody AnnouncementRequest request) {

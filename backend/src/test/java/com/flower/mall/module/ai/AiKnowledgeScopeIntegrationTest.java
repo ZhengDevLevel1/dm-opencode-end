@@ -118,7 +118,7 @@ class AiKnowledgeScopeIntegrationTest {
         String customerToken = login("customer", "customer123");
 
         long staffConversationId = createConversation("/api/staff/ai/conversations", staffToken);
-        long floristConversationId = createConversation("/api/ai/conversations", staffToken);
+        long floristConversationId = createConversation("/api/public/ai/conversations", staffToken);
 
         mockMvc.perform(get("/api/staff/ai/conversations")
                         .header("Authorization", "Bearer " + staffToken))
@@ -126,7 +126,7 @@ class AiKnowledgeScopeIntegrationTest {
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].id").value(staffConversationId));
 
-        mockMvc.perform(get("/api/ai/conversations")
+        mockMvc.perform(get("/api/public/ai/conversations")
                         .header("Authorization", "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -136,7 +136,7 @@ class AiKnowledgeScopeIntegrationTest {
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/ai/conversations/" + staffConversationId)
+        mockMvc.perform(get("/api/public/ai/conversations/" + staffConversationId)
                         .header("Authorization", "Bearer " + staffToken))
                 .andExpect(status().isNotFound());
 
@@ -208,7 +208,7 @@ class AiKnowledgeScopeIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

@@ -161,24 +161,24 @@ import type {
 } from "@/types/api";
 
 export const appearanceService = {
-  authBackground: () => api.get<AuthBackgroundVO>("/appearance/auth-background"),
+  authBackground: () => api.get<AuthBackgroundVO>("/public/appearance/auth-background"),
   updateAuthBackground: (body: AuthBackgroundRequest) =>
     api.put<AuthBackgroundVO>("/admin/appearance/auth-background", body),
 };
 
 export const authService = {
   login: (body: LoginRequest) =>
-    api.post<LoginResponse>("/auth/login", body, { skipAuthRedirect: true }),
+    api.post<LoginResponse>("/common/auth/login", body, { skipAuthRedirect: true }),
   loginByEmail: (body: EmailCodeLoginRequest) =>
-    api.post<LoginResponse>("/auth/login/email", body, { skipAuthRedirect: true }),
+    api.post<LoginResponse>("/common/auth/login/email", body, { skipAuthRedirect: true }),
   sendEmailCode: (body: EmailCodeRequest) =>
-    api.post<void>("/auth/email-code", body, { skipAuthRedirect: true }),
+    api.post<void>("/common/auth/email-code", body, { skipAuthRedirect: true }),
   register: (body: RegisterRequest) =>
-    api.post<LoginResponse>("/auth/register", body, { skipAuthRedirect: true }),
-  logout: () => api.post<void>("/auth/logout", undefined, { skipAuthRedirect: true }),
-  me: () => api.get<UserVO>("/auth/me", { skipAuthRedirect: true }),
-  updateProfile: (body: UpdateProfileRequest) => api.put<UserVO>("/auth/me", body),
-  changePassword: (body: ChangePasswordRequest) => api.put<void>("/auth/password", body),
+    api.post<LoginResponse>("/common/auth/register", body, { skipAuthRedirect: true }),
+  logout: () => api.post<void>("/common/auth/logout", undefined, { skipAuthRedirect: true }),
+  me: () => api.get<UserVO>("/common/auth/me", { skipAuthRedirect: true }),
+  updateProfile: (body: UpdateProfileRequest) => api.put<UserVO>("/common/auth/me", body),
+  changePassword: (body: ChangePasswordRequest) => api.put<void>("/common/auth/password", body),
 };
 
 export const fileService = {
@@ -186,131 +186,131 @@ export const fileService = {
     const form = new FormData();
     form.append("file", file);
     form.append("category", category);
-    return api.post<FileUploadVO>("/files/images", form, { timeout: 30_000 });
+    return api.post<FileUploadVO>("/common/files/images", form, { timeout: 30_000 });
   },
 };
 
 export const catalogService = {
-  flowerMaterials: () => api.get<FlowerMaterialVO[]>("/catalog/flower-materials"),
-  wrapColors: () => api.get<WrapColorVO[]>("/catalog/wrap-colors"),
-  businessHours: () => api.get<BusinessHourVO[]>("/catalog/business-hours"),
+  flowerMaterials: () => api.get<FlowerMaterialVO[]>("/public/catalog/flower-materials"),
+  wrapColors: () => api.get<WrapColorVO[]>("/public/catalog/wrap-colors"),
+  businessHours: () => api.get<BusinessHourVO[]>("/public/catalog/business-hours"),
 };
 
 export const storeService = {
-  list: () => api.get<StoreVO[]>("/stores"),
+  list: () => api.get<StoreVO[]>("/public/stores"),
 };
 
 export const mapAnnotationService = {
-  list: () => api.get<MapAnnotationVO[]>("/map-annotations"),
+  list: () => api.get<MapAnnotationVO[]>("/common/map-annotations"),
   create: (body: MapAnnotationSaveRequest) =>
-    api.post<MapAnnotationVO>("/map-annotations", body),
-  remove: (id: number) => api.delete<void>(`/map-annotations/${id}`),
+    api.post<MapAnnotationVO>("/common/map-annotations", body),
+  remove: (id: number) => api.delete<void>(`/common/map-annotations/${id}`),
 };
 
 export const dictService = {
-  options: () => api.get<DictOptions>("/dict/options"),
+  options: () => api.get<DictOptions>("/public/dict/options"),
 };
 
 export const preferenceService = {
-  get: () => api.get<ThemePreference | null>("/auth/preferences"),
+  get: () => api.get<ThemePreference | null>("/common/preferences"),
   save: (body: ThemePreferenceRequest) =>
-    api.put<ThemePreference>("/auth/preferences", body),
-  getMap: () => api.get<MapPreference>("/auth/preferences/map"),
+    api.put<ThemePreference>("/common/preferences", body),
+  getMap: () => api.get<MapPreference>("/common/preferences/map"),
   saveMap: (body: MapPreference) =>
-    api.put<MapPreference>("/auth/preferences/map", body),
+    api.put<MapPreference>("/common/preferences/map", body),
 };
 
 export const productService = {
   list: (query: ProductQuery, signal?: AbortSignal) =>
-    api.get<PageResult<ProductVO>>("/products", { query, signal }),
-  hot: () => api.get<ProductVO[]>("/products/hot"),
-  detail: (id: number) => api.get<ProductVO>(`/products/${id}`),
+    api.get<PageResult<ProductVO>>("/public/products", { query, signal }),
+  hot: () => api.get<ProductVO[]>("/public/products/hot"),
+  detail: (id: number) => api.get<ProductVO>(`/public/products/${id}`),
 };
 
 export const cartService = {
-  list: () => api.get<CartItemVO[]>("/cart"),
-  add: (body: CartAddRequest) => api.post<CartItemVO>("/cart/items", body),
+  list: () => api.get<CartItemVO[]>("/customer/cart"),
+  add: (body: CartAddRequest) => api.post<CartItemVO>("/customer/cart/items", body),
   update: (id: number, body: CartUpdateRequest) =>
-    api.put<CartItemVO>(`/cart/items/${id}`, body),
-  remove: (id: number) => api.delete<void>(`/cart/items/${id}`),
-  clear: () => api.delete<void>("/cart"),
+    api.put<CartItemVO>(`/customer/cart/items/${id}`, body),
+  remove: (id: number) => api.delete<void>(`/customer/cart/items/${id}`),
+  clear: () => api.delete<void>("/customer/cart"),
 };
 
 export const addressService = {
-  list: () => api.get<AddressVO[]>("/addresses"),
-  detail: (id: number) => api.get<AddressVO>(`/addresses/${id}`),
-  create: (body: AddressSaveRequest) => api.post<AddressVO>("/addresses", body),
+  list: () => api.get<AddressVO[]>("/customer/addresses"),
+  detail: (id: number) => api.get<AddressVO>(`/customer/addresses/${id}`),
+  create: (body: AddressSaveRequest) => api.post<AddressVO>("/customer/addresses", body),
   update: (id: number, body: AddressSaveRequest) =>
-    api.put<AddressVO>(`/addresses/${id}`, body),
-  setDefault: (id: number) => api.put<AddressVO>(`/addresses/${id}/default`, undefined),
-  remove: (id: number) => api.delete<void>(`/addresses/${id}`),
+    api.put<AddressVO>(`/customer/addresses/${id}`, body),
+  setDefault: (id: number) => api.put<AddressVO>(`/customer/addresses/${id}/default`, undefined),
+  remove: (id: number) => api.delete<void>(`/customer/addresses/${id}`),
 };
 
 export const favoriteService = {
-  list: () => api.get<ProductVO[]>("/favorites"),
-  add: (productId: number) => api.post<void>(`/favorites/${productId}`),
-  remove: (productId: number) => api.delete<void>(`/favorites/${productId}`),
+  list: () => api.get<ProductVO[]>("/customer/favorites"),
+  add: (productId: number) => api.post<void>(`/customer/favorites/${productId}`),
+  remove: (productId: number) => api.delete<void>(`/customer/favorites/${productId}`),
 };
 
 export const couponService = {
-  my: () => api.get<CustomerCouponVO[]>("/coupons/my"),
-  myAll: () => api.get<CustomerCouponVO[]>("/coupons/my/all"),
-  claimable: () => api.get<CustomerCouponVO[]>("/coupons/claimable"),
-  claim: (id: number) => api.post<CustomerCouponVO>(`/coupons/${id}/claim`, undefined),
-  claimAll: () => api.post<CustomerCouponVO[]>("/coupons/claim-all", undefined),
+  my: () => api.get<CustomerCouponVO[]>("/customer/coupons/my"),
+  myAll: () => api.get<CustomerCouponVO[]>("/customer/coupons/my/all"),
+  claimable: () => api.get<CustomerCouponVO[]>("/customer/coupons/claimable"),
+  claim: (id: number) => api.post<CustomerCouponVO>(`/customer/coupons/${id}/claim`, undefined),
+  claimAll: () => api.post<CustomerCouponVO[]>("/customer/coupons/claim-all", undefined),
 };
 
 export const announcementService = {
-  list: () => api.get<AnnouncementVO[]>("/announcements"),
-  view: (id: number) => api.post<number>(`/announcements/${id}/view`, undefined),
+  list: () => api.get<AnnouncementVO[]>("/public/announcements"),
+  view: (id: number) => api.post<number>(`/public/announcements/${id}/view`, undefined),
 };
 
 export const feedbackService = {
-  submit: (body: FeedbackCreateRequest) => api.post<FeedbackVO>("/feedback", body),
+  submit: (body: FeedbackCreateRequest) => api.post<FeedbackVO>("/customer/feedback", body),
 };
 
 export const activityService = {
   heartbeat: (body: ActivityHeartbeatRequest) =>
-    api.post<ActivityHeartbeatVO>("/customer-activity/heartbeat", body),
+    api.post<ActivityHeartbeatVO>("/customer/activity/heartbeat", body),
   event: (body: ActivityEventRequest) =>
-    api.post<void>("/customer-activity/events", body),
+    api.post<void>("/customer/activity/events", body),
   end: (sessionKey?: string) =>
-    api.post<void>("/customer-activity/end", { sessionKey }),
+    api.post<void>("/customer/activity/end", { sessionKey }),
 };
 
 export const orderService = {
-  create: (body: CreateOrderRequest) => api.post<OrderVO>("/orders", body),
-  list: (query: OrderQuery) => api.get<PageResult<OrderVO>>("/orders", { query }),
-  detail: (id: number) => api.get<OrderVO>(`/orders/${id}`),
+  create: (body: CreateOrderRequest) => api.post<OrderVO>("/customer/orders", body),
+  list: (query: OrderQuery) => api.get<PageResult<OrderVO>>("/customer/orders", { query }),
+  detail: (id: number) => api.get<OrderVO>(`/customer/orders/${id}`),
   cancel: (id: number, body?: CancelOrderRequest) =>
-    api.post<OrderVO>(`/orders/${id}/cancel`, body ?? {}),
+    api.post<OrderVO>(`/customer/orders/${id}/cancel`, body ?? {}),
   quickRefund: (id: number, body?: QuickRefundRequest) =>
-    api.post<OrderVO>(`/orders/${id}/quick-refund`, body ?? {}),
+    api.post<OrderVO>(`/customer/orders/${id}/quick-refund`, body ?? {}),
   afterSale: (id: number, body: AfterSaleRequest) =>
-    api.post<OrderVO>(`/orders/${id}/after-sale`, body),
-  fulfillments: (id: number) => api.get<FulfillmentVO[]>(`/orders/${id}/fulfillments`),
+    api.post<OrderVO>(`/customer/orders/${id}/after-sale`, body),
+  fulfillments: (id: number) => api.get<FulfillmentVO[]>(`/customer/orders/${id}/fulfillments`),
 };
 
 export const paymentService = {
-  create: (orderId: number) => api.post<PaymentVO>(`/payments/orders/${orderId}`, undefined),
+  create: (orderId: number) => api.post<PaymentVO>(`/customer/payments/orders/${orderId}`, undefined),
   mockCallback: (paymentNo: string) =>
-    api.post<PaymentVO>(`/payments/${paymentNo}/mock-callback`, undefined),
-  byOrder: (orderId: number) => api.get<PaymentVO | undefined>(`/payments/orders/${orderId}`),
+    api.post<PaymentVO>(`/customer/payments/${paymentNo}/mock-callback`, undefined),
+  byOrder: (orderId: number) => api.get<PaymentVO | undefined>(`/customer/payments/orders/${orderId}`),
 };
 
 export const reviewService = {
-  create: (body: ReviewCreateRequest) => api.post<ReviewVO>("/reviews", body),
+  create: (body: ReviewCreateRequest) => api.post<ReviewVO>("/customer/reviews", body),
   productReviews: (productId: number, query: ReviewPageQuery) =>
-    api.get<PageResult<ReviewVO>>(`/reviews/products/${productId}`, { query }),
+    api.get<PageResult<ReviewVO>>(`/public/reviews/products/${productId}`, { query }),
   myReviews: (query: ReviewPageQuery) =>
-    api.get<PageResult<ReviewVO>>("/reviews/my", { query }),
-  myUnread: () => api.get<number>("/reviews/my/unread"),
-  markMyRepliesRead: () => api.put<void>("/reviews/my/read", undefined),
+    api.get<PageResult<ReviewVO>>("/customer/reviews/my", { query }),
+  myUnread: () => api.get<number>("/customer/reviews/my/unread"),
+  markMyRepliesRead: () => api.put<void>("/customer/reviews/my/read", undefined),
 };
 
 export const recommendationService = {
   get: (params: RecommendationQueryParams) =>
-    api.get<RecommendationResponse>("/recommendations", { query: { ...params } }),
+    api.get<RecommendationResponse>("/public/recommendations", { query: { ...params } }),
 };
 
 export const staffService = {
@@ -362,11 +362,11 @@ export const staffService = {
   issueCoupon: (id: number, body: CouponIssueRequest) =>
     api.post<CustomerCouponVO[]>(`/staff/orders/${id}/coupons`, body),
   couponDistributions: () =>
-    api.get<CouponDistributionVO[]>("/staff/coupon-distributions"),
+    api.get<CouponDistributionVO[]>("/staff/coupons/distributions"),
   createCouponDistribution: (body: CouponDistributionSaveRequest) =>
-    api.post<CouponDistributionVO>("/staff/coupon-distributions", body),
+    api.post<CouponDistributionVO>("/staff/coupons/distributions", body),
   deleteCouponDistribution: (id: number) =>
-    api.delete<void>(`/staff/coupon-distributions/${id}`),
+    api.delete<void>(`/staff/coupons/distributions/${id}`),
   couponCustomers: (keyword?: string) =>
     api.get<UserVO[]>("/staff/coupons/customers", {
       query: keyword ? { keyword } : undefined,
@@ -398,14 +398,14 @@ export const staffService = {
 };
 
 export const customerService = {
-  conversation: () => api.get<ServiceConversationDetail>("/service/conversation"),
-  unread: () => api.get<number>("/service/unread"),
+  conversation: () => api.get<ServiceConversationDetail>("/customer/service/conversation"),
+  unread: () => api.get<number>("/customer/service/unread"),
   sendContext: (body: ServiceContextRequest) =>
-    api.post<ServiceConversationDetail>("/service/context", body),
+    api.post<ServiceConversationDetail>("/customer/service/context", body),
   sendMessage: (body: ServiceMessageRequest) =>
-    api.post<ServiceConversationDetail>("/service/messages", body),
+    api.post<ServiceConversationDetail>("/customer/service/messages", body),
   clearConversation: () =>
-    api.delete<ServiceConversationDetail>("/service/conversation"),
+    api.delete<ServiceConversationDetail>("/customer/service/conversation"),
 };
 
 export const staffCustomerService = {
@@ -562,13 +562,13 @@ export const adminService = {
   setCouponStatus: (id: number, status: CouponStatus) =>
     api.put<CouponVO>(`/admin/coupons/${id}/status`, undefined, { query: { status } }),
   couponStats: () => api.get<CouponStatsVO>("/admin/coupons/stats"),
-  couponFestivals: () => api.get<CouponFestivalVO[]>("/admin/coupon-festivals"),
+  couponFestivals: () => api.get<CouponFestivalVO[]>("/admin/coupons/festivals"),
   createCouponFestival: (body: CouponFestivalSaveRequest) =>
-    api.post<CouponFestivalVO>("/admin/coupon-festivals", body),
+    api.post<CouponFestivalVO>("/admin/coupons/festivals", body),
   updateCouponFestival: (id: number, body: CouponFestivalSaveRequest) =>
-    api.put<CouponFestivalVO>(`/admin/coupon-festivals/${id}`, body),
+    api.put<CouponFestivalVO>(`/admin/coupons/festivals/${id}`, body),
   deleteCouponFestival: (id: number) =>
-    api.delete<void>(`/admin/coupon-festivals/${id}`),
+    api.delete<void>(`/admin/coupons/festivals/${id}`),
 
   announcements: () => api.get<AnnouncementVO[]>("/admin/announcements"),
   createAnnouncement: (body: AnnouncementRequest) =>
@@ -748,51 +748,51 @@ async function streamAiChat(
 }
 
 export const aiService = {
-  status: () => api.get<AiStatusVO>("/ai/status"),
+  status: () => api.get<AiStatusVO>("/public/ai/status"),
 
-  promptTags: () => api.get<AiPromptTagBundle>("/ai/prompt-tags"),
+  promptTags: () => api.get<AiPromptTagBundle>("/public/ai/prompt-tags"),
 
   conversations: () =>
     withAiSession((headers) =>
-      api.get<AiConversation[]>("/ai/conversations", { headers }),
+      api.get<AiConversation[]>("/public/ai/conversations", { headers }),
     ),
 
   createConversation: () =>
     withAiSession((headers) =>
-      api.post<AiConversation>("/ai/conversations", undefined, { headers }),
+      api.post<AiConversation>("/public/ai/conversations", undefined, { headers }),
     ),
 
   conversation: (id: number) =>
     withAiSession((headers) =>
-      api.get<AiConversationDetail>(`/ai/conversations/${id}`, { headers }),
+      api.get<AiConversationDetail>(`/public/ai/conversations/${id}`, { headers }),
     ),
 
   renameConversation: (id: number, title: string) =>
     withAiSession((headers) =>
-      api.put<AiConversation>(`/ai/conversations/${id}`, { title }, { headers }),
+      api.put<AiConversation>(`/public/ai/conversations/${id}`, { title }, { headers }),
     ),
 
   deleteConversation: (id: number) =>
     withAiSession((headers) =>
-      api.delete<void>(`/ai/conversations/${id}`, { headers }),
+      api.delete<void>(`/public/ai/conversations/${id}`, { headers }),
     ),
 
   batchDeleteConversations: (ids: number[]) =>
     withAiSession((headers) =>
-      api.post<{ count: number }>("/ai/conversations/batch-delete", { ids }, { headers }),
+      api.post<{ count: number }>("/public/ai/conversations/batch-delete", { ids }, { headers }),
     ),
 
   batchPinConversations: (ids: number[], pinned = true) =>
     withAiSession((headers) =>
       api.post<{ count: number }>(
-        "/ai/conversations/batch-pin",
+        "/public/ai/conversations/batch-pin",
         { ids, pinned },
         { headers },
       ),
     ),
 
   chat: (body: AiChatRequest, handlers: AiChatHandlers = {}, signal?: AbortSignal) =>
-    streamAiChat("/ai/chat", body, handlers, signal),
+    streamAiChat("/public/ai/chat", body, handlers, signal),
 
   adminHealth: () => api.get<AiHealthVO>("/admin/ai/health"),
   adminMetrics: (days = 30) =>

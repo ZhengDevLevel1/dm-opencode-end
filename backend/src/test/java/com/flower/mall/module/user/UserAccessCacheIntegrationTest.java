@@ -32,7 +32,7 @@ class UserAccessCacheIntegrationTest {
     @Test
     void disablingUserTakesEffectImmediatelyDespiteJwtUserCache() throws Exception {
         String customerToken = login("customer", "customer123");
-        mockMvc.perform(get("/api/auth/me")
+        mockMvc.perform(get("/api/common/auth/me")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
 
@@ -45,13 +45,13 @@ class UserAccessCacheIntegrationTest {
                                 """))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/auth/me")
+        mockMvc.perform(get("/api/common/auth/me")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isUnauthorized());
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("username", username, "password", password))))

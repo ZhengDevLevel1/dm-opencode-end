@@ -32,26 +32,26 @@ public class StaffProductController {
 
     private final ProductService productService;
 
-    @Operation(summary = "店员分页查询商品（含下架）")
+    @Operation(summary = "查询商品列表")
     @GetMapping
     public ApiResponse<PageResult<ProductVO>> page(ProductQuery query) {
         return ApiResponse.ok(productService.pageVO(query, true));
     }
 
-    @Operation(summary = "店员查看商品详情")
+    @Operation(summary = "查询商品详情")
     @GetMapping("/{id}")
     public ApiResponse<ProductVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(productService.detail(id, true));
     }
 
-    @Operation(summary = "商品建档")
+    @Operation(summary = "新增商品")
     @PostMapping
     @OperationLogRecord(module = "商品管理", operation = "商品建档")
     public ApiResponse<ProductVO> create(@Valid @RequestBody ProductSaveRequest request) {
         return ApiResponse.ok(productService.create(request));
     }
 
-    @Operation(summary = "编辑商品")
+    @Operation(summary = "更新商品")
     @PutMapping("/{id}")
     @OperationLogRecord(module = "商品管理", operation = "编辑商品")
     public ApiResponse<ProductVO> update(@PathVariable Long id,
@@ -59,14 +59,14 @@ public class StaffProductController {
         return ApiResponse.ok(productService.update(id, request));
     }
 
-    @Operation(summary = "商品上下架")
+    @Operation(summary = "更新商品状态")
     @PutMapping("/{id}/status")
     @OperationLogRecord(module = "商品管理", operation = "商品上下架")
     public ApiResponse<ProductVO> updateStatus(@PathVariable Long id, @RequestParam String status) {
         return ApiResponse.ok(productService.updateStatus(id, status));
     }
 
-    @Operation(summary = "删除商品（逻辑删除）")
+    @Operation(summary = "删除商品")
     @DeleteMapping("/{id}")
     @OperationLogRecord(module = "商品管理", operation = "删除商品")
     public ApiResponse<Void> delete(@PathVariable Long id) {

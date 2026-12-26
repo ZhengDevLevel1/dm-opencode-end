@@ -37,7 +37,7 @@ class FileUploadIntegrationTest {
     void profileAvatarCanBeUpdatedAndCleared() throws Exception {
         String token = login("customer", "customer123");
 
-        mockMvc.perform(put("/api/auth/me")
+        mockMvc.perform(put("/api/common/auth/me")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -46,12 +46,12 @@ class FileUploadIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.avatarUrl").value("https://cdn.example.com/avatar.png"));
 
-        mockMvc.perform(get("/api/auth/me")
+        mockMvc.perform(get("/api/common/auth/me")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.avatarUrl").value("https://cdn.example.com/avatar.png"));
 
-        mockMvc.perform(put("/api/auth/me")
+        mockMvc.perform(put("/api/common/auth/me")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -69,39 +69,39 @@ class FileUploadIntegrationTest {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "image.png", "image/png", new byte[]{1, 2, 3, 4});
 
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "product")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "flower")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
 
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "background")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value(8001));
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "product")
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value(8001));
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "flower")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value(8001));
 
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "background"))
                 .andExpect(status().isUnauthorized());
@@ -113,7 +113,7 @@ class FileUploadIntegrationTest {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "avatar.png", "image/png", new byte[]{1, 2, 3, 4});
 
-        mockMvc.perform(multipart("/api/files/images")
+        mockMvc.perform(multipart("/api/common/files/images")
                         .file(file)
                         .param("category", "avatar")
                         .header("Authorization", bearer(token)))
@@ -122,7 +122,7 @@ class FileUploadIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

@@ -27,9 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "订单")
+@Tag(name = "顾客-我的订单")
 @RestController
-@RequestMapping("/api/orders")
+@RequestMapping("/api/customer/orders")
 @RequiredArgsConstructor
 public class OrderController {
 
@@ -44,7 +44,7 @@ public class OrderController {
         return ApiResponse.ok(orderService.create(request));
     }
 
-    @Operation(summary = "我的订单分页")
+    @Operation(summary = "查询订单列表")
     @GetMapping
     public ApiResponse<PageResult<OrderVO>> page(
             @RequestParam(defaultValue = "1") long page,
@@ -56,14 +56,14 @@ public class OrderController {
         return ApiResponse.ok(orderService.pageForUser(userId, page, size, status, keyword));
     }
 
-    @Operation(summary = "订单详情")
+    @Operation(summary = "查询订单详情")
     @GetMapping("/{id}")
     public ApiResponse<OrderVO> detail(@PathVariable Long id) {
         orderExpiryService.cancelExpiredForUser(SecurityUtils.currentUserId());
         return ApiResponse.ok(orderService.detailForUser(id));
     }
 
-    @Operation(summary = "取消待支付订单")
+    @Operation(summary = "取消订单")
     @PostMapping("/{id}/cancel")
     @OperationLogRecord(module = "订单", operation = "取消订单")
     public ApiResponse<OrderVO> cancel(@PathVariable Long id,
@@ -71,7 +71,7 @@ public class OrderController {
         return ApiResponse.ok(orderService.cancelByUser(id, request == null ? null : request.getReason()));
     }
 
-    @Operation(summary = "快速退款（仅已支付且未接单）")
+    @Operation(summary = "快速退款")
     @PostMapping("/{id}/quick-refund")
     @OperationLogRecord(module = "订单", operation = "快速退款")
     public ApiResponse<OrderVO> quickRefund(@PathVariable Long id,
@@ -87,7 +87,7 @@ public class OrderController {
         return ApiResponse.ok(orderService.applyAfterSale(id, request.getReason()));
     }
 
-    @Operation(summary = "查询订单履约轨迹")
+    @Operation(summary = "查询履约记录")
     @GetMapping("/{id}/fulfillments")
     public ApiResponse<List<FulfillmentVO>> fulfillments(@PathVariable Long id) {
         return ApiResponse.ok(fulfillmentService.listForCustomer(id));

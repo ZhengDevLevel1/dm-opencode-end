@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Tag(name = "管理员-推荐配置与效果")
+@Tag(name = "管理员-推荐管理")
 @RestController
 @RequestMapping("/api/admin/recommendations")
 @RequiredArgsConstructor
@@ -37,13 +37,13 @@ public class AdminRecommendationController {
     private final RecommendationService recommendationService;
     private final DataExportService dataExportService;
 
-    @Operation(summary = "查看推荐权重配置")
+    @Operation(summary = "查询推荐权重")
     @GetMapping("/weights")
     public ApiResponse<RecommendationWeightsVO> weights() {
         return ApiResponse.ok(recommendationService.getWeights());
     }
 
-    @Operation(summary = "调整推荐权重（四项之和须为1）")
+    @Operation(summary = "更新推荐权重")
     @PutMapping("/weights")
     @OperationLogRecord(module = "推荐管理", operation = "调整推荐权重")
     public ApiResponse<RecommendationWeightsVO> updateWeights(
@@ -51,13 +51,13 @@ public class AdminRecommendationController {
         return ApiResponse.ok(recommendationService.updateWeights(request));
     }
 
-    @Operation(summary = "查看场景推荐权重配置")
+    @Operation(summary = "查询场景推荐权重")
     @GetMapping("/scene-weights")
     public ApiResponse<List<RecommendationSceneWeightVO>> sceneWeights() {
         return ApiResponse.ok(recommendationService.getSceneWeights());
     }
 
-    @Operation(summary = "批量调整场景推荐权重（每个场景四项之和须为1）")
+    @Operation(summary = "更新场景推荐权重")
     @PutMapping("/scene-weights")
     @OperationLogRecord(module = "推荐管理", operation = "调整场景推荐权重")
     public ApiResponse<List<RecommendationSceneWeightVO>> updateSceneWeights(
@@ -65,7 +65,7 @@ public class AdminRecommendationController {
         return ApiResponse.ok(recommendationService.updateSceneWeights(request));
     }
 
-    @Operation(summary = "导出推荐日志 CSV")
+    @Operation(summary = "导出推荐日志")
     @GetMapping("/logs/export")
     public void exportLogs(
             @RequestParam(required = false) Long userId,
@@ -77,7 +77,7 @@ public class AdminRecommendationController {
         dataExportService.exportRecommendationLogs(response, userId, keyword, scene, start, end);
     }
 
-    @Operation(summary = "分页查询推荐日志")
+    @Operation(summary = "查询推荐日志列表")
     @GetMapping("/logs")
     public ApiResponse<PageResult<RecommendationLogVO>> logs(
             @RequestParam(defaultValue = "1") long page,
@@ -90,13 +90,13 @@ public class AdminRecommendationController {
         return ApiResponse.ok(recommendationService.pageLogs(page, size, userId, keyword, scene, start, end));
     }
 
-    @Operation(summary = "四场景 × 五画像推荐效果评估")
+    @Operation(summary = "查询推荐效果评估")
     @GetMapping("/evaluation")
     public ApiResponse<RecommendationEvaluationVO> evaluation() {
         return ApiResponse.ok(recommendationService.evaluateScenes());
     }
 
-    @Operation(summary = "近30天推荐覆盖率统计")
+    @Operation(summary = "查询推荐统计")
     @GetMapping("/stats")
     public ApiResponse<RecommendationStatsVO> stats() {
         return ApiResponse.ok(recommendationService.stats());

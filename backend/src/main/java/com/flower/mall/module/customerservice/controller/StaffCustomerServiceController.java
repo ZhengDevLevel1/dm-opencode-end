@@ -37,7 +37,7 @@ public class StaffCustomerServiceController {
 
     private final CustomerServiceService customerServiceService;
 
-    @Operation(summary = "客服会话列表")
+    @Operation(summary = "查询客服会话列表")
     @GetMapping("/conversations")
     public ApiResponse<List<ServiceConversationVO>> conversations(
             @RequestParam(required = false) String keyword) {
@@ -45,20 +45,20 @@ public class StaffCustomerServiceController {
                 SecurityUtils.currentUserId(), keyword));
     }
 
-    @Operation(summary = "进入客服会话")
+    @Operation(summary = "锁定客服会话")
     @PostMapping("/conversations/{id}/lock")
     public ApiResponse<ServiceConversationDetailVO> lock(@PathVariable Long id) {
         return ApiResponse.ok(customerServiceService.lock(id, SecurityUtils.currentUser()));
     }
 
-    @Operation(summary = "客服会话心跳")
+    @Operation(summary = "上报客服会话心跳")
     @PostMapping("/conversations/{id}/heartbeat")
     public ApiResponse<ServiceConversationDetailVO> heartbeat(@PathVariable Long id) {
         return ApiResponse.ok(customerServiceService.heartbeat(
                 id, SecurityUtils.currentUserId()));
     }
 
-    @Operation(summary = "离开客服会话")
+    @Operation(summary = "释放客服会话锁")
     @DeleteMapping("/conversations/{id}/lock")
     @RequireStaffMenu(value = StaffMenuKey.SERVICE, action = StaffMenuAction.EXECUTE)
     public ApiResponse<Void> unlock(@PathVariable Long id) {
@@ -66,7 +66,7 @@ public class StaffCustomerServiceController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "客服会话详情")
+    @Operation(summary = "查询客服会话详情")
     @GetMapping("/conversations/{id}")
     public ApiResponse<ServiceConversationDetailVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(customerServiceService.staffDetail(
@@ -80,7 +80,7 @@ public class StaffCustomerServiceController {
                 id, SecurityUtils.currentUserId()));
     }
 
-    @Operation(summary = "管理员接管客服会话")
+    @Operation(summary = "接管客服会话")
     @PostMapping("/conversations/{id}/takeover")
     public ApiResponse<ServiceConversationDetailVO> takeover(@PathVariable Long id) {
         if (!SecurityUtils.hasRole(UserRole.ADMIN)) {
@@ -90,7 +90,7 @@ public class StaffCustomerServiceController {
                 id, SecurityUtils.currentUser()));
     }
 
-    @Operation(summary = "回复客户")
+    @Operation(summary = "回复客服会话")
     @PostMapping("/conversations/{id}/messages")
     public ApiResponse<ServiceConversationDetailVO> sendMessage(
             @PathVariable Long id,

@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "店员-花材与包装")
+@Tag(name = "店员-商品配置")
 @RestController
 @RequestMapping("/api/staff/catalog")
 @RequireStaffMenu(StaffMenuKey.CATALOG)
@@ -33,7 +33,7 @@ public class StaffCatalogController {
 
     private final CatalogService catalogService;
 
-    @Operation(summary = "花材列表（含停用）")
+    @Operation(summary = "查询花材列表")
     @GetMapping("/flower-materials")
     public ApiResponse<List<FlowerMaterialVO>> flowerMaterials() {
         return ApiResponse.ok(catalogService.flowerMaterials(true));
@@ -47,7 +47,7 @@ public class StaffCatalogController {
         return ApiResponse.ok(catalogService.createFlowerMaterial(request));
     }
 
-    @Operation(summary = "编辑花材")
+    @Operation(summary = "更新花材")
     @PutMapping("/flower-materials/{id}")
     @OperationLogRecord(module = "花材与包装", operation = "编辑花材")
     public ApiResponse<FlowerMaterialVO> updateFlowerMaterial(
@@ -63,7 +63,7 @@ public class StaffCatalogController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "包装色系列表（含停用）")
+    @Operation(summary = "查询包装色系列表")
     @GetMapping("/wrap-colors")
     public ApiResponse<List<WrapColorVO>> wrapColors() {
         return ApiResponse.ok(catalogService.wrapColors(true));
@@ -76,7 +76,7 @@ public class StaffCatalogController {
         return ApiResponse.ok(catalogService.createWrapColor(request));
     }
 
-    @Operation(summary = "编辑包装色系")
+    @Operation(summary = "更新包装色系")
     @PutMapping("/wrap-colors/{id}")
     @OperationLogRecord(module = "花材与包装", operation = "编辑包装色系")
     public ApiResponse<WrapColorVO> updateWrapColor(

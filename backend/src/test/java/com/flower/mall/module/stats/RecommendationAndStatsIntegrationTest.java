@@ -44,7 +44,7 @@ class RecommendationAndStatsIntegrationTest {
 
     @Test
     void publicRecommendationReturnsColdStartExplanations() throws Exception {
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .param("limit", "5")
                         .param("festival", "母亲节")
                         .param("season", "SPRING"))
@@ -63,7 +63,7 @@ class RecommendationAndStatsIntegrationTest {
 
     @Test
     void sceneRecommendationsUseSceneWeightsAndSeedSimilarity() throws Exception {
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .param("limit", "5")
                         .param("scene", "recommendations"))
                 .andExpect(status().isOk())
@@ -71,14 +71,14 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(jsonPath("$.data.sceneLabel").value("智能推荐"))
                 .andExpect(jsonPath("$.data.weights.contentWeight").value(0.460));
 
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .param("limit", "5")
                         .param("scene", "catalog"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.scene").value("catalog"))
                 .andExpect(jsonPath("$.data.weights.contentWeight").value(0.250));
 
-        MvcResult productResult = mockMvc.perform(get("/api/recommendations")
+        MvcResult productResult = mockMvc.perform(get("/api/public/recommendations")
                         .param("limit", "6")
                         .param("scene", "product")
                         .param("productId", "1"))
@@ -94,12 +94,12 @@ class RecommendationAndStatsIntegrationTest {
         assertThat(productItems).hasSize(6);
         assertThat(productItems.findValuesAsText("productId")).doesNotContain("1");
 
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .param("scene", "product"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(7003));
 
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .param("scene", "unknown"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
@@ -123,7 +123,7 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(4));
 
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .param("scene", "home")
                         .param("limit", "3"))
                 .andExpect(status().isOk())
@@ -145,12 +145,12 @@ class RecommendationAndStatsIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(7001));
 
-        MvcResult productsResult = mockMvc.perform(get("/api/products")
+        MvcResult productsResult = mockMvc.perform(get("/api/public/products")
                         .param("page", "1")
                         .param("size", "5"))
                 .andExpect(status().isOk())
                 .andReturn();
-        MvcResult recommendationsResult = mockMvc.perform(get("/api/recommendations")
+        MvcResult recommendationsResult = mockMvc.perform(get("/api/public/recommendations")
                         .param("scene", "catalog")
                         .param("limit", "5"))
                 .andExpect(status().isOk())
@@ -172,7 +172,7 @@ class RecommendationAndStatsIntegrationTest {
     void catalogDefaultSortLogsCurrentPageAndSkipsSearchOrExplicitSort() throws Exception {
         jdbcTemplate.update("DELETE FROM recommendation_log");
 
-        MvcResult firstPage = mockMvc.perform(get("/api/products")
+        MvcResult firstPage = mockMvc.perform(get("/api/public/products")
                         .param("page", "1")
                         .param("size", "5"))
                 .andExpect(status().isOk())
@@ -184,7 +184,7 @@ class RecommendationAndStatsIntegrationTest {
         assertThat(latestLogProductIds()).isEqualTo(joinIds(firstIds));
         assertThat(detailProductIds()).containsExactlyElementsOf(firstIds);
 
-        MvcResult secondPage = mockMvc.perform(get("/api/products")
+        MvcResult secondPage = mockMvc.perform(get("/api/public/products")
                         .param("page", "2")
                         .param("size", "5"))
                 .andExpect(status().isOk())
@@ -194,7 +194,7 @@ class RecommendationAndStatsIntegrationTest {
         assertThat(latestLogProductIds()).isEqualTo(joinIds(secondIds));
         assertThat(detailProductIds()).containsExactlyElementsOf(secondIds);
 
-        MvcResult categoryPage = mockMvc.perform(get("/api/products")
+        MvcResult categoryPage = mockMvc.perform(get("/api/public/products")
                         .param("category", "玫瑰")
                         .param("size", "2"))
                 .andExpect(status().isOk())
@@ -205,14 +205,14 @@ class RecommendationAndStatsIntegrationTest {
         assertThat(latestLogProductIds()).isEqualTo(joinIds(categoryIds));
 
         int before = countRecommendationLogs();
-        mockMvc.perform(get("/api/products").param("keyword", "玫瑰"))
+        mockMvc.perform(get("/api/public/products").param("keyword", "玫瑰"))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/products").param("sort", "price_asc"))
+        mockMvc.perform(get("/api/public/products").param("sort", "price_asc"))
                 .andExpect(status().isOk());
         assertThat(countRecommendationLogs()).isEqualTo(before);
 
         String token = login("customer", "customer123");
-        mockMvc.perform(get("/api/products")
+        mockMvc.perform(get("/api/public/products")
                         .param("page", "1")
                         .param("size", "3")
                         .header("Authorization", "Bearer " + token))
@@ -258,7 +258,7 @@ class RecommendationAndStatsIntegrationTest {
     @Test
     void authenticatedRecommendationUsesBehaviorProfile() throws Exception {
         String token = login("customer", "customer123");
-        mockMvc.perform(get("/api/recommendations")
+        mockMvc.perform(get("/api/public/recommendations")
                         .header("Authorization", "Bearer " + token)
                         .param("limit", "6")
                         .param("season", "SUMMER"))
@@ -271,7 +271,7 @@ class RecommendationAndStatsIntegrationTest {
 
     @Test
     void productStatusChangeInvalidatesRecommendationCatalogCache() throws Exception {
-        MvcResult warmResult = mockMvc.perform(get("/api/recommendations")
+        MvcResult warmResult = mockMvc.perform(get("/api/public/recommendations")
                         .param("limit", "50"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -286,7 +286,7 @@ class RecommendationAndStatsIntegrationTest {
                         .param("status", "OFF_SHELF"))
                 .andExpect(status().isOk());
 
-        MvcResult refreshedResult = mockMvc.perform(get("/api/recommendations")
+        MvcResult refreshedResult = mockMvc.perform(get("/api/public/recommendations")
                         .param("limit", "50"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -450,7 +450,7 @@ class RecommendationAndStatsIntegrationTest {
 
     @Test
     void dictAndStatsEndpointsReturnData() throws Exception {
-        mockMvc.perform(get("/api/dict/options"))
+        mockMvc.perform(get("/api/public/dict/options"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.categories.length()").value(10))
                 .andExpect(jsonPath("$.data.orderStatuses.length()").value(7));
@@ -663,7 +663,7 @@ class RecommendationAndStatsIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

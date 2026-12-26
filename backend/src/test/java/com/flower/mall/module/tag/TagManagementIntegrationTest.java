@@ -66,7 +66,7 @@ class TagManagementIntegrationTest {
         long categoryId = objectMapper.readTree(category.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
 
-        mockMvc.perform(get("/api/dict/options"))
+        mockMvc.perform(get("/api/public/dict/options"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.categories", hasItem("测试品类")))
                 .andExpect(jsonPath("$.data.homeCategories", hasItem("测试品类")));
@@ -106,7 +106,7 @@ class TagManagementIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maxCount").value(3));
 
-        mockMvc.perform(get("/api/dict/options"))
+        mockMvc.perform(get("/api/public/dict/options"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.tagMaxCounts.occasions").value(3))
                 .andExpect(jsonPath("$.data.occasions", hasItem("测试场景改")));
@@ -149,7 +149,7 @@ class TagManagementIntegrationTest {
                                 Map.of("type", "CATEGORY", "items", categoryItems))))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/dict/options"))
+        mockMvc.perform(get("/api/public/dict/options"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.homeCategories.length()").value(9))
                 .andExpect(jsonPath("$.data.homeCategories[0]").value("礼盒"))
@@ -170,7 +170,7 @@ class TagManagementIntegrationTest {
                                 Map.of("type", "OCCASION", "items", occasionItems))))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/dict/options"))
+        mockMvc.perform(get("/api/public/dict/options"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.homeOccasions.length()").value(39))
                 .andExpect(jsonPath("$.data.homeOccasions[6]").value("教师节"));
@@ -226,7 +226,7 @@ class TagManagementIntegrationTest {
                                 Map.of("type", "CATEGORY", "items", items))))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/dict/options"))
+        mockMvc.perform(get("/api/public/dict/options"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.homeCategories.length()").value(1))
                 .andExpect(jsonPath("$.data.homeCategories[0]")
@@ -234,7 +234,7 @@ class TagManagementIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("username", username, "password", password))))

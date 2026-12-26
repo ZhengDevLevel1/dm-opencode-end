@@ -20,15 +20,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "购物车")
+@Tag(name = "顾客-购物车")
 @RestController
-@RequestMapping("/api/cart")
+@RequestMapping("/api/customer/cart")
 @RequiredArgsConstructor
 public class CartController {
 
     private final CartService cartService;
 
-    @Operation(summary = "查看购物车")
+    @Operation(summary = "查询购物车")
     @GetMapping
     public ApiResponse<List<CartItemVO>> list() {
         return ApiResponse.ok(cartService.list());
@@ -40,7 +40,7 @@ public class CartController {
         return ApiResponse.ok(cartService.add(request));
     }
 
-    @Operation(summary = "修改购物车商品数量")
+    @Operation(summary = "更新购物车商品数量")
     @PutMapping("/items/{id}")
     public ApiResponse<CartItemVO> update(@PathVariable Long id,
                                           @Valid @RequestBody CartUpdateRequest request) {

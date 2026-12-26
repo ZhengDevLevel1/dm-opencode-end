@@ -34,7 +34,7 @@ class MapAnnotationIntegrationTest {
 
     @Test
     void annotationRequiresLogin() throws Exception {
-        mockMvc.perform(get("/api/map-annotations"))
+        mockMvc.perform(get("/api/common/map-annotations"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
     }
@@ -44,7 +44,7 @@ class MapAnnotationIntegrationTest {
         String customerToken = login("customer", "customer123");
         long annotationId = createAnnotation(customerToken, "客户小区门口", "送货时从东门进入");
 
-        mockMvc.perform(get("/api/map-annotations")
+        mockMvc.perform(get("/api/common/map-annotations")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -55,21 +55,21 @@ class MapAnnotationIntegrationTest {
                 .andExpect(jsonPath("$.data[0].latitude").value(31.2043));
 
         String aliceToken = login("alice", "alice123");
-        mockMvc.perform(get("/api/map-annotations")
+        mockMvc.perform(get("/api/common/map-annotations")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
 
-        mockMvc.perform(delete("/api/map-annotations/" + annotationId)
+        mockMvc.perform(delete("/api/common/map-annotations/" + annotationId)
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(9301));
 
-        mockMvc.perform(delete("/api/map-annotations/" + annotationId)
+        mockMvc.perform(delete("/api/common/map-annotations/" + annotationId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/map-annotations")
+        mockMvc.perform(get("/api/common/map-annotations")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
@@ -78,7 +78,7 @@ class MapAnnotationIntegrationTest {
     @Test
     void annotationRejectsInvalidPayload() throws Exception {
         String token = login("customer", "customer123");
-        mockMvc.perform(post("/api/map-annotations")
+        mockMvc.perform(post("/api/common/map-annotations")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -89,7 +89,7 @@ class MapAnnotationIntegrationTest {
     }
 
     private long createAnnotation(String token, String name, String note) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/map-annotations")
+        MvcResult result = mockMvc.perform(post("/api/common/map-annotations")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -102,7 +102,7 @@ class MapAnnotationIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

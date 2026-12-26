@@ -55,7 +55,7 @@ class CouponIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(3));
 
-        mockMvc.perform(get("/api/coupons/my")
+        mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -153,7 +153,7 @@ class CouponIntegrationTest {
         long couponId = userCouponId(token, "新客立减20元券");
 
         long cheapCart = addToCart(token, 16L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -165,7 +165,7 @@ class CouponIntegrationTest {
                 .andExpect(jsonPath("$.code").value(9405));
 
         long roseCart = addToCart(token, 1L, 1);
-        MvcResult created = mockMvc.perform(post("/api/orders")
+        MvcResult created = mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -187,12 +187,12 @@ class CouponIntegrationTest {
         assertThat(used.getUsedOrderId()).isEqualTo(orderId);
         assertThat(used.getUsedAt()).isNotNull();
 
-        mockMvc.perform(get("/api/coupons/my")
+        mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/cancel")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/cancel")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -206,7 +206,7 @@ class CouponIntegrationTest {
         assertThat(released.getUsedOrderId()).isNull();
         assertThat(released.getUsedAt()).isNull();
 
-        mockMvc.perform(get("/api/coupons/my")
+        mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(couponId));
@@ -220,7 +220,7 @@ class CouponIntegrationTest {
         long plantCart = addToCart(token, 16L, 1);
         long boxCart = addToCart(token, 8L, 1);
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -232,7 +232,7 @@ class CouponIntegrationTest {
                 .andExpect(jsonPath("$.code").value(9405));
 
         long roseCart = addToCart(token, 1L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -256,7 +256,7 @@ class CouponIntegrationTest {
         long firstOrder = createOrder(token, List.of(firstCart), couponId);
 
         long secondCart = addToCart(token, 4L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -267,7 +267,7 @@ class CouponIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9404));
 
-        mockMvc.perform(post("/api/orders/" + firstOrder + "/cancel")
+        mockMvc.perform(post("/api/customer/orders/" + firstOrder + "/cancel")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
 
@@ -373,7 +373,7 @@ class CouponIntegrationTest {
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/coupons/my")
+        mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.name == '售后关怀券')]").isNotEmpty());
@@ -384,7 +384,7 @@ class CouponIntegrationTest {
         String token = login("customer", "customer123");
         long cartItem = addToCart(token, 1L, 1);
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -409,7 +409,7 @@ class CouponIntegrationTest {
     @Test
     void festivalCouponListKeepsFestivalAndEffectiveValidity() throws Exception {
         String adminToken = login("admin", "admin123");
-        MvcResult festivalResult = mockMvc.perform(post("/api/admin/coupon-festivals")
+        MvcResult festivalResult = mockMvc.perform(post("/api/admin/coupons/festivals")
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -451,7 +451,7 @@ class CouponIntegrationTest {
     }
 
     private long userCouponId(String token, String name) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/coupons/my")
+        MvcResult result = mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -466,7 +466,7 @@ class CouponIntegrationTest {
     private long createOrder(String token, List<Long> cartItemIds, long couponId) throws Exception {
         String ids = cartItemIds.stream().map(String::valueOf)
                 .collect(java.util.stream.Collectors.joining(","));
-        MvcResult result = mockMvc.perform(post("/api/orders")
+        MvcResult result = mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -480,7 +480,7 @@ class CouponIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}
@@ -491,7 +491,7 @@ class CouponIntegrationTest {
     }
 
     private long addToCart(String token, long productId, int quantity) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/cart/items")
+        MvcResult result = mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

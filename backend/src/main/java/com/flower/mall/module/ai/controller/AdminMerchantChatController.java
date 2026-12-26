@@ -32,7 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 
-@Tag(name = "管理端商家 AI 助手")
+@Tag(name = "管理员-商家 AI 助手")
 @RestController
 @RequestMapping("/api/admin/ai/merchant")
 @RequiredArgsConstructor
@@ -51,7 +51,7 @@ public class AdminMerchantChatController {
         return emitter;
     }
 
-    @Operation(summary = "商家 AI 对话列表")
+    @Operation(summary = "查询商家 AI 对话列表")
     @GetMapping("/conversations")
     public ApiResponse<List<AiConversationVO>> conversations() {
         AuthUser user = SecurityUtils.currentUser();
@@ -59,7 +59,7 @@ public class AdminMerchantChatController {
                 AiConversationService.SCENE_MERCHANT));
     }
 
-    @Operation(summary = "新建商家 AI 对话")
+    @Operation(summary = "新增商家 AI 对话")
     @PostMapping("/conversations")
     public ApiResponse<AiConversationVO> createConversation() {
         AuthUser user = SecurityUtils.currentUser();
@@ -67,7 +67,7 @@ public class AdminMerchantChatController {
                 AiConversationService.SCENE_MERCHANT));
     }
 
-    @Operation(summary = "商家 AI 对话详情")
+    @Operation(summary = "查询商家 AI 对话详情")
     @GetMapping("/conversations/{id}")
     public ApiResponse<AiConversationDetailVO> conversation(@PathVariable Long id) {
         AuthUser user = SecurityUtils.currentUser();

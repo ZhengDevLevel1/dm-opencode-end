@@ -10,15 +10,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "外观设置")
+@Tag(name = "公开-页面外观")
 @RestController
-@RequestMapping("/api/appearance")
+@RequestMapping("/api/public/appearance")
 @RequiredArgsConstructor
 public class AppearanceController {
 
     private final AppearanceService appearanceService;
 
-    @Operation(summary = "获取登录页背景")
+    @Operation(summary = "查询登录页外观")
     @GetMapping("/auth-background")
     public ApiResponse<AuthBackgroundVO> authBackground() {
         return ApiResponse.ok(appearanceService.getAuthBackground());

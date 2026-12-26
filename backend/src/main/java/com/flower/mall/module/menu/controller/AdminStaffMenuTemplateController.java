@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "角色模板管理")
+@Tag(name = "管理员-角色模板")
 @RestController
 @RequestMapping("/api/admin/staff-menu-templates")
 @RequiredArgsConstructor
@@ -28,7 +28,7 @@ public class AdminStaffMenuTemplateController {
 
     private final StaffMenuTemplateService templateService;
 
-    @Operation(summary = "角色模板列表")
+    @Operation(summary = "查询角色模板列表")
     @GetMapping
     public ApiResponse<List<StaffMenuTemplateVO>> list() {
         return ApiResponse.ok(templateService.list());
@@ -42,7 +42,7 @@ public class AdminStaffMenuTemplateController {
         return ApiResponse.ok(templateService.create(request));
     }
 
-    @Operation(summary = "编辑角色模板")
+    @Operation(summary = "更新角色模板")
     @PutMapping("/{id}")
     @OperationLogRecord(module = "角色模板", operation = "编辑角色模板")
     public ApiResponse<StaffMenuTemplateVO> update(

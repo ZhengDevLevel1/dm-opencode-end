@@ -26,19 +26,19 @@ public class StaffMetricController {
 
     private final MetricConfigService metricConfigService;
 
-    @Operation(summary = "获取价格带与库存指标")
+    @Operation(summary = "查询指标配置")
     @GetMapping
     public ApiResponse<MetricConfigVO> get() {
         return ApiResponse.ok(metricConfigService.get());
     }
 
-    @Operation(summary = "统计当前指标下的商品数量")
+    @Operation(summary = "查询指标分布")
     @GetMapping("/distribution")
     public ApiResponse<MetricDistributionVO> distribution() {
         return ApiResponse.ok(metricConfigService.distribution());
     }
 
-    @Operation(summary = "保存价格带与库存指标")
+    @Operation(summary = "更新指标配置")
     @PutMapping
     public ApiResponse<MetricConfigVO> update(@Valid @RequestBody MetricConfigRequest request) {
         return ApiResponse.ok(metricConfigService.update(request));

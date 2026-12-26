@@ -39,10 +39,10 @@ class ReviewUnreadIntegrationTest {
         String aliceToken = login("alice", "alice123");
         String adminToken = login("admin", "admin123");
 
-        mockMvc.perform(put("/api/reviews/my/read")
+        mockMvc.perform(put("/api/customer/reviews/my/read")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/reviews/my/unread")
+        mockMvc.perform(get("/api/customer/reviews/my/unread")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(0));
@@ -56,32 +56,32 @@ class ReviewUnreadIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reply").value("新回复：感谢您的支持，期待再次为您送花。"));
 
-        mockMvc.perform(get("/api/reviews/my/unread")
+        mockMvc.perform(get("/api/customer/reviews/my/unread")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(1));
-        mockMvc.perform(get("/api/reviews/my/unread")
+        mockMvc.perform(get("/api/customer/reviews/my/unread")
                         .header("Authorization", "Bearer " + aliceToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(0));
 
-        mockMvc.perform(put("/api/reviews/my/read")
+        mockMvc.perform(put("/api/customer/reviews/my/read")
                         .header("Authorization", "Bearer " + aliceToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/reviews/my/unread")
+        mockMvc.perform(get("/api/customer/reviews/my/unread")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(1));
 
-        mockMvc.perform(put("/api/reviews/my/read")
+        mockMvc.perform(put("/api/customer/reviews/my/read")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/reviews/my/unread")
+        mockMvc.perform(get("/api/customer/reviews/my/unread")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(0));
 
-        mockMvc.perform(get("/api/reviews/my")
+        mockMvc.perform(get("/api/customer/reviews/my")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.records[0].reply")
@@ -89,7 +89,7 @@ class ReviewUnreadIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

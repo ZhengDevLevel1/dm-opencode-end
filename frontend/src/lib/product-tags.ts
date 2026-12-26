@@ -1,4 +1,4 @@
-// 仅作为 /api/dict/options 未返回时的兜底；正式标签以「标签管理」数据库配置为准。
+// 仅作为 /api/public/dict/options 未返回时的兜底；正式标签以「标签管理」数据库配置为准。
 export const OCCASION_TAG_OPTIONS = [
   "表白",
   "生日",

@@ -34,7 +34,7 @@ public class AdminCatalogController {
     private final CatalogService catalogService;
     private final BusinessHourService businessHourService;
 
-    @Operation(summary = "花材列表（含停用）")
+    @Operation(summary = "查询花材列表")
     @GetMapping("/flower-materials")
     public ApiResponse<List<FlowerMaterialVO>> flowerMaterials() {
         return ApiResponse.ok(catalogService.flowerMaterials(true));
@@ -48,7 +48,7 @@ public class AdminCatalogController {
         return ApiResponse.ok(catalogService.createFlowerMaterial(request));
     }
 
-    @Operation(summary = "编辑花材")
+    @Operation(summary = "更新花材")
     @PutMapping("/flower-materials/{id}")
     @OperationLogRecord(module = "商品配置", operation = "编辑花材")
     public ApiResponse<FlowerMaterialVO> updateFlowerMaterial(
@@ -64,7 +64,7 @@ public class AdminCatalogController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "包装色系列表（含停用）")
+    @Operation(summary = "查询包装色系列表")
     @GetMapping("/wrap-colors")
     public ApiResponse<List<WrapColorVO>> wrapColors() {
         return ApiResponse.ok(catalogService.wrapColors(true));
@@ -77,7 +77,7 @@ public class AdminCatalogController {
         return ApiResponse.ok(catalogService.createWrapColor(request));
     }
 
-    @Operation(summary = "编辑包装色系")
+    @Operation(summary = "更新包装色系")
     @PutMapping("/wrap-colors/{id}")
     @OperationLogRecord(module = "商品配置", operation = "编辑包装色系")
     public ApiResponse<WrapColorVO> updateWrapColor(
@@ -93,13 +93,13 @@ public class AdminCatalogController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "营业时间列表")
+    @Operation(summary = "查询营业时间")
     @GetMapping("/business-hours")
     public ApiResponse<List<BusinessHourVO>> businessHours() {
         return ApiResponse.ok(businessHourService.list());
     }
 
-    @Operation(summary = "保存营业时间")
+    @Operation(summary = "更新营业时间")
     @PutMapping("/business-hours")
     @OperationLogRecord(module = "商品配置", operation = "保存营业时间")
     public ApiResponse<List<BusinessHourVO>> saveBusinessHours(

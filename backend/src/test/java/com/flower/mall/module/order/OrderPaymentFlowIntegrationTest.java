@@ -65,7 +65,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
 
-        mockMvc.perform(get("/api/orders"))
+        mockMvc.perform(get("/api/customer/orders"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
 
@@ -75,7 +75,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.data.totalOrders").isNumber())
                 .andExpect(jsonPath("$.data.onSaleProducts").isNumber());
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"disabled","password":"customer123"}
@@ -83,7 +83,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(1004));
 
-        mockMvc.perform(post("/api/orders/1/cancel")
+        mockMvc.perform(post("/api/customer/orders/1/cancel")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
@@ -99,7 +99,7 @@ class OrderPaymentFlowIntegrationTest {
         long orderId = createOrder(token, cartItemId);
         assertThat(productMapper.selectById(16L).getStock()).isEqualTo(4);
 
-        mockMvc.perform(get("/api/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/orders/" + orderId)
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
@@ -108,7 +108,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].giftAccessories")
                         .value("手写贺卡 ×1 · 保鲜剂 ×2 · 养护卡 ×1"));
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/cancel")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/cancel")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -119,7 +119,7 @@ class OrderPaymentFlowIntegrationTest {
 
         assertThat(productMapper.selectById(16L).getStock()).isEqualTo(6);
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/cancel")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/cancel")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
@@ -135,12 +135,12 @@ class OrderPaymentFlowIntegrationTest {
         assertThat(created.getPaymentExpireAt()).isNotNull();
         assertThat(created.getPaymentExpireAt()).isAfter(LocalDateTime.now().plusMinutes(29));
 
-        mockMvc.perform(get("/api/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/orders/" + orderId)
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.paymentExpireAt").isNotEmpty());
 
-        MvcResult paymentResult = mockMvc.perform(post("/api/payments/orders/" + orderId)
+        MvcResult paymentResult = mockMvc.perform(post("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -151,12 +151,12 @@ class OrderPaymentFlowIntegrationTest {
         patch.setPaymentExpireAt(LocalDateTime.now().minusSeconds(1));
         orderMapper.updateById(patch);
 
-        mockMvc.perform(post("/api/payments/" + paymentNo + "/mock-callback")
+        mockMvc.perform(post("/api/customer/payments/" + paymentNo + "/mock-callback")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4005));
 
-        mockMvc.perform(post("/api/payments/orders/" + orderId)
+        mockMvc.perform(post("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4005));
@@ -178,7 +178,7 @@ class OrderPaymentFlowIntegrationTest {
                     LocalDateTime.now().minusSeconds(1),
                     orderId);
 
-            mockMvc.perform(get("/api/orders/" + orderId)
+            mockMvc.perform(get("/api/customer/orders/" + orderId)
                             .header("Authorization", bearer(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.status").value("CANCELLED"))
@@ -204,7 +204,7 @@ class OrderPaymentFlowIntegrationTest {
     @Test
     void createOrderSnapshotsSpecFlowerAndGiftAccessories() throws Exception {
         String token = login("customer", "customer123");
-        MvcResult cartResult = mockMvc.perform(post("/api/cart/items")
+        MvcResult cartResult = mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -214,7 +214,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andReturn();
         long cartItemId = read(cartResult).path("data").path("id").asLong();
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -233,7 +233,7 @@ class OrderPaymentFlowIntegrationTest {
     void buyNowOrderUsesProductSelectionWithoutAddingOrConsumingCart() throws Exception {
         String token = login("customer", "customer123");
 
-        MvcResult first = mockMvc.perform(post("/api/orders")
+        MvcResult first = mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -266,7 +266,7 @@ class OrderPaymentFlowIntegrationTest {
                 "SELECT used_order_id FROM user_coupon WHERE id = 1", Long.class)).isEqualTo(orderId);
 
         long cartItemId = addToCart(token, 16L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -287,7 +287,7 @@ class OrderPaymentFlowIntegrationTest {
 
         assertThat(productMapper.selectById(1L).getStock()).isEqualTo(115);
         assertThat(productMapper.selectById(16L).getStock()).isEqualTo(6);
-        mockMvc.perform(get("/api/cart")
+        mockMvc.perform(get("/api/customer/cart")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -300,7 +300,7 @@ class OrderPaymentFlowIntegrationTest {
         String token = login("customer", "customer123");
         long cartItemId = addToCart(token, 5L, 1);
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -311,7 +311,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -322,7 +322,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -333,7 +333,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -344,7 +344,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -355,7 +355,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -366,7 +366,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -377,7 +377,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -388,7 +388,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(2001));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -399,7 +399,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(2002));
 
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -411,7 +411,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.code").value(2003));
 
         assertThat(productMapper.selectById(16L).getStock()).isEqualTo(6);
-        mockMvc.perform(get("/api/cart")
+        mockMvc.perform(get("/api/customer/cart")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -426,29 +426,29 @@ class OrderPaymentFlowIntegrationTest {
         long orderId = createOrder(customerToken, cartItemId);
         int salesBeforePay = productMapper.selectById(5L).getSalesCount();
 
-        MvcResult paymentResult = mockMvc.perform(post("/api/payments/orders/" + orderId)
+        MvcResult paymentResult = mockMvc.perform(post("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andReturn();
         String paymentNo = read(paymentResult).path("data").path("paymentNo").asText();
 
-        mockMvc.perform(post("/api/payments/" + paymentNo + "/mock-callback")
+        mockMvc.perform(post("/api/customer/payments/" + paymentNo + "/mock-callback")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));
-        mockMvc.perform(post("/api/payments/" + paymentNo + "/mock-callback")
+        mockMvc.perform(post("/api/customer/payments/" + paymentNo + "/mock-callback")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));
 
-        mockMvc.perform(get("/api/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PAID"));
         assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBeforePay + 1);
 
-        mockMvc.perform(post("/api/payments/orders/" + orderId)
+        mockMvc.perform(post("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(5003));
@@ -471,14 +471,14 @@ class OrderPaymentFlowIntegrationTest {
         advanceFulfillment(staffToken, orderId, "DELIVERING");
         advanceFulfillment(staffToken, orderId, "SIGNED");
 
-        MvcResult detailResult = mockMvc.perform(get("/api/orders/" + orderId)
+        MvcResult detailResult = mockMvc.perform(get("/api/customer/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"))
                 .andReturn();
         long orderItemId = read(detailResult).path("data").path("items").get(0).path("id").asLong();
 
-        mockMvc.perform(post("/api/reviews")
+        mockMvc.perform(post("/api/customer/reviews")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -487,7 +487,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rating").value(5));
 
-        mockMvc.perform(post("/api/reviews")
+        mockMvc.perform(post("/api/customer/reviews")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -508,7 +508,7 @@ class OrderPaymentFlowIntegrationTest {
         payOrder(customerToken, orderId);
         completeFulfillment(staffToken, orderId);
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/after-sale")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/after-sale")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -528,7 +528,7 @@ class OrderPaymentFlowIntegrationTest {
 
         assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore);
         assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBefore);
-        mockMvc.perform(get("/api/payments/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REFUNDED"));
@@ -540,7 +540,7 @@ class OrderPaymentFlowIntegrationTest {
         String aliceToken = login("alice", "alice123");
         String staffToken = login("staff", "staff123");
 
-        mockMvc.perform(post("/api/orders/3/after-sale")
+        mockMvc.perform(post("/api/customer/orders/3/after-sale")
                         .header("Authorization", bearer(aliceToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -549,7 +549,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
 
-        mockMvc.perform(post("/api/orders/1/after-sale")
+        mockMvc.perform(post("/api/customer/orders/1/after-sale")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -568,7 +568,7 @@ class OrderPaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.afterSaleReason").value(org.hamcrest.Matchers.containsString("拒绝退款")));
 
-        mockMvc.perform(get("/api/payments/orders/1")
+        mockMvc.perform(get("/api/customer/payments/orders/1")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));
@@ -595,7 +595,7 @@ class OrderPaymentFlowIntegrationTest {
 
         assertThat(productMapper.selectById(5L).getStock()).isEqualTo(stockBefore);
         assertThat(productMapper.selectById(5L).getSalesCount()).isEqualTo(salesBefore);
-        mockMvc.perform(get("/api/payments/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REFUNDED"));
@@ -630,7 +630,7 @@ class OrderPaymentFlowIntegrationTest {
                 "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("UNUSED");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT used_order_id FROM user_coupon WHERE id = 1", Long.class)).isNull();
-        mockMvc.perform(get("/api/payments/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REFUNDED"));
@@ -664,11 +664,11 @@ class OrderPaymentFlowIntegrationTest {
         int salesBefore = productMapper.selectById(5L).getSalesCount();
 
         long pendingOrderId = createOrder(customerToken, addToCart(customerToken, 5L, 1));
-        mockMvc.perform(post("/api/orders/" + pendingOrderId + "/quick-refund")
+        mockMvc.perform(post("/api/customer/orders/" + pendingOrderId + "/quick-refund")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
-        mockMvc.perform(post("/api/orders/" + pendingOrderId + "/cancel")
+        mockMvc.perform(post("/api/customer/orders/" + pendingOrderId + "/cancel")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
 
@@ -677,13 +677,13 @@ class OrderPaymentFlowIntegrationTest {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("USED");
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/quick-refund")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/quick-refund")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(4001));
         assertThat(orderMapper.selectById(orderId).getStatus()).isEqualTo("PAID");
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/quick-refund")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/quick-refund")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REFUNDED"))
@@ -695,17 +695,17 @@ class OrderPaymentFlowIntegrationTest {
                 "SELECT status FROM user_coupon WHERE id = 1", String.class)).isEqualTo("UNUSED");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT used_order_id FROM user_coupon WHERE id = 1", Long.class)).isNull();
-        mockMvc.perform(get("/api/payments/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REFUNDED"));
-        mockMvc.perform(get("/api/orders/" + orderId)
+        mockMvc.perform(get("/api/customer/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REFUNDED"))
                 .andExpect(jsonPath("$.data.afterSaleReason").value("快速退款"));
 
-        mockMvc.perform(post("/api/orders/" + orderId + "/quick-refund")
+        mockMvc.perform(post("/api/customer/orders/" + orderId + "/quick-refund")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
@@ -715,7 +715,7 @@ class OrderPaymentFlowIntegrationTest {
         mockMvc.perform(post("/api/staff/orders/" + acceptedOrderId + "/accept")
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/orders/" + acceptedOrderId + "/quick-refund")
+        mockMvc.perform(post("/api/customer/orders/" + acceptedOrderId + "/quick-refund")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
@@ -729,17 +729,17 @@ class OrderPaymentFlowIntegrationTest {
         String customerToken = login("customer", "customer123");
         String aliceToken = login("alice", "alice123");
 
-        mockMvc.perform(post("/api/payments/orders/4")
+        mockMvc.perform(post("/api/customer/payments/orders/4")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
 
-        mockMvc.perform(post("/api/payments/orders/2")
+        mockMvc.perform(post("/api/customer/payments/orders/2")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(4002));
 
-        mockMvc.perform(post("/api/reviews")
+        mockMvc.perform(post("/api/customer/reviews")
                         .header("Authorization", bearer(aliceToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -765,7 +765,7 @@ class OrderPaymentFlowIntegrationTest {
 
         String aliceToken = login("alice", "alice123");
         assertThat(productMapper.selectById(16L).getStatus()).isEqualTo("OFF_SHELF");
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(aliceToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -780,7 +780,7 @@ class OrderPaymentFlowIntegrationTest {
     @Test
     void offShelfProductCannotBeAddedToCart() throws Exception {
         String token = login("customer", "customer123");
-        mockMvc.perform(post("/api/cart/items")
+        mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -793,14 +793,14 @@ class OrderPaymentFlowIntegrationTest {
     @Test
     void duplicateReviewOnSeededOrderIsRejected() throws Exception {
         String token = login("customer", "customer123");
-        mockMvc.perform(post("/api/reviews")
+        mockMvc.perform(post("/api/customer/reviews")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"orderItemId":2,"rating":4,"content":"百合很新鲜"}
                                 """))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/reviews")
+        mockMvc.perform(post("/api/customer/reviews")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -879,7 +879,7 @@ class OrderPaymentFlowIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}
@@ -891,7 +891,7 @@ class OrderPaymentFlowIntegrationTest {
     }
 
     private long addToCart(String token, long productId, int quantity) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/cart/items")
+        MvcResult result = mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -908,7 +908,7 @@ class OrderPaymentFlowIntegrationTest {
 
     private long createOrder(String token, long cartItemId, Long userCouponId) throws Exception {
         String couponField = userCouponId == null ? "" : ",\"userCouponId\":" + userCouponId;
-        MvcResult result = mockMvc.perform(post("/api/orders")
+        MvcResult result = mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -922,13 +922,13 @@ class OrderPaymentFlowIntegrationTest {
     }
 
     private void payOrder(String customerToken, long orderId) throws Exception {
-        MvcResult paymentResult = mockMvc.perform(post("/api/payments/orders/" + orderId)
+        MvcResult paymentResult = mockMvc.perform(post("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andReturn();
         String paymentNo = read(paymentResult).path("data").path("paymentNo").asText();
-        mockMvc.perform(post("/api/payments/" + paymentNo + "/mock-callback")
+        mockMvc.perform(post("/api/customer/payments/" + paymentNo + "/mock-callback")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));

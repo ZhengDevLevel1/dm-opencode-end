@@ -57,7 +57,7 @@ class CouponClaimIntegrationTest {
         String customerToken = login("customer", "customer123");
         long couponId = createCoupon(adminToken, "领取测试券", 50, 5);
 
-        MvcResult created = mockMvc.perform(post("/api/staff/coupon-distributions")
+        MvcResult created = mockMvc.perform(post("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -77,31 +77,31 @@ class CouponClaimIntegrationTest {
                 .andReturn();
         long distributionId = read(created).path("data").path("id").asLong();
 
-        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty())
                 .andReturn();
         long userCouponId = findUserCouponId(read(claimable).path("data"), couponId);
 
-        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("UNUSED"))
                 .andExpect(jsonPath("$.data.claimable").value(false))
                 .andExpect(jsonPath("$.data.claimedAt").isNotEmpty());
 
-        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9410));
 
-        mockMvc.perform(get("/api/coupons/my")
+        mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty());
 
-        MvcResult distributions = mockMvc.perform(get("/api/staff/coupon-distributions")
+        MvcResult distributions = mockMvc.perform(get("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -121,11 +121,11 @@ class CouponClaimIntegrationTest {
         assertThat(statsItem.path("issuedCount").asLong()).isEqualTo(2);
         assertThat(statsItem.path("claimedCount").asLong()).isEqualTo(1);
 
-        mockMvc.perform(delete("/api/staff/coupon-distributions/" + distributionId)
+        mockMvc.perform(delete("/api/staff/coupons/distributions/" + distributionId)
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/coupons/my/all")
+        mockMvc.perform(get("/api/customer/coupons/my/all")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty());
@@ -140,7 +140,7 @@ class CouponClaimIntegrationTest {
 
         createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
 
-        MvcResult firstClaimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult firstClaimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -150,7 +150,7 @@ class CouponClaimIntegrationTest {
 
         createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
 
-        MvcResult secondClaimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult secondClaimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -179,7 +179,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(jsonPath("$.data.maxQuantity").value(100000000))
                 .andExpect(jsonPath("$.data.maxOrderIssueQuantity").value(100000000));
 
-        mockMvc.perform(post("/api/staff/coupon-distributions")
+        mockMvc.perform(post("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -189,7 +189,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(post("/api/staff/coupon-distributions")
+        mockMvc.perform(post("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -200,7 +200,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(jsonPath("$.data.quantity").value(100000000))
                 .andExpect(jsonPath("$.data.issuedCount").value(100000000));
 
-        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -224,7 +224,7 @@ class CouponClaimIntegrationTest {
         assertThat(read(created).path("data").path("recipientCount").asLong()).isEqualTo(2);
         assertThat(read(created).path("data").path("issuedCount").asLong()).isEqualTo(1);
 
-        MvcResult customerClaimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult customerClaimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -233,7 +233,7 @@ class CouponClaimIntegrationTest {
         assertThat(customerCoupon.path("totalQuantity").asLong()).isEqualTo(1);
         assertThat(customerCoupon.path("remainingQuantity").asLong()).isEqualTo(1);
 
-        MvcResult aliceClaimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult aliceClaimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -243,22 +243,22 @@ class CouponClaimIntegrationTest {
         assertThat(aliceCoupon.path("totalQuantity").asLong()).isEqualTo(1);
         assertThat(aliceCoupon.path("remainingQuantity").asLong()).isEqualTo(1);
 
-        mockMvc.perform(post("/api/coupons/" + customerCoupon.path("id").asLong() + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + customerCoupon.path("id").asLong() + "/claim")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("UNUSED"));
 
-        mockMvc.perform(get("/api/coupons/claimable")
+        mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isEmpty());
 
-        mockMvc.perform(post("/api/coupons/" + aliceUserCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + aliceUserCouponId + "/claim")
                         .header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9413));
 
-        MvcResult distributions = mockMvc.perform(get("/api/staff/coupon-distributions")
+        MvcResult distributions = mockMvc.perform(get("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -275,7 +275,7 @@ class CouponClaimIntegrationTest {
         long couponId = createCoupon(adminToken, "过期领取券", 0, 3);
         createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 1);
 
-        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -284,12 +284,12 @@ class CouponClaimIntegrationTest {
         userCoupon.setClaimExpireAt(LocalDateTime.now().minusMinutes(1));
         userCouponMapper.updateById(userCoupon);
 
-        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9409));
 
-        mockMvc.perform(get("/api/coupons/claimable")
+        mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isEmpty());
@@ -305,7 +305,7 @@ class CouponClaimIntegrationTest {
         long couponId = createCoupon(adminToken, "有效期已过领取券", 0, 3);
         createDistribution(staffToken, couponId, "SPECIFIED", List.of(3L), 60);
 
-        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -314,12 +314,12 @@ class CouponClaimIntegrationTest {
         userCoupon.setValidTo(LocalDateTime.now().minusMinutes(1));
         userCouponMapper.updateById(userCoupon);
 
-        mockMvc.perform(get("/api/coupons/claimable")
+        mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isEmpty());
 
-        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9409));
@@ -364,7 +364,7 @@ class CouponClaimIntegrationTest {
         createDistribution(staffToken, firstCoupon, "SPECIFIED", List.of(3L), 60);
         createDistribution(staffToken, secondCoupon, "SPECIFIED", List.of(3L), 60);
 
-        MvcResult pendingCoupons = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult pendingCoupons = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -372,18 +372,18 @@ class CouponClaimIntegrationTest {
         assertThat(pendingFirst.path("totalQuantity").asLong()).isEqualTo(1);
         assertThat(pendingFirst.path("remainingQuantity").asLong()).isEqualTo(1);
 
-        mockMvc.perform(post("/api/coupons/claim-all")
+        mockMvc.perform(post("/api/customer/coupons/claim-all")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + firstCoupon + ")]").isNotEmpty())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + secondCoupon + ")]").isNotEmpty());
 
-        mockMvc.perform(get("/api/coupons/claimable")
+        mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
 
-        MvcResult myCoupons = mockMvc.perform(get("/api/coupons/my/all")
+        MvcResult myCoupons = mockMvc.perform(get("/api/customer/coupons/my/all")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -408,30 +408,30 @@ class CouponClaimIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.id == 1)]").isNotEmpty());
 
-        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty())
                 .andReturn();
         long userCouponId = findUserCouponId(read(claimable).path("data"), couponId);
 
-        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("UNUSED"))
                 .andExpect(jsonPath("$.data.claimable").value(false));
 
-        mockMvc.perform(get("/api/coupons/my")
+        mockMvc.perform(get("/api/customer/coupons/my")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty());
 
-        mockMvc.perform(get("/api/coupons/my/all")
+        mockMvc.perform(get("/api/customer/coupons/my/all")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.couponId == " + couponId + ")]").isNotEmpty());
 
-        mockMvc.perform(get("/api/coupons/claimable")
+        mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk());
     }
@@ -457,7 +457,7 @@ class CouponClaimIntegrationTest {
         assertThat(findByText(userList, "username", "customer").path("roleLabel").asText())
                 .isEqualTo("消费者");
 
-        MvcResult created = mockMvc.perform(post("/api/staff/coupon-distributions")
+        MvcResult created = mockMvc.perform(post("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -479,12 +479,12 @@ class CouponClaimIntegrationTest {
                 .isEqualTo(3L);
 
         for (String token : List.of(adminToken, staffToken, customerToken)) {
-            MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+            MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                             .header("Authorization", bearer(token)))
                     .andExpect(status().isOk())
                     .andReturn();
             long userCouponId = findUserCouponId(read(claimable).path("data"), couponId);
-            mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+            mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                             .header("Authorization", bearer(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.status").value("UNUSED"));
@@ -511,12 +511,12 @@ class CouponClaimIntegrationTest {
                 staffToken, couponId, "SPECIFIED", List.of(3L), 60);
         long distributionId = read(distributionCreated).path("data").path("id").asLong();
 
-        MvcResult claimable = mockMvc.perform(get("/api/coupons/claimable")
+        MvcResult claimable = mockMvc.perform(get("/api/customer/coupons/claimable")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
         long userCouponId = findUserCouponId(read(claimable).path("data"), couponId);
-        mockMvc.perform(post("/api/coupons/" + userCouponId + "/claim")
+        mockMvc.perform(post("/api/customer/coupons/" + userCouponId + "/claim")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk());
 
@@ -530,7 +530,7 @@ class CouponClaimIntegrationTest {
                                 """))
                 .andExpect(status().isOk());
 
-        MvcResult myCoupons = mockMvc.perform(get("/api/coupons/my/all")
+        MvcResult myCoupons = mockMvc.perform(get("/api/customer/coupons/my/all")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -543,7 +543,7 @@ class CouponClaimIntegrationTest {
         assertThat(snapshot.path("validFrom").asText()).startsWith("2099-03-01T00:00:00");
         assertThat(snapshot.path("validTo").asText()).startsWith("2099-03-31T00:00:00");
 
-        MvcResult distributions = mockMvc.perform(get("/api/staff/coupon-distributions")
+        MvcResult distributions = mockMvc.perform(get("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -620,7 +620,7 @@ class CouponClaimIntegrationTest {
                 .andReturn();
         long announcementId = read(created).path("data").path("id").asLong();
 
-        mockMvc.perform(get("/api/announcements"))
+        mockMvc.perform(get("/api/public/announcements"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].id").value(announcementId))
@@ -628,7 +628,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(jsonPath("$.data[0].content").value("测试公告正文\n第二段"))
                 .andExpect(jsonPath("$.data[0].enabled").value(true));
 
-        mockMvc.perform(post("/api/announcements/" + announcementId + "/view"))
+        mockMvc.perform(post("/api/public/announcements/" + announcementId + "/view"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(1));
 
@@ -644,7 +644,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(jsonPath("$.data.title").value("测试公告（已更新）"))
                 .andExpect(jsonPath("$.data.enabled").value(false));
 
-        mockMvc.perform(get("/api/announcements"))
+        mockMvc.perform(get("/api/public/announcements"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
 
@@ -676,7 +676,7 @@ class CouponClaimIntegrationTest {
         String customerToken = login("customer", "customer123");
         String staffToken = login("staff", "staff123");
 
-        MvcResult imageOnly = mockMvc.perform(post("/api/service/messages")
+        MvcResult imageOnly = mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -689,7 +689,7 @@ class CouponClaimIntegrationTest {
                 .andReturn();
         long conversationId = read(imageOnly).path("data").path("conversation").path("id").asLong();
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -700,7 +700,7 @@ class CouponClaimIntegrationTest {
                 .andExpect(jsonPath("$.data.messages[1].imageUrl")
                         .value("https://example.com/detail.png"));
 
-        mockMvc.perform(post("/api/service/messages")
+        mockMvc.perform(post("/api/customer/service/messages")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -747,7 +747,7 @@ class CouponClaimIntegrationTest {
                                          List<Long> userIds, int claimMinutes) throws Exception {
         String ids = userIds.stream().map(String::valueOf)
                 .collect(java.util.stream.Collectors.joining(","));
-        return mockMvc.perform(post("/api/staff/coupon-distributions")
+        return mockMvc.perform(post("/api/staff/coupons/distributions")
                         .header("Authorization", bearer(staffToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -781,7 +781,7 @@ class CouponClaimIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}

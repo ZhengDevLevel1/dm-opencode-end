@@ -45,7 +45,7 @@ class StoreDeliveryIntegrationTest {
 
     @Test
     void publicStoreListAndAdminCrudWork() throws Exception {
-        mockMvc.perform(get("/api/stores"))
+        mockMvc.perform(get("/api/public/stores"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].name").value("花间集·徐汇旗舰店"))
                 .andExpect(jsonPath("$.data[0].phone").value("021-64381234"))
@@ -104,7 +104,7 @@ class StoreDeliveryIntegrationTest {
         long localOrderId = createOrder(customerToken, localCartItem, 1L,
                 121.4468, 31.2043);
 
-        mockMvc.perform(get("/api/orders/" + localOrderId)
+        mockMvc.perform(get("/api/customer/orders/" + localOrderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.deliveryType").value("DELIVERY"))
@@ -115,7 +115,7 @@ class StoreDeliveryIntegrationTest {
         long expressOrderId = createOrder(customerToken, expressCartItem, 1L,
                 116.4074, 39.9042);
 
-        mockMvc.perform(get("/api/orders/" + expressOrderId)
+        mockMvc.perform(get("/api/customer/orders/" + expressOrderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.deliveryType").value("EXPRESS"))
@@ -141,13 +141,13 @@ class StoreDeliveryIntegrationTest {
 
         advance(staffToken, expressOrderId, "DELIVERING", "SF1234567890");
 
-        mockMvc.perform(get("/api/orders/" + expressOrderId)
+        mockMvc.perform(get("/api/customer/orders/" + expressOrderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.trackingNo").value("SF1234567890"));
 
         advance(staffToken, expressOrderId, "SIGNED", null);
-        mockMvc.perform(get("/api/orders/" + expressOrderId)
+        mockMvc.perform(get("/api/customer/orders/" + expressOrderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"));
@@ -203,7 +203,7 @@ class StoreDeliveryIntegrationTest {
     void orderRejectsMissingOrDisabledStore() throws Exception {
         String customerToken = login("customer", "customer123");
         long cartItemId = addToCart(customerToken, 16L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orderPayload(cartItemId, 999999L, 121.4468, 31.2043)))
@@ -213,7 +213,7 @@ class StoreDeliveryIntegrationTest {
         String adminToken = login("admin", "admin123");
         long disabledStoreId = createStore(adminToken, "停用测试店", 0);
         long secondCartItem = addToCart(customerToken, 16L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orderPayload(secondCartItem, disabledStoreId, 121.4468, 31.2043)))
@@ -229,7 +229,7 @@ class StoreDeliveryIntegrationTest {
         }
         String customerToken = login("customer", "customer123");
         long cartItemId = addToCart(customerToken, 16L, 1);
-        mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(customerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -243,7 +243,7 @@ class StoreDeliveryIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/common/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"%s","password":"%s"}
@@ -254,7 +254,7 @@ class StoreDeliveryIntegrationTest {
     }
 
     private long addToCart(String token, long productId, int quantity) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/cart/items")
+        MvcResult result = mockMvc.perform(post("/api/customer/cart/items")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -267,7 +267,7 @@ class StoreDeliveryIntegrationTest {
 
     private long createOrder(String token, long cartItemId, long storeId,
                              double longitude, double latitude) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/orders")
+        MvcResult result = mockMvc.perform(post("/api/customer/orders")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orderPayload(cartItemId, storeId, longitude, latitude)))
@@ -287,12 +287,12 @@ class StoreDeliveryIntegrationTest {
     }
 
     private void payOrder(String customerToken, long orderId) throws Exception {
-        MvcResult paymentResult = mockMvc.perform(post("/api/payments/orders/" + orderId)
+        MvcResult paymentResult = mockMvc.perform(post("/api/customer/payments/orders/" + orderId)
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andReturn();
         String paymentNo = read(paymentResult).path("data").path("paymentNo").asText();
-        mockMvc.perform(post("/api/payments/" + paymentNo + "/mock-callback")
+        mockMvc.perform(post("/api/customer/payments/" + paymentNo + "/mock-callback")
                         .header("Authorization", bearer(customerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));

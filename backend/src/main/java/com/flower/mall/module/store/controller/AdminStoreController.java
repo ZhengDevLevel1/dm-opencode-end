@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "管理员-店铺管理")
+@Tag(name = "管理员-门店管理")
 @RestController
 @RequestMapping("/api/admin/stores")
 @RequiredArgsConstructor
@@ -28,26 +28,26 @@ public class AdminStoreController {
 
     private final StoreService storeService;
 
-    @Operation(summary = "店铺列表（含停用）")
+    @Operation(summary = "查询门店列表")
     @GetMapping
     public ApiResponse<List<StoreVO>> list() {
         return ApiResponse.ok(storeService.listAll());
     }
 
-    @Operation(summary = "店铺详情")
+    @Operation(summary = "查询门店详情")
     @GetMapping("/{id}")
     public ApiResponse<StoreVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(storeService.detail(id));
     }
 
-    @Operation(summary = "新增店铺")
+    @Operation(summary = "新增门店")
     @PostMapping
     @OperationLogRecord(module = "店铺管理", operation = "新增店铺")
     public ApiResponse<StoreVO> create(@Valid @RequestBody StoreSaveRequest request) {
         return ApiResponse.ok(storeService.create(request));
     }
 
-    @Operation(summary = "编辑店铺")
+    @Operation(summary = "更新门店")
     @PutMapping("/{id}")
     @OperationLogRecord(module = "店铺管理", operation = "编辑店铺")
     public ApiResponse<StoreVO> update(@PathVariable Long id,
@@ -55,7 +55,7 @@ public class AdminStoreController {
         return ApiResponse.ok(storeService.update(id, request));
     }
 
-    @Operation(summary = "删除店铺")
+    @Operation(summary = "删除门店")
     @DeleteMapping("/{id}")
     @OperationLogRecord(module = "店铺管理", operation = "删除店铺")
     public ApiResponse<Void> delete(@PathVariable Long id) {
